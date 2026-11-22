@@ -384,7 +384,8 @@ function todoEntry(x) {
   const date = x.at ? (x.type === 'suggestion' || conv ? `message du ${when(x.at)}` : when(x.at)) : null
   const kind = conv && x.messages ? `Conversation de ${x.messages} messages` : TODO_TYPES[x.type] || x.type
   // État d'une carte au format du 22/11/2026 (bot d'avant : ouverte ou faite).
-  const state = x.status === 'progress' ? '**en cours**' : x.status === 'wontdo' ? 'ne sera pas fait' : null
+  const state = x.status === 'test' ? '**dans un build de test**' : x.status === 'progress' ? '**en cours**'
+    : x.status === 'wontdo' ? 'ne sera pas fait' : null
   const head = [kind, state, date, x.author ? `${conv ? 'entre' : 'de'} ${oneLine(x.author)}` : null,
     x.channelName ? `dans ${oneLine(x.channelName)}` : null]
   const files = Array.isArray(x.attachments) ? x.attachments : []
@@ -416,8 +417,8 @@ function printTodo(data, base, opt) {
     out('Le bot Discord écrit cette copie à sa connexion, puis dès que la liste change : salon choisi avec /setup → « To-do list », bot du VPS et Worker à jour.')
     return
   }
-  const busy = open.filter((x) => x.status === 'progress').length
-  out(`${nb(open.length, 'ouvert', 'ouverts')}${busy ? ` (dont ${busy} en cours)` : ''} · ${nb(done.length, 'fermé', 'fermés')} (faits ou « Won't do »)${done.length && !opt.all ? ' (--all pour les voir)' : ''}`)
+  const inTest = open.filter((x) => x.status === 'test').length
+  out(`${nb(open.length, 'ouvert', 'ouverts')}${inTest ? ` (dont ${inTest} dans un build de test)` : ''} · ${nb(done.length, 'fermé', 'fermés')} (faits ou « Won't do »)${done.length && !opt.all ? ' (--all pour les voir)' : ''}`)
   out()
   out('Copie relue par le bot au moins toutes les 15 min et réécrite seulement quand la liste change : sa date est celle du dernier changement. Textes coupés à 1 500 caractères au plus, 4 000 pour une conversation (la carte, sur Discord, les montre en entier).')
   if (omitted.open > 0) {

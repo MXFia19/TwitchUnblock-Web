@@ -1034,17 +1034,18 @@ that live ("🔴 xQc · 21.5K viewers", read again every 10 minutes at most),
 alerts, earned roles given.
 
 **To-do**: right-click a message (long-press on mobile) → *Apps* → **Add to
-to-do** sends a good suggestion to the to-do channel as a **📝 Task** card:
-the message's first line as its title and the rest as its text, **Reported
+to-do** sends a good suggestion to the to-do channel as a card: the
+message's first line as its title and the rest as its text, **Reported
 by** (a mention of the author and their username), **Channel** (where the
-message was sent: `#name`, or *Direct message* / *Group DM*), **Source**
+message was sent, as a link that opens it: `#name`, or *Direct message* /
+*Group DM*), **Source**
 (*Jump to message*, and its number of attachments), **Status**, the message's first
 image (not one hidden as a spoiler), and *Added by* with the adder's avatar
 below. It also adds 📝 to the original message (on the bot's server; **Add to
 to-do** also works on a message in another server or a direct message, see
-below). The buttons follow the status — ⚪ Open: **In progress**, **Done**,
-**Won't do**; 🔵 In progress: **Done**, **Won't do**, **Reopen**; ✅ Done or
-⛔ Won't do: **Reopen** — and **Edit** always opens a form to change the title
+below). The buttons follow the status — ⚪ Open: **In test build**, **Done**,
+**Won't do**; 🧪 In test build (the fix is in a test build): **Done**, **Won't
+do**, **Reopen**; ✅ Done or ⛔ Won't do: **Reopen** — and **Edit** always opens a form to change the title
 and the text. For several messages at once (a conversation), use **Add
 conversation to to-do** on its *first* message: the bot answers (for you only)
 with a menu of the next 24 messages; pick the *last* one, and a single
@@ -1056,8 +1057,8 @@ item by hand (title and text, no source). Developer only. Cards posted before
 22 November 2026 (titled *Suggestion*, *To-do* or *Conversation*) are still
 read, and take the new look at their first button or edit. The bot keeps a
 copy of the list in the Worker, read from the owner's computer with
-[`tools/reports.mjs --todo`](#reading-reports-from-your-computer) (in
-progress shown, *Won't do* counted with the done ones as closed); cards can
+[`tools/reports.mjs --todo`](#reading-reports-from-your-computer) (*In test
+build* shown, *Won't do* counted with the done ones as closed); cards can
 also be marked done or reopened from there (`--done`, `--reopen`): the
 Worker keeps each request in the bot's memory (`todo_actions`), and every 2
 minutes — and before each read of the channel — the bot updates those cards

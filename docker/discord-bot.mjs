@@ -61,7 +61,7 @@
 //  d'une conversation, puis le dernier choisi dans un menu : une seule carte
 //  pour tous) et /todo (texte libre) postent une carte dans le salon
 //  choisi par /setup : titre, texte, auteur, lien, état et image, avec les
-//  boutons In progress, Done, Won’t do, Reopen et Edit. Une copie des cartes
+//  boutons In test build, Done, Won’t do, Reopen et Edit. Une copie des cartes
 //  (todo_mirror), relue au moins toutes les 15 min, reste dans le Worker :
 //  tools/reports.mjs --todo la lit depuis le PC du développeur, et --files
 //  télécharge les pièces jointes des messages d'origine (liens copiés et
@@ -1111,24 +1111,32 @@ const TODO_PAGES = 5         // pages de 100 messages relues dans le salon
 // un peu de marge.
 const TODO_MIRROR_MAX = 390_000
 const TODO_TYPES = new Map([['To-do', 'todo'], ['Suggestion', 'suggestion'], ['Conversation', 'conversation']])
-// Cartes au format du 22/11/2026, comme celles d'autres bots de suivi : le
-// genre en haut (author), la 1re ligne en titre et le reste en texte, les
-// champs « Reported by » (« People » pour une conversation), « Source » et
-// « Status », l'image du message d'origine, « Added by » en pied. Celles
-// d'avant (titre « To-do », « Suggestion » ou « Conversation », « ✅ »
-// devant une fois faites) restent lues et passent à ce format au premier
-// bouton (todoUpdate).
+// Cartes au format du 22/11/2026, comme celles d'autres bots de suivi : la
+// 1re ligne en titre et le reste en texte, les champs « Reported by »
+// (« People » et « 💬 Conversation » en haut pour une conversation),
+// « Channel » (lien vers le salon), « Source » et « Status », l'image du
+// message d'origine, « Added by » en pied ; reconnues à leur champ Status.
+// Celles d'avant (titre « To-do », « Suggestion » ou « Conversation »,
+// « ✅ » devant une fois faites) restent lues et passent à ce format au
+// premier bouton (todoUpdate).
+// « 📝 Task » en haut et l'état « In progress » : ceux des cartes du 22/11
+// midi, remplacés le jour même (une carte qui les a encore est lue, et les
+// perd au premier bouton).
 const TODO_TASK = '📝 Task'
 const TODO_CONV = '💬 Conversation'
 const TODO_STATUSES = {
   open: { label: '⚪ Open', color: 0x9146ff },
-  progress: { label: '🔵 In progress', color: 0x5865f2 },
+  test: { label: '🧪 In test build', color: 0xf1c40f },
   done: { label: '✅ Done', color: 0x2ecc71 },
   wontdo: { label: '⛔ Won’t do', color: 0x95a5a6 },
 }
+const TODO_OLD_LABELS = { '🔵 In progress': 'test' }
 const TODO_TEXT_CARD = 3700   // texte d'une carte (l'embed entier : 6 000 caractères au plus)
-const isTodoCard = (e) => e?.author?.name === TODO_TASK || e?.author?.name === TODO_CONV
-const todoStatusOf = (label) => Object.keys(TODO_STATUSES).find((k) => TODO_STATUSES[k].label === String(label || '').trim()) || null
+const todoStatusOf = (label) => {
+  const s = String(label || '').trim()
+  return Object.keys(TODO_STATUSES).find((k) => TODO_STATUSES[k].label === s) || TODO_OLD_LABELS[s] || null
+}
+const isTodoCard = (e) => Boolean(todoStatusOf(e?.fields?.find((f) => f.name === 'Status')?.value))
 // Champ « Source » d'une carte prise d'un message : son lien et, s'il en
 // avait, son nombre de pièces jointes.
 const TODO_SOURCE = /^\[Jump to message\]\((https:\/\/[^\s()]+)\)(?: · 📎 (\d+) attachments?)?$/
@@ -1233,12 +1241,19 @@ export function channelLabel(ch) {
   return ch.name ? `#${mdName(ch.name)}` : null
 }
 
+/** Champ Channel cliquable : le nom en lien vers le salon (« @me » pour un
+ *  MP), qui l'ouvre à qui y a accès. */
+export function channelLink(label, guild, channel) {
+  if (!label) return null
+  return /^\d{5,25}$/.test(String(channel || '')) ? `[${label}](https://discord.com/channels/${guild || '@me'}/${channel})` : label
+}
+
 /** Embed d'une carte au format du 22/11/2026 ; `reporter`, `people`,
  *  `where` (channelLabel) et `source` arrivent prêts (mentions, liens). */
 export function todoEmbed({ kind = 'task', status = 'open', title, text = '', reporter, people, where, source, image, footer, timestamp }) {
   const s = TODO_STATUSES[status] || TODO_STATUSES.open
   return {
-    author: { name: kind === 'conversation' ? TODO_CONV : TODO_TASK },
+    ...(kind === 'conversation' ? { author: { name: TODO_CONV } } : {}),
     title: clipText(String(title || '').trim() || '(no text)', 256),
     ...(text ? { description: clipText(text, TODO_TEXT_CARD) } : {}),
     color: s.color,
@@ -1259,12 +1274,12 @@ export function todoEmbed({ kind = 'task', status = 'open', title, text = '', re
  *  revenir à Open), puis Edit. */
 export function todoButtons(status) {
   const to = {
-    progress: button('In progress', 'todo:progress', 1),
+    test: button('In test build', 'todo:test', 1),
     done: button('Done', 'todo:done', 3),
     wontdo: button('Won’t do', 'todo:wontdo'),
     open: button('Reopen', 'todo:open'),
   }
-  const next = status === 'open' ? ['progress', 'done', 'wontdo'] : status === 'progress' ? ['done', 'wontdo', 'open'] : ['open']
+  const next = status === 'open' ? ['test', 'done', 'wontdo'] : status === 'test' ? ['done', 'wontdo', 'open'] : ['open']
   return [row(...next.map((k) => to[k]), button('Edit', 'todo:edit'))]
 }
 
@@ -1293,6 +1308,7 @@ export function todoUpdate(m, status, { me, guild, channel }, edit = null) {
   if (isTodoCard(e)) {
     const s = TODO_STATUSES[status] || TODO_STATUSES.open
     embed = { ...todoCopy(e), color: s.color }
+    if (embed.author?.name === TODO_TASK) delete embed.author
     embed.fields = (embed.fields || []).map((f) => (f.name === 'Status' ? { ...f, value: s.label } : f))
   } else {
     const x = todoFromMessage(m, { me, guild, channel }) || { type: 'todo', text: String(e.description || '') }
@@ -1428,14 +1444,16 @@ function todoFromCard(m, e, { me, guild, channel }) {
   const field = (name) => String(e.fields?.find((f) => f.name === name)?.value || '')
   const status = todoStatusOf(field('Status'))
   if (!me || m?.author?.id !== me || !status || !/^\d{5,25}$/.test(String(m.id))) return null
-  const conv = e.author.name === TODO_CONV
+  const conv = e.author?.name === TODO_CONV || Boolean(field('People'))
   const source = field('Source')
   const c = conv ? TODO_CONV_ORIGIN.exec(source) : null
   const t = conv ? null : TODO_SOURCE.exec(source)
   // « <@id> (pseudo) » : le pseudo ; noms d'une conversation tels quels.
   const who = field(conv ? 'People' : 'Reported by')
   const author = (conv ? who : /\(([^()]+)\)\s*$/.exec(who)?.[1] || who.replace(/<@!?\d+>/g, '')).replace(/\\(.)/g, '$1').trim()
-  const where = field('Channel').replace(/\\(.)/g, '$1').trim()
+  // « [#nom](lien) » (channelLink), ou le nom seul (cartes de ce midi).
+  const place = field('Channel')
+  const where = (/^\[(.+)\]\(https:\/\/[^\s()]+\)$/.exec(place)?.[1] ?? place).replace(/\\(.)/g, '$1').trim()
   const by = /^Added by (.+)$/.exec(String(e.footer?.text || ''))?.[1]?.trim()
   const at = Date.parse(e.timestamp || m.timestamp || '')
   const files = Number(c ? c[4] : t?.[2]) || 0
@@ -4456,7 +4474,7 @@ export function startDiscordBridge({
         reporter: author.id ? `<@${author.id}> (${name})` : name,
         // Salon du message : celui de l'interaction (le menu s'ouvre dans
         // le salon du message), que Discord joint avec son nom.
-        where: channelLabel(i.channel),
+        where: channelLink(channelLabel(i.channel), i.guild_id, m.channel_id),
         source: `[Jump to message](${link})${filesNote(files.length)}`,
         image: pic?.url,
         footer,
@@ -4518,7 +4536,7 @@ export function startDiscordBridge({
     const list = [head, ...(Array.isArray(after) ? after : [])]
       .filter((m) => m && BigInt(m.id) <= BigInt(last) && conversationMessage(m, first))
       .sort(byId)
-    const where = channelLabel(await rest('GET', `/channels/${channel}`).catch(() => null))
+    const where = channelLink(channelLabel(await rest('GET', `/channels/${channel}`).catch(() => null)), st.guild, channel)
     const embed = conversationEmbed(list, { guild: st.guild, by: todoFooter(user), where })
     await rest('POST', `/channels/${todo}/messages`, { embeds: [embed], components: todoButtons('open'), allowed_mentions: { parse: [] } })
     react(channel, first, '📝')
@@ -4739,12 +4757,14 @@ export function startDiscordBridge({
     switch (kind) {
       case 'ss': return onSuggestionStatus(i, user, a, b)
       case 'aa': return onAnnouncePreview(i, user, a, b)
-      // Carte du salon à faire : un état (In progress, Done, Won't do,
-      // Reopen) ou son formulaire Edit.
+      // Carte du salon à faire : un état (In test build, Done, Won't do,
+      // Reopen) ou son formulaire Edit. « In progress » (cartes de ce midi)
+      // vaut « In test build ».
       case 'todo': {
         if (a === 'edit') return respond(i, 9, todoEditModal(i.message))
-        if (!Object.hasOwn(TODO_STATUSES, a) || !i.message) return respond(i, 4, quiet('Unknown action.'))
-        await respond(i, 7, todoUpdate(i.message, a, { me: st.me, guild: st.guild, channel: i.channel_id }))
+        const to = a === 'progress' ? 'test' : a
+        if (!Object.hasOwn(TODO_STATUSES, to) || !i.message) return respond(i, 4, quiet('Unknown action.'))
+        await respond(i, 7, todoUpdate(i.message, to, { me: st.me, guild: st.guild, channel: i.channel_id }))
         todoSoon()
         return
       }
