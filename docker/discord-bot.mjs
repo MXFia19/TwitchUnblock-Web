@@ -60,7 +60,8 @@
 //  sur le serveur), « Add conversation to to-do » (sur le premier message
 //  d'une conversation, puis le dernier choisi dans un menu : une seule carte
 //  pour tous) et /todo (texte libre) postent une carte dans le salon
-//  choisi par /setup, avec un bouton Done / Reopen. Une copie des cartes
+//  choisi par /setup : titre, texte, auteur, lien, état et image, avec les
+//  boutons In progress, Done, Won’t do, Reopen et Edit. Une copie des cartes
 //  (todo_mirror), relue au moins toutes les 15 min, reste dans le Worker :
 //  tools/reports.mjs --todo la lit depuis le PC du développeur, et --files
 //  télécharge les pièces jointes des messages d'origine (liens copiés et
@@ -1110,6 +1111,29 @@ const TODO_PAGES = 5         // pages de 100 messages relues dans le salon
 // un peu de marge.
 const TODO_MIRROR_MAX = 390_000
 const TODO_TYPES = new Map([['To-do', 'todo'], ['Suggestion', 'suggestion'], ['Conversation', 'conversation']])
+// Cartes au format du 22/11/2026, comme celles d'autres bots de suivi : le
+// genre en haut (author), la 1re ligne en titre et le reste en texte, les
+// champs « Reported by » (« People » pour une conversation), « Source » et
+// « Status », l'image du message d'origine, « Added by » en pied. Celles
+// d'avant (titre « To-do », « Suggestion » ou « Conversation », « ✅ »
+// devant une fois faites) restent lues et passent à ce format au premier
+// bouton (todoUpdate).
+const TODO_TASK = '📝 Task'
+const TODO_CONV = '💬 Conversation'
+const TODO_STATUSES = {
+  open: { label: '⚪ Open', color: 0x9146ff },
+  progress: { label: '🔵 In progress', color: 0x5865f2 },
+  done: { label: '✅ Done', color: 0x2ecc71 },
+  wontdo: { label: '⛔ Won’t do', color: 0x95a5a6 },
+}
+const TODO_TEXT_CARD = 3700   // texte d'une carte (l'embed entier : 6 000 caractères au plus)
+const isTodoCard = (e) => e?.author?.name === TODO_TASK || e?.author?.name === TODO_CONV
+const todoStatusOf = (label) => Object.keys(TODO_STATUSES).find((k) => TODO_STATUSES[k].label === String(label || '').trim()) || null
+// Champ « Source » d'une carte prise d'un message : son lien et, s'il en
+// avait, son nombre de pièces jointes.
+const TODO_SOURCE = /^\[Jump to message\]\((https:\/\/[^\s()]+)\)(?: · 📎 (\d+) attachments?)?$/
+const filesNote = (n) => (n ? ` · 📎 ${n} attachment${n > 1 ? 's' : ''}` : '')
+const mdName = (s) => String(s || '').replace(/[\\`*_~|[\]<>]/g, '\\$&')
 // Fin d'une carte « Add to to-do » (addTodo) : le lien du message d'origine
 // et, s'il en avait, son nombre de pièces jointes.
 const TODO_ORIGIN = /\n*\[Original message\]\((https:\/\/[^\s()]+)\)(?: · 📎 (\d+) attachments?)?\s*$/
@@ -1176,15 +1200,113 @@ export function conversationEmbed(list, { guild, by }) {
   }
   const body = clipText(render(lo), TODO_CONV_BUDGET)
   const people = [...new Set(rows.map((r) => r.who))]
-  return {
-    title: 'Conversation',
-    description: `${body}\n\n[First message](${link(list[0])}) → [Last message](${link(list.at(-1))}) · ${list.length} messages`
-      + (files ? ` · 📎 ${files} attachment${files > 1 ? 's' : ''}` : ''),
-    color: 0x9146ff,
-    author: { name: clipText(people.join(', '), 100) },
-    footer: { text: by },
+  return todoEmbed({
+    kind: 'conversation',
+    title: messageLine(list[0]) || `${list.length} messages`,
+    text: body,
+    people: people.map(mdName).join(', '),
+    source: `[First message](${link(list[0])}) → [Last message](${link(list.at(-1))}) · ${list.length} messages${filesNote(files)}`,
+    footer: typeof by === 'string' ? { text: by } : by,
     timestamp: list[0].timestamp || new Date().toISOString(),
+  })
+}
+
+/** Titre et texte d'une carte tirés d'un texte : sa 1re ligne (256
+ *  caractères au plus, la limite d'un titre), puis le reste. Une 1re ligne
+ *  trop longue est coupée dans le titre et gardée entière dans le texte. */
+export function todoTitleText(text) {
+  const s = String(text || '').trim()
+  const nl = s.indexOf('\n')
+  const first = (nl < 0 ? s : s.slice(0, nl)).trim()
+  if (first.length > 256) return { title: clipText(first, 256), text: s }
+  return { title: first || '(no text)', text: nl < 0 ? '' : s.slice(nl + 1).trim() }
+}
+
+/** Embed d'une carte au format du 22/11/2026 ; `reporter`, `people` et
+ *  `source` arrivent prêts (mentions, liens). */
+export function todoEmbed({ kind = 'task', status = 'open', title, text = '', reporter, people, source, image, footer, timestamp }) {
+  const s = TODO_STATUSES[status] || TODO_STATUSES.open
+  return {
+    author: { name: kind === 'conversation' ? TODO_CONV : TODO_TASK },
+    title: clipText(String(title || '').trim() || '(no text)', 256),
+    ...(text ? { description: clipText(text, TODO_TEXT_CARD) } : {}),
+    color: s.color,
+    fields: [
+      ...(reporter ? [{ name: 'Reported by', value: clipText(reporter, 1024), inline: true }] : []),
+      ...(people ? [{ name: 'People', value: clipText(people, 1024), inline: true }] : []),
+      ...(source ? [{ name: 'Source', value: source, inline: true }] : []),
+      { name: 'Status', value: s.label, inline: true },
+    ],
+    ...(image ? { image: { url: image } } : {}),
+    ...(footer?.text ? { footer } : {}),
+    ...(timestamp ? { timestamp } : {}),
   }
+}
+
+/** Boutons d'une carte selon son état : vers les autres états (Reopen pour
+ *  revenir à Open), puis Edit. */
+export function todoButtons(status) {
+  const to = {
+    progress: button('In progress', 'todo:progress', 1),
+    done: button('Done', 'todo:done', 3),
+    wontdo: button('Won’t do', 'todo:wontdo'),
+    open: button('Reopen', 'todo:open'),
+  }
+  const next = status === 'open' ? ['progress', 'done', 'wontdo'] : status === 'progress' ? ['done', 'wontdo', 'open'] : ['open']
+  return [row(...next.map((k) => to[k]), button('Edit', 'todo:edit'))]
+}
+
+/** Embed d'une carte reçue de Discord, sans ce qu'il y ajoute (proxy_url,
+ *  type…), pour la renvoyer changée. */
+function todoCopy(e) {
+  return {
+    ...(e.author?.name ? { author: { name: e.author.name, ...(e.author.icon_url ? { icon_url: e.author.icon_url } : {}) } } : {}),
+    ...(e.title ? { title: e.title } : {}),
+    ...(e.description ? { description: e.description } : {}),
+    ...(e.color != null ? { color: e.color } : {}),
+    ...(e.fields?.length ? { fields: e.fields.map((f) => ({ name: f.name, value: f.value, ...(f.inline ? { inline: true } : {}) })) } : {}),
+    ...(e.image?.url ? { image: { url: e.image.url } } : {}),
+    ...(e.footer?.text ? { footer: { text: e.footer.text, ...(e.footer.icon_url ? { icon_url: e.footer.icon_url } : {}) } } : {}),
+    ...(e.timestamp ? { timestamp: e.timestamp } : {}),
+  }
+}
+
+/** Carte du salon à faire rebâtie dans l'état `status`, titre et texte
+ *  changés par `edit` ({ title, text }) : { embeds, components }. Une carte
+ *  au format du 22/11/2026 garde tout le reste ; une d'avant y passe, relue
+ *  par todoFromMessage (texte, liens, auteur, pied, date ; pas d'image). */
+export function todoUpdate(m, status, { me, guild, channel }, edit = null) {
+  const e = m?.embeds?.[0] || {}
+  let embed
+  if (isTodoCard(e)) {
+    const s = TODO_STATUSES[status] || TODO_STATUSES.open
+    embed = { ...todoCopy(e), color: s.color }
+    embed.fields = (embed.fields || []).map((f) => (f.name === 'Status' ? { ...f, value: s.label } : f))
+  } else {
+    const x = todoFromMessage(m, { me, guild, channel }) || { type: 'todo', text: String(e.description || '') }
+    const conv = x.type === 'conversation'
+    // Auteur d'une suggestion : son identifiant est dans le lien de son avatar.
+    const id = /\/avatars\/(\d{5,25})\//.exec(e.author?.icon_url || '')?.[1]
+    const who = x.author ? mdName(x.author) : ''
+    embed = todoEmbed({
+      kind: conv ? 'conversation' : 'task',
+      status,
+      ...(conv
+        ? { title: /^\*\*[^*\n]+\*\*: ?(.+)$/m.exec(x.text)?.[1] || `${x.messages || ''} messages`.trim(), text: x.text, people: who }
+        : { ...todoTitleText(x.text), reporter: who && id ? `<@${id}> (${who})` : who }),
+      source: conv && x.origin ? `[First message](${x.origin}) → [Last message](${x.last}) · ${x.messages} messages${filesNote(x.files)}`
+        : x.origin ? `[Jump to message](${x.origin})${filesNote(x.files)}` : '',
+      footer: e.footer?.text ? { text: e.footer.text } : null,
+      timestamp: e.timestamp,
+    })
+  }
+  if (edit) {
+    embed.title = clipText(String(edit.title || '').trim() || '(no text)', 256)
+    const text = String(edit.text || '').trim()
+    if (text) embed.description = clipText(text, TODO_TEXT_CARD)
+    else delete embed.description
+  }
+  return { embeds: [embed], components: todoButtons(status) }
 }
 // Pièces jointes de ces messages d'origine, pour tools/reports.mjs --files :
 // la copie garde leurs liens (CDN de Discord), pas les fichiers. Signés par
@@ -1253,10 +1375,13 @@ function clipText(s, max) {
 }
 
 /** Élément de la liste à faire lu dans un message du salon, ou null : seules
- *  comptent les cartes postées par le bot (`me`), titrées « To-do » ou
- *  « Suggestion » (« ✅ » devant une fois faites, todoCard). */
+ *  comptent les cartes postées par le bot (`me`), au format du 22/11/2026
+ *  (todoFromCard) ou d'avant, titrées « To-do », « Suggestion » ou
+ *  « Conversation » (« ✅ » devant une fois faites). `done` : fermée (faite,
+ *  ou « Won't do ») ; `status` : open, progress, done ou wontdo. */
 export function todoFromMessage(m, { me, guild, channel }) {
   const e = m?.embeds?.[0]
+  if (isTodoCard(e)) return todoFromCard(m, e, { me, guild, channel })
   const title = String(e?.title || '')
   const type = TODO_TYPES.get(title.replace(/^✅ /, ''))
   if (!me || m?.author?.id !== me || !type || !/^\d{5,25}$/.test(String(m.id))) return null
@@ -1274,10 +1399,44 @@ export function todoFromMessage(m, { me, guild, channel }) {
     url: `https://discord.com/channels/${guild}/${m.channel_id || channel}/${m.id}`,
     type,
     done: title.startsWith('✅ '),
+    status: title.startsWith('✅ ') ? 'done' : 'open',
     text: text.trim(),
     ...(conv ? { origin: conv[1], last: conv[2], messages: Number(conv[3]) } : {}),
     ...(tail ? { origin: tail[1] } : {}),
     ...(e.author?.name ? { author: String(e.author.name) } : {}),
+    ...(by ? { addedBy: by } : {}),
+    ...(Number.isFinite(at) ? { at: new Date(at).toISOString() } : {}),
+    ...(files ? { files } : {}),
+  }
+}
+
+/** Carte au format du 22/11/2026 (todoEmbed) → élément de la liste, comme
+ *  pour une d'avant ; le texte d'une tâche, c'est son titre puis son texte. */
+function todoFromCard(m, e, { me, guild, channel }) {
+  const field = (name) => String(e.fields?.find((f) => f.name === name)?.value || '')
+  const status = todoStatusOf(field('Status'))
+  if (!me || m?.author?.id !== me || !status || !/^\d{5,25}$/.test(String(m.id))) return null
+  const conv = e.author.name === TODO_CONV
+  const source = field('Source')
+  const c = conv ? TODO_CONV_ORIGIN.exec(source) : null
+  const t = conv ? null : TODO_SOURCE.exec(source)
+  // « <@id> (pseudo) » : le pseudo ; noms d'une conversation tels quels.
+  const who = field(conv ? 'People' : 'Reported by')
+  const author = (conv ? who : /\(([^()]+)\)\s*$/.exec(who)?.[1] || who.replace(/<@!?\d+>/g, '')).replace(/\\(.)/g, '$1').trim()
+  const by = /^Added by (.+)$/.exec(String(e.footer?.text || ''))?.[1]?.trim()
+  const at = Date.parse(e.timestamp || m.timestamp || '')
+  const files = Number(c ? c[4] : t?.[2]) || 0
+  const text = conv ? String(e.description || '') : [e.title, e.description].filter(Boolean).join('\n')
+  return {
+    id: String(m.id),
+    url: `https://discord.com/channels/${guild}/${m.channel_id || channel}/${m.id}`,
+    type: conv ? 'conversation' : t ? 'suggestion' : 'todo',
+    done: status === 'done' || status === 'wontdo',
+    status,
+    text: text.trim(),
+    ...(c ? { origin: c[1], last: c[2], messages: Number(c[3]) } : {}),
+    ...(t ? { origin: t[1] } : {}),
+    ...(author ? { author } : {}),
     ...(by ? { addedBy: by } : {}),
     ...(Number.isFinite(at) ? { at: new Date(at).toISOString() } : {}),
     ...(files ? { files } : {}),
@@ -4252,13 +4411,19 @@ export function startDiscordBridge({
     })
   }
 
+  /** Pied d'une carte du salon à faire : qui l'a ajoutée, avec son avatar. */
+  const todoFooter = (user) => ({
+    text: `Added by ${user.global_name || user.username}`,
+    ...(user.avatar ? { icon_url: `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.png?size=64` } : {}),
+  })
+
   /** « Add to to-do » (menu d'un message) et /todo : une carte dans le salon
-   *  des choses à faire, avec un bouton Done. Le message d'origine reçoit 📝 :
-   *  la personne voit que son idée est notée. */
+   *  des choses à faire (todoEmbed), avec ses boutons. Le message d'origine
+   *  reçoit 📝 : la personne voit que son idée est notée. */
   async function addTodo(i, user) {
     const channel = st.settings.todo
     if (!channel) return 'Pick the to-do channel first: run /setup there with “To-do list”.'
-    const by = `Added by ${user.global_name || user.username}`
+    const footer = todoFooter(user)
     let embed
     if (i.data?.type === 3) {
       const m = i.data?.resolved?.messages?.[i.data?.target_id]
@@ -4267,34 +4432,46 @@ export function startDiscordBridge({
       // Message d'un MP : « @me » à la place du serveur.
       const link = `https://discord.com/channels/${i.guild_id || '@me'}/${m.channel_id}/${m.id}`
       const text = String(m.content || '').trim() || String(m.embeds?.[0]?.description || '').trim()
-      const files = (m.attachments || []).length
-      embed = {
-        title: 'Suggestion',
-        description: `${(text || '(no text)').slice(0, 3500)}
-
-[Original message](${link})`
-          + (files ? ` · 📎 ${files} attachment${files > 1 ? 's' : ''}` : ''),
-        color: 0x9146ff,
-        author: {
-          name: String(author.global_name || author.username || 'Unknown').slice(0, 100),
-          ...(author.id && author.avatar ? { icon_url: `https://cdn.discordapp.com/avatars/${author.id}/${author.avatar}.png?size=64` } : {}),
-        },
-        footer: { text: by },
+      const files = m.attachments || []
+      // 1re image jointe, montrée dans la carte (pas une cachée en spoiler).
+      const pic = files.find((a) => !/^SPOILER_/i.test(a.filename || '')
+        && (/^image\//.test(a.content_type || '') || /\.(png|jpe?g|gif|webp)$/i.test(a.filename || '')))
+      const name = mdName(author.username || author.global_name || 'Unknown')
+      embed = todoEmbed({
+        ...todoTitleText(text),
+        reporter: author.id ? `<@${author.id}> (${name})` : name,
+        source: `[Jump to message](${link})${filesNote(files.length)}`,
+        image: pic?.url,
+        footer,
         timestamp: m.timestamp || new Date().toISOString(),
-      }
+      })
       // 📝 sur le serveur du bot seulement : ailleurs (MP, autre serveur),
       // il ne peut pas réagir, ou ce ne serait pas sa place.
       if (i.guild_id === st.guild) react(m.channel_id, m.id, '📝')
     } else {
       const text = String(opt(i, 'text') || '').trim()
       if (!text) return 'Nothing to add.'
-      embed = { title: 'To-do', description: text.slice(0, 3500), color: 0x9146ff, footer: { text: by }, timestamp: new Date().toISOString() }
+      embed = todoEmbed({ ...todoTitleText(text), footer, timestamp: new Date().toISOString() })
     }
-    await rest('POST', `/channels/${channel}/messages`, {
-      embeds: [embed], components: [row(button('Done', 'todo:done', 3))], allowed_mentions: { parse: [] },
-    })
+    await rest('POST', `/channels/${channel}/messages`, { embeds: [embed], components: todoButtons('open'), allowed_mentions: { parse: [] } })
     todoSoon()
     return `📝 Added to <#${channel}>.`
+  }
+
+  /** Formulaire « Edit » d'une carte : son titre et son texte (ceux d'une
+   *  carte d'avant : tirés de son texte). */
+  function todoEditModal(m) {
+    const e = m?.embeds?.[0] || {}
+    const base = isTodoCard(e) ? { title: e.title || '', text: e.description || '' }
+      : todoTitleText(todoFromMessage(m, { me: st.me, guild: st.guild, channel: m?.channel_id })?.text || e.description || '')
+    return {
+      custom_id: 'todoedit',
+      title: 'Edit the to-do card',
+      components: [
+        row(textInput('title', 'Title', 1, { max: 256, value: base.title })),
+        row(textInput('text', 'Details', 2, { max: TODO_TEXT_CARD, required: false, value: base.text })),
+      ],
+    }
   }
 
   /** « Add conversation to to-do » (menu du premier message) : les messages
@@ -4324,26 +4501,11 @@ export function startDiscordBridge({
     const list = [head, ...(Array.isArray(after) ? after : [])]
       .filter((m) => m && BigInt(m.id) <= BigInt(last) && conversationMessage(m, first))
       .sort(byId)
-    const embed = conversationEmbed(list, { guild: st.guild, by: `Added by ${user.global_name || user.username}` })
-    await rest('POST', `/channels/${todo}/messages`, {
-      embeds: [embed], components: [row(button('Done', 'todo:done', 3))], allowed_mentions: { parse: [] },
-    })
+    const embed = conversationEmbed(list, { guild: st.guild, by: todoFooter(user) })
+    await rest('POST', `/channels/${todo}/messages`, { embeds: [embed], components: todoButtons('open'), allowed_mentions: { parse: [] } })
     react(channel, first, '📝')
     todoSoon()
     return `📝 Conversation (${list.length} messages) added to <#${todo}>.`
-  }
-
-  /** Carte du salon à faire, rebâtie (Done : ✅ et vert ; Reopen : comme avant). */
-  function todoCard(embed, done) {
-    const title = String(embed?.title || 'To-do').replace(/^✅ /, '')
-    return {
-      title: done ? `✅ ${title}` : title,
-      description: embed?.description || '',
-      color: done ? 0x2ecc71 : 0x9146ff,
-      ...(embed?.author?.name ? { author: { name: embed.author.name, ...(embed.author.icon_url ? { icon_url: embed.author.icon_url } : {}) } } : {}),
-      ...(embed?.footer?.text ? { footer: { text: embed.footer.text } } : {}),
-      ...(embed?.timestamp ? { timestamp: embed.timestamp } : {}),
-    }
   }
 
   // ── Copie de la liste à faire dans le Worker (todo_mirror) ──────────────
@@ -4456,7 +4618,7 @@ export function startDiscordBridge({
   // ── Cartes marquées depuis l'outil du développeur (todo_actions) ────────
   // Demandes relues toutes les 2 min (une lecture) et avant chaque relecture
   // du salon. Chaque carte est rebâtie exactement comme par ses boutons Done
-  // / Reopen (todoCard, et le bouton inverse), si c'est bien une carte du
+  // / Reopen (todoUpdate, et les boutons de son état), si c'est bien une carte du
   // bot dans le salon à faire ; déjà dans cet état, elle reste telle quelle.
   // Introuvable (supprimée, autre salon, pas une carte du bot) : demande
   // abandonnée, notée une fois au journal. Les demandes traitées sont
@@ -4493,11 +4655,9 @@ export function startDiscordBridge({
         continue
       }
       if (card.done === done) continue
-      // Ce que fait le bouton (onComponent, `todo`), sans interaction.
-      await rest('PATCH', `/channels/${channel}/messages/${id}`, {
-        embeds: [todoCard(m.embeds?.[0], done)],
-        components: [row(done ? button('Reopen', 'todo:open') : button('Done', 'todo:done', 3))],
-      })
+      // Ce que font les boutons Done / Reopen (onComponent, `todo`), sans
+      // interaction ; une carte « Won't do » compte déjà comme fermée.
+      await rest('PATCH', `/channels/${channel}/messages/${id}`, todoUpdate(m, done ? 'done' : 'open', { me: st.me, guild: st.guild, channel }))
     }
     await call({ action: 'todo-actions-done', items: entries })
     return entries.length
@@ -4561,12 +4721,12 @@ export function startDiscordBridge({
     switch (kind) {
       case 'ss': return onSuggestionStatus(i, user, a, b)
       case 'aa': return onAnnouncePreview(i, user, a, b)
+      // Carte du salon à faire : un état (In progress, Done, Won't do,
+      // Reopen) ou son formulaire Edit.
       case 'todo': {
-        const done = a === 'done'
-        await respond(i, 7, {
-          embeds: [todoCard(i.message?.embeds?.[0], done)],
-          components: [row(done ? button('Reopen', 'todo:open') : button('Done', 'todo:done', 3))],
-        })
+        if (a === 'edit') return respond(i, 9, todoEditModal(i.message))
+        if (!Object.hasOwn(TODO_STATUSES, a) || !i.message) return respond(i, 4, quiet('Unknown action.'))
+        await respond(i, 7, todoUpdate(i.message, a, { me: st.me, guild: st.guild, channel: i.channel_id }))
         todoSoon()
         return
       }
@@ -4667,6 +4827,18 @@ export function startDiscordBridge({
   async function onModal(i, user) {
     const [kind, a] = String(i.data?.custom_id || '').split(':')
     if (kind === 'suggest') return deferred(i, () => submitSuggestion(i, user))
+    // « Edit » d'une carte du salon à faire : titre et texte changés sur
+    // place, son état gardé.
+    if (kind === 'todoedit') {
+      if (!isAdmin(user.id)) return adminOnly(i)
+      const title = field(i, 'title')
+      if (!i.message || !title) return respond(i, 4, quiet('❌ Card not found, or the title is empty.'))
+      const ctx = { me: st.me, guild: st.guild, channel: i.channel_id }
+      const status = todoFromMessage(i.message, ctx)?.status || 'open'
+      await respond(i, 7, todoUpdate(i.message, status, ctx, { title, text: field(i, 'text') }))
+      todoSoon()
+      return
+    }
     if (kind === 'report') {
       return deferred(i, async () => {
         const what = a === 'idea' ? 'idea' : 'report'

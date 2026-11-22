@@ -383,7 +383,9 @@ function todoEntry(x) {
   const conv = x.type === 'conversation'
   const date = x.at ? (x.type === 'suggestion' || conv ? `message du ${when(x.at)}` : when(x.at)) : null
   const kind = conv && x.messages ? `Conversation de ${x.messages} messages` : TODO_TYPES[x.type] || x.type
-  const head = [kind, date, x.author ? `${conv ? 'entre' : 'de'} ${oneLine(x.author)}` : null]
+  // État d'une carte au format du 22/11/2026 (bot d'avant : ouverte ou faite).
+  const state = x.status === 'progress' ? '**en cours**' : x.status === 'wontdo' ? 'ne sera pas fait' : null
+  const head = [kind, state, date, x.author ? `${conv ? 'entre' : 'de'} ${oneLine(x.author)}` : null]
   const files = Array.isArray(x.attachments) ? x.attachments : []
   const added = [x.addedBy ? `Ajouté par ${oneLine(x.addedBy)}` : null,
     x.files ? `${nb(x.files, 'pièce jointe', 'pièces jointes')}${files.length ? '' : ' (sur Discord)'}` : null]
@@ -413,7 +415,8 @@ function printTodo(data, base, opt) {
     out('Le bot Discord écrit cette copie à sa connexion, puis dès que la liste change : salon choisi avec /setup → « To-do list », bot du VPS et Worker à jour.')
     return
   }
-  out(`${nb(open.length, 'ouvert', 'ouverts')} · ${nb(done.length, 'fait', 'faits')}${done.length && !opt.all ? ' (--all pour les voir)' : ''}`)
+  const busy = open.filter((x) => x.status === 'progress').length
+  out(`${nb(open.length, 'ouvert', 'ouverts')}${busy ? ` (dont ${busy} en cours)` : ''} · ${nb(done.length, 'fermé', 'fermés')} (faits ou « Won't do »)${done.length && !opt.all ? ' (--all pour les voir)' : ''}`)
   out()
   out('Copie relue par le bot au moins toutes les 15 min et réécrite seulement quand la liste change : sa date est celle du dernier changement. Textes coupés à 1 500 caractères au plus, 4 000 pour une conversation (la carte, sur Discord, les montre en entier).')
   if (omitted.open > 0) {
@@ -430,7 +433,7 @@ function printTodo(data, base, opt) {
     out()
     out('Aucun élément ouvert.')
   }
-  const lists = [['Ouverts', open, 0], ...(opt.all && done.length ? [['Faits, les plus récents', done, omitted.done]] : [])]
+  const lists = [['Ouverts', open, 0], ...(opt.all && done.length ? [['Fermés, les plus récents', done, omitted.done]] : [])]
   for (const [title, list, left] of lists) {
     if (!list.length) continue
     out()

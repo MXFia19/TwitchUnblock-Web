@@ -1034,23 +1034,35 @@ that live ("🔴 xQc · 21.5K viewers", read again every 10 minutes at most),
 alerts, earned roles given.
 
 **To-do**: right-click a message (long-press on mobile) → *Apps* → **Add to
-to-do** sends a good suggestion to the to-do channel — author, text, a link to
-the message, with a **Done** / **Reopen** button — and adds 📝 to the original
-message (on the bot's server; **Add to to-do** also works on a message in
-another server or a direct message, see below). For several messages at once (a conversation), use **Add
+to-do** sends a good suggestion to the to-do channel as a **📝 Task** card:
+the message's first line as its title and the rest as its text, **Reported
+by** (a mention of the author and their username), **Source** (*Jump to
+message*, and its number of attachments), **Status**, the message's first
+image (not one hidden as a spoiler), and *Added by* with the adder's avatar
+below. It also adds 📝 to the original message (on the bot's server; **Add to
+to-do** also works on a message in another server or a direct message, see
+below). The buttons follow the status — ⚪ Open: **In progress**, **Done**,
+**Won't do**; 🔵 In progress: **Done**, **Won't do**, **Reopen**; ✅ Done or
+⛔ Won't do: **Reopen** — and **Edit** always opens a form to change the title
+and the text. For several messages at once (a conversation), use **Add
 conversation to to-do** on its *first* message: the bot answers (for you only)
 with a menu of the next 24 messages; pick the *last* one, and a single
-**Conversation** card holds them all — who said what, one line per message
-(texts shortened together to fit the card, bots' messages left out), the
-number of attachments, and links to the first and last messages. `/todo
-text:` adds an item by hand. Developer only. The bot keeps a copy of the list
-in the Worker, read from the owner's computer with
-[`tools/reports.mjs --todo`](#reading-reports-from-your-computer); cards can
+**💬 Conversation** card holds them all — the first message as its title, who
+said what, one line per message (texts shortened together to fit the card,
+bots' messages left out), **People**, and links to the first and last
+messages with the number of attachments in **Source**. `/todo text:` adds an
+item by hand (title and text, no source). Developer only. Cards posted before
+22 November 2026 (titled *Suggestion*, *To-do* or *Conversation*) are still
+read, and take the new look at their first button or edit. The bot keeps a
+copy of the list in the Worker, read from the owner's computer with
+[`tools/reports.mjs --todo`](#reading-reports-from-your-computer) (in
+progress shown, *Won't do* counted with the done ones as closed); cards can
 also be marked done or reopened from there (`--done`, `--reopen`): the
 Worker keeps each request in the bot's memory (`todo_actions`), and every 2
 minutes — and before each read of the channel — the bot updates those cards
 exactly like their **Done** / **Reopen** button (a card it can't find in the
-to-do channel is dropped and noted once in its log).
+to-do channel is dropped and noted once in its log; a *Won't do* card already
+counts as closed).
 
 **Other servers and direct messages**: `/help`, `/version`, `/download`,
 `/live`, `/top`, `/emote`, `/live-alerts`, `/bug`, `/idea` and `/my-reports`
