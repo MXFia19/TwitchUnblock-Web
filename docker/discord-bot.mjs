@@ -138,6 +138,9 @@ const ADMIN = '0'
 // /bug et /idea : capture facultative (type 11, pièce jointe), gardée le
 // temps de remplir le formulaire.
 const screenshotOption = (description) => [{ type: 11, name: 'screenshot', description, required: false }]
+// /live et /top : la réponse pour tout le monde (public:True), sinon pour
+// soi seul, comme avant.
+const PUBLIC_OPTION = { type: 5, name: 'public', description: 'Show the answer to everyone (default: only you)', required: false }
 // /top language: : codes de langue de Twitch (25 choix au plus dans Discord),
 // les mêmes que ceux qu'accepte le Worker.
 const TOP_LANGUAGES = ['en', 'es', 'pt', 'de', 'fr', 'ru', 'ja', 'ko', 'zh', 'it', 'pl', 'tr', 'ar',
@@ -236,7 +239,10 @@ const COMMANDS = [
   { name: 'help', description: 'What the bot can do for you' },
   {
     name: 'live', description: 'Is a Twitch channel live? Title, category, viewers, uptime',
-    options: [{ type: 3, name: 'channel', description: 'The channel’s name (or its twitch.tv link)', required: true, max_length: 60 }],
+    options: [
+      { type: 3, name: 'channel', description: 'The channel’s name (or its twitch.tv link)', required: true, max_length: 60 },
+      PUBLIC_OPTION,
+    ],
   },
   {
     name: 'top', description: 'The 10 biggest lives right now',
@@ -246,6 +252,7 @@ const COMMANDS = [
         type: 3, name: 'language', description: 'Only streams in this language', required: false,
         choices: TOP_LANGUAGES.map((value) => ({ name: languageNames.of(value), value })),
       },
+      PUBLIC_OPTION,
     ],
   },
   {
@@ -291,11 +298,14 @@ const COMMANDS = [
 // ajoutée à son compte Discord (« Ajouter à mes applis »), sur les autres
 // serveurs et en messages privés (README). Elles ne font que répondre à la
 // commande, réponse portée par Discord : le bot n'a pas besoin d'être sur
-// le serveur. Les autres (celles du développeur, des rôles, des salons et
-// des suggestions votées sur le serveur) restent des commandes du serveur.
+// le serveur. Trois du développeur en sont aussi : /todo, « Add to to-do »
+// et /status (le bot vérifie toujours que c'est lui). Les autres (le reste
+// du développeur, les rôles, les salons et les suggestions votées sur le
+// serveur) restent des commandes du serveur.
 // integration_types : 0 = app installée sur un serveur, 1 = sur un compte ;
 // contexts : 0 = serveur, 1 = MP avec le bot, 2 = autres MP et groupes.
-const ANYWHERE = new Set(['help', 'version', 'download', 'live', 'top', 'emote', 'live-alerts', 'bug', 'idea', 'my-reports'])
+const ANYWHERE = new Set(['help', 'version', 'download', 'live', 'top', 'emote', 'live-alerts', 'bug', 'idea', 'my-reports',
+  'todo', 'Add to to-do', 'status'])
 const GLOBAL_COMMANDS = COMMANDS.filter((c) => ANYWHERE.has(c.name))
   .map((c) => ({ ...c, integration_types: [0, 1], contexts: [0, 1, 2] }))
 const GUILD_COMMANDS = COMMANDS.filter((c) => !ANYWHERE.has(c.name))
@@ -2358,10 +2368,11 @@ export function startDiscordBridge({
   const uploads = (i, id) => (inputs(i).find((c) => c.custom_id === id)?.values || [])
     .map((v) => i.data?.resolved?.attachments?.[v]).filter(Boolean)
   /** Réponse différée (le Worker peut prendre plus de 3 s), visible de soi
-   *  seul : un texte, ou un message entier (encadrés, menu) ; refusé par
-   *  Discord pour un emoji (supprimé, inconnu…), il repart tel que `plain`. */
-  async function deferred(i, fn) {
-    await respond(i, 5, { flags: 64 })
+   *  seul (de tous avec `pub`) : un texte, ou un message entier (encadrés,
+   *  menu) ; refusé par Discord pour un emoji (supprimé, inconnu…), il
+   *  repart tel que `plain`. */
+  async function deferred(i, fn, pub = false) {
+    await respond(i, 5, pub ? null : { flags: 64 })
     try {
       const r = await fn()
       const { plain, ...data } = r && typeof r === 'object' ? r : { content: String(r).slice(0, 1900) }
@@ -3617,13 +3628,13 @@ export function startDiscordBridge({
       ['/download', 'h_download'], ['/version', 'h_version'], ['/help', 'h_help'],
     ]
     // Ailleurs que sur le serveur du bot (autres serveurs, MP) : celles de
-    // partout seules (ANYWHERE), sans celles du développeur.
+    // partout seules (ANYWHERE), pour le développeur aussi.
     const here = i.guild_id === st.guild
-    const shown = mine.filter(([c]) => here || ANYWHERE.has(c.slice(1).split(' ')[0]))
-    const lines = [t('h_head'), ...shown.map(([c, k]) => `${cmd(c)} — ${t(k)}`), `-# ${t('h_replies')}`]
+    const usable = ([c]) => here || ANYWHERE.has(c.slice(1).split(' ')[0])
+    const lines = [t('h_head'), ...mine.filter(usable).map(([c, k]) => `${cmd(c)} — ${t(k)}`), `-# ${t('h_replies')}`]
     // Commandes du développeur dans un encadré (4 096 caractères) : à la
     // suite du message (2 000 au plus), les dernières étaient coupées.
-    const own = admin && here ? [t('h_admin'), ...ADMIN_HELP.map(([c, k]) => `${cmd(c)} — ${t(k)}`)] : []
+    const own = admin ? [t('h_admin'), ...ADMIN_HELP.filter(usable).map(([c, k]) => `${cmd(c)} — ${t(k)}`)] : []
     return {
       content: lines.join('\n').slice(0, 1900),
       ...(own.length ? { embeds: [{ color: 0x9146ff, description: own.join('\n').slice(0, 4000) }] } : {}),
@@ -3654,12 +3665,26 @@ export function startDiscordBridge({
   // Données du Worker (actions live et top : la GQL publique de Twitch),
   // gardées 60 s par chaîne (par recherche pour /top) ; une lecture au
   // Worker toutes les 5 s au plus par personne — une réponse gardée ne
-  // compte pas. Réponses visibles de la personne seule, dans sa langue.
+  // compte pas. Réponses visibles de la personne seule (de tous avec
+  // public:True), dans sa langue.
   const LOOKUP_TTL = 60_000
   const LOOKUP_COOLDOWN = 5000
   const liveCache = new Map()   // chaîne → { at, value: promesse }
   const topCache = new Map()    // « catégorie|langue » → { at, value: promesse }
   const lookups = new Map()     // personne → dernière lecture au Worker
+  // public:True : une réponse publique toutes les 10 s au plus par personne,
+  // comme /emote (une réponse gardée ne lit pas le Worker : sans ça, elle
+  // pourrait remplir un salon) ; plus tôt, elle est pour soi seul.
+  const PUBLIC_COOLDOWN = 10_000
+  const publicPosts = new Map() // personne → dernière réponse publique
+  function wantsPublic(i, user) {
+    if (opt(i, 'public') !== true) return false
+    const now = Date.now()
+    if (now - (publicPosts.get(user.id) || 0) < PUBLIC_COOLDOWN) return false
+    if (publicPosts.size > 5000) for (const [id, at] of publicPosts) if (now - at >= PUBLIC_COOLDOWN) publicPosts.delete(id)
+    publicPosts.set(user.id, now)
+    return true
+  }
   // « Open in the app » : une adresse https du Worker qui renvoie vers l'app
   // (twitchunblock://live/<chaîne>) — Discord n'accepte que des liens http(s).
   const openInApp = /^https:\/\//i.test(worker)
@@ -3736,7 +3761,7 @@ export function startDiscordBridge({
     if (!login) return respond(i, 4, quiet(t('live_bad')))
     const data = lookup(liveCache, login, user, () => call({ action: 'live', login }))
     if (!data) return respond(i, 4, quiet(t('live_wait')))
-    return deferred(i, () => data.then((d) => liveMessage(t, d), (e) => lookupError(t, e)))
+    return deferred(i, () => data.then((d) => liveMessage(t, d), (e) => lookupError(t, e)), wantsPublic(i, user))
   }
 
   /** /top [category] [language]. */
@@ -3746,7 +3771,7 @@ export function startDiscordBridge({
     const language = TOP_LANGUAGES.includes(opt(i, 'language')) ? opt(i, 'language') : ''
     const data = lookup(topCache, `${category.toLowerCase()}|${language}`, user, () => call({ action: 'top', category, language }))
     if (!data) return respond(i, 4, quiet(t('live_wait')))
-    return deferred(i, () => data.then((d) => topMessage(t, d, category), (e) => lookupError(t, e)))
+    return deferred(i, () => data.then((d) => topMessage(t, d, category), (e) => lookupError(t, e)), wantsPublic(i, user))
   }
 
   /** /top : les directs en liste (liens vers le site et vers l'app), et un
@@ -4239,7 +4264,8 @@ export function startDiscordBridge({
       const m = i.data?.resolved?.messages?.[i.data?.target_id]
       if (!m) return '❌ Message not found.'
       const author = m.author || {}
-      const link = `https://discord.com/channels/${i.guild_id}/${m.channel_id}/${m.id}`
+      // Message d'un MP : « @me » à la place du serveur.
+      const link = `https://discord.com/channels/${i.guild_id || '@me'}/${m.channel_id}/${m.id}`
       const text = String(m.content || '').trim() || String(m.embeds?.[0]?.description || '').trim()
       const files = (m.attachments || []).length
       embed = {
@@ -4256,7 +4282,9 @@ export function startDiscordBridge({
         footer: { text: by },
         timestamp: m.timestamp || new Date().toISOString(),
       }
-      react(m.channel_id, m.id, '📝')
+      // 📝 sur le serveur du bot seulement : ailleurs (MP, autre serveur),
+      // il ne peut pas réagir, ou ce ne serait pas sa place.
+      if (i.guild_id === st.guild) react(m.channel_id, m.id, '📝')
     } else {
       const text = String(opt(i, 'text') || '').trim()
       if (!text) return 'Nothing to add.'

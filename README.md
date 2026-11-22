@@ -937,7 +937,10 @@ in a channel stays in English):
   redirects (302) to `twitchunblock://live/<name>` (no button when
   `FEEDBACK_WORKER` isn't an `https://` address). The data comes from the
   Worker (Twitch's public GQL, like the website), kept 60 seconds per channel
-  or search; one new lookup every 5 seconds per person.
+  or search; one new lookup every 5 seconds per person. The answer is for the
+  person only; with `public:True`, it's for everyone in the channel (one
+  public answer every 10 seconds per person — sooner, it's for the person
+  only). The `/top` menu always answers just whoever picks a live.
 - `/live-alerts add channel:` (a name, `@name` or a twitch.tv link): a direct
   message when that channel goes live — the `/live` card, in the person's
   language. The first one sends a test message: with direct messages closed,
@@ -1033,7 +1036,8 @@ alerts, earned roles given.
 **To-do**: right-click a message (long-press on mobile) → *Apps* → **Add to
 to-do** sends a good suggestion to the to-do channel — author, text, a link to
 the message, with a **Done** / **Reopen** button — and adds 📝 to the original
-message. For several messages at once (a conversation), use **Add
+message (on the bot's server; **Add to to-do** also works on a message in
+another server or a direct message, see below). For several messages at once (a conversation), use **Add
 conversation to to-do** on its *first* message: the bot answers (for you only)
 with a menu of the next 24 messages; pick the *last* one, and a single
 **Conversation** card holds them all — who said what, one line per message
@@ -1049,21 +1053,29 @@ exactly like their **Done** / **Reopen** button (a card it can't find in the
 to-do channel is dropped and noted once in its log).
 
 **Other servers and direct messages**: `/help`, `/version`, `/download`,
-`/live`, `/top`, `/emote`, `/live-alerts`, `/bug`, `/idea`
-and `/my-reports` are global commands. They work on the bot's server and, for
-anyone who adds the app to their Discord account, in other servers and in
-direct messages too: the bot doesn't need to be there, Discord carries the
-answer. To allow it, in the developer portal: *Installation → Installation
-Contexts*, tick **User Install** and save; then open the *Install Link*
-(Discord Provided Link) and pick **Add to My Apps**. The commands show up when
-typing `/` and in the *Apps* button. In a server without the bot, others see
-the answers only if that server allows *Use External Apps*; otherwise only you
-see them. The bot registers its commands when it starts: if Discord refuses
-the global ones, its log says `commands for other servers and DMs not
-registered` and they all stay on the bot's server, as before, until it starts
-again. The others — the developer's, `/roles`, `/release-pings`, `/suggest`
-and `/suggestions` — stay on the bot's server, and `/help` elsewhere lists
-only the global ones.
+`/live`, `/top`, `/emote`, `/live-alerts`, `/bug`, `/idea` and `/my-reports`
+— and, developer only, `/todo`, **Add to to-do** and `/status` — are global
+commands. They work on the bot's server and, for anyone who adds the app to
+their Discord account, in other servers and in direct messages too: the bot
+doesn't need to be there, Discord carries the answer. To allow it, in the
+developer portal: *Installation → Installation Contexts*, tick **User
+Install** and save; then open the *Install Link* (Discord Provided Link) and
+pick **Add to My Apps**. The commands show up when typing `/`, in the *Apps*
+button and, for **Add to to-do**, in a message's *Apps* menu. In a server
+without the bot, others see the answers (`/emote`, and `/live` or `/top` with
+`public:True`) only if that server allows *Use External Apps*; otherwise only
+you see them. **Add to to-do** on a message from a direct message or another
+server puts it in the to-do channel too, for everyone who can see that
+channel, with a link that works for the people in that conversation. The
+developer's three keep their admins-only setting, which hides them from the
+bot's server members; in another server where you aren't an admin, Discord
+may hide them too — in direct messages they're always there. The bot
+registers its commands when it starts: if Discord refuses the global ones,
+its log says `commands for other servers and DMs not registered` and they all
+stay on the bot's server, as before, until it starts again. The others — the
+rest of the developer's, `/roles`, `/release-pings`, `/suggest` and
+`/suggestions` — stay on the bot's server, and `/help` elsewhere lists only
+the global ones.
 
 Setting it up:
 
