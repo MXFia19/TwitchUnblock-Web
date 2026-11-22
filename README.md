@@ -1036,8 +1036,9 @@ alerts, earned roles given.
 **To-do**: right-click a message (long-press on mobile) → *Apps* → **Add to
 to-do** sends a good suggestion to the to-do channel as a **📝 Task** card:
 the message's first line as its title and the rest as its text, **Reported
-by** (a mention of the author and their username), **Source** (*Jump to
-message*, and its number of attachments), **Status**, the message's first
+by** (a mention of the author and their username), **Channel** (where the
+message was sent: `#name`, or *Direct message* / *Group DM*), **Source**
+(*Jump to message*, and its number of attachments), **Status**, the message's first
 image (not one hidden as a spoiler), and *Added by* with the adder's avatar
 below. It also adds 📝 to the original message (on the bot's server; **Add to
 to-do** also works on a message in another server or a direct message, see
@@ -1049,7 +1050,7 @@ conversation to to-do** on its *first* message: the bot answers (for you only)
 with a menu of the next 24 messages; pick the *last* one, and a single
 **💬 Conversation** card holds them all — the first message as its title, who
 said what, one line per message (texts shortened together to fit the card,
-bots' messages left out), **People**, and links to the first and last
+bots' messages left out), **People**, **Channel**, and links to the first and last
 messages with the number of attachments in **Source**. `/todo text:` adds an
 item by hand (title and text, no source). Developer only. Cards posted before
 22 November 2026 (titled *Suggestion*, *To-do* or *Conversation*) are still

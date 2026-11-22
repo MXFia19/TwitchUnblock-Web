@@ -1185,7 +1185,7 @@ export function conversationPicker(first, after) {
  *  une ligne par message (auteur, texte, 📎 pièces jointes), textes
  *  raccourcis ensemble pour tenir dans TODO_CONV_BUDGET, puis les liens du
  *  premier et du dernier message, que todoFromMessage relit. */
-export function conversationEmbed(list, { guild, by }) {
+export function conversationEmbed(list, { guild, by, where }) {
   const link = (m) => `https://discord.com/channels/${guild}/${m.channel_id}/${m.id}`
   const rows = list.map((m) => ({ who: clipText(authorName(m.author), 40), text: messageLine(m), files: m.attachments?.length || 0 }))
   const files = rows.reduce((n, r) => n + r.files, 0)
@@ -1205,6 +1205,7 @@ export function conversationEmbed(list, { guild, by }) {
     title: messageLine(list[0]) || `${list.length} messages`,
     text: body,
     people: people.map(mdName).join(', '),
+    where,
     source: `[First message](${link(list[0])}) → [Last message](${link(list.at(-1))}) · ${list.length} messages${filesNote(files)}`,
     footer: typeof by === 'string' ? { text: by } : by,
     timestamp: list[0].timestamp || new Date().toISOString(),
@@ -1222,9 +1223,19 @@ export function todoTitleText(text) {
   return { title: first || '(no text)', text: nl < 0 ? '' : s.slice(nl + 1).trim() }
 }
 
-/** Embed d'une carte au format du 22/11/2026 ; `reporter`, `people` et
- *  `source` arrivent prêts (mentions, liens). */
-export function todoEmbed({ kind = 'task', status = 'open', title, text = '', reporter, people, source, image, footer, timestamp }) {
+/** Nom du salon d'un message, pour une carte (champ Channel) : « #nom » (un
+ *  fil aussi), « Direct message », « Group DM » (avec son nom s'il en a) ;
+ *  null sans salon ou sans nom. */
+export function channelLabel(ch) {
+  if (!ch) return null
+  if (ch.type === 1) return 'Direct message'
+  if (ch.type === 3) return ch.name ? `Group DM “${mdName(ch.name)}”` : 'Group DM'
+  return ch.name ? `#${mdName(ch.name)}` : null
+}
+
+/** Embed d'une carte au format du 22/11/2026 ; `reporter`, `people`,
+ *  `where` (channelLabel) et `source` arrivent prêts (mentions, liens). */
+export function todoEmbed({ kind = 'task', status = 'open', title, text = '', reporter, people, where, source, image, footer, timestamp }) {
   const s = TODO_STATUSES[status] || TODO_STATUSES.open
   return {
     author: { name: kind === 'conversation' ? TODO_CONV : TODO_TASK },
@@ -1234,6 +1245,7 @@ export function todoEmbed({ kind = 'task', status = 'open', title, text = '', re
     fields: [
       ...(reporter ? [{ name: 'Reported by', value: clipText(reporter, 1024), inline: true }] : []),
       ...(people ? [{ name: 'People', value: clipText(people, 1024), inline: true }] : []),
+      ...(where ? [{ name: 'Channel', value: clipText(where, 200), inline: true }] : []),
       ...(source ? [{ name: 'Source', value: source, inline: true }] : []),
       { name: 'Status', value: s.label, inline: true },
     ],
@@ -1423,6 +1435,7 @@ function todoFromCard(m, e, { me, guild, channel }) {
   // « <@id> (pseudo) » : le pseudo ; noms d'une conversation tels quels.
   const who = field(conv ? 'People' : 'Reported by')
   const author = (conv ? who : /\(([^()]+)\)\s*$/.exec(who)?.[1] || who.replace(/<@!?\d+>/g, '')).replace(/\\(.)/g, '$1').trim()
+  const where = field('Channel').replace(/\\(.)/g, '$1').trim()
   const by = /^Added by (.+)$/.exec(String(e.footer?.text || ''))?.[1]?.trim()
   const at = Date.parse(e.timestamp || m.timestamp || '')
   const files = Number(c ? c[4] : t?.[2]) || 0
@@ -1437,6 +1450,7 @@ function todoFromCard(m, e, { me, guild, channel }) {
     ...(c ? { origin: c[1], last: c[2], messages: Number(c[3]) } : {}),
     ...(t ? { origin: t[1] } : {}),
     ...(author ? { author } : {}),
+    ...(where ? { channelName: where } : {}),
     ...(by ? { addedBy: by } : {}),
     ...(Number.isFinite(at) ? { at: new Date(at).toISOString() } : {}),
     ...(files ? { files } : {}),
@@ -4440,6 +4454,9 @@ export function startDiscordBridge({
       embed = todoEmbed({
         ...todoTitleText(text),
         reporter: author.id ? `<@${author.id}> (${name})` : name,
+        // Salon du message : celui de l'interaction (le menu s'ouvre dans
+        // le salon du message), que Discord joint avec son nom.
+        where: channelLabel(i.channel),
         source: `[Jump to message](${link})${filesNote(files.length)}`,
         image: pic?.url,
         footer,
@@ -4501,7 +4518,8 @@ export function startDiscordBridge({
     const list = [head, ...(Array.isArray(after) ? after : [])]
       .filter((m) => m && BigInt(m.id) <= BigInt(last) && conversationMessage(m, first))
       .sort(byId)
-    const embed = conversationEmbed(list, { guild: st.guild, by: todoFooter(user) })
+    const where = channelLabel(await rest('GET', `/channels/${channel}`).catch(() => null))
+    const embed = conversationEmbed(list, { guild: st.guild, by: todoFooter(user), where })
     await rest('POST', `/channels/${todo}/messages`, { embeds: [embed], components: todoButtons('open'), allowed_mentions: { parse: [] } })
     react(channel, first, '📝')
     todoSoon()

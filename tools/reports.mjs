@@ -385,7 +385,8 @@ function todoEntry(x) {
   const kind = conv && x.messages ? `Conversation de ${x.messages} messages` : TODO_TYPES[x.type] || x.type
   // État d'une carte au format du 22/11/2026 (bot d'avant : ouverte ou faite).
   const state = x.status === 'progress' ? '**en cours**' : x.status === 'wontdo' ? 'ne sera pas fait' : null
-  const head = [kind, state, date, x.author ? `${conv ? 'entre' : 'de'} ${oneLine(x.author)}` : null]
+  const head = [kind, state, date, x.author ? `${conv ? 'entre' : 'de'} ${oneLine(x.author)}` : null,
+    x.channelName ? `dans ${oneLine(x.channelName)}` : null]
   const files = Array.isArray(x.attachments) ? x.attachments : []
   const added = [x.addedBy ? `Ajouté par ${oneLine(x.addedBy)}` : null,
     x.files ? `${nb(x.files, 'pièce jointe', 'pièces jointes')}${files.length ? '' : ' (sur Discord)'}` : null]
