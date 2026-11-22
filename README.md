@@ -948,16 +948,6 @@ in a channel stays in English):
   its start time and kept in the bot's memory (`live_seen`), so a restart
   doesn't repeat it; a channel already live when added, or live again within
   30 minutes, doesn't alert.
-- `/higher-lower`: who has more viewers right now? Two lives, two buttons; a
-  right answer brings the next pair, closer and closer (at most ×4 apart at
-  first, ×1.15 after 8 in a row), a wrong one ends the game with the
-  person's best streak. Only the player sees it; **Play again** and
-  **Leaderboard** (the 10 best streaks, kept in the bot's memory,
-  `hl_scores`). A new server record (5 at least) is posted in the channel,
-  without a mention (where the bot can post: not in direct messages nor in a
-  server without the bot). The lives come from the Worker's `top`: the global top
-  30 and those of seven languages (Twitch gives no more without an integrity
-  token), kept 5 minutes.
 - `/emote name:` posts a 7TV emote in the channel (a GIF when animated, a PNG
   otherwise), with its name and author. Names are suggested as you type
   (7TV's public search, kept 10 minutes); private, unlisted and flagged
@@ -1038,7 +1028,7 @@ that live ("🔴 xQc · 21.5K viewers", read again every 10 minutes at most),
 `/live-alerts`, then the website.
 
 `/forget-user` also erases what the bot keeps itself about the person: live
-alerts, game score, earned roles given.
+alerts, earned roles given.
 
 **To-do**: right-click a message (long-press on mobile) → *Apps* → **Add to
 to-do** sends a good suggestion to the to-do channel — author, text, a link to
@@ -1059,7 +1049,7 @@ exactly like their **Done** / **Reopen** button (a card it can't find in the
 to-do channel is dropped and noted once in its log).
 
 **Other servers and direct messages**: `/help`, `/version`, `/download`,
-`/live`, `/top`, `/higher-lower`, `/emote`, `/live-alerts`, `/bug`, `/idea`
+`/live`, `/top`, `/emote`, `/live-alerts`, `/bug`, `/idea`
 and `/my-reports` are global commands. They work on the bot's server and, for
 anyone who adds the app to their Discord account, in other servers and in
 direct messages too: the bot doesn't need to be there, Discord carries the

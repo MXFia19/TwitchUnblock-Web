@@ -248,7 +248,6 @@ const COMMANDS = [
       },
     ],
   },
-  { name: 'higher-lower', description: 'Who has more viewers right now? Keep the streak going' },
   {
     name: 'emote', description: 'Post a 7TV emote in the chat',
     options: [{ type: 3, name: 'name', description: 'The emote’s name, e.g. catJAM', required: true, autocomplete: true, max_length: 100 }],
@@ -296,7 +295,7 @@ const COMMANDS = [
 // des suggestions votées sur le serveur) restent des commandes du serveur.
 // integration_types : 0 = app installée sur un serveur, 1 = sur un compte ;
 // contexts : 0 = serveur, 1 = MP avec le bot, 2 = autres MP et groupes.
-const ANYWHERE = new Set(['help', 'version', 'download', 'live', 'top', 'higher-lower', 'emote', 'live-alerts', 'bug', 'idea', 'my-reports'])
+const ANYWHERE = new Set(['help', 'version', 'download', 'live', 'top', 'emote', 'live-alerts', 'bug', 'idea', 'my-reports'])
 const GLOBAL_COMMANDS = COMMANDS.filter((c) => ANYWHERE.has(c.name))
   .map((c) => ({ ...c, integration_types: [0, 1], contexts: [0, 1, 2] }))
 const GUILD_COMMANDS = COMMANDS.filter((c) => !ANYWHERE.has(c.name))
@@ -453,22 +452,9 @@ const I18N = {
     h_my_reports: 'what you sent (bugs, ideas, suggestions) and its status',
     h_live: 'is a channel live? Title, category, viewers',
     h_top: 'the biggest lives right now (by category, language)',
-    h_higher_lower: 'who has more viewers right now? Keep the streak going',
     h_emote: 'post a 7TV emote in the chat',
     h_live_alerts: 'a direct message when a channel goes live',
     h_roles_setup: 'create the app, language, helper and earned roles, after a preview',
-    hl_q: 'Who has **more viewers** right now?',
-    hl_streak: (n) => `streak **${n}**`,
-    hl_right: (c) => `✅ Right! ${c}`,
-    hl_wrong: (c) => `❌ Nope! ${c}`,
-    hl_over: (n, best) => `Game over — streak of **${n}** (your best: **${best}**).`,
-    hl_new_best: '🎉 New personal best!',
-    hl_again: 'Play again', hl_board: 'Leaderboard',
-    hl_board_head: '🏆 **Higher or Lower — best streaks**',
-    hl_board_none: 'No scores yet — be the first with /higher-lower.',
-    hl_you: (rank, best) => `You: #${rank}, best ${best}`,
-    hl_expired: 'This game is over — start a new one with /higher-lower.',
-    hl_unavailable: '❌ Not enough lives to play right now — try again in a moment.',
     em_none: (q) => `No 7TV emote called “${q}”.`,
     em_wait: '⏳ One emote every 10 seconds — try again in a moment.',
     em_error: '❌ 7TV didn’t answer — try again in a moment.',
@@ -630,22 +616,9 @@ const I18N = {
     h_my_reports: 'ce que tu as envoyé (bugs, idées, suggestions) et son état',
     h_live: 'une chaîne est-elle en live ? Titre, catégorie, spectateurs',
     h_top: 'les plus gros lives du moment (par catégorie, langue)',
-    h_higher_lower: 'qui a le plus de spectateurs en ce moment ? Enchaîne les bonnes réponses',
     h_emote: 'poster une emote 7TV dans le salon',
     h_live_alerts: 'un message privé quand une chaîne lance un live',
     h_roles_setup: 'créer les rôles des apps, des langues, d’entraide et gagnés, après un aperçu',
-    hl_q: 'Qui a **le plus de spectateurs** en ce moment ?',
-    hl_streak: (n) => `série **${n}**`,
-    hl_right: (c) => `✅ Bien vu ! ${c}`,
-    hl_wrong: (c) => `❌ Raté ! ${c}`,
-    hl_over: (n, best) => `Partie finie — série de **${n}** (ton record : **${best}**).`,
-    hl_new_best: '🎉 Nouveau record perso !',
-    hl_again: 'Rejouer', hl_board: 'Classement',
-    hl_board_head: '🏆 **Higher or Lower — meilleures séries**',
-    hl_board_none: 'Aucun score pour l’instant — sois le premier avec /higher-lower.',
-    hl_you: (rank, best) => `Toi : n° ${rank}, record ${best}`,
-    hl_expired: 'Cette partie est finie — relance-en une avec /higher-lower.',
-    hl_unavailable: '❌ Pas assez de lives pour jouer pour l’instant — réessaie dans un instant.',
     em_none: (q) => `Aucune emote 7TV ne s’appelle « ${q} ».`,
     em_wait: '⏳ Une emote toutes les 10 secondes — réessaie dans un instant.',
     em_error: '❌ 7TV n’a pas répondu — réessaie dans un instant.',
@@ -806,22 +779,9 @@ const I18N = {
     h_my_reports: 'lo que enviaste (errores, ideas, sugerencias) y su estado',
     h_live: '¿está en directo un canal? Título, categoría, espectadores',
     h_top: 'los directos más grandes ahora (por categoría, idioma)',
-    h_higher_lower: '¿quién tiene más espectadores ahora mismo? Encadena aciertos',
     h_emote: 'publicar un emote de 7TV en el chat',
     h_live_alerts: 'un mensaje privado cuando un canal empieza un directo',
     h_roles_setup: 'crear los roles de apps, idiomas, ayuda y ganados, tras una vista previa',
-    hl_q: '¿Quién tiene **más espectadores** ahora mismo?',
-    hl_streak: (n) => `racha **${n}**`,
-    hl_right: (c) => `✅ ¡Correcto! ${c}`,
-    hl_wrong: (c) => `❌ ¡Fallaste! ${c}`,
-    hl_over: (n, best) => `Fin de la partida: racha de **${n}** (tu récord: **${best}**).`,
-    hl_new_best: '🎉 ¡Nuevo récord personal!',
-    hl_again: 'Jugar otra vez', hl_board: 'Clasificación',
-    hl_board_head: '🏆 **Higher or Lower: mejores rachas**',
-    hl_board_none: 'Todavía no hay puntuaciones: sé el primero con /higher-lower.',
-    hl_you: (rank, best) => `Tú: n.º ${rank}, récord ${best}`,
-    hl_expired: 'Esta partida terminó: empieza otra con /higher-lower.',
-    hl_unavailable: '❌ Ahora no hay suficientes directos para jugar; inténtalo en un momento.',
     em_none: (q) => `Ningún emote de 7TV se llama «${q}».`,
     em_wait: '⏳ Un emote cada 10 segundos; inténtalo en un momento.',
     em_error: '❌ 7TV no respondió; inténtalo en un momento.',
@@ -982,22 +942,9 @@ const I18N = {
     h_my_reports: 'что ты отправил (ошибки, идеи, предложения) и их статус',
     h_live: 'идёт ли трансляция на канале? Название, категория, зрители',
     h_top: 'самые популярные трансляции сейчас (по категории, языку)',
-    h_higher_lower: 'у кого больше зрителей прямо сейчас? Набери серию',
     h_emote: 'отправить эмоут 7TV в чат',
     h_live_alerts: 'личное сообщение, когда канал начинает трансляцию',
     h_roles_setup: 'создать роли приложений, языков, помощи и наград — после предпросмотра',
-    hl_q: 'У кого **больше зрителей** прямо сейчас?',
-    hl_streak: (n) => `серия **${n}**`,
-    hl_right: (c) => `✅ Верно! ${c}`,
-    hl_wrong: (c) => `❌ Мимо! ${c}`,
-    hl_over: (n, best) => `Игра окончена — серия **${n}** (твой рекорд: **${best}**).`,
-    hl_new_best: '🎉 Новый личный рекорд!',
-    hl_again: 'Ещё раз', hl_board: 'Таблица лидеров',
-    hl_board_head: '🏆 **Higher or Lower — лучшие серии**',
-    hl_board_none: 'Пока нет результатов — стань первым с /higher-lower.',
-    hl_you: (rank, best) => `Ты: №${rank}, рекорд ${best}`,
-    hl_expired: 'Эта игра окончена — начни новую с /higher-lower.',
-    hl_unavailable: '❌ Сейчас недостаточно трансляций для игры — попробуй чуть позже.',
     em_none: (q) => `Нет эмоута 7TV с именем «${q}».`,
     em_wait: '⏳ Один эмоут раз в 10 секунд — попробуй чуть позже.',
     em_error: '❌ 7TV не ответил — попробуй чуть позже.',
@@ -2540,7 +2487,6 @@ export function startDiscordBridge({
     if (name === 'my-reports') return deferred(i, () => myReports(i, user))
     if (name === 'suggest') return suggestCommand(i, user)
     if (name === 'suggestions') return deferred(i, () => topSuggestions(i, user))
-    if (name === 'higher-lower') return deferred(i, () => hlStart(i, user))
     if (name === 'emote') return emoteCommand(i, user)
     if (name === 'live-alerts') return deferred(i, () => liveAlertsCommand(i, user))
     if (!isAdmin(user.id)) return adminOnly(i)
@@ -3665,7 +3611,7 @@ export function startDiscordBridge({
     const cmd = (c) => c.split(' · ').map((x) => `\`${x}\``).join(' · ')
     const mine = [
       ['/bug', 'h_bug'], ['/idea', 'h_idea'], ['/suggest', 'h_suggest'], ['/suggestions top', 'h_suggestions'], ['/my-reports', 'h_my_reports'],
-      ['/live', 'h_live'], ['/top', 'h_top'], ['/live-alerts', 'h_live_alerts'], ['/higher-lower', 'h_higher_lower'], ['/emote', 'h_emote'],
+      ['/live', 'h_live'], ['/top', 'h_top'], ['/live-alerts', 'h_live_alerts'], ['/emote', 'h_emote'],
       ...(admin || offeredRoles().length ? [['/roles', 'h_roles']] : []),
       ...(admin || st.settings.announcementsRole ? [['/release-pings', 'h_release_pings']] : []),
       ['/download', 'h_download'], ['/version', 'h_version'], ['/help', 'h_help'],
@@ -4577,7 +4523,6 @@ export function startDiscordBridge({
     // (les réponses de /download, /roles et /help, pour soi seul).
     if (kind === 'top') return liveCommand(i, user, i.data?.values?.[0])
     if (kind === 'sv') return onVote(i, user, a)
-    if (kind === 'hl') return hlComponent(i, user, a, b)
     if (kind === 'wl') {
       if (a === 'dl') return downloadCommand(i, user)
       if (a === 'roles') return rolesCommand(i, user)
@@ -5528,7 +5473,7 @@ export function startDiscordBridge({
       // Posts Discord des retours et cartes des suggestions : dans la
       // corbeille du Worker, vidée tout de suite.
       if (r.found?.posts || r.found?.cards) emptyTrash().catch((e) => log.warn(`Discord bridge: trash — ${e.message}`))
-      await editOriginal(i, { content: `✅ **Erased.**\n${forgetSummary(r)}${own ? `\n${own} item(s) kept by the bot itself (live alerts, game score, earned roles)` : ''}`.slice(0, 1900), components: [] })
+      await editOriginal(i, { content: `✅ **Erased.**\n${forgetSummary(r)}${own ? `\n${own} item(s) kept by the bot itself (live alerts, earned roles)` : ''}`.slice(0, 1900), components: [] })
     } catch (e) {
       await editOriginal(i, { content: `❌ Not erased: ${forgetError(e)}`, components: [] })
     }
@@ -5608,21 +5553,19 @@ export function startDiscordBridge({
     }).catch((e) => log.warn(`Discord bridge: Helper ping not sent (${e.message})`))
   }
 
-  // ── Lives du jeu et du statut ───────────────────────────────────────────
-  // Le top 30 mondial et celui de quelques langues (Twitch ne donne pas
-  // plus loin sans jeton d'intégrité) : des chiffres de toutes tailles.
-  // Gardés 5 min, une lecture à la fois.
-  const POOL_LANGUAGES = ['', 'es', 'pt', 'de', 'fr', 'ru', 'ja', 'ko']
+  // ── Plus gros live du moment, pour le statut du bot ─────────────────────
+  // Le top mondial de Twitch (action top du Worker, un appel), gardé 5 min,
+  // une lecture à la fois. Avant, le jeu /higher-lower (retiré) en voulait
+  // de toutes tailles : huit appels, le top de sept langues en plus.
   const pool = { at: 0, list: [], loading: null }
   function streamPool() {
     if (Date.now() - pool.at < 5 * 60_000 && pool.list.length) return Promise.resolve(pool.list)
-    pool.loading ||= Promise.allSettled(POOL_LANGUAGES.map((language) => call({ action: 'top', first: 30, language })))
-      .then((parts) => {
-        const seen = new Map()
-        for (const p of parts) for (const s of p.status === 'fulfilled' ? p.value?.streams || [] : []) if (!seen.has(s.login)) seen.set(s.login, s)
-        if (seen.size) Object.assign(pool, { at: Date.now(), list: [...seen.values()].sort((a, b) => b.viewers - a.viewers) })
+    pool.loading ||= call({ action: 'top', language: '' })
+      .then((r) => {
+        const list = Array.isArray(r?.streams) ? r.streams : []
+        if (list.length) Object.assign(pool, { at: Date.now(), list: [...list].sort((a, b) => b.viewers - a.viewers) })
         return pool.list
-      })
+      }, () => pool.list)
       .finally(() => { pool.loading = null })
     return pool.loading
   }
@@ -5651,117 +5594,6 @@ export function startDiscordBridge({
     if (activity?.name === next.name && activity?.url === next.url) return
     activity = next
     send(3, presence())
-  }
-
-  // ── /higher-lower : qui a le plus de spectateurs ? ──────────────────────
-  // Une partie par personne, pour elle seule (le message se met à jour à
-  // chaque réponse) : deux lives du stock, d'écart de plus en plus serré à
-  // mesure que la série monte. La manche est dans les boutons : un double
-  // appui ne compte pas deux fois. Meilleures séries : `hl_scores`
-  // ({ membre: { b, n, at } }, les 300 meilleures).
-  const HL_TTL = 15 * 60_000
-  const hlGames = new Map()   // partie → { id, user, a, b, streak, at }
-  /** Deux lives : ×4 d'écart au plus au début, ×1,15 vers 8 d'affilée. */
-  function hlPair(list, streak, avoid = []) {
-    const max = Math.max(1.15, 4 - streak * 0.35)
-    const any = () => list[Math.floor(Math.random() * list.length)]
-    let closest = null
-    for (let n = 0; n < 200; n++) {
-      const a = any()
-      const b = any()
-      if (!a || !b || a.login === b.login || a.viewers === b.viewers || avoid.includes(a.login) || avoid.includes(b.login)) continue
-      const ratio = Math.max(a.viewers, b.viewers) / Math.max(1, Math.min(a.viewers, b.viewers))
-      if (ratio <= max) return [a, b]
-      if (!closest || ratio < closest.ratio) closest = { ratio, pair: [a, b] }
-    }
-    return closest?.pair || null
-  }
-  function hlMessage(t, g, result = '') {
-    const card = (s, color) => ({
-      color, author: { name: s.name, url: `${site}/${s.login}`, ...(s.avatar ? { icon_url: s.avatar } : {}) },
-      description: `${md(String(s.title || '').slice(0, 140)) || '—'}${s.game ? `\n🎮 ${md(s.game)}` : ''}`,
-      ...(s.thumb ? { thumbnail: { url: s.thumb } } : {}),
-    })
-    const choice = (s, side) => ({ type: 2, style: 1, label: String(s.name).slice(0, 80), custom_id: `hl:${g.id}:${side}${g.streak}` })
-    return {
-      content: [result, `🎮 **Higher or Lower** · 🔥 ${t('hl_streak', g.streak)}`, t('hl_q')].filter(Boolean).join('\n'),
-      embeds: [card(g.a, 0x9146ff), card(g.b, 0x3b82f6)],
-      components: [row(choice(g.a, 'a'), choice(g.b, 'b'))],
-      allowed_mentions: { parse: [] },
-    }
-  }
-  async function hlStart(i, user) {
-    const t = lang(i.locale)
-    const list = await streamPool().catch(() => [])
-    const pair = list.length >= 4 ? hlPair(list, 0) : null
-    if (!pair) return t('hl_unavailable')
-    const now = Date.now()
-    for (const [k, g] of hlGames) if (now - g.at > HL_TTL) hlGames.delete(k)
-    const g = { id: crypto.randomUUID().slice(0, 8), user: user.id, a: pair[0], b: pair[1], streak: 0, at: now }
-    hlGames.set(g.id, g)
-    return hlMessage(t, g)
-  }
-  /** Réponse `pick` (« a3 » : le premier, à la manche 3) ; null si la
-   *  manche est déjà jouée (le message reste tel quel). */
-  async function hlAnswer(t, user, id, pick, channel) {
-    const g = hlGames.get(id)
-    if (!g || g.user !== user.id || Date.now() - g.at > HL_TTL) { hlGames.delete(id); return t('hl_expired') }
-    if (Number(pick.slice(1)) !== g.streak) return null
-    const [mine, other] = pick[0] === 'a' ? [g.a, g.b] : [g.b, g.a]
-    const right = mine.viewers > other.viewers
-    const counts = `**${md(g.a.name)}** ${t.num(g.a.viewers)} · **${md(g.b.name)}** ${t.num(g.b.viewers)}`
-    if (right) {
-      g.streak++
-      const pair = hlPair(await streamPool().catch(() => []), g.streak, [g.a.login, g.b.login])
-      if (pair) {
-        [g.a, g.b] = pair
-        g.at = Date.now()
-        return hlMessage(t, g, t('hl_right', counts))
-      }
-    }
-    hlGames.delete(id)
-    const r = await hlRecord(user, g.streak, channel)
-    return {
-      content: [t(right ? 'hl_right' : 'hl_wrong', counts), t('hl_over', g.streak, r.best), r.newBest ? t('hl_new_best') : ''].filter(Boolean).join('\n'),
-      embeds: [],
-      components: [row(button(t('hl_again'), 'hl:new', 1), button(t('hl_board'), 'hl:top'))],
-      allowed_mentions: { parse: [] },
-    }
-  }
-  /** Série finie : le record de la personne gardé s'il est battu ; un
-   *  record du serveur (5 au moins) est annoncé dans le salon, sans mention. */
-  function hlRecord(user, streak, channel) {
-    return serial('hl_scores', async () => {
-      const scores = (await kvGet('hl_scores').catch(() => null)) || {}
-      const mine = scores[user.id]?.b || 0
-      if (streak <= mine) return { best: mine, newBest: false }
-      const top = Math.max(0, ...Object.values(scores).map((s) => s?.b || 0))
-      scores[user.id] = { b: streak, n: String(user.global_name || user.username || '').slice(0, 32), at: Date.now() }
-      const kept = Object.fromEntries(Object.entries(scores).sort((a, b) => b[1].b - a[1].b).slice(0, 300))
-      await kvSet('hl_scores', kept).catch((e) => log.warn(`Discord bridge: game scores not saved (${e.message})`))
-      if (streak > top && streak >= 5 && channel) say(channel, `🏆 <@${user.id}> set a new **Higher or Lower** record: **${streak}** in a row!`)
-      return { best: streak, newBest: true }
-    })
-  }
-  async function hlBoard(t, user) {
-    const scores = (await kvGet('hl_scores').catch(() => null)) || {}
-    const list = Object.entries(scores).map(([id, s]) => ({ id, ...s })).filter((s) => s.b > 0)
-      .sort((a, b) => b.b - a.b || (a.at || 0) - (b.at || 0))
-    if (!list.length) return t('hl_board_none')
-    const medal = ['🥇', '🥈', '🥉']
-    const lines = list.slice(0, 10).map((s, n) => `${medal[n] || `**${n + 1}.**`} ${md(s.n) || '?'} — **${s.b}**`)
-    const me = list.findIndex((s) => s.id === user.id)
-    return [t('hl_board_head'), ...lines, ...(me >= 0 ? [`-# ${t('hl_you', me + 1, list[me].b)}`] : [])].join('\n')
-  }
-  /** Boutons du jeu : une réponse (hl:<partie>:<a|b><manche>), Rejouer, Classement. */
-  async function hlComponent(i, user, a, b) {
-    const t = lang(i.locale)
-    if (a === 'top') return deferred(i, () => hlBoard(t, user))
-    await respond(i, 6)
-    let out = a === 'new' ? await hlStart(i, user) : await hlAnswer(t, user, a, String(b || ''), i.channel_id)
-    if (out === null) return
-    if (typeof out === 'string') out = { content: out, embeds: [], components: [] }
-    await editOriginal(i, out)
   }
 
   // ── /emote : une emote 7TV postée dans le salon ─────────────────────────
@@ -5965,20 +5797,12 @@ export function startDiscordBridge({
   }
 
   /** /forget-user : ce que le bot garde lui-même de ces membres (alertes de
-   *  live, score du jeu, rôles gagnés déjà donnés) part aussi. Rend le
+   *  live, rôles gagnés déjà donnés) part aussi. Rend le
    *  nombre d'éléments effacés. */
   async function forgetMember(ids) {
     if (!ids.length) return 0
     let n = 0
     await editAlerts((all) => { for (const id of ids) if (all[id]) { delete all[id]; n++ } })
-    await serial('hl_scores', async () => {
-      const s = (await kvGet('hl_scores')) || {}
-      const gone = ids.filter((id) => s[id])
-      if (!gone.length) return
-      for (const id of gone) delete s[id]
-      await kvSet('hl_scores', s)
-      n += gone.length
-    })
     await serial('awards', async () => {
       awarded ||= new Set((await kvGet('awards_given')) || [])
       const gone = [...awarded].filter((x) => ids.includes(x.split(':')[0]))
@@ -6057,6 +5881,10 @@ export function startDiscordBridge({
         }
         await registerCommands()
         updatePresence().catch(() => {})
+        // Scores de l'ancien jeu /higher-lower (retiré le 22/11/2026) : effacés
+        // de la mémoire du bot (la valeur vide expire dans la minute). À
+        // retirer une fois passé sur les serveurs.
+        kvGet('hl_scores').then((v) => v && kvSet('hl_scores', null, 60)).catch(() => {})
         // Copie de la liste à faire relue à chaque connexion (écrite si elle a changé).
         syncTodoMirror()
         break

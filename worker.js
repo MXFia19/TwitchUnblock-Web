@@ -3291,8 +3291,8 @@ async function feedbackTeamUpdate(env, key, { message = '', photos = [], status 
 //   userReply (/bug sur Discord, réponses en message privé, photos
 //   comprises), delete, block, merge, fix / released (« c'est en ligne »),
 //   summary, health, announce, poll / poll-end / poll-state (sondage).
-//   Communauté (communityBotTool) : live / top (/live et /top, le jeu
-//   /higher-lower et le statut du bot), lives (/live-alerts), awards (rôles
+//   Communauté (communityBotTool) : live / top (/live, /top et le
+//   statut du bot), lives (/live-alerts), awards (rôles
 //   gagnés : Bug Hunter, Idea Maker), my-reports, suggest / suggest-card /
 //   suggest-vote / suggest-status / suggestion / suggestions (/suggest et
 //   ses votes).
@@ -3462,8 +3462,8 @@ const FEEDBACK_RELEASE_PLATFORMS = ['ios', 'web', 'tvos', 'android'];
 const FEEDBACK_RELEASE_WHERE = { ios: 'the app', web: 'the website', tvos: 'the Apple TV app', android: 'the Android app' };
 const BOT_STORE_PREFIX = 'dcbot_';
 // Valeurs du bot qui grandissent avec le serveur : alertes de live de chaque
-// membre, lives déjà vus, scores du jeu (une ligne D1 tient bien plus).
-const BOT_BIG_KEYS = new Set(['live_alerts', 'live_seen', 'hl_scores', 'awards_given']);
+// membre, lives déjà vus, rôles gagnés déjà donnés (une ligne D1 tient bien plus).
+const BOT_BIG_KEYS = new Set(['live_alerts', 'live_seen', 'awards_given']);
 const discordReportHits = new Map();
 const discordReplyHits = new Map();
 
@@ -3768,7 +3768,7 @@ async function communityBotTool(env, body) {
         }
         // /top : les 10 plus gros directs, d'une catégorie (cherchée par son
         // nom, comme la recherche du site) et d'une langue s'il le faut ;
-        // `first` jusqu'à 30 (le jeu /higher-lower) : Twitch refuse plus, et
+        // `first` jusqu'à 30 : Twitch refuse plus, et
         // la page suivante demande un jeton d'intégrité.
         case 'top': {
             const first = Math.min(30, Math.max(1, Math.floor(Number(body.first)) || 10));
