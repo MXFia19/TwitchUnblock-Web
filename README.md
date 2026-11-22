@@ -954,7 +954,8 @@ in a channel stays in English):
   person's best streak. Only the player sees it; **Play again** and
   **Leaderboard** (the 10 best streaks, kept in the bot's memory,
   `hl_scores`). A new server record (5 at least) is posted in the channel,
-  without a mention. The lives come from the Worker's `top`: the global top
+  without a mention (where the bot can post: not in direct messages nor in a
+  server without the bot). The lives come from the Worker's `top`: the global top
   30 and those of seven languages (Twitch gives no more without an integrity
   token), kept 5 minutes.
 - `/emote name:` posts a 7TV emote in the channel (a GIF when animated, a PNG
@@ -1056,6 +1057,23 @@ Worker keeps each request in the bot's memory (`todo_actions`), and every 2
 minutes — and before each read of the channel — the bot updates those cards
 exactly like their **Done** / **Reopen** button (a card it can't find in the
 to-do channel is dropped and noted once in its log).
+
+**Other servers and direct messages**: `/help`, `/version`, `/download`,
+`/live`, `/top`, `/higher-lower`, `/emote`, `/live-alerts`, `/bug`, `/idea`
+and `/my-reports` are global commands. They work on the bot's server and, for
+anyone who adds the app to their Discord account, in other servers and in
+direct messages too: the bot doesn't need to be there, Discord carries the
+answer. To allow it, in the developer portal: *Installation → Installation
+Contexts*, tick **User Install** and save; then open the *Install Link*
+(Discord Provided Link) and pick **Add to My Apps**. The commands show up when
+typing `/` and in the *Apps* button. In a server without the bot, others see
+the answers only if that server allows *Use External Apps*; otherwise only you
+see them. The bot registers its commands when it starts: if Discord refuses
+the global ones, its log says `commands for other servers and DMs not
+registered` and they all stay on the bot's server, as before, until it starts
+again. The others — the developer's, `/roles`, `/release-pings`, `/suggest`
+and `/suggestions` — stay on the bot's server, and `/help` elsewhere lists
+only the global ones.
 
 Setting it up:
 

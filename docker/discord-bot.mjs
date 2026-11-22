@@ -288,6 +288,18 @@ const COMMANDS = [
     options: [{ type: 3, name: 'who', description: 'Twitch name/ID, install ID, report link/ID, @user, ntfy topic (several allowed)', required: true, max_length: 1000 }],
   },
 ]
+// Commandes utilisables partout : sur le serveur du bot et, une fois l'app
+// ajoutée à son compte Discord (« Ajouter à mes applis »), sur les autres
+// serveurs et en messages privés (README). Elles ne font que répondre à la
+// commande, réponse portée par Discord : le bot n'a pas besoin d'être sur
+// le serveur. Les autres (celles du développeur, des rôles, des salons et
+// des suggestions votées sur le serveur) restent des commandes du serveur.
+// integration_types : 0 = app installée sur un serveur, 1 = sur un compte ;
+// contexts : 0 = serveur, 1 = MP avec le bot, 2 = autres MP et groupes.
+const ANYWHERE = new Set(['help', 'version', 'download', 'live', 'top', 'higher-lower', 'emote', 'live-alerts', 'bug', 'idea', 'my-reports'])
+const GLOBAL_COMMANDS = COMMANDS.filter((c) => ANYWHERE.has(c.name))
+  .map((c) => ({ ...c, integration_types: [0, 1], contexts: [0, 1, 2] }))
+const GUILD_COMMANDS = COMMANDS.filter((c) => !ANYWHERE.has(c.name))
 const MAX_PHOTO_B64 = 700_000     // comme le Worker (~500 Ko d'image)
 // Octets d'une image qui tient dans MAX_PHOTO_B64 : au-delà, pas la peine de
 // la télécharger.
@@ -3658,10 +3670,14 @@ export function startDiscordBridge({
       ...(admin || st.settings.announcementsRole ? [['/release-pings', 'h_release_pings']] : []),
       ['/download', 'h_download'], ['/version', 'h_version'], ['/help', 'h_help'],
     ]
-    const lines = [t('h_head'), ...mine.map(([c, k]) => `${cmd(c)} — ${t(k)}`), `-# ${t('h_replies')}`]
+    // Ailleurs que sur le serveur du bot (autres serveurs, MP) : celles de
+    // partout seules (ANYWHERE), sans celles du développeur.
+    const here = i.guild_id === st.guild
+    const shown = mine.filter(([c]) => here || ANYWHERE.has(c.slice(1).split(' ')[0]))
+    const lines = [t('h_head'), ...shown.map(([c, k]) => `${cmd(c)} — ${t(k)}`), `-# ${t('h_replies')}`]
     // Commandes du développeur dans un encadré (4 096 caractères) : à la
     // suite du message (2 000 au plus), les dernières étaient coupées.
-    const own = admin ? [t('h_admin'), ...ADMIN_HELP.map(([c, k]) => `${cmd(c)} — ${t(k)}`)] : []
+    const own = admin && here ? [t('h_admin'), ...ADMIN_HELP.map(([c, k]) => `${cmd(c)} — ${t(k)}`)] : []
     return {
       content: lines.join('\n').slice(0, 1900),
       ...(own.length ? { embeds: [{ color: 0x9146ff, description: own.join('\n').slice(0, 4000) }] } : {}),
@@ -5130,11 +5146,23 @@ export function startDiscordBridge({
     backfill()
   }
 
+  /** Celles de partout (globales, ANYWHERE) d'abord, puis celles du serveur.
+   *  Globales refusées (Discord injoignable, app qui ne les accepte pas) :
+   *  les anciennes sont retirées et toutes vont sur le serveur, comme avant,
+   *  jusqu'au prochain démarrage (pas de commande en double sur le serveur). */
   async function registerCommands() {
     if (!st.app || !st.guild) return
+    let anywhere = true
     try {
-      await rest('PUT', `/applications/${st.app}/guilds/${st.guild}/commands`, COMMANDS)
-      log.log(`Discord bridge: ${COMMANDS.length} slash commands ready`)
+      await rest('PUT', `/applications/${st.app}/commands`, GLOBAL_COMMANDS)
+    } catch (e) {
+      anywhere = false
+      log.warn(`Discord bridge: commands for other servers and DMs not registered (${e.message}) — this server gets them all`)
+      await rest('PUT', `/applications/${st.app}/commands`, []).catch(() => {})
+    }
+    try {
+      await rest('PUT', `/applications/${st.app}/guilds/${st.guild}/commands`, anywhere ? GUILD_COMMANDS : COMMANDS)
+      log.log(`Discord bridge: ${COMMANDS.length} slash commands ready${anywhere ? ` (${GLOBAL_COMMANDS.length} usable anywhere)` : ''}`)
     } catch (e) {
       log.warn(`Discord bridge: slash commands not registered (${e.message}) — invite the bot again with the applications.commands scope (README)`)
     }
