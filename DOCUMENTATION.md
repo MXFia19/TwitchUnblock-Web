@@ -1,0 +1,1439 @@
+# TwitchUnblock — Web: full documentation
+
+Everything about the website, the Worker, the relays, the LG TV app, the
+Discord bot and self-hosting, in detail. The short version is the
+[README](README.md).
+
+**Contents:** [Features](#features) ·
+[TwitchUnblock Connect](#twitchunblock-connect-browser-extension) ·
+[LG TV](#lg-tv-webos) · [Repository layout](#repository-layout) ·
+[How it works](#how-it-works) · [Usage count](#usage-count) ·
+[Configuration](#configuration) · [Deployment](#deployment)
+([Worker](#worker-cloudflare), [fallback Worker](#fallback-worker-daily-limit),
+[daily quota reserve](#daily-quota-reserve), [database backup](#database-backup-daily),
+[your own Worker](#your-own-worker-from-the-settings-no-rebuild),
+[video relay](#video-relay-on-your-own-server-vps),
+[Discord bot](#discord-bot-feedback-alerts-releases),
+[reading reports](#reading-reports-from-your-computer),
+[self-hosting with Docker](#self-hosting-with-docker)) · [Credits](#credits)
+
+---
+
+## Features
+
+### Home
+- **Top streams**, in your language or worldwide — no login required. The globe menu next to them picks the language right there (the same choice as Settings → Top streams). More load as you scroll (30 at a time; the extra cards stay put during the background refresh)
+- **Lists keep loading as you scroll**: Top, categories, a category's lives, a channel's VODs and clips load their next page by themselves when you get near the bottom (800 px ahead). The “Load more” button stays for the keyboard, screen readers and lists too short to scroll; each page loads once, and nothing retries by itself after an error
+- **Search from Home**: a search bar at the top of Home, like the Streamer tab (suggestions as you type, arrow keys); a channel opens in the Streamer tab
+- **Followed channels** once logged in with Twitch, with profile pictures
+- **Pinned streamers**: the pin on a followed channel's card (or at the end of its offline row) keeps it at the top of Following; their lives are sorted among themselves by viewers (Settings → **Pinned sorted by viewers**, on by default, kept on the device and not synced; off, the order you pinned them in)
+- **Continue watching**: VODs you started, with their progress bar
+- **Streams as a list** (the list button, or Settings → *Streams as a list*): lives in a list like on Twitch, thumbnail on the left, on Home and in categories
+- Live durations and viewer counts kept up to date (channels followed on this device too, without an account)
+- **Stream tags** under every live (language, DropsEnabled…), like on Twitch
+- **Categories**: every game and the ones you follow, then the lives in each — filterable by language (all, or a single one), a choice kept for every category; a category's lives don't repeat its name under each card. Followed categories get their viewers 15 at a time (`getCategoriesByIds`): since November 2026, Twitch refuses a GQL request with more than 15 aliases, and the single request for up to 60 returned nothing
+- **Hide channels and categories**: the crossed-out eye on a Top or category card hides that channel (or its category) from Top, the category grid and a category's lives, with “Undo”. Top tops itself up from the next page of Twitch's top so it doesn't get shorter, and a “N hidden here · Manage” line leads to the list in Settings. What you follow or pin, and the categories you follow, are never hidden; search, a channel's page and a category opened directly still show everything (“Hidden · Show again”). Stored on this device and included in the backup export/import, in the same format as the iOS app
+- **Hidden tags** (Settings → Hidden; asked for in a report, “vtuber”): type the tags whose streams you don’t want to see, separated by commas, or pick one from a card’s crossed-out eye, which now offers that stream’s tags (five at most) next to the channel and its category. Streams carrying one of them leave Top and a category’s lives, like a hidden channel; what you follow or pin still shows. Compared without case, as Twitch does (letters and digits, 25 at most, no `#`), 100 at most, kept in `hiddenTags`: in the backup and in the synced settings (`common`)
+- **Past the first 100 without an account**: “Load more” keeps going for categories, a category's lives, a channel's clips and its VODs. The first page uses Twitch's web Client-ID as before; the next ones use the public Client-ID of Twitch's Android app, which Twitch doesn't ask an integrity token from (the technique of the Xtra app). If Twitch refuses it, logged-in users carry on through Helix, others see a short message
+- **Hover previews on cards** (mouse only): a live card swaps its thumbnail for the current frame; on a VOD card, moving the mouse across the thumbnail scrubs through the VOD’s storyboard, with a position bar
+
+### Streamer
+- Search with suggestions as you type
+- Live status (title, game, viewers, uptime), or how long the channel has been offline
+- Every past broadcast, filterable by keyword or date — 100 at a time with “Load more”, fetched from the browser (the Worker route is only a fallback for the first page)
+- **Filter VODs by game**: a menu next to the search (“All games” by default) lists the games played in the loaded VODs, the most frequent first, chapters included — a VOD's `game` field is only its first category, so a stream that started on Just Chatting before moving to a game would only count for Just Chatting (on one channel's last 100 VODs: 16 games that way, 91 with the chapters). The chapters (`moments`, `VIDEO_CHAPTER_MARKERS`) come from a separate GQL request for the same page (same cursor), sent alongside so the list itself doesn't load slower; Twitch's own filter (`options: { gameIDs }`) matches the same way. It covers the loaded VODs (“Load more” fetches older ones and their games), and unlisted VODs by their game's name. When the chapters can't be read (Twitch unreachable from the browser, Worker fallback), there is no game filter
+- **Unlisted & deleted broadcasts**: streams whose VOD is hidden or was deleted show up among the VODs as “Unlisted VOD”, rebuilt from Twitch's CDN as long as it still has them (stream IDs from `vodvod.top`, third party; when that source is down, the page says so instead of showing nothing). The cards open with Enter or Space too, and the player's Refresh button rebuilds the video again
+- **Clips**: the most viewed over 24 h, 7 days, 30 days or all time — played in the site, with the original chat replayed
+- **About** tab: description, followers, social links and the streamer's panels
+- **Schedule** tab, only on channels that have one: the next four weeks of planned streams in your device's day and time (12 or 24 h like the chat), with length, title, category, weekly or canceled slots and vacations; an offline channel also shows “Next stream: Tuesday · 8:00 PM” (or its vacation), which opens the tab. Read straight from the browser: Helix `schedule` when logged in, otherwise Twitch's public GQL (one request per week, as Twitch answers only one week per request and channel; the next three only when something is planned), then Helix's public iCalendar export as a last resort (all three allow browser calls, so no Worker route). Kept 10 minutes per channel
+- Recent streamers
+
+### Player
+- Custom controls built around the chat: fullscreen keeps both the video **and** the chat, laid over it — on the right or the left, full height or in a corner (Settings → Chat → *Chat in fullscreen*, like the iPhone and Apple TV apps); drag its inner edge to make it wider or narrower (180 px to 60 % of the screen, remembered; double-click for the default width); in a corner, drag its bottom edge (top corner) or top edge (bottom corner) to make it taller or shorter (120 px up to the screen height minus 80 px, so it never covers the controls; remembered in `fsChatHeight`, double-click for half the screen); the player controls move out of its way
+- **Rewind a live**, like with Twitch Turbo (and the iPhone app): when Twitch records the VOD, the player's bar covers the whole broadcast. Dragging left — or −10 s past the ~30 s the live keeps — opens that VOD at the moment aimed at, with **Back to live** to return
+- Quality picker, including “Auto”, which shows the quality actually in use on the player button (“Auto · 720p”); Auto usually starts higher than before (up to 720p, lives and VODs) and, on lives, climbs back up when the connection allows
+- **Channels with the Source quality only**: Twitch doesn’t transcode every channel (often smaller affiliates): there is then nothing below the original quality, on twitch.tv too. The quality menu says so (and suggests “Audio only” when the video stutters) instead of a one-line menu that looked like a bug of the Bulgaria source (a report from 19 November: a 1080p60 channel on a 2–4 Mb/s connection)
+- **Delay added by the channel**: some streamers delay their stream on purpose (against stream sniping). Twitch writes each segment’s reception time in the playlist (`EXT-X-PROGRAM-DATE-TIME`) but only publishes it after that delay: without one, the last segment of the playlist ends less than a second before it’s loaded (measured on 21 November); with one, it’s as old as the delay. From 10 s on, the player says it once per channel (“about 30 s, set by the streamer: not TwitchUnblock”), then in the quality menu and the delay’s tooltip, and bug reports carry `channel delay 30s`. Twitch’s GQL has a `Stream.delayLengthSeconds` field, but it stays empty for viewers
+- **Preferred quality** (Settings → Player): Auto, Source, 1080p, 720p, 480p, 360p, 160p or audio only, used whenever a live or VOD starts; when a channel doesn't have it, the closest one below is used (the Worker gives each quality's real height, so a 720p60 “Source” counts as 720p). Picking a quality in the player replaces it. Audio only is available for VODs too
+- **Higher qualities (1440p and above)**, with the [TwitchUnblock Connect](#twitchunblock-connect-browser-extension) extension 0.2.0 or later (Settings → Player, off by default; without the extension, a line says what's needed). Twitch only serves 1440p and 4K (Enhanced Broadcasting) to logged-in viewers: the playback token every source asks for has no account behind it and says `maximum_resolution: FULL_HD` (`QUAD_HD: AUTHZ_NOT_LOGGED_IN`), and asking for HEVC/AV1 without it brings nothing more (checked on 2026-10-20). The site's own Twitch login (Helix) can't ask for a logged-in playback token, only the twitch.tv session can — which the extension has. So, like the iPhone app's “Higher qualities”, the account's list (`supported_codecs`: H.264, plus HEVC or AV1 only when the browser decodes them in hardware, per `navigator.mediaCapabilities`) is asked for at the same time as the usual source, at most 6 s, and kept only when it goes above 1080p; the quality menu then lists its variants (“1440p60 (Source)”…, `hq.js`). The page can't read Twitch's playlists itself (usher only allows `www.twitch.tv`, the playlists answer 403 to any other `Origin`), so the extension reads them and hands the page a rewritten copy; the video segments come straight from Twitch's CDN, never through the Worker or the relay. Without a sub or Turbo, during a Twitch ad break on the account's stream (pre-rolls included), playback switches to the usual source (1080p at most) without ads, with a notice, then comes back when the account's stream is ad-free again. An account list that can't be read is tried again (four tries 15 s apart, and a new list is asked for when the extension no longer knows the old one); after two ads in a row, 20 checks, four failed reads or an error on the account's stream, the usual source stays for that live, with a notice (reloading the live tries again) and the reason in the error log. Not used for multi-live, downloads or “Open in…”, nor on a device where live segments go through the relay. When the channel streams above 1080p (its resolution and codec, from Twitch's public stream data) but the live plays without it, the quality menu shows that quality greyed out, like twitch.tv, with the reason — *Higher qualities* off, the extension missing, outdated or logged out, an HEVC or AV1 codec this browser doesn't decode in hardware (check hardware acceleration), the relay (*Try again without the relay* forgets it and restarts the live; three failures in a row bring it back), the extension answering too late or failing — and a button to the right settings page (`hqMissing` in `hq.js`). Twitch serves HEVC and AV1 as fMP4, which hls.js 1.5.20 plays
+- Playback speed for VODs and clips (0.25× to 2×, `<` / `>` keys), remembered from one VOD to the next, shown on the ⚙ button (as a badge on phones) and recalled when a VOD starts; lives always play at 1×
+- ±10 s, double-tap on mobile, keyboard shortcuts
+- Picture in picture (by itself when you leave the page, where the browser allows it — `autopictureinpicture`; on iPhone, after Safari stopped a video in the background, a tip once: picture in picture before leaving, or fullscreen then swipe home), “back to live” button, live latency — never under 4 seconds behind the edge (closer, playback freezes): the target follows how long Twitch takes to publish each segment, and skipping ahead or “back to live” stop there too; clicking the latency also brings you back to live, without reloading. Lives never change playback speed to catch up (the sound drifted away from the picture): the player makes a small jump instead, and never after you rewound on purpose
+- **Live sources, in the order you pick**: **Bulgaria** (test) and official Twitch (its playback token is asked for like Streamlink does — embed player, no Device-ID — which Twitch serves with far fewer pre-rolls and ad pods), tried one after the other until one answers (8 s for Bulgaria, 5 s for Twitch at most). **Bulgaria** is a TwitchUnblock video relay on a server in Sofia ([`LIVE_SOURCE=twitch`](#video-relay-on-your-own-server-vps)): the playback token, the master playlist and the stream's playlists are asked from there — over its IPv6 address, which Twitch places in Bulgaria (its IPv4 one shows up as Germany) — while the video segments still come straight from Twitch's CDN; it is there to measure whether Twitch serves fewer ads to a Bulgarian address (`/stats` counts its ads apart, as “Bulgaria (test)”). When Bulgaria comes first, the website and the TV app ask the relay directly (`/api/get-live`, Twitch's source only, 8 s at most), like the iPhone app — no Worker request; otherwise, and for older clients, the Worker asks it the same way and hands its answer over as is. Either way its links go through the relay in Sofia, not the usual video relay. The public proxies (Luminous Asia and Europe, PerfProd, nadeko/TTV.LOL) were removed on 18 November: they let hundreds of ads a day through; an order saved with them goes back to the default one (My source kept), and the Worker ignores them when an older app asks. No source escapes the channel's own ad breaks for sure: Twitch puts its “Commercial break in progress” screen (or an ad) into the stream itself. Reorder them in Settings → Player; picking a source from the player's ⚙ menu (which ticks the one in use) moves it to the top and switches the live to it — your preferred source too, when another one had taken over. When no source answers while the channel is live, the player says so (an offline channel is shown as offline), and it counts as a failure on `/stats`. Channels that stream with multiple encodes (Enhanced Broadcasting) keep each quality's own name on every source
+- **Relays blocked on your device**: some filter lists — “dynamic DNS” lists in uBlock Origin, NextDNS, Pi-hole… — block `duckdns.org` and `sslip.io`, the names of both video relays. The Bulgaria source then fell back to Twitch without a word and the whole video went through a Worker (a playlist every 2 s, out of its daily limit). When the page loads, if the main relay gets no answer at all (not a time-out) while a Worker answers, the Sofia relay is tried too: both silent, on two hosts under two names, means they are blocked here (both are set aside, so playback goes straight to a Worker). The first video then says so once, with the two addresses to allow (or the site to add as an exception), and the live source menu keeps a line about it; the TV app does the same on a filtered home network. A real domain name for the relays is the lasting fix
+- **Twitch’s CDN blocked on a Bulgaria live**: the segments, sent through the relay after three failures, went through the main Worker for that source (the playlist comes from the Sofia relay, which the relay lookup didn’t know): one request of its daily limit per segment. They now go through the main relay, or its fallback while it’s down, like the other sources
+- **My source** (Settings → Player, under the order): the address of your own [luminous-ttv](https://github.com/AlyoshaVasilieva/luminous-ttv) server (`https://…`: a domain name, port 443, no parameters). It joins the order as “My source”, first to begin with, and moves like the others. The Worker asks it for the live's master playlist (`/live/<channel>`) and keeps it only if every quality is on Twitch (`*.ttvnw.net`, which the proxy relays); *Auto* is that playlist itself, read by the browser (luminous-ttv answers `Access-Control-Allow-Origin: *`), and its qualities go through the video relay like the others. Kept on this device only; it can be set for all visitors of a self-hosted instance with `SITE_DEFAULTS` (`"customSource"`)
+- **Channel ad breaks explained**: when Twitch replaces the live with an ad break, a banner says so with a countdown to the stream's return, and the sound is muted until then (unless you turn it back on). Detected from the live playlist, in Auto as in a fixed quality, and timed on the picture actually shown. The website can't use a Twitch sub to skip them (the iPhone app can, with its web session)
+- **Sound after an ad break**: Twitch's “Commercial break in progress” screen doesn't always have the channel's sound format (48 kHz against 44.1 kHz, for example), and the browser could then play the streamer's voice at the wrong speed once the live came back, as if through a voice changer. The player notes the sound format of each new init segment (the `mp4a` box: sample rate, channels, AAC setup) and, when the picture reaches a different format after a break in the stream (`EXT-X-DISCONTINUITY`, around ad breaks — not a quality change in Auto), reattaches the video afresh (`recoverMediaError`), at most once every 8 s; the error log attached to reports says “son du direct : 44,1 kHz stéréo → 48 kHz stéréo”. When the picture freezes right before such a break instead (the live didn't come back after the countdown), the player starts a new hls.js instance after 3 s rather than the usual 30 s; it starts again at the live edge, past the break
+- **Lives kept to some countries**: when Twitch keeps a live to a few countries (broadcast rights; the Twitch app says “premium content … geo_blocked”) and no source can reach it, the player says so instead of “no source is answering”. The Worker reads it from its playback token (`geoblock_reason`) or from usher's refusal (`content_geoblocked`) and answers `404` with `code: "geo_blocked"`
+- **Theatre mode** (T), keyboard shortcuts anywhere on the page (? lists them)
+- **Channel and title on the picture**: in fullscreen and theatre mode, where the header and the info under the player are out of sight, the channel's avatar and name, its game and the stream title (two lines at most) show at the top of the picture along with the controls, like on twitch.tv — kept clear of the chat laid over the video, and updated when the live's info is read again (every 30 s), so a new title shows up; VODs, clips and rebuilt VODs too. The notices at the top (Unmute, ad break, muted part) move below it while it shows
+- **Low latency** (Settings → Player, on by default): the live as close as the player can hold it (about 4 s behind). Off, it stays about 10 s behind, without stutters on a slow connection. On, the margin still grows by itself when the live's playlists go through the video relay or a Worker (+2 s: each refresh is one more round trip, and the buffer used to fall to 1 s) and again when its segments do (+2 s)
+- **Sleep timer** in the player's menu (15, 30, 60 or 90 min): playback stops and the player closes, so nothing more is loaded, through the relay either; it carries on from one video to the next
+- **Audio compressor** in the player's menu (on or off, remembered), like FrankerFaceZ's and with its settings (threshold −50 dB, knee 40, ratio 12, attack 0, release 0.25 s): loud peaks are evened out and quiet parts brought up by the `DynamicsCompressorNode`'s automatic gain. The video's sound then goes through Web Audio, which only starts after a click or a key press on the page — until then the sound doesn't go through it (it would be silent). Not offered on iPhone and iPad, where Safari sometimes plays HLS itself and suspends Web Audio in the background
+- **The browser tab shows what's playing**: “xQc - TwitchUnblock” (the VOD's or clip's channel too) while the player is open, mini player included; back to “TwitchUnblock” once it's closed
+- **Lock screen and media keys** (Media Session): title, channel and picture on a phone's lock screen and in the computer's media controls, with play, pause, ±10 s and, for a VOD or a clip, the position
+- **Real time in stream archives**: next to the timer and in the progress bar's tooltip, the time of day each moment was streamed (“1:02:03 · 22:15”); the player's menu has **Go to a time of day** (a time picker, the next day when the stream ran past midnight). Archives only: highlights and uploads don't have the stream's start
+- **Clips**: **Full VOD** opens the original VOD at the moment you're watching in the clip, and **Download** saves the clip's MP4 in the quality being played (Twitch's clip CDN allows it)
+- **VOD chapters**: game changes marked on the progress bar
+- **Preview thumbnails on the progress bar** (VODs): hovering or dragging along the bar shows the frame at that moment above the time, like on Twitch. The thumbnails come from Twitch’s storyboards (`seekPreviewsURL`): their JSON has no CORS header, so it goes through the same `/api/proxy` as playback, on the same route as a VOD's video (the main relay; if it's down or refuses, its fallback: the Sofia relay, or a Worker when Sofia is down too; 8 s at most each) — a few KB, one request per VOD, kept in memory; the image sheets load straight from Twitch. No thumbnails on a VOD still being recorded (Twitch has no storyboard yet)
+- **Muted parts**: passages Twitch muted for copyrighted music show in orange on the progress bar, with a notice and a **Skip** button. For a day or two after a stream, Twitch's CDN still serves the original sound: the site loads it instead, automatically. On VODs stored as fMP4, the parts Twitch lists as `-unmuted.mp4` already have their sound: they're not shown as muted
+- **VODs with no sound on Twitch**: some channels record only an empty audio track in their VODs (most likely OBS's VOD track turned on with no source on it) — silent from start to end, on twitch.tv too, with nothing to recover. A few seconds after a VOD starts, the site reads the start of three “Audio only” segments (at 10, 50 and 90 % of the VOD, away from muted parts; the source quality if there's no Audio only) through the same relay as the video, and measures their audio frames: encoded silence takes 6 bytes a frame, sound 300 to 700. When all three are silent, a notice at the top of the player says *This VOD has no sound on Twitch* (the × closes it), and the error log notes it. 160p and 360p are constant-bitrate (same frame size, sound or not), so they're never used for this. TS and fMP4 VODs (`silence.js`; `node tools/silence-check.mjs` checks it, `--live <id>…` on real VODs)
+- **Live ended** screen, and **raids followed** automatically to the target channel (can be turned off)
+- Playback errors are retried a few times, spaced out (2, 4, then 8 s), before an error screen with a Refresh button — never an endless stream of requests; while the device is offline, the player waits for the connection to come back. A VOD plays on past a segment Twitch's CDN no longer has (rebuilt or very old VODs) instead of stopping; when its last segments are gone, it plays to that point and ends there (“Play all” moves on to the next video), while a jump or a `?t=` link into the missing part gets the error screen. A `?t=` link or a resumed VOD keeps its starting point when the video relay fails right at the start
+- Errors hls.js can't fix itself — a media error back within 30 s of being repaired (repairing it again and again left the picture frozen), a demuxer or internal error — and a live stuck for 30 s without any error (page shown, device online) while its playlist keeps moving get a fresh hls.js instance on the same address, at the same position for a VOD: at most 3 times in 5 minutes, then the error screen. When the playlist itself stops moving — re-read by hls.js, but no new segment for 15 s (the streamer's encoder froze or is reconnecting), or an `EXT-X-ENDLIST` — the player just waits under the spinner, with no timer running, and plays on as soon as new segments show up; the end of the live still comes from Twitch (live-ended screen). Multi-live tiles repair a media error once, then restart; they have no stall watch, so they already wait through a streamer's outage
+- **Quality your browser can't decode**: when hls.js can't even create the video buffer for a quality's codec (HEVC or AV1 in Brave or Firefox, for instance — the original quality of a VOD read through the Worker's fallback, which has no master playlist to announce its codec), neither a repair nor a restart can help: the quality is removed from the menu for that video, along with any other name serving the same playlist (*Auto* of that fallback is the original quality), and playback goes on at the same moment in your preferred quality among the others, with a notice saying so. Your preferred quality setting stays as it was
+- **Memory kept in check on long lives**: hls.js keeps at most 30 s behind the playing position on a live (Twitch's live window is 28 s; it used to keep 90 s) and a bounded amount ahead (`bufferConfig` in `player.js`); on iPad and iPhone even less — 10 s behind and 15 s ahead on a live, 20 s behind and 30 to 60 s ahead on a VOD — since a long 1080p live crashed Safari on iPad every 20 minutes or so. Multi-live tiles: 10 s behind, 12 to 30 s ahead. Segment and playlist metadata (ID3, emsg, DATERANGE) are no longer turned into text-track cues nobody reads
+- **VODs and lives on Safari for Mac and iPad**: hls.js keeps the video buffer itself (`MediaSource`), no longer Safari's `ManagedMediaSource`. That one asks to stop loading 30 s ahead (`endstreaming`) and to resume under 10 s (`startstreaming`), and hls.js 1.5.17 then stopped everything — request in progress dropped, demuxer torn down and rebuilt, stall and gap watch off — every 20 seconds or so of a VOD: a long VOD ended up stuttering in Safari on a Mac. Safari 27 also stopped sending `startstreaming` after a jump ([WebKit bug 321919](https://bugs.webkit.org/show_bug.cgi?id=321919)), which left the VOD frozen; hls.js itself prefers `MediaSource` since 1.6.19. Lives followed, as a long live on iPad still crashed Safari every few minutes with `ManagedMediaSource`, bounded buffers or not. The iPhone only has `ManagedMediaSource`: there, like hls.js 1.6.19, a stop asked during a jump is ignored, a jump while loading is stopped starts it again, and a resume without a stop before it does nothing (1.5.17 restarted everything)
+- **hls.js 1.5.20**, the last of the 1.5 series (same API as the 1.5.17 it replaces), loaded from jsDelivr or cdnjs with its SRI hash (`HLS_INTEGRITY` in `player.js`, the same file on both). Since 1.5.18, a `ManagedMediaSource` stop only suspends segment loading instead of tearing everything down
+- **Playback health** in the site's error log (Settings → About, attached to bug reports): each video counts its stalls (playback waiting for data, outside start-up and jumps) and their length, dropped frames, what hls.js fixed on its own (stalls, gaps skipped, nudges, full buffer, segments retried), the player's repairs (in place, new instance, retries, another relay or Worker, missing segments) and `ManagedMediaSource` stops. A bad minute (2 stalls or 3 s waiting, 2% of frames dropped, a gap or full buffer, a repair) writes one line — position, period, those numbers, the buffer ahead and behind, the measured bandwidth against the quality's bitrate, engine and relay —, 5 minutes apart at least and 6 per video at most, plus one when the bug-report sheet opens. The player's line in a report (`player`) adds the totals. Nothing personal: no address, channel or ID
+- VODs resume where you left off
+- **Two tabs open**: settings and history written in one are read back in place by the other (`storage` event), which used to overwrite them whole with its old values on the next change — the volume was enough — and send the loss to the server and the iPhone
+- **Switching accounts in the same browser**: the previous account's synced settings (pins, hidden channels and categories, muted words and people, hidden emotes) are put aside under its name and come back at its next login, instead of being merged into the new account's and sent to it; only a browser never logged in still merges what was set without an account
+- **Download a VOD** or just a part of it (from one time to another, from where you are, the next 10 minutes, or by **chapter**: pick one to keep just that part, then others to extend it — the part stays in one piece, chapters in between included) in the quality you pick: one `.ts` (or `.mp4`) file that plays in VLC, mpv or the Windows player. Parts muted for copyrighted music keep their original sound while Twitch still has it (and always on fMP4 VODs' `-unmuted.mp4` parts). Chrome and Edge write the file straight to disk; other browsers build it in memory (up to about 1.5 GB on a computer, 800 MB on a phone — a download that outgrows its estimate stops with a message instead of crashing the tab). Deleted VODs rebuilt from the CDN can be downloaded too
+  A segment Twitch has already deleted (404, 410) is skipped and counted at the end (“… already deleted by Twitch”) instead of losing the whole file, sometimes after gigabytes; when the video relay stops answering, the playlist and the segments go through the Worker
+- Mini player: playback keeps going while you browse
+- “Open in…” VLC, Outplayer, Infuse, or copy the stream link
+- **Share** (under the player): copies the Twitch link of what's playing — a VOD at the current moment (`/videos/<id>?t=1h2m3s`), a live (`/<channel>`), a clip — or the site's own link to the same thing, which the site's router opens at that moment too; a message confirms the copy. On phones, the system share sheet opens instead (`navigator.share`). Not offered for rebuilt (deleted) VODs, which have no address
+
+### Multi-live
+- Up to **four videos side by side, lives and VODs mixed**: the “+” on a live or VOD card (or “Multi-live” on a channel page and under the player) adds one, and a bar at the bottom shows your picks
+- A live tile picks its quality from its size; a VOD tile plays 1080p alone, 720p with two tiles, 480p beyond — never above your preferred quality. Click a tile to hear it (or 1–4 on the keyboard, M to mute), double-click for fullscreen; the arrow on a tile moves it one place earlier (with three, the first one is the big one)
+- **VOD tiles** resume where you left off and save their progress (the VOD joins your history); the tile you hear has its controls: play/pause, ±10 s, time and a seek bar (Space or K, ← →). Others show a thin progress line, and “Watch again” at the end
+- On large screens, the chat of the video you hear shows on the right — replayed for a VOD (button in the mosaic, or Settings → Chat → Chat in multi-live)
+- Add a channel by name, or a VOD by its link or ID, from the mosaic; open a tile with its chat in the regular player (a VOD at the tile's moment), and **share the mosaic's link** (`/?multi=xqc,v:2345678901`; “Copy” adds each VOD's moment, `v:<id>~<seconds>`; where the browser can't copy, as in Discord's or Instagram's in-app browser, the share sheet opens or the link is shown)
+- Live tiles get the same rescue as the player: segments through the relay when Twitch's CDN is blocked, and another relay or Worker when the one serving them stops answering
+
+### Chat
+- Connected straight to Twitch IRC — no iframe
+- Twitch, **BTTV**, **FFZ** and **7TV** emotes, badges, username colours readable on a dark background. BetterTTV's live connection adds the personal emotes of BTTV Pro users (once BTTV announces them) and the emotes added to the channel during the stream. **GIFs** sent with Twitch's GIF keyboard show in the chat on their own line
+- **Click an emote or a badge** (in the chat, the pinned message or someone's card; right-click in the emote picker): a sharp, larger image, its exact name and source, copy it, add it to your message, add it to your favorites or hide it (see below). Twitch emotes show their type (global, tier 1–3 sub emote, channel points) and the channel they belong to — live or not, one click opens its page — with that tier's other sub emotes; BTTV, FFZ and 7TV emotes show whether they're global or the channel's, who made them, their original name, zero-width (7TV) and modifier emotes, and a link to their page. Badges show their title (“3-Month Subscriber”…), also as a tooltip. Animated FFZ emotes now move, in the chat too
+- Recent messages loaded on arrival: you never land in an empty chat
+- The chat connects within a few seconds even when an emote or badge source is slow (filtered network, VPN): emotes that arrive later show up in the next messages and in the pinned message. A source that failed (network, server error) is asked again the next time a chat opens
+- **Pinned message**: compact banner with badges, emotes, who pinned it and a countdown — collapse it to a chip in the chat's header
+- **Drops card**: when the channel runs a drops campaign, a card under the pinned message shows the reward, the watch time, the end date and a link to the details; dismissed, it stays away for that campaign. With the [TwitchUnblock Connect](#twitchunblock-connect-browser-extension) extension, it also shows your progress for each drop and a **Claim** button (0.3.0: and **All my drops**, the Drops page)
+- **Predictions** live (read-only — bets with the [TwitchUnblock Connect](#twitchunblock-connect-browser-extension) extension), incoming **raids** and **announcements** highlighted
+- **Hype train**, without an account: the “Incoming” card when a channel is one or two supports away from a Hype Train (dots and countdown), the departure, the current level with its real progress bar and time left, a line when a level is completed, and the end of a completed train — in real time in the main chat, every few seconds in the multi-live chat
+- Your name and **chosen words highlighted**; **filters**: hide bots, `!commands`, muted words, hide someone, and **hide gifted subs** (off by default: the “X gifted a sub to Y” lines that flood the chat during a gift batch go away, the batch message stays; synced with the iPhone app)
+- **Hide an emote**: click it in the chat (or right-click, or long-press — Safari's image menu is turned off there), then “Hide this emote” in its card: it shows as its word from then on, whatever its source (Twitch, BTTV, FFZ, 7TV), in lives and in the VOD chat, the pinned message and people's cards included; it also leaves the emote picker and the autocomplete. Settings → Chat → **Hidden emotes** lists them (latest first), each with its ✕, and “Show all again”. Kept by exact code (case included) in `hiddenEmotes`, 200 at most, the same key as the iPhone app: in the backup and the synced settings
+- Chat once logged in: emote and username autocomplete (Tab or a click picks the suggestion — Tab only takes an emote whose name starts with what you typed —, the arrows move through them and Enter then takes the one picked; otherwise Enter sends), emote picker, replies. Your messages show as others see them (display name, badges, `/me`, the Twitch emotes your account can use) and can be replied to once Twitch has accepted them
+- **Favorite emotes**: “Add to favorites” in an emote's card (click, right-click or long-press it, in the chat or the picker) puts it in the picker's **Favorites** tab, which opens first when it has emotes usable in this chat — in the order you added them, the first emote of that code among yours, the channel's and the global ones. Kept by exact code in `favoriteEmotes`, 100 at most, the same key as the iPhone app: in the backup and the synced settings (`PREFS_COMMON_ADDED`, so a fingerprint kept from before isn't taken for a change)
+- **Emote picker tabs**: **Favorites**, **Mine**, **This channel** (its BTTV, FFZ and 7TV emotes) and **Global** — only the open tab is drawn; favorites open first when there are some here, otherwise the channel's tab, and search covers all four without tabs (an emote found higher up isn't repeated). **Mine** comes first once you're logged in to the chat and your account's emote sets are known (the chat's `emote-sets` tag): every Twitch emote your account can use in any chat — the emotes of the channels you're subscribed to, Prime, Turbo and Twitch's global emotes —, one heading per channel with its avatar: the channel you're watching first if you have its emotes, then the others alphabetically, then “Twitch” (sets without a channel, and Prime, Turbo, 2FA, Hype Train… — the 2FA set belongs to an internal Twitch account). Its content comes from the same public GQL requests that already recognised the Twitch emotes of your own messages (`emoteSet(id:)`, 15 sets per request, once per session; `loadOwnEmotes` in `chat/emotes.js`), now with each set's owner and emote type: nothing more is asked, nothing at all without an account, and when Twitch doesn't answer the tab simply doesn't show (asked again after your next message). Smileys (`:)`, `<3`… and their variants, typed as they are) and other channels' follower emotes (usable in their own chat only) are left out; an emote that's also in the channel's tab shows in both
+- **Chat restrictions said upfront**: the room's modes above the message box (followers only and for how long, subscribers only, emotes only, slow mode, verified account…), the channel's chat rules to accept before your first message, and a message Twitch refuses removed with the reason, instead of looking sent
+- **Banned from a channel's chat**: when Twitch refuses your account in that chat, the chat keeps going read-only without your account (like a logged-out viewer), with a banner in place of the message box and a “Retry with my account” button for when you're unbanned — remembered for that channel until the page is reloaded. A timeout shows a line with its duration
+- Click someone to see their latest messages, mention them or reply
+- Moderation honoured: deleted messages struck through or removed; a moderator's `/clear` says so in the chat
+- Message times (Settings → Chat) in 12 h or 24 h: Auto follows the device's language, or pick one
+- Scrolling pauses when you scroll up, with a “new messages” button
+- **Chat synced with the video** (Settings → Chat, on by default, like the iPhone app): during a live, a message shows once its arrival time plus the player's delay behind the live edge has passed — that delay minus a 2 s margin (`SYNC_MARGIN` in `chat/view.js`: Twitch viewers who write are a little behind the edge themselves), 60 s at most. The delay is smoothed but follows a stall within half a second (the time spent waiting is added to hls.js's measure until playback resumes); when it drops (Live, +10 s, sync turned off), waiting messages come out in order within a few seconds. Your own messages, notices (server, site) and banners (pinned message, hype train, prediction, raid) never wait; subs, raids and announcements in the chat do, as in the app. Moderation applies to waiting messages; no timer runs while none are waiting. “⏱ −6 s” in the chat's header shows the delay — click it to turn syncing off (struck through) or back on. Both queues are capped (`QUEUE_MAX`, `DELAYED_MAX`): on a hidden page (another tab or app, picture in picture) no frame comes to draw them, and a very busy chat used to pile up thousands of messages there, drawn all at once on return; after a long absence, only the latest 300 are drawn (150 on iPad and iPhone). The Twitch emotes remembered for autocomplete (1,000 most recent) and the names of chatters present (5,000) are capped too
+- **Chat memory on long lives**: the list keeps 300 messages (`MAX_NODES` in `chat/view.js`; five times as many while scrolled up) — 150 on iPad and iPhone, like Twitch, since Safari can keep every frame of each animated emote still in the page decoded, and a long live crashed the tab after a few minutes. Only the latest 20 Giphy GIFs stay images (6 on iPad and iPhone; older ones turn back into their text, while you follow the chat), the emote picker draws only its open tab and is emptied when closed (up to 800 emotes, animated ones included, stayed in the page), and the Twitch info of emote cards is kept for the last 100 emotes. The pinned message is measured on the next frame rather than inside its `ResizeObserver` (Safari logged a “ResizeObserver loop”), and the live uptimes of the page under the player are no longer rewritten every second while the player covers it
+- **VOD chat**, replayed in sync with the video: after a jump it opens on the messages just before that point (up to 40), and an error from Twitch is retried instead of ending the replay
+- **Bot commands** (Nightbot, StreamElements, Fossabot, Moobot) without typing `!commands`: searchable, a click puts one in your message (or copies it when you can't write). A bot that doesn't answer is named (“No answer from …”) and asked again next time, instead of showing “no commands”
+- **Chat of an offline channel**: the player opened on an offline channel joins its chat, as Twitch keeps it open between streams — read and write as during a live, with the channel's emotes, badges, pinned message and history, but no channel points presence, drops or hype train; a line at the top says the channel is offline
+- **Bot commands of an offline channel** (the bots' APIs don't depend on the live): a “Bot commands” button on the channel's page, under “Offline”, opens the same searchable list in a sheet, where a click copies the command; in the player's chat, the header button
+
+### Everything else
+- **Settings in pages**: a menu (General, Appearance, Player, Chat, Notifications, TwitchUnblock Connect, Backup and stats, Expert settings, About), then one page per section; the chat settings are grouped into Display, Filtered messages and Behavior. **While watching**, the ⚙ button at the top of the player opens them over the live, and the player bar's ⚙ menu has *Chat settings* and *All settings* — in fullscreen too: the sheet moves into the fullscreen player while it's open
+- **Themes** (Settings → Appearance): light, dark, OLED black or slate background — or your device's — and the app's seven accent colors, applied before the page shows
+- French, English, Spanish, Russian and Traditional Chinese (繁體中文, Taiwan wording, contributed by [trend0522](https://github.com/trend0522)) — follows your device language by default; any Chinese browser (zh-TW, zh-HK, zh-CN…) gets Traditional Chinese, the only Chinese the site has. The Russian and Chinese translations were made with AI: the settings say so, with a button to report a mistake. Live notifications come in the site's language, Chinese included, and the usage count keeps the script (`zh-Hant`, like the apps) instead of only two letters
+- **Twitch-style links**: replace `twitch.tv` with the site's address — `/xqc`, `/xqc/clips`, `/xqc/about`, `/videos/123?t=1h2m3s`, `/directory/category/just-chatting` — and the browser's back/forward buttons move between pages
+- Streams, VODs, clips, categories and channels are real links: middle-click or Ctrl/Cmd + click opens them in a new tab
+- **Bug reports & ideas** from the top bar, the settings or the player, screenshots included (pick them or paste with Ctrl+V). Logged in, a report is signed with your Twitch account (checked by default, you can untick it); otherwise you can add a nickname — so the developer knows it's you from one report to the next (the choice and the nickname are remembered in this browser). **My reports** shows where each one stands (received, seen, accepted, in progress, done, declined) and the developer's reply, and lets you answer back — updated on its own; a banner tells you when the developer replies. A report that's done or declined, with the developer having the last word, is no longer checked (opening it still looks once); answering it brings it back
+- **Switch account** in the settings; after logging out, Twitch asks which account to use instead of signing the old one back in
+- **No Twitch account** (Settings → General, like the iPhone app): hides everything that asks you to log in — the top bar's login button, Home's login cards (an empty Home says how to follow channels without an account), the account section of the settings, the chat's “log in to chat” button, “log in to see more” under lists and TwitchUnblock Connect's twitch.tv login note. It only applies while no account is logged in: logged in, the switch is greyed out and says to log out first
+- Logging in without a popup (phones, blocked popups) brings you back to the page you were on, live or VOD included; declining on Twitch's page says so. When Twitch can't be reached as the site opens, you stay logged in with the account last checked on this device, and the login is checked again once the connection is back
+- History and progress synced across devices when logged in, merged by date (the most recent first); each Twitch account keeps its own history on a shared device (set aside at logout, back at the next login), and nothing is sent before the backup was read
+- **Continue watching can be turned off** (Settings → Continue watching, next to Recent streamers; on by default): this browser then neither saves nor reads where you stopped in a VOD (VODs start from the beginning, or from a link's `?t=`), adds no VOD to its history, and hides the home row and the purple bar on thumbnails. Turning it off also erases what this browser had kept about VODs (their history entries, positions and lengths); a browser where it was already off is cleaned up on its next visit. **Recent channels** works the same way: turned off, opened channels are no longer kept in this browser and those it had are erased. With both off, nothing of the history stays: the `twitch_vod_history` key disappears. The account's history isn't touched: while either is off, the account's VODs or channels stay in memory only and go back with each sync, so the iPhone app keeps them, and turning it on again brings them back here. Without an account, what was erased is gone
+- **Synced settings** (Settings → Account → **Sync my settings**, on by default, logged in only): the chat settings (time, deleted messages, bots, commands, hidden words, people and emotes, highlighted words), the top streams language, the VOD speed, pinned channels and hidden channels and categories follow your Twitch account on the website and the iPhone app. One document per account on the Worker (`GET`/`POST /api/sync/prefs`, same Twitch-token check as the backup, 64 KB per send), apart from the history backup — `/api/sync/post`, which the 1.5.0 iPhone app and the Android app keep using, never touches it. It has four parts, each with its own modification date, and the latest one wins part by part: `common` (the settings both have under the same backup name), `pinned`, `hidden` and `ios` (the app's own customisation, kept for its other devices, never read by the site). Not synced, because they depend on the device: the site language, the preferred quality, the usage-count consent, the home list layout, notifications, theme, volume, chat size, live sources and your own Worker. Changes leave a few seconds after the last one, after a read of the server; what comes from the server is applied without being sent back. A device that never changed anything for the account takes what the account has first (its own pinned/hidden lists and hidden chat words or people added, nothing lost); one still on default values never sends them. When both sides changed since the last exchange, pinned and hidden lists are merged against the list of that exchange (something removed on one side stays removed), and settings follow the latest date. A setting added to `common` later (`PREFS_COMMON_ADDED` in `main.js`: `hiddenEmotes`, `favoriteEmotes`, `hideGiftSubs` and `hiddenTags`) doesn't count as a change on a device that still has its default value: otherwise the first visit with the new version dated that device's `common` from now and overwrote what the app had put there. Turning the switch off sends and applies nothing on that device
+- **Live notifications**: a notification when a channel you follow goes live, even with the site closed — on a computer, as long as the browser is running (Settings → Notifications, with a test button). The settings say whether they're on for this device, and for how many channels (the number the Worker actually keeps) — up to 500: pinned channels and the ones followed on this device come first, then the account's; logging out stops them for the account's channels right away. **Notified channels** (same place) lists the followed channels with a switch each: the ones turned off are never sent to the Worker, and a channel followed later is on by default. A lost or replaced browser subscription is picked up again on the next visit (if the browser refuses, the settings say to turn the switch off and on again), and changing the site's language changes the notifications' language. On iPhone and iPad, install the site first (iOS 16.4 or later, see below)
+- Anonymous usage count, shown in the settings (see below)
+- Mobile-first layout: bottom tab bar, settings sheet, landscape view; clicking the tab you're already on (or the logo, from Discover) smoothly scrolls back to the top
+- **Installable as an app** (PWA): an icon on the home screen or desktop, the site in its own window without the browser bar, and live notifications even when it's closed (on a computer, as long as the browser is running). **Settings → Install the app** shows the steps for your device, with an Install button when Chrome or Edge offer it (hidden once installed, and on plain-HTTP self-hosting, where browsers allow neither installing nor notifications). The title bar follows the chosen background
+  - **iPhone / iPad**: in Safari, Share (or the ⋯ menu) → Add to Home Screen, keep “web app” on if offered, then open it from the icon and turn notifications on (iOS 16.4 or later)
+  - **From the iOS app**: its live notifications through ntfy are gone; Settings → Features in testing → **Open the website** opens `/?install=notifications`, a **Live notifications** window with these steps (the installed web app, and a browser that can already show notifications, go straight to Settings → Notifications)
+  - **Open in the iPhone app**: in the web app on iPhone and iPad, Settings → Notifications → **Open in the iPhone app** (TwitchUnblock or TU Test, off by default, kept on that device only) makes a tapped live notification open the channel's page without starting the stream, then hand over to the app through its link (`twitchunblock://live/<channel>`, `twitchunblock-test://` for TU Test — the one the Discord bot's **Open in the app** button uses). iOS usually asks to confirm; turned down, or without the app, you stay on the channel's page. When the website was closed, the service worker marks the address it opens (`?notif=1`, removed at once) so the page knows a notification opened it
+  - **Android**: browser menu ⋮ → Install app / Add to Home screen
+  - **Chrome / Edge on a computer**: the install icon in the address bar, or the browser menu → Install
+  - **Safari on Mac** (macOS Sonoma or later): File → Add to Dock
+  - **Firefox**: use Chrome or Edge to install it; notifications still work while Firefox is open
+
+---
+
+## TwitchUnblock Connect (browser extension)
+
+The website can't use your Twitch web session: twitch.tv's login cookie is out of any other site's reach, and the site never asks for it. **TwitchUnblock Connect** is a small extension for desktop browsers (Chrome and other Chromium browsers, Firefox) that keeps that session on its side and does a short, closed list of things for the site — mostly in the main player, during a live (not the multi-live tiles, not VODs):
+
+- **Channel points while you watch**: a “minute watched” every 60 s while the live plays (a hidden tab counts, a paused player doesn't), like the iPhone app. Your balance — with the channel's own points name and icon — and your watch streak show at the top of the chat
+- **Bonus chests**: claimed on their own (“+50” in place of the balance for a moment), or with a click on the gift when *Claim automatically* is off in the extension
+- **Channel rewards**: a click on the balance lists the channel's custom rewards (cost, color or image), greyed out when you're short on points or when one is paused, out of stock or on cooldown (with the time left). Picking one asks for a confirmation (title, cost, the streamer's prompt, and your message when the reward needs one, 200 characters at most) before anything is spent
+- **Drops**: the drops card shows your progress for each drop of the campaign (bar, minutes watched), what's claimed and a **Claim** button. While a live with drops plays, the extension moves them forward every 10 s the way the iPhone app does (reading the stream's playlist, without downloading the video), claims them itself when *Claim automatically* is on, and the site says “Drop claimed: …”
+- **Predictions**: the prediction card gets an amount box with quick amounts (10, 100, 1,000, max), the outcome buttons, then a confirmation (amount and outcome) before anything is sent; your bet shows on the card, then whether it won. One outcome per prediction, as on Twitch
+- **Twitch polls**: a card with the choices, their share and a vote button; extra votes paid with channel points (cost shown, confirmed first) when the channel allows them
+- **Raids**: joined as soon as the channel announces one, for the raid bonus (“Raid bonus” in the raid banner); following the raid works as before, and an error never stops it
+- **Higher qualities (1440p and above)**, from version 0.2.0: Settings → Player → *Higher qualities*, off by default. On channels streaming above 1080p (Enhanced Broadcasting), the live goes through your account, with a switch to the usual source during Twitch's ad breaks if you have neither a sub nor Turbo (see [Player](#player))
+- **Ad-free with your sub** (0.3.0): Settings → Player → *Ad-free with my subscription*, on by default. When Twitch serves no ads to your account on that channel (you're subscribed, or have Turbo and the channel accepts it: `hide_ads`, or `show_ads` false, in the account's playback token — never Turbo alone), the whole live goes through your account, in the usual qualities (1440p and above only with *Higher qualities* on), with no ad break at all. A notice says so the first time
+- **Open twitch.tv on TwitchUnblock** (0.4.0, in the extension's window, off by default): channel, VOD, clip and category pages of twitch.tv open on the site, at the same path. Sign-in, settings and the other Twitch pages stay on Twitch, and so does a page opened from the site (the clip sheet's *Open on Twitch* adds `?tu=0`) or with `?tu=0` in its address — and, since 0.4.1, so does the Twitch tab the extension opens for its integrity token
+- **Last resort** (0.3.0, works with 0.2.0 too): when no live source answers while the channel is live (or the Worker can't be reached), the live plays through your account by the extension, with its ads unless you're subscribed
+- **Follow / unfollow** (0.3.0): a **Follow** button next to the live's title follows the channel with your twitch.tv account (Twitch removed following from its public API); **Following** unfollows it after a confirmation. The site's followed list follows
+- **Drops to link** (0.3.0): a campaign whose game account isn't linked gets a link to link it instead of **Claim** (claiming it could lose the reward)
+- **Clip** (0.3.0): a **Clip** button next to the live's title clips the live with your account, at the moment the player shows (the live is a few seconds behind Twitch), like the iPhone app; a sheet then gives the clip's link (copy, open on Twitch, where its title and length are set). One clip per 10 s; a channel that doesn't allow clips says so
+- **Drops page** (0.3.0): Settings → TwitchUnblock Connect → **My drops**, or **All my drops** in the chat's drops card: every campaign of your account — the started ones with your progress, then those not started yet (once the extension holds a Twitch integrity token) —, with the game's box art, the dates, **Claim**, and the link when a game account must be linked
+- **Account events live** (0.3.0): while a tab of the site is visible or a live plays, the extension keeps Twitch's own event connection for your account (Hermes, as twitch.tv does): points earned (“+10” in place of the balance), chests (claimed right away with *Claim automatically*), prediction results (“Bet won: +2,500 points”) and drops (progress, claimed, ready, to link) arrive as they happen, and the player re-reads points and drops only every 5 min. Settings → TwitchUnblock Connect says whether they're live; if Twitch refuses that connection to the extension, everything is re-read every minute as before
+- **Same account on both sides**: when the extension's twitch.tv account isn't the one logged in on the site, bets, votes, rewards, follows and clips are refused by the site (they would go to another account than its follows and chat), and the extension's section in Settings says so
+
+Without the extension, with its connection to the site turned off, or on a phone, the player shows nothing more. When it's installed but the browser isn't logged in to twitch.tv, a line in the chat says so.
+
+**Install**: on Firefox, from [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/twitchunblock-connect/) (it then updates itself); on Chrome, Edge and Brave, download `twitchunblock-connect-chrome.zip` from the [latest release](https://github.com/MXFia19/TwitchUnblock-Web/releases/latest), then follow the [install steps](extension/INSTALL.md) (the developer notes are in [`extension/README.md`](extension/README.md)). The website's **Settings → TwitchUnblock Connect (extension)** says whether it's installed (and which version), connected (`@login`), missing a Twitch session or turned off, with the link to install it.
+
+**Updates**: on Firefox, the version from Firefox Add-ons updates itself: every version that reaches `main` is sent to addons.mozilla.org by the *Extension* workflow (job *Publish on AMO*, [`extension/dev/AMO.md`](extension/dev/AMO.md)), and Firefox installs it once Mozilla has reviewed it. On Chrome, Edge and Brave, installed by hand, the extension never updates itself. The site knows the latest published version (`CONNECT_LATEST` in `public/assets/js/connect.js`): when the extension it detects — connected, or with its connection to the site turned off — is older, a discreet line at the top of every page says “TwitchUnblock Connect 0.2.0 is available (you have 0.1.0)”, with the download link and, under *How to update?*, the steps of the [install guide](extension/INSTALL.md) (replace the folder's content, then reload the extension). Not on Firefox, where the new version only reaches Firefox Add-ons after Mozilla's review. Once closed, it stays away until the next version (remembered in the browser); nothing shows without the extension or once it's up to date. `CONNECT_LATEST` must equal the version in `extension/manifest.json`: `node extension/dev/check-site-version.mjs` fails otherwise. It runs in the *Extension* workflow, before the release, and in the *Docker image* workflow, as a job of its own that doesn't hold the image back — so a new version of the extension and the site's line ship together.
+
+**Security**
+- The Twitch session cookie and the integrity token never leave the extension's background: not to the page, not to its content script, not to TwitchUnblock's servers. The site sends nothing about it to the Worker or the relay; the usage count only gets the extension's version and browser, or that it's missing (see [Usage count](#usage-count)).
+- The page and the extension only talk through `window.postMessage` to the page's own origin; each side drops anything from another window, another origin or another protocol. The content script only runs on the official website, top frame only (the repository's `extension/` folder, loaded by hand for tests, also has the test branch's preview; the published packages don't, nor the `tabs` permission since 0.3.0).
+- A closed list of operations, every argument checked on both sides (channel login, amounts from 1 to 250,000…): no free GQL request, no generic relay. Every answer is checked again by the site before use; a malformed one is an error, never a guess.
+- Spending points (bets, paid poll votes, rewards) and voting need a real click: the site sends the request inside the click on **Confirm**, **Vote** or **Redeem**, and the extension refuses it otherwise, or when *Bets, votes and rewards from the site* is off. Its settings are only changed in its own window, never by the page.
+- Since 0.3.0, **one real click per spend**: the content script keeps the page's trusted clicks (`isTrusted`, which no page script can fake); a spend, a follow or a clip needs one less than 5 s old and not already used — the browser's activation, true for a few seconds after any click, used to let several through
+- **Content-Security-Policy** (a `<meta>` tag in `public/index.html`, so it holds on any host: Cloudflare Pages, Docker): only the site's own scripts, hls.js from its two CDNs, and, by their SHA-256, the page's two inline scripts and the three `onerror` handlers the scripts write into the HTML; no plugins (`object-src 'none'`), no `<base>` (`base-uri 'none'`). `node tools/csp-check.mjs` checks it (`--fix` rewrites it), and the *Docker image* workflow runs it
+- The extension limits the pace itself (reads at most once per 3 s per channel, one minute watched per 50 s, one drops pulse per 8 s, one clip per 10 s, 60 requests a minute in all; the higher-qualities playlists on their own budget, 240 a minute, read from Twitch at most once a second each).
+- The account's events (0.3.0) come from Twitch's Hermes, to which only the extension connects, with the session; the page gets a closed list of numbers and ids (balance, gain, chest claimed, prediction result, drop progress), checked by the content script and again by the site.
+- Higher qualities (0.2.0) are the one thing more that reaches the page: the account's live playlists, **rewritten** by the extension — playback tags, ad breaks without Twitch's tracking attributes, and the addresses of the video segments on Twitch's CDN. The playback token, the usher address and the playlists' own addresses stay in the extension; the page only gets a random id per quality, valid for that Twitch session (6 h at most). A segment address gives a few seconds of that live and nothing about the account. No `declarativeNetRequest`: the page gets no right to read Twitch by itself.
+
+Messages, operations, error codes and limits: [`extension/PROTOCOL.md`](extension/PROTOCOL.md). On the site's side, `public/assets/js/connect.js` is the bridge (detection, requests, time limits, answers checked), `public/assets/js/chat/connect-live.js` the player and chat part, `public/assets/js/hq.js` the higher qualities and `public/assets/js/connect-update.js` the update line; `node tools/connect-check.mjs` checks the bridge — the update line and what the usage count gets included — and `node tools/hq-check.mjs` the higher qualities, with a fake window, a fake extension and a fake player (no browser, no network).
+
+---
+
+## LG TV (webOS)
+
+An app for LG TVs, made for the remote. It's packaged: the app itself is in the `.ipk`, with its own interface (`webos/src`) and the website's modules (`public/assets/js`: Worker and GQL calls, live sources, video player, chat, translations), put together when it's built. It replaces the first version, which only opened the website in TV mode.
+
+- **Home** in rows: followed channels that are live (your Twitch follows when you're signed in, plus the channels followed on the TV), VODs to resume, the top lives (in the TV's language, or all languages in the settings) and the top categories. The next page loads as you get to the end of a row
+- **Search**: channels and categories as you type, with the on-screen keyboard or the TV's own (**OK** on the field)
+- **Category**: its lives, most watched first. **Channel**: its live, *Follow on this TV*, its VODs
+- **Full-screen player** for lives and VODs. It's the website's player: same live sources in the same order, same relays and fallbacks, channel ad breaks announced (with the sound cut, as on the website), VODs resumed where you left them. With the controls hidden, **left / right** go back / forward 10 s (faster when held, on a VOD), **OK** pauses or resumes, **up / down** bring up the control bar: play/pause, ±10 s, back to live, quality, live source, speed, chat, write in the chat, channel page. **Back** hides the bar, then closes the player. The remote's play, pause, rewind, fast-forward and stop keys work too
+- **Chat** on the side (left or right, three text sizes, shown or hidden by default), with badges and 7TV, BTTV and FFZ emotes, synced with the picture on a live and replayed on a VOD; writing in it needs a Twitch account
+- **Settings**: language, live source order (Bulgaria, official Twitch), preferred quality, low latency, top lives language, chat, Twitch account, web session from the iPhone, and with it channel points and watch streak (below)
+- **Twitch account with a code**: the TV shows a code to type at `twitch.tv/activate` on a phone or a computer (an installed app has no page to come back to after a sign-in). With an account: your Twitch follows, and writing in the chat. Without one, the channels you follow stay on the TV. The token stays on the TV and only goes to Twitch
+- **Several Twitch accounts** (TV app 0.4.3; asked for by a user): *Add an account* signs another one in with a code, and the account that was signed in is put aside with its renewal token and its web session from the iPhone (`tu_tv_accounts`, five at most). *Switch to …* brings an account back — the current one is put aside in turn — and the app restarts for it (follows, chat, points); *Remove* forgets an account put aside and revokes its token at Twitch. Signing in again with an account put aside takes it out of the list
+- **Remote**: the arrows move to the nearest item, **OK** activates it, **Back** (or Esc / Backspace on a keyboard) goes back; on the home screen it goes up to the tabs, then quits the app. Coming back to a screen puts the focus back where it was, and a row remembers its last card. The Magic Remote's pointer works too (hovering selects, clicking activates, the wheel scrolls)
+
+**Web session from the iPhone** (TV app 0.3.0): the iPhone app can send its twitch.tv session (the one it uses for channel points and drops) to the TV. In the TV's *Settings* → *Web session (from the iPhone)* → *Connect with the iPhone*, the TV shows a QR code for 5 minutes; on the iPhone, *TwitchUnblock* → *Settings* → *Twitch Account* → *Connect a TV*, and scan it. The TV then says *Connected: <name>*.
+- **What it gives the TV**: ad-free lives on the channels where that account is subscribed (or has Turbo, when the channel accepts it). Before the usual sources, the TV asks Twitch for the live's playback token in the account's name, the same request and the same rules as the iPhone app: only when Twitch writes `hide_ads` (or `show_ads: false`) in it — never for an account that would get ads, it would get real ones — the live plays from the account's own playlist, shown as the *Twitch account (ad-free)* source (also offered at the top of the player's source menu on those channels). Otherwise, or if Twitch refuses, the usual sources take over and the TV notes why in its log. The account's followed channels that are live also join the home screen's *Followed channels live* row, next to the TV's own follows and those of the account signed in with a code.
+- **Channel points** (TV app 0.4.0): while a live plays, the TV does what the iPhone app does. Every 60 seconds of playback — never while paused, on a VOD or without the web session — it sends Twitch a *minute-watched* event in the account's name, the same event as the iPhone's, to the channel's `spade_url` (read from the channel's page when the TV can, `https://spade.twitch.tv/track` otherwise). That's what credits passive points and keeps the watch streak going. When the direct send fails (no CORS headers for an installed app's origin, an ad blocker, a filtering DNS), the minute goes through my Worker's [relay](#how-it-works) (`POST /api/spade`), and the next ones go through it first for 24 hours instead of trying the direct send every minute: without CORS headers, a direct send can reach Twitch while the TV can't see the answer, and that minute then goes twice (at most once a day this way). The balance (with the channel's own points name and icon when Twitch gives them), the watch streak and a bonus chest waiting to be claimed show at the top of the chat and in the player's top bar; the TV reads the balance once a minute and the streak every 5 minutes. The prediction under way shows above the chat, read-only, from Twitch's live events (Hermes), as on the website. *Settings* → *Channel points* (earn and show) and *Watch streak* (show the badge) are on by default and show up once a web session is there.
+- **What needs an integrity token**: Twitch guards its write requests with an integrity token (`Client-Integrity`, made by the Kasada anti-bot script on twitch.tv). The TV doesn't make one, fetch one or borrow the iPhone's: that protection isn't mine to get around. So the TV tries each bonus chest once with the web session alone. If Twitch accepts, it says *+50 points* and updates the balance. If Twitch refuses (integrity or anything else), it says *Bonus chest available: claim it on your phone*, doesn't try that chest again, and notes Twitch's reason in its log (never the token); after an integrity refusal, it doesn't try another chest for 6 hours. Most likely Twitch will refuse, as it does for the iPhone without a token. Betting on predictions, redeeming rewards, voting in polls and joining raids for their bonus need that token too, so they stay on the iPhone (or the website with the [TwitchUnblock Connect](#twitchunblock-connect-browser-extension) extension). Twitch polls don't show on the TV either: the website only reads them through the extension. `tools/points-check.mjs` checks the minute-watched content (and that the Worker relays it as is), the direct send and the Worker fallback, the balance, the streak and the chest, against simulated answers from Twitch.
+- **Security**: the TV draws a random ID and a random 256-bit key, and puts them in the QR code only. The iPhone encrypts its session (token, login, account ID, name) with AES-256-GCM, the ID bound to it, and drops the encrypted packet on my Worker (`POST /api/pair`); the TV picks it up (`GET /api/pair`, every 2 s, 5 minutes at most) and decrypts it. The Worker only ever holds a packet it can't read, and can't change without the TV noticing; it keeps it 5 minutes at most, hands it over once, erases it as it's picked up, never logs it, and rate-limits both sides per address. A code works once and for 5 minutes; leaving the screen throws its key away. On the TV, the session has its own storage (not with the settings), never appears in a log and only goes to Twitch; *Forget the session* erases it, with the device ID that went along with it. It doesn't sign the iPhone out (it's the iPhone's session): to end it everywhere, sign out of twitch.tv on the iPhone, and the TV says Twitch refuses it. Only scan a code your own TV shows you: whoever shows you a code gets the session you send to it.
+- **Always the TV’s account** (TV app 0.4.3): a web session from another account than the one signed in on the TV is refused when it arrives (by its account ID, or its login when the iPhone couldn’t read the ID), and forgotten as soon as that’s known — the account read back from Twitch, or another account signed in afterwards — like in the iPhone app (`adoptWebToken`). Otherwise one account’s points, follows and ad-free lives got mixed with another one’s chat and follows. The pairing screen and the settings say which account it was
+- **Limits**: Twitch can require an integrity token for the account's playback token, which the TV can't make: it then plays from the usual sources (noted in its log). The account's playlist goes through my [video relay](#video-relay-on-your-own-server-vps) (or a Worker), like every other playlist, because Twitch's playlist server refuses an installed app's origin, so the account's playback token travels in that address (not the session token itself). Writing in the chat still uses the account signed in with a code. Like the rest of the TV app, I've only tried it in a desktop browser so far (the channel points with Twitch's answers simulated, not against Twitch itself): WebCrypto (which decrypts the packet) is there in a `file://` page on desktop Chrome, and in case webOS doesn't give it to installed apps, the TV carries its own AES-GCM in JavaScript.
+- **Your own Worker**: `/api/pair` needs the Worker's D1 database (`DB`); the [Docker image](#self-hosting-with-docker) has its own. The fallback Worker has none and answers `503`, so the TV always pairs through the main Worker, whose address is also in the QR code (the official one by default, like the iPhone app's). `tools/pair-check.mjs` checks the route (with an in-memory D1), the encryption both ways and the QR codes (read back by OpenCV when it's installed).
+
+**Requirements**: webOS 6 (2021 TVs, Chromium 79) or newer; webOS 22 or newer is better. The JavaScript is rewritten for Chromium 79 when the app is built; on an older TV, the app says it's too old instead of showing a blank page. So far I've only tried this version in a desktop browser at 1920 × 1080, not on a TV yet.
+
+**Install** — the TV needs Developer Mode or root (the app isn't on the LG Content Store):
+- **Homebrew Channel** ([webosbrew](https://www.webosbrew.org/), rooted TVs or Developer Mode): in the Homebrew Channel, *Settings* → *Add repository*, and type
+  ```
+  https://raw.githubusercontent.com/MXFia19/TwitchUnblock-Web/webos-repo/apps.json
+  ```
+  *TwitchUnblock* then shows up in the Homebrew Channel's list; install it from its page. Each new version shows up there too (the page offers to install it). The Homebrew Channel checks the package's SHA-256 before installing it.
+- **Developer Mode**: get `twitchunblock-webos.ipk` from the latest `webos-v…` release on the [releases page](https://github.com/MXFia19/TwitchUnblock-Web/releases) (built from `main`), or as an artifact of the *webOS app* workflow run (test branch). Install the *Developer Mode* app from the LG Content Store, sign in with an LG developer account, turn on *Dev Mode Status* (the TV restarts) and *Key Server*. Then, from a computer on the same network, with Node.js:
+  ```bash
+  npm install -g @webos-tools/cli
+  ares-setup-device                   # add the TV ("tv"): its IP address, port 9922, user prisoner
+  ares-novacom --device tv --getkey   # asks for the passphrase shown in the Developer Mode app
+  ares-install --device tv twitchunblock-webos.ipk
+  ```
+  The Developer Mode session runs out unless you extend it in the app, and the apps installed with it are removed when it does. A new version installs the same way, over the old one.
+- **Rooted TV, by hand**: copy the file to the TV (for example `scp twitchunblock-webos.ipk root@<TV address>:/tmp/`), then over SSH:
+  ```bash
+  luna-send-pub -i 'luna://com.webos.appInstallService/dev/install' '{"id":"com.ares.defaultName","ipkUrl":"/tmp/twitchunblock-webos.ipk","subscribe":true}'
+  ```
+  [webOS Dev Manager](https://github.com/webosbrew/dev-manager-desktop) installs it from a window too, on rooted and Developer Mode TVs.
+
+**Video relays**: an installed app runs from `file://`, so its requests carry the origin webOS gives installed apps (`file://com.mxfia19.twitchunblock-webos`, or `null` / `file://` depending on the version). The [video relay](#video-relay-on-your-own-server-vps) (`docker/relay.mjs`) accepts it whatever `ALLOWED_ORIGINS` says (`null` and `file://` only from an LG TV's user agent, which a website can't fake in its visitors' browsers), so the TV's video doesn't use the Worker's daily quota. The Worker answers every origin (`Access-Control-Allow-Origin: *`).
+
+**Build it yourself**: `npm install -g esbuild@0.28.2 @webos-tools/cli@3.2.6`, then `node tools/build-webos.mjs --package`: it checks `webos/appinfo.json` and the icons, bundles `webos/src/main.js` and the website's modules into one script (esbuild, for Chromium 79: an installed app runs from `file://`, where webOS refuses ES modules), adds hls.js (the website's version, its SRI hash checked), and writes `build/webos/twitchunblock-webos-<version>.ipk` with the Homebrew Channel manifest. Without `--package`, the app is left in `build/webos/app`, ready to open in a browser through a local web server (`--no-minify` keeps the script readable, for `ares-inspect`). The *webOS app* workflow (`.github/workflows/webos.yml`) does the same on every push to `main` or the test branch that touches `webos/`, `tools/build-webos.mjs` or the website's modules; on `main`, it also publishes the `webos-v<version>` release (never marked as the latest: the extension's install links point to the latest release) and the Homebrew Channel repository (`webos-repo` branch). A new version needs a new `version` in `webos/appinfo.json`: the Homebrew Channel only offers a different version number.
+
+**The website's TV mode** stays for TV browsers (the LG browser, or any TV with a browser): it turns on by itself on webOS (a user agent with `Web0S`), and with `?tv=1` in any browser (kept for the session; `?tv=0` turns it off). The logic is in `public/assets/js/tv.js`, the styles in `public/assets/tv.css`, loaded only in TV mode (everything under `html.tv`, nothing changes outside it):
+- **Arrows** move to the nearest item in that direction, **OK** activates it. **Back** (or Backspace / Esc on a keyboard) closes what's open — a text field being typed in, a sheet (a settings page goes back to the menu first), a chat card, the player's menu, full screen, the multi-live, the player — or goes back a page; on the home page it scrolls back to the top, then quits the app
+- Text fields are read-only while you move over them, so the TV keyboard doesn't pop up at every step: **OK** opens one for typing
+- In the player, with the controls hidden or the focus on the video: **left / right** go back / forward 10 s, **OK** pauses or resumes, **up / down** move into the control bar (play/pause, ±10 s, quality, chat, theatre, full screen), which stays up while you move in it. The remote's play, pause, rewind, fast-forward and stop keys work too
+- Bigger text and targets, a thick focus ring, 4 to 5 cards per row, and no background blur (slow on TVs). When the site refreshes a list (the top lives, every minute), the focus stays on the same card
+
+---
+
+## Community
+
+Questions, bugs, ideas: **[join the Discord](https://discord.gg/cEsMRdxsVq)** — the Discord
+button in the website's top bar leads there too.
+
+---
+
+## Repository layout
+
+```
+public/              The website, served as-is by Cloudflare Pages (no build step)
+  index.html
+  assets/
+    styles.css
+    js/
+      main.js        Navigation, home, streamer page, settings
+      player.js      Video player (hls.js)
+      multi.js       Multi-live: up to four lives and VODs side by side
+      download.js    Download a VOD or a part of it
+      api.js         Worker, Helix and GQL access — configuration at the top
+      usage.js       Anonymous usage count
+      i18n.js        Translations (Russian in i18n-ru.js, Traditional Chinese in i18n-zh-Hant.js)
+      store.js       History, progress, preferences (localStorage)
+      util.js        Escaping, formatting, icons
+      connect.js     TwitchUnblock Connect: bridge to the browser extension
+      hq.js          Higher qualities (1440p+) through the extension, ad-break fallback
+      silence.js     VODs with no sound on Twitch (empty audio track): the probe
+      slowrelay.js   Video relay too slow for a VOD: the detection (two segments in a row slower than their length), noted in the error log
+      connect-update.js  Its “new version available” line
+      tv.js          TV mode: remote control, focus, player keys (styles in assets/tv.css)
+      chat/          Chat: IRC, emotes, badges, pinned message, hype train, VOD replay,
+                     the extension's points, rewards, bets, polls, raids and drops (connect-live.js)
+extension/           TwitchUnblock Connect, the browser extension (README.md, PROTOCOL.md)
+webos/               LG TV app (webOS): appinfo.json, icons, its interface for the remote (src/)
+worker.js            Backend: Cloudflare Worker
+wrangler.toml        Worker configuration
+docker/relay.mjs     Video relay for your own server (same proxy as the Worker)
+docker/discord-bot.mjs  Discord bot (feedback, alerts, releases), run by the relay
+docker/healthcheck.mjs  Container health check (site or relay)
+relay/               Its docker-compose.yml and Caddyfile (HTTPS)
+tools/reports.mjs    Reads bug reports (and their screenshots), suggestions and the bot's to-do list from the owner's computer, and marks them done (reports key)
+tools/connect-check.mjs  Checks of the extension bridge (Node, no browser or network)
+tools/build-webos.mjs    Builds the LG TV app: one script with the website's modules, hls.js, the .ipk and its Homebrew Channel manifest
+tools/pair-check.mjs     Checks of the iPhone → TV web session: the Worker's /api/pair (in-memory D1), encryption, QR codes
+tools/points-check.mjs   Checks of the TV's channel points: minute-watched (and the Worker's /api/spade), balance, streak, bonus chest
+tools/slow-relay-check.mjs  Checks of the relay fallbacks: slow-relay detection (logged, no switch), Sofia when the main relay fails, back to the main relay when it returns, the Worker as the safety net
+tools/retours-2111-check.mjs  Checks of the 21 November changes: relays blocked on the device, Bulgaria segments through the relay, delay added by the channel, the LG TV's accounts and web session check, hidden tags and the texts in every language
+tools/quota-reserve-check.mjs  Checks of the daily quota reserve: the Worker's thresholds and answers (in-memory D1), the bot sending the day's count, the website's pause and the LG TV's channel points
+.github/workflows/   Docker image (docker.yml), extension packages and release (extension.yml), LG TV app (webos.yml), daily database backup (d1-backup.yml)
+vercel.json          Website configuration on Vercel (former host, see Deployment)
+```
+
+The website is plain JavaScript (ES modules) — no framework, no build step.
+
+---
+
+## How it works
+
+```
+Browser ──► Cloudflare Worker ──► Twitch (playlists, video segments), Bulgaria relay (Sofia), My source (luminous-ttv)
+    │
+    ├──► Twitch GQL     public data: streams, channels, VODs, VOD chat, schedules
+    ├──► Twitch Helix   logged-in account: followed channels, schedules (public iCalendar export as a fallback)
+    ├──► Twitch IRC     live chat (WebSocket)
+    ├──► Twitch Hermes  real time: raids, predictions, hype train, viewers, stream end
+    └──► BTTV / FFZ / 7TV / recent-messages   emotes and chat history
+```
+
+Video always goes through the Worker — or through your own [video relay](#video-relay-on-your-own-server-vps): Twitch's VOD CDN only accepts requests coming from `twitch.tv`, so a direct link would be blocked by the browser. The Worker also stores history backups, the usage count and announcements (Cloudflare D1).
+
+The iOS app uses the same Worker.
+
+**Live notifications** (Web Push): the browser subscribes with its push service (Apple, Google, Mozilla, Microsoft) and hands the Worker its delivery address, its keys and the followed channels. Every 2 minutes (Cron Trigger, every minute with the check every other one), the Worker asks Twitch which of them are live — 100 channels per GQL request, 1,200 per check; beyond that, the checks take turns, each one reading the next 1,200 channels from where the previous one stopped (a cursor kept in D1, back to the start at the end of the list), so up to 2,400 every channel is read at least every other check (about 4 minutes) — and a channel that just went live queues a notification for each of its followers, sent encrypted (RFC 8291) and signed (VAPID, keys created on first use and kept in D1). The number of runs doesn't depend on the number of subscribers. On the free plan a run gets about 10 ms of CPU and a notification costs about 0.7 ms, so they leave from a queue, about 480 an hour; the $5 plan lifts that. Web and ntfy notifications each read their own part of the queue through an index. Expired subscriptions are forgotten; every 6 hours the Worker also forgets ntfy topics the app hasn't heard from in 60 days and channels nobody follows any more.
+
+The iOS app can't use Apple's push service (it needs a paid developer account). It now sends people to the website installed as a web app (`/?install=notifications`, see [Features](#features)); an app that had ntfy on asks the Worker once to forget its topic (`POST /api/push/unsubscribe` with `{"ntfy": "<topic>"}`, retried until it answers). Older versions still go through [ntfy](https://ntfy.sh), which the Worker keeps serving: the app creates a secret topic, the user subscribes to it in the free ntfy app, and the same scheduled check publishes a message there, in the subscription's language, with the live's thumbnail (attachment), the channel's picture (icon, shown by ntfy's Android app) and a **Watch** button (`twitchunblock://live/<channel>` opens the stream in the app, like a tap on the notification). Topics the app hasn't refreshed for 60 days are dropped.
+
+ntfy.sh's free tier counts messages per IP address (250 a day). Every Cloudflare Worker sends from the same shared addresses, so ntfy.sh answers them `429 Too Many Requests`. The Worker therefore hands its ntfy messages to the [video relay](#video-relay-on-your-own-server-vps) (`NTFY_RELAY` in `wrangler.toml`), which publishes them from its own address. Messages leave in one batch per run (12 at most, ntfy.sh's pace of one request every 5 seconds), signed with the Worker's VAPID key: the relay checks the signature against the Worker's public key (`/api/push/key`) and refuses anything else, so no secret needs to be shared. After a `429` the Worker stops sending to ntfy for 5 minutes, or until midnight UTC (when ntfy.sh resets its counters) once the daily quota is reached; the app's **Test** button says so. That quota is shared by every user of the app, so daily caps kept in D1 protect it: the **Test** button only works for a topic the app has already subscribed (5 tests a day per topic, 40 in all), new topics are capped (5 a day per IP address, 10 per network — a `/48` in IPv6 —, 40 in all), each topic gets at most 30 live notifications a day, and all topics together at most 200 (below ntfy.sh's 250 with the tests), of which topics younger than 3 days get 100 at most — so new topics can't use up the day for everyone and trigger the pause (without `NTFY_TOKEN` only). Web notifications and ntfy messages are read from the queue separately, so neither can hold up the other. While the relay is down, messages wait in the queue (30 minutes at most): there is no fallback to sending directly, which ntfy.sh would refuse anyway. The relay logs one line per batch (`docker compose logs relay`). With `NTFY_TOKEN` (a paid ntfy account, counted per account rather than per address) the Worker publishes directly, like the Docker image does from your own server.
+
+**Channel points relay** (apps): every minute, the app sends Twitch a *minute-watched* event — what credits channel points — at the analytics address read in the channel's page (`spade_url`, today `https://spade.twitch.tv/track`). Ad blockers and filtering DNS often cut that address, and then nothing is credited; the app can then send it through the Worker:
+
+```
+POST /api/spade
+Content-Type: application/json
+{ "url": "<spade_url>", "data": "<base64 of the JSON events>" }
+```
+
+The Worker sends it again the way the app does — `POST url`, body `data=<base64>` as `application/x-www-form-urlencoded`, an iPhone Safari User-Agent, redirects not followed — and answers `200 { "ok": true, "status": <Twitch's HTTP code> }`, `400` when the address is refused or the data is invalid, `429` for too many sends, `502` when Twitch can't be reached. It is not an open proxy (see [Security](#security)) and costs no D1 read or write. The [Docker image](#self-hosting-with-docker) has it too.
+
+**Web session for the LG TV** (see [LG TV](#lg-tv-webos)): a mailbox for one encrypted packet, from the iPhone to the TV that showed the QR code.
+
+```
+POST /api/pair    {"id": "<22 base64url characters>", "blob": "<base64url: nonce ‖ ciphertext ‖ tag>"}
+GET  /api/pair?id=<id>
+```
+
+`POST` answers `200 {"ok": true}`, `409` when that ID was already used (within its 5 minutes, picked up or not), `400` for an invalid ID or packet, `413` for a packet over 4,096 characters, `429` for too many requests (10 drops and 75 pick-ups a minute per address, 500 packets waiting at most for the whole Worker). `GET` answers `404` until the packet is there, then `200 {"blob": "…"}` once: the packet is erased in the same transaction and the ID stays marked as used until its 5 minutes are up. Packets live in the D1 `kv` table (key `tvpair_<id>`, 5 minutes at most), which reads back a write at once wherever the next request lands — Cloudflare KV can take a minute to show it elsewhere. No packet and no ID is ever logged.
+
+### Security
+- **History backups and synced settings are private**: every read or write must carry the owner's Twitch token. The Worker has Twitch confirm it and checks it belongs to that account — knowing someone's (public) Twitch ID is no longer enough.
+- **The proxy only relays Twitch and the proxy sources** (`ttvnw.net`, `jtvnw.net`, `twitch.tv`, `twitchcdn.net`, `luminous.dev`, exactly `twitch-al.nadeko.net`, `twitch.nadeko.net` and `lb-as.cdn-perfprod.com`, and on `cloudfront.net` only Twitch's own VOD distributions — a new one is accepted once Twitch itself points to it), over HTTPS — it is not an open proxy. Redirects are followed one by one (4 at most), each new address checked the same way. What comes back is served as media with only the headers a player needs, never as a web page (`nosniff`, sandboxing CSP).
+- **The channel points relay** (`POST /api/spade`) only sends to Twitch's analytics addresses — over HTTPS, host `spade.twitch.tv` or `video-edge-<…>.<…>.abs.hls.ttvnw.net`, no credentials, no port, a path (query included) of 2,000 characters at most — and only what the apps send there: base64 (8 KB at most) of a JSON list of 1 to 5 `minute-watched` events. Anything else gets `400` before any request; redirects aren't followed. 20 sends a minute per address (a `/64` in IPv6), counted in the instance's memory: no D1 read or write (one write a minute per viewer would eat the free quota), and nothing about the user is logged, errors included. CORS headers like the other `/api` routes: a browser can post to Twitch's address directly anyway.
+- **The TV's web session mailbox** (`/api/pair`) never sees the session: the key that opens the packet only exists in the QR code the TV shows, and AES-GCM's tag makes any change to the packet fail on the TV. The Worker keeps one packet per ID, 5 minutes at most, hands it over once and erases it as it does, refuses a second packet for the same ID, logs neither packets nor IDs, and caps it all (per address and for the whole Worker) so the database can't fill up.
+- Usage pings only accept random UUIDs and store no IP address.
+- Rate limits (feedback, replies, pings, notifications) count an IPv6 address by its `/64` block. Screenshots attached to feedback have a daily share per person (address or Discord account, counted in one of 65,536 anonymous buckets: no address is stored), per network (`/48`) and a daily cap for the whole Worker, and stop before the D1 database fills up; the message itself still goes through, and the website says the screenshots weren't kept.
+- Per-address limits only hold in one Worker instance's memory, and a free IPv6 `/48` holds 65,536 `/64`s, so whatever writes to D1 also has daily caps kept in D1, for the whole Worker and per network: feedback (300 new reports a day, 30 per network; 1,000 replies a day; no new report or reply once the database passes 400 MB), Discord suggestions (one every 10 minutes per person, 5 a day per person, 50 a day in all, within the 300 reports) and their votes (5,000 a day, 60 an hour per member), new anonymous installs counted (1,000 a day, 100 per network), votes and reactions (2,000 a day per poll or announcement, 40 new devices per network), followed channels for live notifications (only the difference is written: 2,000 changes a day per subscription, 3,000 per network, 10,000 in all, and 1,000 channels new to the server a day). Over a cap the answer is `429` (an install is just not counted), and a cap already reached refuses without writing anything.
+- The Discord bot's actions on the Worker all carry the shared secret (`FEEDBACK_BOT_SECRET`); `/live` and `/top` go through at most 120 Twitch lookups a minute, `/my-reports` and `/suggestions` 30 a minute per member — and as each of those two reads every report in D1, the bot keeps their answers 60 seconds (`/suggestions top` the same for everyone, `/my-reports` per member; read again once that member sends something or votes). `/api/open/live` (the **Open in the app** button) only takes a valid Twitch name and only redirects to `twitchunblock://live/<name>`.
+- The developer tools only accept Twitch tokens issued to the official website and apps (or to `TWITCH_CLIENT_ID`): a token of the owner's account issued to another Twitch app doesn't open them.
+- **Admin log**: every admin action — from `/stats`, the apps or Discord: deleting, closing or merging a report, replies and statuses, announcements, polls, erasing someone's data… — and everything done with the reports key (reading the reports or the bot's to-do list, a report's new status, to-do cards marked done or reopened) is kept 90 days (who, what, when, from where) and listed at the bottom of the developer tools on `/stats`.
+- **Reports on the developer's computer** (`/api/admin/reports`, `tools/reports.mjs`): opened only by the `REPORTS_KEY` secret (constant-time check, 10 wrong keys an hour per address); it reads, and makes two changes only — a report's status (exactly as in `/stats`) and marking the Discord bot's to-do cards done or open again —: no reply, no deletion, no merge (a new status reaches the person just as after `/stats`). It never returns contacts, install IDs, addresses or tokens (only the name a person chose to sign with: their Twitch account or a nickname), and screenshots only one at a time, as a download checked to be a JPEG, PNG or WebP image; the same route and key (and nothing else but the bot's own secret) read the Discord bot's copy of its to-do list, with the Discord links of its cards' attachments (the files themselves never go through the Worker) — see [Reading reports from your computer](#reading-reports-from-your-computer).
+- **Erasing someone's data** (`/stats` → developer tools, or `/forget-user` on Discord): shows what will go first — with the Twitch account found, ID and current username —, then erases exactly that; the admin log only notes what kind of data went and how much, nothing that identifies the person — see [Discord bot](#discord-bot-feedback-alerts-releases), *Operations*.
+
+---
+
+## Usage count
+
+To know whether people actually use the website and the apps, each browser (and each iPhone or Apple TV app install) sends a small signal to the Worker at most once an hour. Numbers are public at **[/stats](https://twitchunblock-web.pages.dev/stats)**: unique people today, over 7 and 30 days (each one counted once per period), iOS app vs Apple TV app vs website (someone seen on several counts once: the iPhone first, then the Apple TV), logged-in accounts vs anonymous, new vs returning people, active people per day, retention (back after 1, 7 and 14 days), live health (which source served each live, failures, channel ad breaks seen), ads detected (per day, and hour by hour over the last 7 days in your own time, with the busiest hour), filtered by source — the ad-free proxies by default, the account’s stream (1440p without a sub, where ads are expected) and official Twitch apart — and by type — the channel’s own breaks (`MIDROLL`, started by the streamer or their schedule) and Twitch’s pre-rolls (`PREROLL`), from `X-TV-TWITCH-AD-ROLL-TYPE` — with a table of the last 30 days per source, devices and languages, the TwitchUnblock Connect extension (people who have it, by version and by browser), and live notifications.
+
+**Everyone, with an account, without an account**: a switch at the top of `/stats` shows every number counted per person — the tiles, platforms, active and new people per day, retention, loyalty, devices and languages, versions, the extension — for everyone, for Twitch accounts only (someone logged in, counted once across the website and the apps) or for people without an account only (a device or a browser). The Worker computes all three at once (`split.acct` and `split.anon` in `/api/stats`, same fields as the totals, which stay as they were). Active people per day are split by platform and account since 30 October 2026 (`a_<platform>_acct|anon` counters); before that, each type only has its total, shown as “Before the per-platform split”. Live health and notifications aren't per person: they stay the same, with a note. The choice is remembered in the browser.
+
+| Sent | Never sent |
+|---|---|
+| Logged out: a random ID generated in the browser | Channels watched, history |
+| Logged in: your Twitch token, so the Worker counts your **account** once across all your devices (its Twitch ID and username are kept, visible to the site owner only) | IP address (not stored by the Worker) |
+| The website version, `web` or `ios` | |
+| The interface language, the device type (phone or computer; iPhone or iPad) and, from the app, the iOS major version | Titles, searches |
+| How many lives and VODs were started since the last signal: which source served each live, how many failed, how many channel ad breaks were shown, and, for each one, the hour (UTC) it came, the source of the live and its type (pre-roll or channel break) — counters only | |
+| From the website: whether the [TwitchUnblock Connect](#twitchunblock-connect-browser-extension) extension is there — its version and its browser (Chrome, Firefox, other) —, or that it's missing | The extension's settings, your Twitch session |
+
+**The extension on `/stats`**: someone counts once per period (today, 7 and 30 days) by the last day the website saw the extension — kept apart from their last visit, so an account that has it on a computer but not on its phone stays counted, and the phone's signals rewrite nothing —, then by version and by browser (the last ones seen). The Worker only keeps a version of the form `0.1.0` and a browser among `chrome`, `firefox` and `other`; when the extension has never been seen, it notes that the website looked for it, which gives how many people active over 30 days report it at all (website 2026.10.25c and later). No extra D1 read or write per signal: the extension rides along in the person's usage entry, which is still only written when something in it changes — once a day as before, plus the first time that day the website sees the extension when the person's first signal of the day came from elsewhere (an app, another browser), and when its version or browser changes.
+
+Not counted: automated browsers and bots, copies of the site outside the official domain, private windows that can't keep the ID, visits shorter than 15 s. Keys expire on their own after 35 days. Anyone can turn it off in the settings, which also deletes their entry from the server.
+
+**Live notifications** on `/stats` come from the Worker's own tables, not from the signal above: subscribers (website by push service — Apple, Google, Mozilla, Microsoft — and iOS app through ntfy), new ones today and over 7 days, channels watched and how many are live right now, notifications waiting, the ntfy route (relay or direct) with today's messages against ntfy.sh's 250 a day and any pause, and notifications sent per day with the last 7 days' totals (lives detected, tests, failures, refusals, expired subscriptions). Counts only: no channel name, nothing per subscriber. Channels watched and live ones come from the latest checks (at most one round of checks old), the average number of channels per subscriber from the last 6-hourly cleanup.
+
+The Twitch accounts in `ADMIN_TWITCH_IDS` (the site owner's) get developer tools on `/stats` (delete entries, reset, erase someone's backup and synced settings); the Worker checks the token on every admin request.
+
+**Announcements** (developer tools on `/stats`): one at a time, for everyone, the iPhone app only, the website only, or **outdated iPhone apps** — those before a build number you give (1.6.0 = 352, see the releases on GitHub), read from the app's own request (`TwitchUnblock/<build> CFNetwork/…`, its default User-Agent, which even old versions send: no app update needed). A link to `https://twitchunblock-web.pages.dev/?update=ios` opens the website's **Update the iPhone app** window, which says what to do for each installer (AltStore, SideStore, Feather, LiveContainer, StikStore and TrollApps through altdirect; ESign, GBox, Scarlet, KSign with the source address or the IPA; TrollStore, Sideloadly with the IPA) — the app opens it too when it finds neither Feather, SideStore nor AltStore.
+
+Raw numbers: `GET https://test2.kurzmathis4.workers.dev/api/stats`. They are computed at most once every 10 minutes for everyone (the page shows when): each computation reads every usage entry, and D1's free plan allows 5 million rows read a day. **Refresh** on `/stats` with the owner's account recomputes them at once (`?fresh=1` with the admin token).
+
+---
+
+## Configuration
+
+Everything lives at the top of `public/assets/js/api.js`:
+
+| Constant | Purpose |
+|---|---|
+| `API_URL` | Worker address |
+| `DEFAULT_FALLBACK_URLS` | Fallback Workers used when the main one hits its daily limit (see [Fallback Worker](#fallback-worker-daily-limit)) |
+| `DEFAULT_RELAY_URL` | Video relay on your own server, used for playback instead of the Worker (see [Video relay](#video-relay-on-your-own-server-vps)). Empty: the Worker relays video |
+| `HELIX_CLIENT_ID` | Twitch application ID (login) |
+| `REDIRECT_URI` | Where Twitch sends you back after login: by default the site's own home page (`location.origin` + `/`), so the login popup and the page share an origin. Each address must be registered exactly as-is in the Twitch developer console (OAuth Redirect URLs): `https://twitchunblock-web.pages.dev/` and the test branch's preview, `https://test-17d298.twitchunblock-web.pages.dev/` |
+| `EXTERNAL_LINKS_VIA_PROXY` | Links handed to VLC / Outplayer / Infuse: through the Worker (`true`) or straight from Twitch (`false`) |
+
+---
+
+## Deployment
+
+### Website (Cloudflare Pages)
+The Cloudflare Pages project `twitchunblock-web` is connected to this repository: every push to `main` is deployed to https://twitchunblock-web.pages.dev, every other branch to its own preview (`test-17d298` → https://test-17d298.twitchunblock-web.pages.dev). Settings: no framework, no build command, **build output directory `public`** (without it, the whole repository is served and the home page is a 404). With no top-level `404.html`, Pages serves `index.html` for unknown paths (channels, VODs…) and drops `.html` from addresses, like `vercel.json` did.
+
+The site was on Vercel (https://twitchunblock.vercel.app) until 21 November 2026, when Vercel paused the free account for going over its 1 million CDN requests a month. `vercel.json` stays for the day the account comes back (a redirect to the new address is the plan).
+
+### Worker (Cloudflare)
+```bash
+npx wrangler deploy
+```
+The `DB` D1 database (history backups, synced settings, usage count, announcements, feedback) is declared in `wrangler.toml`; the Worker creates its table on first use.
+
+Optional settings, in the Cloudflare dashboard under *Workers & Pages → your Worker → Settings → **Variables and Secrets*** — the block near the top of Settings, **not** the one inside the *Build* section (build variables are never visible to the running Worker):
+
+| Name | Type | What it does |
+|---|---|---|
+| `FEEDBACK_WEBHOOK` | Secret | Discord webhook address: each bug report, idea and reply is posted there, screenshots attached. In a **forum** channel, each report gets its own post, where its replies land too. `/stats` shows whether the last delivery worked and has a **Test Discord delivery** button. |
+| `FEEDBACK_BOT_SECRET` | Secret | Optional. Shared secret (32+ random characters) of the [Discord bot](#discord-bot-feedback-alerts-releases): the same value goes in the relay's `.env`. Without it, the bot's route is off. |
+| `REPORTS_KEY` | Secret | Optional. Key (32+ characters: `openssl rand -hex 32`) for [reading reports from your computer](#reading-reports-from-your-computer) with `tools/reports.mjs` — and marking them done: a report's status, the bot's to-do cards; nothing else. Without it, `/api/admin/reports` doesn't exist (404). |
+| `ALERT_WEBHOOK` | Secret | Optional. Webhook of a private Discord channel: every 5 minutes the Worker checks the [video relay](#video-relay-on-your-own-server-vps) (`NTFY_RELAY`) and the Discord bot, and posts there when one goes down or comes back. |
+| `QUOTA_RESERVE`, `QUOTA_PLAYBACK_RESERVE`, `QUOTA_DAILY_LIMIT` | Text | Optional. The [daily quota reserve](#daily-quota-reserve): share kept from 80% (`20` by default) and from 95% (`5`), and the daily limit (`100000`). `0` turns a step off. |
+| `ADMIN_TWITCH_IDS` | Text | Twitch user ID(s) of the site owner, comma-separated, for the developer tools on `/stats`. Optional: without it, the Worker uses `OFFICIAL_ADMIN_TWITCH_IDS` from `wrangler.toml` (the official Worker's owner; a different name, so a dashboard variable or secret never clashes with it on deploy). For your own Worker, set this or change `OFFICIAL_ADMIN_TWITCH_IDS`. With neither, nobody gets the tools. |
+| `SITE_ORIGINS` | Text | Website address(es) whose usage pings are counted, comma-separated. |
+| `TWITCH_CLIENT_ID` | Text | Optional. Client ID of your own website's Twitch app (its `twitchClientId`). The developer tools only accept Twitch tokens issued to the official website and apps; set this so tokens from your own site's login work too. |
+| `NTFY_TOKEN` | Secret | Optional. Access token of a **paid** [ntfy](https://ntfy.sh) account, for the iOS app's live notifications: ntfy.sh counts free use per IP address (250 messages a day), which the Worker's shared Cloudflare addresses don't get — hence the relay below. A paid account is counted per account (2,500 a day for $6/month) and lets the Worker publish directly. A free account changes nothing. |
+| `NTFY_RELAY` | Text | Set in `wrangler.toml`: the [video relay](#video-relay-on-your-own-server-vps) that publishes the iOS app's ntfy messages (see [How it works](#how-it-works)). For your own Worker, point it to your own relay (with `NTFY_WORKER` set there) or remove it. |
+
+`wrangler.toml` sets `keep_vars = true`, so deploying again doesn't wipe the ones set in the dashboard. It also declares the Cron Trigger (every minute) behind the live notifications, and binds the deployed version (`version_metadata`), which the [Discord bot](#discord-bot-feedback-alerts-releases) compares with GitHub — nothing to set up.
+
+### Fallback Worker (daily limit)
+
+The free Workers plan allows 100,000 requests per day **per Cloudflare
+account**. Past that, the Worker answers `error code: 1027` (HTTP 429) until
+midnight UTC. The website and the iOS app then switch to a second Worker,
+deployed on **another** Cloudflare account, for everything that doesn't need
+the D1 database: lives, VODs, the video relay and Moobot commands. Backups,
+the usage count and announcements stay on the main Worker. A video that is
+already playing switches over by itself and resumes where it was.
+
+1. On the other Cloudflare account: *Workers & Pages → Create → Import a
+   repository*, pick this repository and the `main` branch.
+2. Name the Worker `test2-fallback` and set the deploy command to
+   `npx wrangler deploy --env fallback`. The `fallback` environment in
+   `wrangler.toml` has no D1 binding.
+3. Add its address (`https://test2-fallback.<subdomain>.workers.dev`) to
+   `DEFAULT_FALLBACK_URLS` in `public/assets/js/api.js`, and to
+   `kAPIFallbackURLs` in the iOS app.
+
+A copy of the site with its own Worker lists its fallbacks in
+`public/config.js`: `window.TU_CONFIG = { apiUrl: '…', fallbackApiUrls: ['…'] }`.
+
+### Daily quota reserve
+
+Cloudflare counts **every** request the Worker receives, even one it refuses
+straight away: the Worker alone can't save its quota, the website and the apps
+have to stop sending. So past a threshold the main Worker tells them, and they
+stop what can wait; versions already installed back off where they already
+knew how to.
+
+- **Where the count comes from**: the [Discord bot](#discord-bot-feedback-alerts-releases)
+  reads the account's requests of the day (Cloudflare's GraphQL API,
+  `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in the relay's `.env`)
+  every 15 minutes, every 5 past 70%, and sends it to the Worker (kept in D1).
+  Without a recent count (bot stopped for 30 minutes, a Worker without a
+  database such as the fallback), nothing changes.
+- **Reserve, from 80%** (`QUOTA_RESERVE`, 20 by default): the counts, the
+  announcement, the poll, `/stats` and Moobot still answer, with an
+  `X-TU-Quota: reserve` header; the website and the new app versions then
+  stop sending counts and reloading the announcement and the poll until
+  midnight UTC (`Retry-After`). Pending counters wait on the device. Refusing
+  them would have made older versions try again more often (on every launch,
+  or every quarter of an hour on the website). `/api/spade` (channel points
+  minutes) answers 429 `quota_reserve`: the iPhone, Android and LG TV apps
+  leave this Worker 10 minutes (older versions) or until midnight UTC (new
+  ones) and send them through the fallback.
+- **Playback, from 95%** (`QUOTA_PLAYBACK_RESERVE`, 5 by default), on the
+  Worker with the database only: lives, VODs and playlists get the same answer
+  as Cloudflare's daily limit (429, `error code: 1027`, no CORS header), so
+  every version — website and apps, new and old — switches to the fallback
+  Worker and the relays until midnight UTC. The last 5% go to backups,
+  reports, TV pairing, live notifications and the bot, which the fallback
+  can't do.
+- `QUOTA_DAILY_LIMIT` (100000 by default) for a paid plan. These three are
+  optional *Text* variables in the dashboard; a percentage of 0 turns that
+  step off.
+- CORS preflight answers (`OPTIONS`) carry `Access-Control-Max-Age`: browsers
+  keep them (Chrome 2 hours, Firefox a day, Safari 10 minutes) instead of
+  asking again before each count, backup or poll, which each cost a request.
+
+### Database backup (daily)
+
+[`.github/workflows/d1-backup.yml`](.github/workflows/d1-backup.yml) exports
+the Worker's D1 database every night (03:23 UTC, `wrangler d1 export
+--remote`), encrypts it (`gpg --symmetric`, AES-256) and keeps it 14 days as
+an artifact of the workflow run. Artifacts of a public repository can be
+downloaded by anyone signed in to GitHub: only the passphrase protects them.
+During the export (a few seconds for a small database), D1 doesn't serve other
+queries. Each secret only reaches the step that uses it: the Cloudflare token
+the export (wrangler and its npm dependencies), the passphrase the encryption
+(gpg alone, through its standard input); the plain dump is then erased, and
+only the encrypted file is uploaded.
+
+Repository secrets (*Settings → Secrets and variables → Actions*):
+
+| Name | What it is |
+|---|---|
+| `CLOUDFLARE_API_TOKEN` | A Cloudflare API token (*My Profile → API Tokens → Create Token → Custom*) with **Account → D1 → Edit** on the Worker's account only (exporting needs write access). Its own token, not the Discord bot's. |
+| `CLOUDFLARE_ACCOUNT_ID` | That account's ID (*Workers & Pages*, right-hand column). |
+| `BACKUP_PASSPHRASE` | A long random passphrase (`openssl rand -base64 32`). Keep a copy outside GitHub (a password manager): without it, the backups can't be read. |
+
+Without them, the workflow stops with a notice instead of failing. Run it once
+by hand (*Actions → D1 backup → Run workflow*) to check it.
+
+**Restoring**
+
+1. Download the artifact (*Actions → D1 backup →* the run *→ Artifacts*) and
+   unzip it.
+2. Decrypt it (asks for the passphrase):
+   ```bash
+   gpg --output backup.sql --decrypt d1-twitchunblock-YYYY-MM-DD.sql.gpg
+   ```
+3. Import it into a **new, empty** database (the dump creates its own tables),
+   from a clone of the repository:
+   ```bash
+   npx wrangler d1 create twitchunblock-restored
+   npx wrangler d1 execute twitchunblock-restored --remote --file backup.sql
+   ```
+   Then put the new `database_id` in `wrangler.toml` (`[[d1_databases]]`) and
+   push it to `main`: the Worker deploys with the restored database. The old
+   one stays untouched until you delete it.
+
+**Or, without a backup — D1 Time Travel**: D1 can bring the database back to
+any minute of the last 7 days (30 on the paid plan), in place:
+
+```bash
+npx wrangler d1 time-travel info twitchunblock --timestamp=2026-10-20T03:00:00Z
+npx wrangler d1 time-travel restore twitchunblock --timestamp=2026-10-20T03:00:00Z
+```
+
+`restore` prints a bookmark of the state it replaced: `npx wrangler d1
+time-travel restore twitchunblock --bookmark=<it>` undoes it.
+
+### Your own Worker, from the settings (no rebuild)
+
+If the official Workers go down — or the project disappears — anyone can
+deploy this repository's Worker (Cloudflare as above, or the Docker image
+below, over HTTPS) and enter its address in **Settings → Expert settings →
+Personal Worker**, on the website or in the iOS app. The address is checked
+first (a TwitchUnblock Worker answers an empty channel name with a JSON
+error). It is then tried **first for playback** — lives, VODs, playlists —
+with the official Workers as a fallback; the official video relay is not
+used. **Send everything through this Worker** also moves history backups,
+feedback, announcements, notifications and the usage count there: your
+Twitch token is then sent to it (backups), so only turn it on for a Worker
+you host yourself. The website reloads when the Worker changes. The personal
+Worker is only set here: a backup file never exports or imports it (an
+imported file only brings back a fixed list of settings, each one checked).
+
+### Video relay on your own server (VPS)
+
+Almost all of the Worker's requests come from video playback on the website:
+every VOD segment goes through `/api/proxy`, and a live stream's playlist is
+reloaded every ~2 s — roughly 360 requests per hour of VOD and 1,800 per hour
+of live, per viewer. The video relay runs the same proxy (`worker.js`) on a
+server of yours, with no request limit. The Worker keeps everything else
+(backups, usage count, announcements, stream and VOD lookups).
+
+The website sends playback through the relay when one is set
+(`DEFAULT_RELAY_URL` in `public/assets/js/api.js`, or `relayUrl` in
+`public/config.js`), and falls back on its own when the relay doesn't answer —
+even in the middle of a video, multi-live tiles included: behind my official
+relay, to my second relay in Sofia first (lives and VODs alike, so lives
+don't eat into the Workers' daily quota), and to the Worker if Sofia fails
+too; with any other relay, straight to the Worker.
+A relay that fails its `/health` check when the page opens is only set aside
+(for 2 minutes) if a Worker answers meanwhile: a slow or offline phone
+connection doesn't count against it, and neither does a missing segment or
+playlist (404, as when a live ends). After a failure, `/health` is checked
+again every 30 s (for 30 minutes at most): as soon as it answers, the video
+playing through Sofia or a Worker goes back to the relay where it was, and so
+do multi-live tiles (twice per video at most, so a relay that keeps dropping
+doesn't make it jump back and forth — except a VOD on Sofia, which always
+goes back: see below). A live from the **Bulgaria** source stays on Sofia,
+which is its source, not a fallback. Restarting the relay — updating the
+bot restarts it — used to leave viewers on the fallback Worker until their
+next video, using up its daily quota. The iOS app reads Twitch's CDN directly
+and doesn't need it.
+
+**A slow relay.** None of the above kicks in when the relay is merely slow:
+its `/health` still answers. My main relay's VPS tops out around 50 Mb/s
+(measured on 19 November with its CPU idle); when it's saturated it keeps
+answering but stops delivering — on 18 November a 9.4 MB 1080p60 VOD segment
+came through it at 0.7 Mb/s. Every VOD segment goes through the relay
+(Twitch's VOD CDN sends no CORS headers), so at peak times VODs stutter, and in
+*Auto* hls.js lowers the quality. The player times each VOD segment that comes
+through the main relay (`public/assets/js/slowrelay.js`): when two in a row
+take longer to load than they last (load time above 1.0 × the segment's
+duration), the error log gets the measurement once per VOD (size, load time,
+throughput; no address), and the VOD stays where it is. From 18 to
+19 November it moved to the Sofia relay for 30 minutes instead, but at peak
+times that sent nearly every VOD there — about 260 GB a day, while that VPS
+has 3 TB a month, counted both ways (a relayed video counts twice: once from
+Twitch, once to the viewer). So Sofia is now only a fallback for failures, and
+a VOD that went there during one always comes back to the main relay as soon
+as it answers again. This only applies behind my official relay (an instance
+with its own `relayUrl` doesn't send its video to Sofia). The LG TV app
+(0.4.2) does the same.
+
+You need a server with Docker and a domain name pointing to it (a free
+subdomain from [duckdns.org](https://www.duckdns.org) works — DuckDNS also
+answers for any name under yours, like `relay.yourname.duckdns.org`).
+
+1. In a folder on the server, put [`relay/docker-compose.yml`](relay/docker-compose.yml)
+   and [`relay/Caddyfile`](relay/Caddyfile), and a `.env` file:
+   ```
+   RELAY_DOMAIN=myrelay.duckdns.org
+   ```
+2. Start it:
+   - **A web server already uses ports 80/443** (Caddy, nginx…): run
+     `docker compose up -d`, then have that server forward `RELAY_DOMAIN` to
+     `127.0.0.1:8788`. With Caddy, add to its Caddyfile and reload it
+     (`sudo systemctl reload caddy`):
+     ```
+     myrelay.duckdns.org {
+         reverse_proxy 127.0.0.1:8788 {
+             flush_interval -1
+         }
+     }
+     ```
+   - **That web server is itself a Docker container** (a Caddy from another
+     project, say): put the relay on that container's network with a
+     `docker-compose.override.yml` next to `docker-compose.yml`, then forward
+     to `twitchunblock-relay:8788` instead of `127.0.0.1:8788`
+     (`docker inspect <container>` shows its network):
+     ```yaml
+     services:
+       relay:
+         container_name: twitchunblock-relay
+         networks: [default, proxy]
+     networks:
+       proxy:
+         external: true
+         name: theirproject_default
+     ```
+   - **Ports 80/443 are free**: `docker compose --profile caddy up -d` — the
+     bundled Caddy gets and renews the HTTPS certificate by itself (open ports
+     80 and 443, see below).
+3. Check that `https://myrelay.duckdns.org/health` answers
+   `{"ok":true,"relay":"ok",…}` — with the image's commit (`version`) and,
+   once the [Discord bot](#discord-bot-feedback-alerts-releases) is set up,
+   its connection (`discord`). It answers 200 as long as the relay runs;
+   `ok` turns `false` when the bot is stopped or disconnected for more than
+   5 minutes, and `docker ps` then shows the container as `unhealthy`
+   (the video relay keeps working).
+4. Set `DEFAULT_RELAY_URL` (or `relayUrl`) to `https://myrelay.duckdns.org`.
+
+To update: `docker compose pull && docker compose up -d` (add `--profile caddy`
+if you use the bundled Caddy). The relay runs from
+the website's image (`ghcr.io/mxfia19/twitchunblock-web`), started with
+`node /app/relay.mjs`.
+
+**Live source from the relay (`LIVE_SOURCE=twitch`, test):** with this line in
+`.env`, the relay also answers `GET /api/get-live?name=<channel>` like the
+Worker, but everything comes from the relay's own address: the playback
+token, the master playlist, and the stream's playlists (its links go through
+the relay's `/api/proxy`); the video segments are still read straight from
+Twitch's CDN. Only `name` is read — Twitch's own source, never a proxy or a
+custom server — and it answers 404 when Twitch doesn't answer from there, so
+the app moves on to its next source. This is the apps' **Bulgaria** test
+source (`bg`): a relay in Sofia, to measure whether Twitch serves fewer ads
+to a Bulgarian address. Off by default.
+
+**VOD links when no Worker answers:** the relay also answers
+`GET /api/get-m3u8?id=<VOD>` like the Worker, from its own address (always
+proxied: its links go through the relay's `/api/proxy`; only `id` is read,
+and the same origin check as `/api/proxy` applies). The website and the TV
+app only ask it when every Worker failed — the free plan's daily quota
+(“error code: 1027”) left no VOD able to start until midnight UTC, as on
+18 November: the main relay first, the one in Sofia when the main one is set
+aside or doesn't answer. A real answer from a Worker, like 404
+for a missing VOD, never goes to the relays. Always on.
+
+**ntfy:** the relay also publishes the iOS app's live notifications to
+ntfy.sh for the Worker (`POST /ntfy`), since ntfy.sh refuses Cloudflare's
+shared addresses. It only accepts batches signed by the Worker whose address
+is in `NTFY_WORKER` (default: the official Worker; its public key is read
+from `<NTFY_WORKER>/api/push/key`), each signed batch once, and only for the
+app's topics with a link back into the app. An empty `NTFY_WORKER=` in `.env`
+turns it off. Your server's address gets ntfy.sh's free quota: 250 messages a
+day.
+
+`RELAY_DOMAIN` is required: without it, `docker compose` stops with a message,
+and the relay itself refuses to start with an invalid `PUBLIC_ORIGIN`.
+
+The relay only relays what the Worker's proxy accepts (see [Security](#security)),
+and it never connects to an internal address of your server — loopback,
+private networks, the Docker network, the cloud metadata service, also when
+written as IPv6 (mapped, NAT64, 6to4, Teredo) — even if a name or a redirect
+points there. Failed requests are logged (`docker compose logs relay`).
+
+`ALLOWED_ORIGINS` (in `docker-compose.yml`) lists the websites allowed to use
+the relay; other sites get a 403, so they can't use your bandwidth. Bandwidth:
+every VOD watched on the website goes through the server (about 1.5–3.5 GB per
+hour depending on quality); live video segments don't, only their playlists —
+unless a browser can't reach Twitch's CDN (three segments in a row that never
+arrive): that device then sends them through the relay for a week, and goes
+back to direct as soon as the CDN answers again (checked every 10 minutes at
+most). When it switches, a notice says what usually blocks Twitch's video
+servers in that browser and how to let them through: Firefox's Enhanced
+Tracking Protection (the shield), Brave Shields (the lion), otherwise an ad
+blocker or a filtered network (an exception for the site).
+
+**Oracle Cloud:** open ports 80 and 443 in two places — in the VCN's security
+list (*Networking → Virtual cloud networks → your VCN → Security lists →
+Add ingress rules*, source `0.0.0.0/0`, TCP, ports `80` and `443`), and in the
+instance's firewall. On Oracle's Ubuntu images:
+
+```bash
+sudo iptables -I INPUT -p tcp -m multiport --dports 80,443 -m state --state NEW -j ACCEPT
+sudo netfilter-persistent save
+```
+
+(Oracle Linux: `sudo firewall-cmd --permanent --add-service=http --add-service=https && sudo firewall-cmd --reload`.)
+
+### Discord bot (feedback, alerts, releases)
+
+A small bot runs inside the [video relay](#video-relay-on-your-own-server-vps).
+Everything it writes is in English. Only the server owner and
+`DISCORD_ADMIN_IDS` act as the developer; the developer commands are also
+limited to server admins in Discord.
+
+**Feedback bridge** (a private **forum** channel):
+
+- Each bug report or idea gets its own post, where the person's replies land
+  too; its title (and its **Name** field) carries the name the person signed
+  with — Twitch account or nickname —, to spot who comes back. Writing in the post sends your reply, screenshots included (JPEG, PNG
+  or WebP) — the person reads it in **My reports**, no account needed. The bot
+  reacts ✅ once it's sent, ❌ with the reason otherwise; start a message with
+  `//` for a private note.
+- **Quick replies**: buttons under each new report ("Thanks, noted", "Send a
+  screenshot", "More details", "Fixed next version" — which also marks it
+  Done —, "Already fixed", "Can't reproduce"). The server owner is pinged
+  for a new report, once every 10 minutes at most. Links in reports show no
+  preview.
+- The post's **status tag** — New, Seen, Accepted, In progress, Done,
+  Declined — sets the report's status (the bot creates missing tags and
+  renames older ones). Replying to a "New" report marks it "Seen". What you do
+  from `/stats` or the app is copied into the post.
+- **"It's live"**: when a report becomes Done, the bot asks where the fix
+  ships (app, website, both, Apple TV app, Android app); when that version is
+  out, the person is told in **My reports** ("Good news: the fix is out…").
+- `/delete` (report and post, after a confirmation), `/block` (the person can
+  no longer write in it), `/merge into:<other post>` (a duplicate: the person
+  is told and gets the other report's status updates).
+- Done or Declined posts are archived after a day without activity; a reply
+  from the person brings them back.
+- `/bug` and `/idea`: any member can report from Discord, with an optional
+  `screenshot`. Replies reach them in a direct message (their DMs from server
+  members must be open), your screenshots attached as files — also those sent
+  from `/stats` or the app, even without text. If Discord refuses the files,
+  the text still goes and the post says so. Under each message, **Reply**
+  answers with text and **Send screenshots** with up to 3 pictures (JPEG, PNG
+  or WebP, stored downsized), shown in the post, on `/stats` and in the app.
+  A message typed straight to the bot gets a pointer to those buttons (once an
+  hour); the bot keeps nothing of it. 20 replies per hour per person.
+- Update order: the **Worker first**, then the bot (`docker compose pull`). An
+  older bot keeps working with a newer Worker (no pictures in DMs, as before);
+  a newer bot with an older Worker can't store the person's screenshots and
+  says so, and its `/live`, `/top`, `/my-reports` and `/suggest` answer with
+  an error until the Worker is updated.
+- Reports from before the bridge (or whose delivery failed) get their post
+  too, oldest first: the original message with its screenshots, then the rest
+  of the conversation in one message. A report is never kept longer because
+  of it.
+- Suggestions sent with `/suggest` (see *For everyone*) are ideas with a
+  title: they get their post too, named "💡 Suggestion · title", tagged
+  **Suggestion** (the bot creates that tag if it can, next to the status
+  tags), with a link to their public card. Replies, statuses, quick replies,
+  `/merge`, `/delete` and `/stats` work as for any report; the card follows
+  the status. Deleting the suggestion (`/delete`, `/stats` — one report or
+  *Erase all* —, `/forget-user`) deletes its card too, with the author's
+  name, avatar and text: like the posts deleted in `/stats`, it goes through
+  the bot's trash, and the bot first checks the message is one of its
+  suggestion cards (that suggestion's, or one already without buttons).
+
+**Alerts and daily summary** (a private channel, picked with `/setup`): main
+or fallback Worker failing (daily request quota), ntfy notifications paused,
+Discord webhook refused, iOS or website CI failing — once when it breaks, once
+when it's back; and, at start, a reports forum that looks visible to everyone.
+Every morning (9:00 Europe/Paris): reports awaiting your reply, yesterday's
+users (iOS, web, Apple TV, Android) and notifications, current versions.
+`/summary` posts it now.
+The relay itself can't report its own outage: set the Worker's `ALERT_WEBHOOK`
+secret to a webhook of that channel, and the Worker checks the relay and the
+bot every 5 minutes.
+
+**Operations** (same private channel; each alert once a day at most, or once
+per version):
+
+- **Daily caps at 80%**: new reports, replies, new installs counted, ntfy
+  topics and tests, ntfy live notifications, followed-channel changes, poll
+  votes and announcement reactions, report screenshots — the Worker's own
+  limits (see [Security](#security)): past them, more are refused until
+  midnight UTC.
+- **Database at 70%** of D1's 500 MB (free plan); reports stop at 400 MB.
+- **Scheduled task silent for 5 minutes** (live notifications, relay watch),
+  then back.
+- **Cloudflare free quotas at 70%** — Worker requests (100,000 a day), D1 rows
+  read (5 million) and written (100,000), for the main Worker's account — when
+  `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` are in the relay's `.env`
+  (below). Without them, this check is off. The bot reads them every 15
+  minutes (every 5 past 70% of the requests) and sends the request count to
+  the Worker, which keeps a [reserve](#daily-quota-reserve) for what matters;
+  it also says when the reserve starts and when playback leaves the main
+  Worker (once a day each).
+- **"VPS not up to date"** when the relay's image is behind GitHub for its own
+  files (`worker.js`, `docker/`, `Dockerfile`), **"Worker not up to date"**
+  when `worker.js` changed on `main` after the deployed version — checked
+  every 30 minutes with GitHub's public API, said 30 minutes after the delay
+  is first seen (the time to build and deploy).
+- `/status` (developer only): main and fallback Workers, database size, ntfy
+  messages sent today against ntfy.sh's 250 and any pause, notification queue,
+  the scheduled task's last run, relay and Worker versions, how long the bot
+  has been connected, and the Cloudflare quotas when set (with the reserve,
+  once it has started) — in one message,
+  ending with the 5 D1 queries that read the most rows today (UTC): the start of
+  each query, rows read and calls (D1 query insights, same token; if Cloudflare
+  refuses, one short line says so).
+- `/forget-user who:` (developer only) erases a person's data, after showing
+  what will go: for a **Twitch account** (`@name` or numeric ID) its backup,
+  synced settings and usage entry; for an **install ID** (random ID of an app
+  install or a browser) its usage entry, poll votes and announcement
+  reactions; **reports** (their `fb_…` key, or the link or ID of their
+  Discord post; or a `@Discord user`, for what they sent with `/bug`, `/idea`
+  or `/suggest`, and their suggestion votes) with their screenshots,
+  conversation, Discord post, public card (a suggestion's) and the votes
+  they got; **notification
+  subscriptions** (the iOS app's ntfy topic, `tu-…`). Reports and
+  subscriptions aren't tied to an account or an install, so name them too.
+  Up to 10 at once, separated by spaces. The preview shows the Twitch account
+  it found — numeric ID and current username — and confirming erases that
+  very account, by its ID: the username isn't looked up again, so it can't
+  have moved to someone else in between (erasing without a preview takes IDs
+  only). Same tool on `/stats`. Both go to the admin log with only what kind
+  of data was erased and how much (and who erased it, from where, when) —
+  never whose it was; same for erasing a backup and synced settings.
+- What the bot does for the developer (replies, statuses, deletions, merges,
+  announcements, polls, `/setup`, published release notes) goes to the
+  [admin log](#security) with the member's name.
+
+**Community**: `/announce` shows the developer banner in the app and on the
+website (`/announce-clear` removes it). `/app-announce post text: [duration]
+[link] [title]` does the same from the command line, with the same fields,
+limits and durations as `/stats` (title 80 characters, message 500, `https://`
+link, 1 minute to 30 days — `30m`, `6h`, `3d`…, 24 hours by default): it
+first shows a preview only you see — with the announcement it would replace —
+and nothing goes out before **Publish** (**Cancel** drops it; a preview lasts
+15 minutes). `/app-announce clear` removes it. Publishing and removing go to
+the admin log, as from `/stats`. `/poll` starts a poll in the app and on the
+website, as from `/stats` (2 to 20 choices, one or several per person, 24
+hours by default; it replaces the one running), and `/poll-end` ends it: its
+results come as a draft in the alerts channel. When a new app or website version is
+out, a draft of its release notes appears in the private channel — **Publish**
+posts it in the announcements channel, mentioning the release role if you
+picked one, and the role of its platform (*iPhone & iPad* for the app,
+*Website* for the website — see `/roles-setup`): someone who uses only one
+app is only pinged for it. Members take or drop that role with `/release-pings` or the
+**🔔 Release pings** button the bot posts there — so anyone can get it: the
+bot refuses a role managed by an integration, with permissions, or allowed
+into a channel. New test builds are posted in the test builds channel, one
+message per platform (iPhone, Apple TV, Android) that mentions only that
+platform's testers role: the iPhone ones point to the main source (it lists
+TU Test), the Apple TV ones to its test source for ATVLoadly. Like the
+release pings button, the bot keeps a message at the bottom of that channel
+with one button per platform (📱 iPhone, 📺 Apple TV, 🤖 Android — each
+testers role picked with `/setup`): tapping one takes or drops that role.
+
+**For everyone** (answers only the person sees, in their Discord language
+when it's French, Spanish or Russian, English otherwise; what the bot posts
+in a channel stays in English):
+
+- `/roles`: a menu of the roles on offer, the person's own ticked; ticking or
+  unticking, then closing the menu, adds and removes them one by one (only
+  those that changed; the person's other roles are never sent back), and the
+  bot says what worked ("+A −B") and what didn't. One change every 5 seconds
+  per person. The
+  developer picks the roles with `/roles-config add role: [description]
+  [emoji]` (again to change them), `remove` and `list`; the roles chosen with
+  `/setup` — release pings, polls (*Polls role*), and the iPhone, Apple TV and
+  Android testers — are always in the list (one that isn't safe is only used
+  for mentions). One menu per group: pings and test builds (with those of
+  `/roles-config`), the apps the person uses, the languages they speak, and
+  helping out (Translator, Helper) — the last three made by `/roles-setup`;
+  a menu never touches the roles of another. Only safe roles are taken, and they're checked
+  again each time one is given: not managed by an integration, without
+  permissions, not named in any channel's permissions, below the bot's own
+  role. A role that stops being safe is no longer shown nor given, and the
+  alerts channel is told (once a day). `/roles public:True` (developer only)
+  posts a permanent message in the channel — the list with its descriptions
+  and the same menu, where nothing is ticked: picking a role there gets it,
+  or drops it if you had it, with an answer only you see. Posting it again
+  replaces the previous one; it follows `/roles-config` and `/setup` changes.
+- `/download`: every way to install — iPhone and iPad (the source for
+  AltStore, SideStore or Feather, which also lists TU Test; the latest IPA),
+  Apple TV (the ATVLoadly source of its stable releases — test builds go to
+  testers, with their own source), Android (the APK releases, saying when
+  there are only test builds so far), the website (and self-hosting), and the
+  TwitchUnblock Connect extension (Firefox Add-ons, the Chrome, Edge and Brave
+  zip, the install guide). `public:True` (developer only) posts it in the
+  channel.
+- `/version`: latest versions — iPhone app and TU Test, Apple TV (test, and
+  stable once its source exists), Android, website, extension (and its
+  Firefox Add-ons version while Mozilla reviews the newer ones) — read from
+  the raw source files and the public releases API on GitHub (no token), the
+  website and Firefox Add-ons, kept 10 minutes; one that can't be read shows
+  as unknown.
+- `/help`: the commands useful to the person (the developer's too, in a box below
+  the list, for the developer).
+- `/live channel:` (a name, `@name` or a twitch.tv link): if the channel is
+  live, its title, category, viewers, uptime and thumbnail; otherwise
+  "offline" with when its last live started. `/top [category] [language]`:
+  the 10 biggest lives right now, of a category (found by its name, like the
+  website's search) and a language if given, with a menu that opens one of
+  them like `/live`. Both have buttons to the channel's page on the website
+  and **Open in the app** — Discord only takes http(s) links, so it points to
+  the Worker's `/api/open/live?channel=<name>`, which checks the name and
+  redirects (302) to `twitchunblock://live/<name>` (no button when
+  `FEEDBACK_WORKER` isn't an `https://` address). The data comes from the
+  Worker (Twitch's public GQL, like the website), kept 60 seconds per channel
+  or search; one new lookup every 5 seconds per person. The answer is for the
+  person only; with `public:True`, it's for everyone in the channel (one
+  public answer every 10 seconds per person — sooner, it's for the person
+  only). The `/top` menu always answers just whoever picks a live.
+- `/live-alerts add channel:` (a name, `@name` or a twitch.tv link): a direct
+  message when that channel goes live — the `/live` card, in the person's
+  language. The first one sends a test message: with direct messages closed,
+  nothing is kept and the bot says how to open them. `remove` (the person's
+  channels are suggested) and `list`. 25 channels per person, 500 on the
+  server. Every 2 minutes the bot asks the Worker (`lives`: up to 100
+  channels in one Twitch request) and alerts once per new live, recognized by
+  its start time and kept in the bot's memory (`live_seen`), so a restart
+  doesn't repeat it; a channel already live when added, or live again within
+  30 minutes, doesn't alert.
+- `/emote name:` posts a 7TV emote in the channel (a GIF when animated, a PNG
+  otherwise), with its name and author. Names are suggested as you type
+  (7TV's public search, kept 10 minutes); private, unlisted and flagged
+  emotes (sexual, epilepsy, edgy, refused on Twitch) are left out. One emote
+  every 10 seconds per person.
+- `/suggest`: a form (title, description). The suggestion becomes a report
+  (in the forum, `/stats` and `/my-reports`; the developer's replies come in
+  a direct message, as for `/bug`) and a public card in the suggestions
+  channel (`/setup`; without one, the channel where `/suggest` was used, if
+  the person can write there — no card in a read-only channel):
+  **👍 N** to vote — one vote per member, tapping again takes it back, counted
+  by the Worker — and **Planned**, **Done**, **Declined** for the developer
+  (the report's status — Accepted, Done, Declined —, so the post's tag, the
+  card and a direct message to the author). One suggestion every 10 minutes
+  per person, 5 a day per person, 50 a day in all. `/suggestions top`: the 10
+  most voted open suggestions, with a link to their card — the same answer
+  for everyone for 60 seconds, read again sooner after a vote, a new
+  suggestion, a status change or a deletion.
+- `/my-reports`: what the person sent with `/bug`, `/idea` and `/suggest`
+  (only theirs: the bot takes their Discord ID from the command, never from
+  an option) — short title, date, status, votes, a link to the card and, for
+  those who can open the private forum, to the post. Kept 60 seconds per
+  member (votes others give may show up to a minute late), read again once
+  they send something or vote.
+
+**Welcome messages** (`/setup use: Welcome messages for new members` in the
+channel; *Stop the welcome messages* to turn them off): each newcomer gets a
+message in English that mentions only them, with **Download** (the `/download`
+answer), **Pick roles** (the `/roles` menu, when roles are offered) and
+**Help** (`/help`) — answers only they see, in their language. No message for
+bots; members who join within a few seconds of each other share one message;
+more than 10 arrivals in a minute (a raid) means no message at all until 10
+minutes after the last one, and the alerts channel is told once. This needs
+the privileged **Server Members Intent** (step 2 below): the bot only asks for
+it while a welcome channel is set. If it isn't enabled, Discord refuses the
+connection (code 4014): the bot reconnects without it, turns the welcome off
+and says so once in the alerts channel — enable the intent, then run `/setup`
+again in the welcome channel.
+
+**Votes** (`/setup use: Votes: ✅ and ❌ under every message` in the channel,
+for example one where members suggest names; *Stop the votes in this channel*
+to turn it off there): every message a member posts there gets ✅ then ❌ from
+the bot — replies included, not bots or system messages — so the others vote
+with a tap. Up to 10 channels. When a channel is picked, its last 100
+messages get them too; after a restart, so do those posted while the bot was
+off.
+
+**More roles** (`/roles-setup`, a preview first, then `apply:True`): creates
+what's missing among the apps roles (*iPhone & iPad*, *Apple TV*, *Android*,
+*Website* — the release notes of that platform mention it), the languages
+(*English*, *Français*, *Español*, *Русский*, *Português*, *Deutsch*,
+*Italiano*, *日本語*, *中文*), *Translator*, *Helper*, *Bug Hunter* and *Idea
+Maker* — without permissions, at the bottom of the list — and a public
+#translations channel. Unlike `/server-setup`, it moves, renames or changes
+nothing that exists; it fills the bot settings still empty (these roles, the
+support channel) and the roles menu follows. `/onboarding` then adds the
+apps and languages questions.
+
+**Earned roles**: *Bug Hunter* goes to whoever sent a `/bug` from Discord
+that's marked Done, *Idea Maker* for an idea or a suggestion — once each
+(`awards_given`, in the bot's memory: a role taken back by hand doesn't come
+back). Reports done earlier are caught up at each connection and after
+`/roles-setup` (the Worker's `awards`: the Discord authors of done reports).
+
+**Helper pings** (`/setup use: Support` in the help channel — `/roles-setup`
+picks #support if none is set; *Stop the Helper pings* to turn them off): a
+question there — a member's message that doesn't reply to someone else —
+still unanswered after 30 minutes gets a reply from the bot mentioning
+*Helper* (several waiting ones share one message). It's answered when a
+Helper or the developer writes, or when someone else replies to it or
+mentions its author. Kept in memory only: a restart forgets the questions
+waiting.
+
+**Bot status**: a purple "streaming" badge — Discord only shows it with a
+twitch.tv link, the one of the biggest live of the moment (the Watch button
+of the bot's profile opens it) — and a line that changes every 2 minutes:
+that live ("🔴 xQc · 21.5K viewers", read again every 10 minutes at most),
+`/live-alerts`, then the website.
+
+`/forget-user` also erases what the bot keeps itself about the person: live
+alerts, earned roles given.
+
+**To-do**: right-click a message (long-press on mobile) → *Apps* → **Add to
+to-do** sends a good suggestion to the to-do channel as a card: the
+message's first line as its title and the rest as its text, **Reported
+by** (a mention of the author and their username), **Channel** (where the
+message was sent, as a link that opens it: `#name`, or *Direct message* /
+*Group DM*), **Source**
+(*Jump to message*, and its number of attachments), **Status**, the message's first
+image (not one hidden as a spoiler), and *Added by* with the adder's avatar
+below. It also adds 📝 to the original message (on the bot's server; **Add to
+to-do** also works on a message in another server or a direct message, see
+below). The buttons follow the status — ⚪ Open: **In test build**, **Done**,
+**Won't do**; 🧪 In test build (the fix is in a test build): **Done**, **Won't
+do**, **Reopen**; ✅ Done or ⛔ Won't do: **Reopen** — and **Edit** always opens a form to change the title
+and the text. For several messages at once (a conversation), use **Add
+conversation to to-do** on its *first* message: the bot answers (for you only)
+with a menu of the next 24 messages; pick the *last* one, and a single
+**💬 Conversation** card holds them all — the first message as its title, who
+said what, one line per message (texts shortened together to fit the card,
+bots' messages left out), **People**, **Channel**, and links to the first and last
+messages with the number of attachments in **Source**. `/todo text:` adds an
+item by hand (title and text, no source). Developer only. Cards posted before
+22 November 2026 (titled *Suggestion*, *To-do* or *Conversation*) are still
+read, and take the new look at their first button or edit. The bot keeps a
+copy of the list in the Worker, read from the owner's computer with
+[`tools/reports.mjs --todo`](#reading-reports-from-your-computer) (*In test
+build* shown, *Won't do* counted with the done ones as closed); cards can
+also be marked done or reopened from there (`--done`, `--reopen`): the
+Worker keeps each request in the bot's memory (`todo_actions`), and every 2
+minutes — and before each read of the channel — the bot updates those cards
+exactly like their **Done** / **Reopen** button (a card it can't find in the
+to-do channel is dropped and noted once in its log; a *Won't do* card already
+counts as closed).
+
+**Other servers and direct messages**: `/help`, `/version`, `/download`,
+`/live`, `/top`, `/emote`, `/live-alerts`, `/bug`, `/idea` and `/my-reports`
+— and, developer only, `/todo`, **Add to to-do** and `/status` — are global
+commands. They work on the bot's server and, for anyone who adds the app to
+their Discord account, in other servers and in direct messages too: the bot
+doesn't need to be there, Discord carries the answer. To allow it, in the
+developer portal: *Installation → Installation Contexts*, tick **User
+Install** and save; then open the *Install Link* (Discord Provided Link) and
+pick **Add to My Apps**. The commands show up when typing `/`, in the *Apps*
+button and, for **Add to to-do**, in a message's *Apps* menu. In a server
+without the bot, others see the answers (`/emote`, and `/live` or `/top` with
+`public:True`) only if that server allows *Use External Apps*; otherwise only
+you see them. **Add to to-do** on a message from a direct message or another
+server puts it in the to-do channel too, for everyone who can see that
+channel, with a link that works for the people in that conversation. The
+developer's three keep their admins-only setting, which hides them from the
+bot's server members; in another server where you aren't an admin, Discord
+may hide them too — in direct messages they're always there. The bot
+registers its commands when it starts: if Discord refuses the global ones,
+its log says `commands for other servers and DMs not registered` and they all
+stay on the bot's server, as before, until it starts again. The others — the
+rest of the developer's, `/roles`, `/release-pings`, `/suggest` and
+`/suggestions` — stay on the bot's server, and `/help` elsewhere lists only
+the global ones.
+
+Setting it up:
+
+1. **Forum channel**: create a private Forum channel, then *Edit channel →
+   Integrations → Webhooks → New webhook*. Put its URL in the Worker's
+   `FEEDBACK_WEBHOOK` secret. (A webhook in a text channel still works: one
+   message per report, without the bridge.)
+2. **Bot**: in the [Discord developer portal](https://discord.com/developers/applications),
+   *New Application → Bot*: *Reset Token* (keep it secret) and turn on
+   **Message Content Intent** — and, for welcome messages only, **Server
+   Members Intent** (same page, *Privileged Gateway Intents*; past 100
+   servers it needs Discord's approval, not a concern for one server). Invite it with
+   `https://discord.com/oauth2/authorize?client_id=<application ID>&scope=bot%20applications.commands&permissions=292326280272`
+   (view channels, send messages, send messages in threads, read message
+   history, add reactions, manage threads — to set the tags — manage
+   channels — to create them — and manage roles — to give the release role
+   and those of `/roles`; the bot's role must sit above them), then allow it
+   in your private channels (*Edit channel → Permissions*). Already invited without
+   `applications.commands`? Open the link again: the slash commands need it.
+3. **Shared secret**: a random string (`openssl rand -hex 32`), in the
+   Worker's `FEEDBACK_BOT_SECRET` secret **and** in the relay's `.env`.
+4. **Relay**: in its `.env`, `DISCORD_BOT_TOKEN=…` and `FEEDBACK_BOT_SECRET=…`
+   (for your own Worker, `FEEDBACK_WORKER=https://…`; for other people allowed
+   to answer, `DISCORD_ADMIN_IDS=<Discord IDs, comma-separated>`; optional:
+   `FALLBACK_WORKERS`, `SUMMARY_TZ`, `SUMMARY_HOUR`, and the two below), then
+   `docker compose pull && docker compose up -d`. `docker compose logs relay`
+   (in the relay's folder) shows `Discord bridge: connected` and `following forum
+   “…”`, and `/stats` shows the bot as running.
+   - `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` (optional, Cloudflare
+     quota alerts): a token made in *My Profile → API Tokens → Create Token →
+     Custom* with only **Account → Account Analytics → Read**, limited to the
+     main Worker's account, and that account's ID (*Workers & Pages*,
+     right-hand column). Read-only: it can't change anything. Not the same
+     token as the database backup's.
+5. **Whole layout at once** (optional): `/server-setup` shows a preview of the server layout — 📢 Info (rules, announcements, roles, and the project’s own channels), 💬 Community (general, the suggestions forum and per-platform channels, bot commands, clips, voice), 🆘 Help (support, bug reports, iPhone install), 🧪 Testing (test builds, testers’ chat) and 🔒 Staff (the reports forum, to-do, alerts, notes), with the roles Moderator, Contributor, Releases, and iOS, tvOS and Android testers. `/server-setup apply:True` then creates what’s missing, moves the existing channels into their category (their names and permissions are kept, a typo like “gerenal” is fixed; a staff channel visible to everyone is pointed out), renames a matching category (“Information” → “📢 Info”), fills the `/setup` choices still empty, posts the rules in a new #rules and the roles menu in #roles, where the tester roles can be picked. Nothing is deleted, and running it again only does what’s still missing. The bot only grants permissions it has: with the invite link above, the Moderator role is created without its moderation permissions (add them in *Server Settings → Roles*, or give the bot Administrator). Test builds mention the tester role of their platform (iPhone, Apple TV, Android; `/setup` *Apple TV testers role* / *Android testers role* to change them). **Onboarding** (Community servers): `/onboarding` previews up to four questions built from these roles — *What should we ping you for?* (every new version, polls, or nothing for now), *Which TwitchUnblock apps do you use?* (iPhone & iPad, Apple TV, Android, Website: pinged when that one updates), *Which languages do you speak?* (the language roles) and *Want to try test builds before everyone else?* (iPhone & iPad, Apple TV, Android, each opening the 🧪 Testing channels); the apps and languages ones need the roles of `/roles-setup` — in place of the questions that only gave those roles (the others stay). A role that every answer of a required question gave (like *Member*) is still given to everyone, and the public categories join the default channels (a category left out of the onboarding is hidden from new members). `/onboarding apply:True` applies it and fills the `/setup` roles still empty; the bot needs *Manage Server* and *Manage Roles* (or Administrator). The polls role is never created: pick yours with `/setup` *Polls role*.
+6. **Channels**: run `/setup` in the private channel (*Alerts, daily summary
+   and release drafts*), in the announcements channel (*Release
+   announcements*, optionally with the role to mention at each release), in
+   the test builds channel (*Test builds*, with the role to mention) and in
+   the to-do channel (*To-do list*). Make the roles mentionable. Optionally:
+   the public suggestions channel (*Suggestions*), the welcome channel
+   (*Welcome messages for new members*, once the Server Members Intent is on),
+   channels where every message gets ✅ and ❌ (*Votes*), and a webhook of the private channel in the Worker's `ALERT_WEBHOOK`
+   secret. The bot must be able to send messages with embeds in the
+   suggestions and welcome channels.
+
+Without *manage channels*, create the status tags by hand with those names
+(Discord allows 20 tags per forum and 5 per post). The bot keeps its settings
+and memory in the Worker's database, nothing on the server's disk, and takes
+no new dependency: Discord's gateway over Node's built-in WebSocket, its REST
+API, GitHub and the website over `fetch`.
+
+### Reading reports from your computer
+
+`tools/reports.mjs` lists the bug reports and suggestions on the owner's
+computer — and, with `--todo`, the Discord bot's to-do list; with `--photos`,
+it downloads a report's screenshots, and with `--files`, the attachments of a
+to-do card's original message —, so the coding assistant reads (and sees)
+them directly instead of having them copied by hand, and marks what it fixed
+as done itself. It calls `/api/admin/reports` on the Worker with a dedicated
+key, `REPORTS_KEY`, which reads them and makes two changes only: a report's
+status, and to-do cards marked done or open again.
+
+Setup, once:
+
+1. Create a key, straight into its file so it never shows on screen (Git Bash
+   on Windows has `openssl`):
+   `mkdir -p ~/.twitchunblock && openssl rand -hex 32 > ~/.twitchunblock/reports-key`
+   — that is `%USERPROFILE%\.twitchunblock\reports-key`, one line. (Or run
+   `openssl rand -hex 32` and paste the result alone in that file, or in the
+   `TU_REPORTS_KEY` environment variable.)
+2. Cloudflare dashboard → *Workers & Pages* → the Worker → *Settings* →
+   *Variables and Secrets* → *Add* → type **Secret**, name `REPORTS_KEY`,
+   value: the same key (the content of that file).
+3. Run `node tools/reports.mjs`.
+
+The route only exists once the Worker is deployed from `main` with it; until
+then, or without the secret, it answers `404` like an unknown address (the
+Docker image doesn't set the secret: the route stays off there).
+
+```bash
+node tools/reports.mjs                 # open bug reports (newest first), then suggestions by votes
+node tools/reports.mjs --all           # finished ones too (done, declined, merged)
+node tools/reports.mjs --since=7d      # active in the last 7 days (30m, 24h, 2w, or a date: 2026-10-13)
+node tools/reports.mjs --kind=bug      # bug | idea | suggestion | other | all
+node tools/reports.mjs --platform=ios  # ios | web | tvos | android | discord
+node tools/reports.mjs --id fb_…       # one report with its whole conversation
+node tools/reports.mjs --json          # the Worker's answer as it is (JSON)
+node tools/reports.mjs --todo          # the Discord bot's to-do list: open items, newest first
+node tools/reports.mjs --todo --all    # … then the 50 latest done ones (--json: the answer as it is)
+node tools/reports.mjs --photos fb_…   # the screenshots of a report and of its replies, saved to report-photos/fb_…/ in this repository
+node tools/reports.mjs --files <id>    # the attachments of a to-do card's original message (id shown by --todo; "all": every open card), saved to report-photos/todo-<id>/
+node tools/reports.mjs --done fb_…,<id>  # marks done: reports (fb_…, status “Done”) and to-do cards (ids shown by --todo), mixed, comma-separated
+node tools/reports.mjs --reopen <id>   # to-do cards open again
+node tools/reports.mjs --status fb_… --to progress  # another status: seen | accepted | progress | done | refused
+```
+
+Also `--limit=N` (200 at most) and `--url=<Worker>` (or `TU_WORKER_URL`;
+default `https://test2.kurzmathis4.workers.dev`). Node 18 or later, no
+dependency. The key is never printed, not even partly (errors included), and
+only travels over HTTPS (plain `http://` only to this computer, for tests).
+
+**Screenshots** (`--photos fb_…`): the tool reads the report's conversation
+(`id`), then asks for each picture by its number (`view=photo`) and saves it
+to `report-photos/fb_…/` at the root of this repository, wherever the tool
+is run from (ignored by git; `--out=<folder>` for another one), named after
+the message and the number (`msg00-user-photo0.jpg`: the report itself,
+`msg03-dev-photo5.png`: the developer's reply #3), then prints
+the paths it wrote. Only JPEG, PNG and WebP images are written, checked from
+their first bytes on both sides: the Worker refuses anything else (`415`) and
+the tool checks again; a picture that's missing or refused is listed, the
+others are still saved (exit code 2). One D1 read per picture.
+
+**The to-do list** (`--todo`): the Discord bot keeps a copy of its to-do
+channel in the Worker (its memory, key `todo_mirror`) — only the cards it
+posted there (*Add to to-do*, *Add conversation to to-do*, `/todo`), open and done. It reads the channel
+again (its last 500 messages) a few seconds after an add, a **Done** or a
+**Reopen** (once for a burst of clicks), when it connects and every 15
+minutes — so cards deleted or edited by hand follow —, and only writes the
+copy when something changed (and once after a restart): one D1 write per
+change, no read. `--todo` reads it through the same route and key
+(`?view=todo`): for each item its type (to-do, suggestion or conversation),
+open or done, date (for a suggestion, the quoted message's; for a conversation,
+its first message's), author (for a conversation, everyone in it), who added
+it, text (a conversation's transcript), number of attachments, the card's
+Discord link and the original message's (for a conversation, its first and
+last messages', and how many messages). All open items (300 at most) and the
+50 latest done ones, texts cut at 1,500 characters (4,000 for a conversation);
+but the copy holds 400,000 characters at
+most (20,000 for the rest of the bot's memory), so a long list first gets
+shorter texts (down to 80 characters), then leaves its oldest items out, done
+ones first — counted in `omitted`, and the tool says so (`partial`: more than
+500 messages in the channel). The date at the top is the copy's last change. A
+card deleted in Discord leaves the copy at the next read.
+
+**To-do attachments** (`--files <id>`, or `--files all`): the files stay on
+Discord. For the 40 latest open cards that have some, the bot reads the
+original message (a conversation's messages, in one request) and copies each
+attachment's name, size, type, picture size and link (`cdn.discordapp.com` or
+`media.discordapp.net`). Discord signs those
+links for about 24 hours, so the bot reads the message again when less than 6
+hours are left (15 messages at most per read of the channel; a message it
+can't read — deleted, or in a channel the bot can't see — is retried every 30
+minutes and noted once in its log). The Worker only passes links of that form,
+30 per card at most. `--todo` shows each card's id and its attachments; the
+tool then downloads them straight from Discord, without the key, to
+`report-photos/todo-<id>/` (`--out=<folder>` for another one), named `file1.png`,
+`file2.mov`… (extension from a closed list, `.bin` otherwise: nothing the user
+wrote becomes a file name), 25 MB per file and 200 MB per run at most. An
+expired link is refused before any request.
+
+**Marking things done** (`--done`, `--reopen`, `--status … --to …`, which
+can go together): every key or id is checked before any request (unknown
+formats are refused, and so is the same card in both `--done` and
+`--reopen`), then the tool prints what changed, report by report and card by
+card.
+- A **report** (`fb_…`) changes status at once, exactly as from `/stats`:
+  the person sees it in the app or on the website, duplicates merged into it
+  follow, and its Discord post gets `📌 Status: … (from the developer's
+  tool)` — the bot sets the post's tag and, for *Done*, asks where the fix
+  will ship (the person is told when it's live) — like after `/stats`.
+  Already in that status: nothing changes. The tool shows the status before
+  and after.
+- A **to-do card** (an id from `--todo`): the Worker doesn't talk to
+  Discord. It keeps the request in the bot's memory (`todo_actions`: one per
+  card — the latest wins —, the 100 latest), and the bot applies it within 2
+  minutes exactly like the card's **Done** / **Reopen** button, then the
+  `--todo` copy follows. The tool says what the copy knows of each card
+  (text, open or done) and how many requests are waiting — and warns when
+  one has been waiting for more than 10 minutes (bot stopped or not up to
+  date?). A card the bot can't find in the to-do channel is dropped, noted
+  once in its log.
+
+The tool can't reply to anyone, delete or merge anything: the route doesn't
+take it. With a Worker from before this (no `POST`), it says so plainly.
+
+The route itself, `GET /api/admin/reports` with `Authorization: Bearer <key>`:
+
+| Parameter | Values |
+|---|---|
+| `id` | One report (`fb_…`) with its whole conversation; the other parameters are ignored |
+| `kind` | `bug`, `idea` (Discord suggestions included), `suggestion`, `other`, `all` (default) |
+| `status` | `open` (default: not done, declined or merged), `all`, or one status: `new`, `seen`, `accepted`, `progress`, `done`, `refused` |
+| `platform` | `ios`, `web`, `tvos`, `android`, `discord`, `all` (default) |
+| `since` | ISO date or duration (`30m`, `24h`, `7d`, `2w`): reports created, answered or changed since then |
+| `limit` | 50 by default, 200 at most: newest reports first, `more: true` when others are left |
+| `view` | `reports` (default), `todo`: the bot's to-do list instead — `{ at, items, omitted?, partial? }`, the other parameters are ignored —, or `photo` with `id` and `n` |
+| `n` | With `view=photo`: the number of a screenshot (`photoNumbers` of a message, 0 to 999). The picture itself, as a download (`Content-Disposition: attachment`, `Cache-Control: no-store`, `nosniff`, a CSP that runs nothing), only if its bytes are a JPEG, PNG or WebP image — the type noted when it was sent isn't trusted (`415` otherwise); `404` when there's no such picture. One D1 read |
+
+Each report comes with its key, kind, platform, app version and build,
+creation and last-activity dates, status, title, message, conversation (who —
+user or developer —, text, date; in a list the last 5 messages, cut at 600
+characters, all of them with `id`), votes for a suggestion, the number of
+screenshots and, for each message, their numbers (`photoNumbers`; the
+pictures themselves only one at a time with `view=photo`), the technical info shown before sending
+(device, system, browser, page without its query string…), the attached
+error log and the name the person signed with, if any (`name`; `nameSource`
+is `twitch` for the account they were logged in with, `pseudo` for a nickname
+typed in — neither is checked). Never: the contact (e-mail, Discord account), install ID, IP
+address, token or its hash, Discord links (only the to-do list has some: its
+cards and the messages they quote, which open only for the server's members).
+
+`POST /api/admin/reports`, same key, JSON body — the only two changes:
+
+| Body | What it does |
+|---|---|
+| `{ "action": "status", "key": "fb_…", "status": "done" }` | `done`, `refused`, `accepted`, `progress` or `seen` (not `new`): the status change of `/stats` (above). Answers `{ ok, key, status, previous, unchanged, kind, suggestion, title, dups }`; `404` for an unknown report. One D1 read before the change |
+| `{ "action": "todo", "ids": ["<card id>", …], "done": true }` | 1 to 100 card ids (digits), `done: false` to reopen: queued for the bot (one D1 write, in place: a request arriving meanwhile, or one the bot is removing, is never lost). Answers `{ ok, done, cards: [{ id, known, wasDone, type, text }], mirrorAt, pending, oldest }` — what the bot's copy says of each card (one D1 read) and how many requests are waiting |
+
+Any other action (reply, delete, merge…) gets `400`.
+
+The key is checked in constant time; a wrong one gets `401`, and after 10
+wrong keys within an hour from one address (a `/64` in IPv6), that address
+gets `429` until the hour is over. Besides those two changes it opens
+nothing — no reply, deletion or merge, not the `/stats` tools — and neither
+a Twitch token nor the bot's secret opens this route. Everything goes to the
+admin log, from *feedback key* (in `/stats`): `reports.read` (filters and number of
+reports, nothing personal), `todo.read` for the to-do list (number of
+items), `reports.photo` for a screenshot (the report and the number),
+`report.status` for a status (the report and its new status), `todo.done` /
+`todo.reopen` for cards (their ids). One D1 query per read, stopped at
+`limit`; votes are only counted for the suggestions returned. Outside this
+route, only the bot reads its copy of the to-do list and its requests (with
+its own secret, `FEEDBACK_BOT_SECRET`). To revoke the key, delete or change
+the secret.
+
+### Locally
+```bash
+cd public
+python3 -m http.server 8080
+# then open http://localhost:8080
+```
+Twitch login only works at the address set in `REDIRECT_URI`.
+
+### Self-hosting with Docker
+
+The website and the Worker run together in one container, with a local D1
+database (SQLite) for backups, usage count and announcements. No Cloudflare
+account needed.
+
+Only [`docker-compose.yml`](docker-compose.yml) is needed, no clone: put it in
+a folder and run
+
+```bash
+docker compose up -d
+# then open http://localhost:8787
+```
+
+To update:
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+The image (`ghcr.io/mxfia19/twitchunblock-web`, amd64 and arm64) is built by
+GitHub Actions on every update of `main`: nothing to compile on your side.
+From a clone, you can build it yourself with `build: .` instead of `image:`.
+
+Older `docker-compose.yml` files built the image locally: download the new one
+once, then update as above.
+
+Settings (in `docker-compose.yml`):
+
+| Variable | What it does |
+|---|---|
+| `PUBLIC_URL` | Public address of your instance, without a trailing `/` (default `http://localhost:8787`). |
+| `TWITCH_CLIENT_ID` | Optional. To log in with Twitch, create an app on [dev.twitch.tv/console](https://dev.twitch.tv/console) with `PUBLIC_URL/` as the redirect URL, and paste its Client ID. Its tokens are also the ones the developer tools accept. |
+| `ADMIN_TWITCH_IDS` | Optional. Your Twitch user ID(s), comma-separated, for the developer tools on `/stats`. Empty: nobody gets them (`/stats` says so once you're logged in). |
+| `TRUST_PROXY` | Optional. Set it to `1` only if the container sits behind your own reverse proxy (Caddy, nginx…) that appends the visitor's address to `X-Forwarded-For`: rate limits then count the last address of that header. Default (empty): the address of the connection itself, and any address a client claims (`X-Forwarded-For`, `CF-Connecting-IP`) is ignored — behind a proxy without this setting, all visitors share the proxy's limits. |
+| `ALLOWED_ORIGINS` | Optional. Websites allowed to play video through your instance from a browser (`/api/proxy`), comma-separated; `*` inside a name stands for any part of it (`https://preview-*.example.com`). Empty: your own site (`PUBLIC_URL`, or whatever address you open it with) and the official website, which can use your instance as its *Personal Worker*; `*`: anyone. Other websites get a `403`, as on the [video relay](#video-relay-on-your-own-server-vps); apps and players that send no `Origin` (iOS, Android, VLC) aren't affected. |
+| `SITE_DEFAULTS` | Optional. Default settings for your visitors, as a JSON object with the same names as the site's backup file (Settings → Backup), for example `{"lang":"en","homeList":true,"vodProgress":false,"showRecent":false,"fsChat":"left-bottom","qualityPref":"1080","shareUsage":false}`. Each value is checked like an imported backup (a wrong name or value is ignored), and applies to the settings a browser has never saved: the site saves them on the first visit, so a visitor keeps those values afterwards, and can still change them in Settings. Also accepts `"tour": false`: first-time visitors skip the guided tour (they can still open it from Settings, “Replay the tutorial”). Not valid JSON, or not an object: ignored, with a line in the container's log. |
+
+Live notifications work too: the container runs the scheduled check itself,
+every minute, through an internal route guarded by a random secret drawn at
+each start (nobody else can trigger it). The front server fires it (no extra
+process), and while no channel is followed for notifications the check is a
+single database read: no write, no outside request.
+
+Only the website and `/api` are reachable on the published port: `wrangler dev`
+listens inside the container, behind a small front server
+(`docker/front.mjs`), so its local tools under `/cdn-cgi/` — the scheduled
+trigger, the D1 database explorer — can't be reached from outside. The
+wrangler version is pinned in the `Dockerfile`.
+
+The [channel points relay](#how-it-works) (`POST /api/spade`) is there too,
+the same `worker.js` behind the same front server: *minute-watched* events
+sent to your instance leave from your server's address. Its limit (20 a
+minute) counts each address like the other limits: behind your own reverse
+proxy, set `TRUST_PROXY`, or every viewer shares the proxy's.
+
+The image has a health check (`docker ps` shows `healthy`): `/api/ping` for
+the website, `/health` for the relay. Both `docker-compose.yml` files set
+`init: true`, so a small init process forwards `docker stop` and cleans up
+finished processes.
+
+**Security.** The image is based on Debian 13 (`node:22-trixie-slim`) and only
+runs Node: npm, corepack and yarn are removed once wrangler is installed, so
+image scanners (Trivy, Grype) no longer report their dependencies. Both
+`docker-compose.yml` files also set `no-new-privileges` and drop every Linux
+capability (`cap_drop: ALL`); nothing in the container needs one (it runs as
+the unprivileged `node` user, on ports above 1024). With an older compose
+file, download the new one once to get these two settings. Every new image is
+started by GitHub Actions with these settings, and the build fails if the
+website, `/api/ping` or the relay's `/health` doesn't answer.
+
+**Resource use.** With nobody watching, the container makes no outside
+requests (with live notifications on: one Twitch request every 2 minutes per
+100 followed channels). Memory sits around half a gigabyte, mostly
+`wrangler dev` (Node) and its two `workerd` processes — the Worker, and
+wrangler's own proxy in front of it. Video goes through the container: a VOD
+costs about 1.5–3.5 GB per hour, received and sent again; a live stream only
+its playlists, unless the browser can't reach Twitch's CDN (see
+[Video relay](#video-relay-on-your-own-server-vps)). `docker stats` shows
+network totals since the container started, not a rate: compare two readings
+a few minutes apart. Once an hour, if anything was served, the log sums it up —
+requests, video, MB sent, and how many addresses on the local network and on
+the Internet, none written down (`docker logs twitchunblock | grep trafic`;
+behind your own reverse proxy, only with `TRUST_PROXY`). Logs are capped at
+3 × 10 MB (`logging` in `docker-compose.yml`).
+
+Data lives in the `twitchunblock-data` volume. Watching lives, VODs and clips,
+the chat (read-only without login), categories and device follows all work
+out of the box; logging in needs your own Twitch app (see above). The iOS app
+keeps using the official backend.
+
+---
+
+## Credits
+
+Made by [MXFia19](https://github.com/MXFia19).
+
+Thanks to [hls.js](https://github.com/video-dev/hls.js), [BetterTTV](https://betterttv.com), [FrankerFaceZ](https://www.frankerfacez.com), [7TV](https://7tv.app), [recent-messages](https://recent-messages.robotty.de), [Lucide](https://lucide.dev) for the icons and [Inter](https://rsms.me/inter/) for the font.
+
+Traditional Chinese translation by [trend0522](https://github.com/trend0522).
+
+Hover thumbnails (VOD progress bar and cards) by [CreepsoOff](https://github.com/CreepsoOff).
+
+Independent project, not affiliated with Twitch.
