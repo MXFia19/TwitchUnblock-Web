@@ -4253,10 +4253,11 @@ const REPORTS_LIST_REPLIES = 5;      // derniers messages de chaque discussion, 
 const REPORTS_LIST_TEXT = 600;       // … coupés à tant de caractères (entiers avec ?id=)
 const reportsFailHits = new Map();   // adresse → { n, until } (mémoire de l'instance)
 // Infos techniques jointes par le site (navigateur, page, lecteur) et les
-// apps (appareil, système, build, langue) qui peuvent sortir. Un client
-// modifié pourrait y glisser autre chose (un identifiant…) : jamais rendu.
+// apps (appareil, système, build, langue, app hôte comme LiveContainer)
+// qui peuvent sortir. Un client modifié pourrait y glisser autre chose
+// (un identifiant…) : jamais rendu.
 const REPORT_INFO_KEYS = ['app', 'build', 'device', 'ios', 'tvos', 'android', 'os', 'browser', 'screen',
-    'lang', 'page', 'watching', 'player', 'account'];
+    'lang', 'page', 'watching', 'player', 'account', 'host'];
 
 /** Même texte ? En temps constant : les empreintes SHA-256 des deux (même
  *  longueur quelle que soit l'entrée), comparées octet par octet sans
