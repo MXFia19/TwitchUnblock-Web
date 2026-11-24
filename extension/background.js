@@ -2453,11 +2453,14 @@ async function opIdentityChannel(args, session) {
 }
 
 // Mutation de l'app, valeurs écrites dans la requête (BADGE_RE, identifiant
-// numérique : rien à échapper). Réussie si son champ est un objet avec `user`.
-async function selectBadge(operationName, field, input, session) {
+// numérique : rien à échapper). Document anonyme, sans operationName, comme
+// le rachat d'une récompense : avec un operationName qui ne nomme aucune
+// opération du document, Twitch répond « operation with name … not found »
+// (vu le 24/11 sur l'iPhone). Réussie si son champ est un objet avec `user`.
+async function selectBadge(field, input, session) {
   const fields = Object.keys(input).map((k) => k + ": " + JSON.stringify(input[k])).join(", ");
   const query = "mutation { " + field + "(input: { " + fields + " }) { user { id } } }";
-  const res = await mutation([{ operationName, query, variables: {} }], session, { auto: false });
+  const res = await mutation({ query }, session, { auto: false });
   if (gqlErrors(res).length) throwGqlErrors(res);
   const payload = res.data && res.data[field];
   if (!payload || typeof payload !== "object" || !payload.user || typeof payload.user !== "object") {
@@ -2470,8 +2473,7 @@ async function opIdentitySetGlobal(args, session) {
   const key = args.badgeSet + "/" + args.badgeVersion;
   if (!r.available.some((b) => b.badgeSet + "/" + b.badgeVersion === key)) throw new TuError("twitch", "BADGE_NOT_AVAILABLE");
   if (r.selected !== key) {
-    await selectBadge("ChatIdentity_SelectGlobalBadge", "selectGlobalBadge",
-      { badgeSetID: args.badgeSet, badgeSetVersion: args.badgeVersion }, session);
+    await selectBadge("selectGlobalBadge", { badgeSetID: args.badgeSet, badgeSetVersion: args.badgeVersion }, session);
     readCache.delete(session.fp + ":identity");
   }
   return { selected: key };
@@ -2482,7 +2484,7 @@ async function opIdentitySetChannel(args, session) {
   const key = args.badgeSet + "/" + args.badgeVersion;
   if (!r.available.some((b) => b.badgeSet + "/" + b.badgeVersion === key)) throw new TuError("twitch", "BADGE_NOT_AVAILABLE");
   if (r.selected !== key) {
-    await selectBadge("ChatIdentity_SelectChannelBadge", "selectChannelBadge",
+    await selectBadge("selectChannelBadge",
       { channelID: r.channelId, badgeSetID: args.badgeSet, badgeSetVersion: args.badgeVersion }, session);
     readCache.delete(session.fp + ":identity:" + args.channel);
   }

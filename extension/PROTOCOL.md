@@ -273,7 +273,9 @@ longer answers.
    Unknown channel → `twitch` `channel_not_found`.
 25. `identity.setGlobal` `{ badgeSet, badgeVersion }` (0.5.0, real click, not subject to
    the spend setting) → `{ selected }`
-   The iOS app's mutation, in clear, values written in it (nothing to escape):
+   The iOS app's mutation, in clear, values written in it (nothing to escape), an
+   anonymous document sent without `operationName`, like a redemption (Twitch refuses an
+   `operationName` that names no operation of the document):
    `selectGlobalBadge(input: { badgeSetID, badgeSetVersion }) { user { id } }`, with the
    integrity token. The badges are read again first: a badge Twitch doesn't give the
    account is never asked for (`twitch` `BADGE_NOT_AVAILABLE`); already chosen, nothing

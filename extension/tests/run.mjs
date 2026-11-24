@@ -450,25 +450,16 @@ function persistedOp(tw, op, headers) {
   }
 }
 
+// Comme Twitch : un operationName doit nommer une opération du document,
+// sinon « operation with name '…' not found » (badge du chat, iPhone, 24/11).
+function operationNamed(body) {
+  if (body.operationName === undefined) return;
+  const named = new RegExp("^\\s*(query|mutation)\\s+" + body.operationName + "\\b").test(String(body.query || ""));
+  assert.ok(named, "operation with name '" + body.operationName + "' not found : " + String(body.query).slice(0, 80));
+}
+
 function rawMutation(tw, op, headers) {
-  if (op.operationName === "ChatIdentity_SelectGlobalBadge" || op.operationName === "ChatIdentity_SelectChannelBadge") {
-    const bad = needIntegrity(tw, headers);
-    if (bad) return bad[0];
-    assert.deepEqual(op.variables, {});
-    const global = op.operationName === "ChatIdentity_SelectGlobalBadge";
-    const m = global
-      ? /^mutation \{ selectGlobalBadge\(input: \{ badgeSetID: "([A-Za-z0-9_-]+)", badgeSetVersion: "([A-Za-z0-9_-]+)" \}\) \{ user \{ id \} \} \}$/.exec(op.query)
-      : /^mutation \{ selectChannelBadge\(input: \{ channelID: "([0-9]+)", badgeSetID: "([A-Za-z0-9_-]+)", badgeSetVersion: "([A-Za-z0-9_-]+)" \}\) \{ user \{ id \} \} \}$/.exec(op.query);
-    assert.ok(m, "requête de " + op.operationName + " : " + op.query);
-    if (!global) assert.equal(m[1], CHANNEL_ID);
-    const [setID, version] = global ? [m[1], m[2]] : [m[2], m[3]];
-    tw.badgeCalls.push((global ? "global " : "channel ") + setID + "/" + version);
-    const field = global ? "selectGlobalBadge" : "selectChannelBadge";
-    if (tw.badgeError) return { errors: [{ message: tw.badgeError }], data: { [field]: null } };
-    if (global) tw.globalBadge = { setID, version };
-    else tw.channelBadge = { setID, version };
-    return { data: { [field]: { user: { id: tw.userId } } } };
-  }
+  operationNamed(op);
   if (op.operationName === "CreateClip") {
     const bad = needIntegrity(tw, headers);
     if (bad) return bad[0];
@@ -487,6 +478,7 @@ function rawMutation(tw, op, headers) {
 }
 
 function rawQuery(tw, body, headers) {
+  operationNamed(body);
   const q = body.query;
   // Sans variable de chaîne : inventaire, tableau de bord, drop en cours, rachat.
   if (q.includes("dropCampaignsInProgress")) {
@@ -513,6 +505,24 @@ function rawQuery(tw, body, headers) {
     const cost = Number(/cost: (\d+),/.exec(q)[1]);
     tw.balance -= cost;
     return { data: { redeemCommunityPointsCustomReward: { redemption: { id: "rd-1" }, error: null } } };
+  }
+  // Badge du chat : document anonyme écrit en clair, comme le rachat.
+  if (q.startsWith("mutation { selectGlobalBadge(") || q.startsWith("mutation { selectChannelBadge(")) {
+    const bad = needIntegrity(tw, headers);
+    if (bad) return bad[0];
+    const global = q.startsWith("mutation { selectGlobalBadge(");
+    const m = global
+      ? /^mutation \{ selectGlobalBadge\(input: \{ badgeSetID: "([A-Za-z0-9_-]+)", badgeSetVersion: "([A-Za-z0-9_-]+)" \}\) \{ user \{ id \} \} \}$/.exec(q)
+      : /^mutation \{ selectChannelBadge\(input: \{ channelID: "([0-9]+)", badgeSetID: "([A-Za-z0-9_-]+)", badgeSetVersion: "([A-Za-z0-9_-]+)" \}\) \{ user \{ id \} \} \}$/.exec(q);
+    assert.ok(m, "requête du badge : " + q);
+    if (!global) assert.equal(m[1], CHANNEL_ID);
+    const [setID, version] = global ? [m[1], m[2]] : [m[2], m[3]];
+    tw.badgeCalls.push((global ? "global " : "channel ") + setID + "/" + version);
+    const field = global ? "selectGlobalBadge" : "selectChannelBadge";
+    if (tw.badgeError) return { errors: [{ message: tw.badgeError }], data: { [field]: null } };
+    if (global) tw.globalBadge = { setID, version };
+    else tw.channelBadge = { setID, version };
+    return { data: { [field]: { user: { id: tw.userId } } } };
   }
   if (q.includes("currentUser { id availableBadges")) {
     assert.equal(headers.Authorization, "OAuth " + AUTH_TOKEN, "badges lus avec la session");
