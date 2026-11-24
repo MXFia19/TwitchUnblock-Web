@@ -231,7 +231,7 @@ variables, same headers.
 | clip | `user(login) { id stream { id createdAt } }`, then `CreateClip` (plain text; without `broadcastID` and `error` if Twitch's schema refuses them) | iOS `ClipCreator` |
 | account's events | Hermes WebSocket: `authenticate`, then `pubsub` subscriptions to `community-points-user-v1`, `predictions-user-v1`, `user-drop-events` | twitch.tv's Hermes client, like the site's chat for the channel's events |
 | Drops page | inventory and dashboard (above), started campaigns first | iOS `DropsView` |
-| chat identity | `currentUser { availableBadges … selectedBadge … }`, `user(login) { id self { availableBadges … selectedBadge … } }`, then `selectGlobalBadge` or `selectChannelBadge` (plain text) | iOS `ChatIdentity` (the channel badge: **not in the iOS app**) |
+| chat identity | `currentUser { availableBadges … selectedBadge … }`, `user(login) { id self { availableBadges … selectedBadge … } }`, then `selectGlobalBadge` or `selectChannelBadge` (plain text) | iOS `ChatIdentity` |
 
 ### Drops
 
