@@ -1565,7 +1565,7 @@ function pinButton(login, cls) {
 function hideButton(s, hideCat) {
   if (followedOrPinned(s.login)) return ''
   const label = esc(t('hide_menu'))
-  const game = hideCat && s.gameId && !isCatFollowed(s.gameId)
+  const game = hideCat && s.gameId && !catFollowedAnywhere(s.gameId)
   // Ses tags (5 au plus) : chacun peut être masqué depuis la même feuille.
   const tags = (s.tags ?? []).map(cleanTag).filter(Boolean).slice(0, 5)
   return `<button class="mhide" type="button" data-hide-channel="${esc(s.login)}" data-hide-name="${esc(s.name)}"${game
@@ -2451,8 +2451,8 @@ const hasHiddenTag = (s) => {
 const showsCatStream = (s) => followedOrPinned(s.login) || (!isChannelHidden(s.login) && !hasHiddenTag(s))
 /** Top : ni la chaîne, ni un tag, ni la catégorie masqués — une catégorie
  *  suivie l'emporte sur son masquage, comme dans la grille. */
-const showsStream = (s) => followedOrPinned(s.login) || (!isChannelHidden(s.login) && !hasHiddenTag(s) && (isCatFollowed(s.gameId) || !isCatHidden(s.gameId)))
-const showsCat = (c) => isCatFollowed(c.id) || !isCatHidden(c.id)
+const showsStream = (s) => followedOrPinned(s.login) || (!isChannelHidden(s.login) && !hasHiddenTag(s) && (catFollowedAnywhere(s.gameId) || !isCatHidden(s.gameId)))
+const showsCat = (c) => catFollowedAnywhere(c.id) || !isCatHidden(c.id)
 
 const cleanHiddenChannel = (x) => {
   const login = typeof x?.login === 'string' && /^[a-zA-Z0-9_]{1,25}$/.test(x.login) ? x.login.toLowerCase() : null
@@ -2544,7 +2544,7 @@ function hideChannel(login, name) {
 
 function hideCategory(id, name, box = '') {
   id = String(id)
-  if (!/^\d+$/.test(id) || isCatFollowed(id)) return
+  if (!/^\d+$/.test(id) || catFollowedAnywhere(id)) return
   const label = String(name || id).slice(0, 100)
   store.prefs.hiddenCategories = [{ id, name: label, box: String(box || '').startsWith('https://') ? box : '', at: Date.now() },
     ...hiddenCats().filter((x) => x.id !== id)].slice(0, HIDDEN_MAX_CATS)
@@ -2606,7 +2606,7 @@ function channelHiddenBadge(login) {
 /** En-tête d'une catégorie ouverte : l'œil barré, ou « Masquée ·
  *  Réafficher » ; rien si elle est suivie. */
 function catHideButton(c) {
-  if (isCatFollowed(c.id)) return ''
+  if (catFollowedAnywhere(c.id)) return ''
   if (isCatHidden(c.id)) return `<button class="btn ghost sm" type="button" data-unhide-cat="${esc(c.id)}">${icon('eyeOff', 15)}<span>${esc(t('hidden_badge'))} · ${esc(t('unhide'))}</span></button>`
   const label = esc(t('hide_this_category'))
   return `<button class="icon-btn sm" type="button" data-hide-cat="${esc(c.id)}" data-hide-cat-name="${esc(c.name)}" data-hide-cat-box="${esc(c.box ?? '')}" title="${label}" aria-label="${label}">${icon('eyeOff', 18)}</button>`
@@ -2686,12 +2686,31 @@ const followedCats = () => store.prefs.followedCategories ?? []
  *  suivies gardent l'adresse en 188×250 des versions précédentes). */
 const boxArt = (u) => String(u || '').replace(/-\d+x\d+(\.(?:jpe?g|png|webp))$/i, '-285x380$1')
 const isCatFollowed = (id) => followedCats().some((c) => c.id === id)
+/** Catégories suivies par le compte connecté, sur Twitch (carte de hippxrr,
+ *  10/11 : l'onglet « Suivies » restait vide alors que l'app les montrait).
+ *  Lues par pseudo, sans session (api.getUserFollowedCategories), gardées
+ *  5 min par compte. Montrées avec celles suivies ici ; le bouton « Suivre »
+ *  ne touche, lui, qu'à celles d'ici. */
+const accountCats = { login: null, list: [], at: 0 }
+async function loadAccountCats() {
+  const login = session.login
+  if (!login) return []
+  if (accountCats.login === login && Date.now() - accountCats.at < 5 * 60_000) return accountCats.list
+  try {
+    const list = await api.getUserFollowedCategories(login)
+    Object.assign(accountCats, { login, list, at: Date.now() })
+  } catch { /* gardées telles quelles : réessayé au prochain affichage */ }
+  return accountCats.login === login ? accountCats.list : []
+}
+const accountFollowedCats = () => (session.login && accountCats.login === session.login ? accountCats.list : [])
+/** Suivie ici ou sur le compte : jamais masquée, comme dans l'app. */
+const catFollowedAnywhere = (id) => isCatFollowed(id) || accountFollowedCats().some((c) => c.id === id)
 
 /** `hideable` : grille « Toutes » — œil barré pour la masquer, ou, si elle
  *  l'est déjà (résultats d'une recherche), carte atténuée et œil pour la
  *  réafficher. Rien sur une catégorie suivie. */
 function catCard(c, { hideable = false } = {}) {
-  const can = hideable && !isCatFollowed(c.id)
+  const can = hideable && !catFollowedAnywhere(c.id)
   const hidden = can && isCatHidden(c.id)
   const btn = !can ? ''
     : hidden ? `<button class="chide on" type="button" data-unhide-cat="${esc(c.id)}" title="${esc(t('unhide'))}" aria-label="${esc(t('unhide'))}">${icon('eyeOff', 15)}</button>`
@@ -2713,7 +2732,21 @@ async function loadCategories({ more = false } = {}) {
   $('#cat-more').innerHTML = ''
   $('#cat-hidden').innerHTML = ''
   if (cat.tab === 'followed') {
-    const list = followedCats()
+    // Celles suivies ici d'abord, puis celles du compte Twitch (lues sans
+    // session), sans doublon.
+    const merged = () => {
+      const local = followedCats()
+      const seen = new Set(local.map((c) => c.id))
+      return [...local, ...accountFollowedCats().filter((c) => !seen.has(c.id))]
+    }
+    let list = merged()
+    grid.innerHTML = list.length ? list.map((c) => catCard(c)).join('')
+      : session.login ? skeleton(8, 'cat') : emptyState(t('cat_followed_empty_web'), 'heart')
+    if (session.login) {
+      await loadAccountCats()
+      if (seq !== cat.seq) return
+      list = merged()
+    }
     if (!list.length) { grid.innerHTML = emptyState(t('cat_followed_empty_web'), 'heart'); return }
     grid.innerHTML = list.map((c) => catCard(c)).join('')
     // Audience à jour, triées de la plus regardée à la moins regardée.
@@ -3984,6 +4017,18 @@ async function recoverAndPlay(card) {
   }
 }
 
+/** Titre d'un direct, d'une VOD ou d'un clip sous le lecteur : texte échappé,
+ *  avec les @pseudo (« playing with @test ») en liens vers leur chaîne (carte
+ *  de deputize7538, 22/11). Comme le pseudo du lecteur, un clic ouvre la
+ *  chaîne et passe la vidéo en mini-lecteur (data-channel, bindGlobal). Pas
+ *  d'adresse e-mail : il faut un blanc ou une ponctuation avant le @. */
+function titleHtml(text) {
+  return esc(text).replace(/(^|[^\w@&;])@([a-z0-9_]{3,25})\b/gi, (_, before, login) => {
+    const l = login.toLowerCase()
+    return `${before}<a class="title-mention" href="/${l}" data-channel="${l}">@${login}</a>`
+  })
+}
+
 /** Lit une VOD reconstruite. Son état garde la chaîne, la diffusion et son
  *  heure : sans elles, « Actualiser » redemandait « recovered-… » comme une
  *  VOD (refusé), le téléchargement n'avait pas de nom de chaîne et les
@@ -4007,7 +4052,7 @@ function playRecovered(rec, links) {
   player.setHeading({ name: login, title: title || '' })
   // À télécharger avant qu'elle ne quitte le CDN.
   $('#watch-info').innerHTML = `
-    <div class="wi-text"><h1 title="${esc(title || login)}">${esc(title || login)}</h1></div>
+    <div class="wi-text"><h1 title="${esc(title || login)}">${titleHtml(title || login)}</h1></div>
     <div class="wi-actions">
       <button class="btn ghost sm" type="button" data-action="vod-download">${icon('download', 16)}<span>${esc(t('dl_download'))}</span></button>
       <button class="btn ghost sm" type="button" data-action="open-in">${icon('external', 16)}<span>${esc(t('open_in'))}</span></button>
@@ -5078,7 +5123,7 @@ function renderLiveInfo(info, links) {
     ${s ? `<span>${icon('eye', 13)} ${esc(formatViewers(s.viewersCount))}</span><span>${icon('clock', 13)} <span id="watch-uptime">${esc(uptimeSince(s.createdAt))}</span></span>` : ''}`
   $('#watch-info').innerHTML = `
     <div class="wi-text">
-      <h1 title="${esc(title)}">${esc(title)}</h1>
+      <h1 title="${esc(title)}">${titleHtml(title)}</h1>
       ${game ? `<p class="hero-game">${icon('gamepad', 14)} ${gameLink(gameId, game)}</p>` : ''}
       ${tagsHtml((s?.freeformTags ?? []).map((x) => x?.name).filter(Boolean))}
     </div>
@@ -5434,7 +5479,7 @@ async function openClip(slug) {
   $('#watch-sub').innerHTML = `<span class="pill vod sm">${esc(t('clip'))}</span><span>${icon('eye', 13)} ${esc(formatViewers(clip.viewCount ?? 0))}</span><span>${icon('clock', 13)} ${esc(formatClock(clip.durationSeconds ?? 0))}</span>`
   $('#watch-info').innerHTML = `
     <div class="wi-text">
-      <h1 title="${esc(clip.title ?? '')}">${esc(clip.title ?? '')}</h1>
+      <h1 title="${esc(clip.title ?? '')}">${titleHtml(clip.title ?? '')}</h1>
       ${clip.game?.displayName ? `<p class="hero-game">${icon('gamepad', 14)} ${gameLink(clip.game.id, clip.game.displayName)}</p>` : ''}
     </div>
     <div class="wi-actions">
@@ -5664,7 +5709,7 @@ async function openVod(id, preset, { keepPlaylist = false, at = null, fromLive =
   $('#watch-sub').innerHTML = `<span class="pill vod sm">VOD</span>${date ? `<span>${esc(date)}</span>` : ''}${length ? `<span>${icon('clock', 13)} ${esc(formatDuration(length))}</span>` : ''}`
   $('#watch-info').innerHTML = `
     <div class="wi-text">
-      <h1 title="${esc(title)}">${esc(title)}</h1>
+      <h1 title="${esc(title)}">${titleHtml(title)}</h1>
       ${meta?.game?.displayName ? `<p class="hero-game">${icon('gamepad', 14)} ${gameLink(meta.game.id, meta.game.displayName)}</p>` : ''}
     </div>
     <div class="wi-actions">

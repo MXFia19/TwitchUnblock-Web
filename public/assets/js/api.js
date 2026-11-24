@@ -731,6 +731,16 @@ export async function getCategoriesByIds(ids) {
   return parts.flatMap((p) => (p.status === 'fulfilled' ? p.value : []))
 }
 
+/** Catégories suivies par un compte sur Twitch, 100 au plus. Publiques : lues
+ *  par son pseudo, sans session (Helix n'a rien pour ça ; l'app iPhone les lit
+ *  avec la session web, ou ainsi sans elle). → [catégorie] */
+export async function getUserFollowedCategories(login) {
+  const l = String(login || '').toLowerCase()
+  if (!/^[a-z0-9_]{1,25}$/.test(l)) return []
+  const data = await gql(`query($l: String!) { user(login: $l) { followedGames(first: 100, type: ALL) { nodes { ${CAT_FIELDS} } } } }`, { l })
+  return (data?.user?.followedGames?.nodes ?? []).filter((n) => n?.id).map(catFrom)
+}
+
 /** Lives d'une catégorie, par tranches de 30, d'une seule langue si
  *  `language` (« fr », « zh_hk »). { items, cursor } (voir servePage) */
 export async function getCategoryStreams(id, cursor = null, language = null) {

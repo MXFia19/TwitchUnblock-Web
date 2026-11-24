@@ -568,6 +568,9 @@ a.card, a.cat-card { display: block; }
 }
 .wi-text { min-width: 0; }
 .wi-text h1 { font-size: 18px; font-weight: 800; line-height: 1.3; letter-spacing: -0.01em; }
+/* @pseudo d’un titre (titleHtml) : lien vers la chaîne. */
+.wi-text h1 .title-mention { color: var(--purple); text-decoration: none; }
+.wi-text h1 .title-mention:hover { text-decoration: underline; }
 .wi-text .hero-game { margin-top: 6px; }
 .wi-actions { display: flex; flex-wrap: wrap; gap: 8px; flex: none; }
 .watch-chat { grid-area: chat; min-height: 0; border-left: 1px solid var(--line); }

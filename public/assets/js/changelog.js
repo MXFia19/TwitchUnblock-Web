@@ -6,6 +6,36 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.11.24a',
+    items: {
+      it: [
+        'Italiano: il sito ora è anche in italiano, grazie a Domenico-lel (traduzione assistita dall’IA). Sceglilo in Impostazioni → Generale → Lingua.',
+        'Categorie seguite: se hai effettuato l’accesso, la scheda «Seguite» mostra anche le categorie seguite dal tuo account Twitch, accanto a quelle seguite sul sito (restava vuota).',
+        'Titoli: sotto il lettore, i @nomi nel titolo di una diretta, di un VOD o di una clip («con @qualcuno») aprono il loro canale.',
+      ],
+      fr: [
+        'Italiano : le site est maintenant aussi en italien, grâce à Domenico-lel (traduction assistée par l’IA). Choisis-le dans Réglages → Général → Langue.',
+        'Catégories suivies : connecté, l’onglet « Suivies » montre aussi les catégories suivies sur ton compte Twitch, à côté de celles suivies sur le site (il restait vide).',
+        'Titres : sous le lecteur, les @pseudo du titre d’un direct, d’une VOD ou d’un clip (« avec @untel ») ouvrent leur chaîne.',
+      ],
+      en: [
+        'Italiano: the site is now in Italian too, thanks to Domenico-lel (AI-assisted translation). Pick it in Settings → General → Language.',
+        'Followed categories: logged in, the Followed tab also shows the categories your Twitch account follows, next to the ones followed on the site (it stayed empty).',
+        'Titles: under the player, the @names in a live’s, VOD’s or clip’s title (“with @someone”) open their channel.',
+      ],
+      es: [
+        'Italiano: el sitio ya está también en italiano, gracias a Domenico-lel (traducción asistida por IA). Elígelo en Ajustes → General → Idioma.',
+        'Categorías seguidas: con la sesión iniciada, la pestaña «Seguidas» muestra también las categorías que sigue tu cuenta de Twitch, junto a las seguidas en el sitio (se quedaba vacía).',
+        'Títulos: bajo el reproductor, los @nombres del título de un directo, un VOD o un clip («con @alguien») abren su canal.',
+      ],
+      ru: [
+        'Italiano: сайт теперь есть и на итальянском — спасибо Domenico-lel (перевод с помощью ИИ). Выберите его в Настройки → Общие → Язык.',
+        'Отслеживаемые категории: если вы вошли, во вкладке «Отслеживаемые» видны и категории, которые отслеживает ваш аккаунт Twitch, рядом с отслеживаемыми на сайте (раньше она оставалась пустой).',
+        'Заголовки: под плеером @имена в названии трансляции, VOD или клипа («с @кем-то») открывают их канал.',
+      ],
+    },
+  },
+  {
     version: '2026.11.22a',
     items: {
       it: [

@@ -41,7 +41,7 @@
 
 #### ⚙️ And also
 - **Live notifications**, even with the site closed. History, progress and settings are synced with your Twitch account.
-- Themes, keyboard shortcuts, 5 languages, and you can **install it as an app** (PWA).
+- Themes, keyboard shortcuts, 6 languages, and you can **install it as an app** (PWA).
 
 **Everything, in detail:** [DOCUMENTATION.md](DOCUMENTATION.md#features)
 
@@ -86,6 +86,6 @@ Settings and Twitch login are covered in [DOCUMENTATION.md](DOCUMENTATION.md#sel
 ## Credits
 
 Made by [MXFia19](https://github.com/MXFia19). Thanks to [hls.js](https://github.com/video-dev/hls.js), [BetterTTV](https://betterttv.com), [FrankerFaceZ](https://www.frankerfacez.com), [7TV](https://7tv.app), [recent-messages](https://recent-messages.robotty.de), [Lucide](https://lucide.dev) (icons) and [Inter](https://rsms.me/inter/) (font).
-Traditional Chinese translation by [trend0522](https://github.com/trend0522); hover thumbnails by [CreepsoOff](https://github.com/CreepsoOff).
+Traditional Chinese translation by [trend0522](https://github.com/trend0522), Italian by [Domenico-lel](https://github.com/Domenico-lel); hover thumbnails by [CreepsoOff](https://github.com/CreepsoOff).
 
 <sub>Independent project, not affiliated with Twitch.</sub>
