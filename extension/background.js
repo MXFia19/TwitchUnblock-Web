@@ -108,7 +108,11 @@ const Q = {
   // complète d'abord, réduite si Twitch ne reconnaît pas un de ses champs.
   liveBroadcast: "query($l: String!) { user(login: $l) { id stream { id createdAt } } }",
   createClipFull: "mutation CreateClip($input: CreateClipInput!) { createClip(input: $input) { clip { slug } error { code } } }",
-  createClipBare: "mutation CreateClip($input: CreateClipInput!) { createClip(input: $input) { clip { slug } } }"
+  createClipBare: "mutation CreateClip($input: CreateClipInput!) { createClip(input: $input) { clip { slug } } }",
+  // Identité dans le chat (ChatIdentity.swift de l'app) : badges globaux du
+  // compte, puis ceux qu'il peut montrer dans une chaîne (abonnement, bits…).
+  identity: "query { currentUser { id availableBadges { setID version title imageURL } selectedBadge { setID version } } }",
+  identityChannel: "query($l: String!) { user(login: $l) { id self { availableBadges { setID version title imageURL } selectedBadge { setID version } } } }"
 };
 
 const LIMIT = {
@@ -173,6 +177,9 @@ const DEVICE_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 const INTEGRITY_RE = /^[\x21-\x7e]{16,8192}$/;
 // Identifiant opaque d'une variante donné à la page (hq.master → hq.playlist).
 const HQ_ID_RE = /^[A-Za-z0-9]{22}$/;
+// Badge du chat : son jeu (premium, subscriber, twitchconAmsterdam2020…) et
+// sa version (1, 3012, blue-1…).
+const BADGE_RE = /^[A-Za-z0-9_-]{1,64}$/;
 // Codecs que la page peut annoncer à Twitch (supported_codecs), du plus
 // efficace au plus courant ; H.264 toujours.
 const HQ_CODECS = ["av1", "h265", "h264"];
@@ -213,11 +220,15 @@ const OP_ARGS = {
   "follow.set": { channel: "channel", follow: "bool" },
   "clips.create": { channel: "channel", at: "moment" },
   "drops.inventory": {},
-  "events.keep": {}
+  "events.keep": {},
+  "identity.get": {},
+  "identity.channel": { channel: "channel" },
+  "identity.setGlobal": { badgeSet: "badge", badgeVersion: "badge" },
+  "identity.setChannel": { channel: "channel", badgeSet: "badge", badgeVersion: "badge" }
 };
 const SPEND_OPS = ["predictions.bet", "polls.vote", "rewards.redeem"];
 // Action du compte sans dépense : un vrai clic aussi, pas le réglage des dépenses.
-const CLICK_OPS = ["follow.set", "clips.create"];
+const CLICK_OPS = ["follow.set", "clips.create", "identity.setGlobal", "identity.setChannel"];
 
 // Longueur en caractères (points de code), pas en unités UTF-16.
 function charCount(s) {
@@ -262,6 +273,7 @@ function checkArgs(op, raw) {
       kind === "hqId" ? typeof v === "string" && HQ_ID_RE.test(v) :
       // Instant (ms depuis 1970) : entier, entre 2017 et 2099.
       kind === "moment" ? typeof v === "number" && Number.isInteger(v) && v >= 1.5e12 && v <= 4.1e12 :
+      kind === "badge" ? typeof v === "string" && BADGE_RE.test(v) :
       false;
     if (!good) return { bad: k };
     // Liste recopiée dans l'ordre de HQ_CODECS (pas la référence reçue).
@@ -2374,6 +2386,109 @@ async function opFollowSet(args, session) {
   return { following: args.follow };
 }
 
+// --- Identité dans le chat (ChatIdentity.swift de l'app) -------------------------------
+//
+// Badge montré à côté du nom dans le chat, sur Twitch aussi : un badge global
+// (Prime Gaming, Turbo, un événement…), montré partout, et, par chaîne, celui
+// de la chaîne (abonnement, bits…). Lecture avec la session ; choix par une
+// mutation signée (jeton d'intégrité), après un vrai clic, et seulement parmi
+// les badges que Twitch donne au compte.
+
+function badgeList(self) {
+  const seen = new Set();
+  const out = [];
+  for (const b of arr(self && self.availableBadges)) {
+    if (!b || typeof b.setID !== "string" || typeof b.version !== "string") continue;
+    if (!BADGE_RE.test(b.setID) || !BADGE_RE.test(b.version)) continue;
+    const key = b.setID + "/" + b.version;
+    if (seen.has(key) || out.length >= 100) continue;
+    seen.add(key);
+    out.push({ badgeSet: b.setID, badgeVersion: b.version, title: str(b.title, 100) || b.setID, imageUrl: httpsUrl(b.imageURL) });
+  }
+  return out;
+}
+
+// Badge choisi, « jeu/version », ou null.
+function badgeSelected(self) {
+  const s = self && self.selectedBadge;
+  return s && typeof s.setID === "string" && typeof s.version === "string" &&
+    BADGE_RE.test(s.setID) && BADGE_RE.test(s.version) ? s.setID + "/" + s.version : null;
+}
+
+function readIdentity(session, fresh) {
+  return cachedRead(session.fp + ":identity", LIMIT.readMs, async () => {
+    const json = await gql({ query: Q.identity }, session);
+    const user = json.data && json.data.currentUser;
+    if (!user || typeof user !== "object") {
+      throwGqlErrors(json);
+      throw new TuError("twitch", "bad_response");
+    }
+    return { available: badgeList(user), selected: badgeSelected(user) };
+  }, fresh);
+}
+
+function readChannelIdentity(session, channel, fresh) {
+  return cachedRead(session.fp + ":identity:" + channel, LIMIT.readMs, async () => {
+    const json = await gql({ query: Q.identityChannel, variables: { l: channel } }, session);
+    const data = json.data;
+    if (!data || typeof data !== "object") {
+      throwGqlErrors(json);
+      throw new TuError("twitch", "bad_response");
+    }
+    const user = data.user;
+    if (!user || typeof user.id !== "string" || !NUMERIC_ID_RE.test(user.id)) throw new TuError("twitch", "channel_not_found");
+    const self = user.self && typeof user.self === "object" ? user.self : null;
+    return { channelId: user.id, available: badgeList(self), selected: badgeSelected(self) };
+  }, fresh);
+}
+
+async function opIdentityGet(args, session) {
+  const r = await readIdentity(session);
+  return { available: r.available, selected: r.selected };
+}
+
+async function opIdentityChannel(args, session) {
+  const r = await readChannelIdentity(session, args.channel);
+  return { available: r.available, selected: r.selected };
+}
+
+// Mutation de l'app, valeurs écrites dans la requête (BADGE_RE, identifiant
+// numérique : rien à échapper). Réussie si son champ est un objet avec `user`.
+async function selectBadge(operationName, field, input, session) {
+  const fields = Object.keys(input).map((k) => k + ": " + JSON.stringify(input[k])).join(", ");
+  const query = "mutation { " + field + "(input: { " + fields + " }) { user { id } } }";
+  const res = await mutation([{ operationName, query, variables: {} }], session, { auto: false });
+  if (gqlErrors(res).length) throwGqlErrors(res);
+  const payload = res.data && res.data[field];
+  if (!payload || typeof payload !== "object" || !payload.user || typeof payload.user !== "object") {
+    throw new TuError("twitch", "UNKNOWN");
+  }
+}
+
+async function opIdentitySetGlobal(args, session) {
+  const r = await readIdentity(session, true);
+  const key = args.badgeSet + "/" + args.badgeVersion;
+  if (!r.available.some((b) => b.badgeSet + "/" + b.badgeVersion === key)) throw new TuError("twitch", "BADGE_NOT_AVAILABLE");
+  if (r.selected !== key) {
+    await selectBadge("ChatIdentity_SelectGlobalBadge", "selectGlobalBadge",
+      { badgeSetID: args.badgeSet, badgeSetVersion: args.badgeVersion }, session);
+    readCache.delete(session.fp + ":identity");
+  }
+  return { selected: key };
+}
+
+async function opIdentitySetChannel(args, session) {
+  const r = await readChannelIdentity(session, args.channel, true);
+  const key = args.badgeSet + "/" + args.badgeVersion;
+  if (!r.available.some((b) => b.badgeSet + "/" + b.badgeVersion === key)) throw new TuError("twitch", "BADGE_NOT_AVAILABLE");
+  if (r.selected !== key) {
+    await selectBadge("ChatIdentity_SelectChannelBadge", "selectChannelBadge",
+      { channelID: r.channelId, badgeSetID: args.badgeSet, badgeSetVersion: args.badgeVersion }, session);
+    readCache.delete(session.fp + ":identity:" + args.channel);
+  }
+  return { selected: key };
+}
+
 // Page Drops du site (DropsView de l'app) : toutes les campagnes du compte —
 // commencées (inventaire, progression), puis celles du tableau de bord pas
 // encore commencées, lisibles seulement avec un jeton d'intégrité déjà
@@ -2790,7 +2905,11 @@ const OPS = {
   "follow.set": opFollowSet,
   "clips.create": opClipsCreate,
   "drops.inventory": opDropsInventory,
-  "events.keep": opEventsKeep
+  "events.keep": opEventsKeep,
+  "identity.get": opIdentityGet,
+  "identity.channel": opIdentityChannel,
+  "identity.setGlobal": opIdentitySetGlobal,
+  "identity.setChannel": opIdentitySetChannel
 };
 
 function asResponse(promise) {
@@ -2830,6 +2949,7 @@ async function handleSiteRequest(msg) {
   if (CLICK_OPS.includes(op) && msg.activation !== true) return fail("needs_activation");
   if (op === "follow.set" && !takeSlot("follow", LIMIT.spendMs)) return fail("rate_limited");
   if (op === "clips.create" && !takeSlot("clip", LIMIT.clipMs)) return fail("rate_limited");
+  if (op.startsWith("identity.set") && !takeSlot("identity", LIMIT.spendMs)) return fail("rate_limited");
   if (op === "raid.join") {
     const prev = mem.raidJoins[args.raidId];
     const now = Date.now();

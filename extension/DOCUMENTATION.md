@@ -133,6 +133,8 @@ published one.
   Chests and drops announced there are claimed right away with “Claim automatically”.
 - Clips (0.3.0): a real click per clip, 1 per 10 s; made on the account, never twice
   for one request.
+- Chat identity (0.5.0): a real click per badge choice, 1 per 3 s; the badges are read
+  again first, and only one Twitch gives the account is ever asked for.
 - Higher qualities (0.2.0): the account's playback token, the usher address and the
   addresses of the variants' playlists stay in the background (`storage.session`); the
   page gets a random id per variant, then each playlist rewritten against an allowlist
@@ -229,6 +231,7 @@ variables, same headers.
 | clip | `user(login) { id stream { id createdAt } }`, then `CreateClip` (plain text; without `broadcastID` and `error` if Twitch's schema refuses them) | iOS `ClipCreator` |
 | account's events | Hermes WebSocket: `authenticate`, then `pubsub` subscriptions to `community-points-user-v1`, `predictions-user-v1`, `user-drop-events` | twitch.tv's Hermes client, like the site's chat for the channel's events |
 | Drops page | inventory and dashboard (above), started campaigns first | iOS `DropsView` |
+| chat identity | `currentUser { availableBadges … selectedBadge … }`, `user(login) { id self { availableBadges … selectedBadge … } }`, then `selectGlobalBadge` or `selectChannelBadge` (plain text) | iOS `ChatIdentity` (the channel badge: **not in the iOS app**) |
 
 ### Drops
 

@@ -1614,6 +1614,21 @@ button.cx-bal:hover { border-color: var(--purple); background: var(--card); }
 .dp-empty { margin: 14px 0; text-align: center; }
 .dp-note { line-height: 1.45; }
 .dp-reload { align-self: flex-start; }
+/* Identité dans le chat (extension 0.5.0) : badges du compte à choisir. */
+.ci-box h4 { margin: 16px 0 2px; font-size: 14px; }
+.ci-box h4:first-child { margin-top: 4px; }
+.ci-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 8px 0 4px; }
+.ci-badge { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 52px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-control); background: var(--surface); color: var(--text); text-align: left; transition: border-color 0.15s, background 0.15s; }
+.ci-badge img, .ci-noimg { flex: none; display: grid; place-items: center; width: 32px; height: 32px; object-fit: contain; color: var(--muted); }
+.ci-badge > span:not(.ci-noimg) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; }
+.ci-badge > svg { flex: none; color: var(--purple); }
+.ci-badge.on { border-color: var(--purple); background: color-mix(in srgb, var(--purple) 12%, var(--surface)); }
+.ci-badge:hover:not(:disabled) { border-color: var(--line-strong); }
+.ci-badge.on:hover:not(:disabled) { border-color: var(--purple); }
+.ci-badge:disabled { opacity: 0.55; cursor: default; }
+.ci-badge[aria-busy="true"] { opacity: 1; border-style: dashed; border-color: var(--purple); }
+.ci-box .dp-reload { margin-top: 14px; }
+.ci-empty { margin: 8px 0; }
 /* Confirmation dans une feuille (ne plus suivre) : action, puis Annuler. */
 .confirm-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .cx-chip.drop-claim { height: 22px; padding: 0 8px; font-size: 11px; }

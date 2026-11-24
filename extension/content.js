@@ -49,6 +49,7 @@
   const RAID_ID_RE = /^[A-Za-z0-9-]{1,64}$/;
   const DROP_INSTANCE_RE = /^[A-Za-z0-9#._:-]{1,200}$/;
   const HQ_ID_RE = /^[A-Za-z0-9]{22}$/;
+  const BADGE_RE = /^[A-Za-z0-9_-]{1,64}$/;
   const HQ_CODECS = ["av1", "h265", "h264"];
 
   const OP_ARGS = {
@@ -73,11 +74,15 @@
     "follow.set": { channel: "channel", follow: "bool" },
     "clips.create": { channel: "channel", at: "moment" },
     "drops.inventory": {},
-    "events.keep": {}
+    "events.keep": {},
+    "identity.get": {},
+    "identity.channel": { channel: "channel" },
+    "identity.setGlobal": { badgeSet: "badge", badgeVersion: "badge" },
+    "identity.setChannel": { channel: "channel", badgeSet: "badge", badgeVersion: "badge" }
   };
   const SPEND_OPS = ["predictions.bet", "polls.vote", "rewards.redeem"];
   // Action du compte sans dépense : un vrai clic aussi.
-  const CLICK_OPS = ["follow.set", "clips.create"];
+  const CLICK_OPS = ["follow.set", "clips.create", "identity.setGlobal", "identity.setChannel"];
 
   // Vrai clic de l'utilisateur sur la page (isTrusted, en capture ; Entrée ou
   // Espace sur un bouton en donnent un aussi) : un seul par dépense ou action
@@ -135,6 +140,7 @@
         kind === "codecs" ? codecsOk(v) :
         kind === "hqId" ? typeof v === "string" && HQ_ID_RE.test(v) :
         kind === "moment" ? typeof v === "number" && Number.isInteger(v) && v >= 1.5e12 && v <= 4.1e12 :
+        kind === "badge" ? typeof v === "string" && BADGE_RE.test(v) :
         false;
       if (!good) return { bad: k };
       // Liste recopiée dans l'ordre de HQ_CODECS (pas la référence reçue).

@@ -5,7 +5,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  ABSENT_AFTER, ConnectError, HELLO_AT, MAX_BET, MAX_REWARD_INPUT, OPS, accountMismatch, canAccount, cleanArgs, connect, createConnect,
+  ABSENT_AFTER, ConnectError, HELLO_AT, MAX_BET, MAX_REWARD_INPUT, OPS, accountMismatch, canAccount, canIdentity, cleanArgs, connect, createConnect,
   normAccountEvent, normalize, timeoutFor,
 } from '../public/assets/js/connect.js'
 import { ConnectLive, errorText, freshDrop, isRepeatClick } from '../public/assets/js/chat/connect-live.js'
@@ -281,7 +281,8 @@ test('identifiants de demande uniques', () => {
 })
 
 test('délais d’attente : 15 s, et 45 s pour ce qui peut demander un jeton d’intégrité', async () => {
-  const slow = ['points.claim', 'watch.beat', 'predictions.bet', 'polls.vote', 'raid.join', 'drops.claim', 'drops.pulse', 'rewards.redeem', 'hq.master', 'follow.set', 'clips.create']
+  const slow = ['points.claim', 'watch.beat', 'predictions.bet', 'polls.vote', 'raid.join', 'drops.claim', 'drops.pulse', 'rewards.redeem', 'hq.master', 'follow.set', 'clips.create',
+    'identity.setGlobal', 'identity.setChannel']
   for (const op of OPS) assert.equal(timeoutFor(op), slow.includes(op) ? 45_000 : 15_000, op)
   // Pulsation : le jeton de lecture du compte peut demander un jeton
   // d'intégrité (jusqu'à ~40 s) ; à 15 s, la réponse et ses drops réclamés
@@ -298,6 +299,8 @@ test('délais d’attente : 15 s, et 45 s pour ce qui peut demander un jeton d�
     'hq.master': { channel: 'a', codecs: ['h264'] }, 'hq.playlist': { id: 'A'.repeat(22) },
     'follow.get': { channel: 'a' }, 'follow.set': { channel: 'a', follow: true },
     'clips.create': { channel: 'a', at: 1_800_000_000_000 }, 'drops.inventory': {}, 'events.keep': {},
+    'identity.get': {}, 'identity.channel': { channel: 'a' }, 'identity.setGlobal': { badgeSet: 'premium', badgeVersion: '1' },
+    'identity.setChannel': { channel: 'a', badgeSet: 'bits', badgeVersion: '1000' },
   }
   for (const op of OPS) {
     const { client, clock } = setup({ ext: null })
@@ -861,4 +864,67 @@ test('lecteur : événements du compte — solde, coffre, un seul « +50 », pro
   assert.equal(freshDrop('Casque'), true)
   assert.equal(freshDrop('Casque'), false)
   assert.equal(freshDrop(''), false)
+})
+
+// ── Extension 0.5.0 ──────────────────────────────────────────────────────────
+test('0.5.0 : identité dans le chat, badge global et badge de la chaîne', async () => {
+  assert.equal(canIdentity({ availability: 'on', session: { login: 'x' }, version: '0.4.2' }), false)
+  assert.equal(canIdentity({ availability: 'on', session: { login: 'x' }, version: '0.5.0' }), true)
+  assert.equal(canIdentity({ availability: 'on', session: null, version: '0.5.0' }), false)
+  assert.equal(canIdentity({ availability: 'off', session: { login: 'x' }, version: '0.5.0' }), false)
+
+  // Réponse relue : jeu ou version illisibles et doublons écartés, image https seulement.
+  const got = normalize('identity.get', { selected: 'premium/1', available: [
+    { badgeSet: 'premium', badgeVersion: '1', title: 'Prime Gaming', imageUrl: 'https://static-cdn.jtvnw.net/badges/v1/a/1' },
+    { badgeSet: 'premium', badgeVersion: '1', title: 'Doublon', imageUrl: null },
+    { badgeSet: 'turbo', badgeVersion: '1', title: '', imageUrl: 'javascript:alert(1)' },
+    { badgeSet: 'bad set', badgeVersion: '1', title: 'x', imageUrl: null },
+    'nope',
+  ] })
+  assert.deepEqual(got, { selected: 'premium/1', available: [
+    { badgeSet: 'premium', badgeVersion: '1', key: 'premium/1', title: 'Prime Gaming', imageUrl: 'https://static-cdn.jtvnw.net/badges/v1/a/1' },
+    { badgeSet: 'turbo', badgeVersion: '1', key: 'turbo/1', title: 'turbo', imageUrl: null },
+  ] })
+  assert.equal(normalize('identity.channel', { available: [], selected: 'a/b/c' }).selected, null)
+  assert.equal(normalize('identity.get', { selected: null }), null)
+  assert.deepEqual(normalize('identity.setGlobal', { selected: 'glhf-pledge/1' }), { selected: 'glhf-pledge/1' })
+  assert.equal(normalize('identity.setChannel', { selected: '' }), null)
+
+  // Arguments vérifiés avant tout envoi.
+  assert.deepEqual(cleanArgs('identity.get', { anything: 1 }), {})
+  assert.deepEqual(cleanArgs('identity.channel', { channel: 'Streamer_One' }), { channel: 'streamer_one' })
+  assert.deepEqual(cleanArgs('identity.setGlobal', { badgeSet: 'premium', badgeVersion: '1', extra: true }), { badgeSet: 'premium', badgeVersion: '1' })
+  assert.deepEqual(cleanArgs('identity.setChannel', { channel: 'A', badgeSet: 'bits', badgeVersion: '1000' }), { channel: 'a', badgeSet: 'bits', badgeVersion: '1000' })
+  for (const [op, args] of [
+    ['identity.setGlobal', { badgeSet: 'pre mium', badgeVersion: '1' }], ['identity.setGlobal', { badgeSet: 'premium' }],
+    ['identity.setGlobal', { badgeSet: 'premium', badgeVersion: 1 }], ['identity.setGlobal', { badgeSet: 'x'.repeat(65), badgeVersion: '1' }],
+    ['identity.setChannel', { badgeSet: 'bits', badgeVersion: '1000' }], ['identity.channel', {}],
+  ]) assert.equal(cleanArgs(op, args), null, `${op} ${JSON.stringify(args)}`)
+
+  // Autre compte que celui du site : le choix ne part pas ; la lecture, si.
+  const ext = {
+    ...GOOD,
+    status: () => ({ enabled: true, session: { login: 'alt_account', userId: '9' }, settings: { autoClaim: false, allowSpend: true } }),
+    'identity.get': () => ({ available: [{ badgeSet: 'premium', badgeVersion: '1', title: 'Prime Gaming', imageUrl: null }], selected: null }),
+    'identity.setGlobal': (a) => ({ selected: `${a.badgeSet}/${a.badgeVersion}` }),
+    'identity.setChannel': (a) => ({ selected: `${a.badgeSet}/${a.badgeVersion}` }),
+  }
+  const { client, clock, reqs } = setup({ ext })
+  const st = client.refreshStatus()
+  await clock.advance(10)
+  await st
+  client.setSiteLogin('Viewer_1')
+  for (const [op, args] of [['identity.setGlobal', { badgeSet: 'premium', badgeVersion: '1' }], ['identity.setChannel', { channel: 'a', badgeSet: 'bits', badgeVersion: '1000' }]]) {
+    await assert.rejects(client.request(op, args), (e) => e instanceof ConnectError && e.code === 'account_mismatch', op)
+    assert.equal(reqs(op).length, 0, op)
+  }
+  const g = client.request('identity.get')
+  await clock.advance(10)
+  assert.equal((await g).available[0].key, 'premium/1')
+  client.setSiteLogin('alt_account')
+  const s = client.request('identity.setGlobal', { badgeSet: 'premium', badgeVersion: '1' })
+  await clock.advance(10)
+  assert.deepEqual(await s, { selected: 'premium/1' })
+  assert.deepEqual(reqs('identity.setGlobal')[0].data.args, { badgeSet: 'premium', badgeVersion: '1' })
+  client.destroy()
 })

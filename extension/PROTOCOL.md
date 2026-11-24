@@ -11,7 +11,9 @@ extension that announces 0.2.0 or later (`version` of `hello`); 0.1.0 would answ
 `drops.inventory` and `events.keep` (with the account's events, a new message from the
 extension to the page), tells in `hq.master` whether Twitch serves ads to the account
 (`account`), and marks in `drops.get` the campaigns whose game account isn't linked
-(`needsLink`, `linkUrl`); the site only relies on them with 0.3.0 or later.
+(`needsLink`, `linkUrl`); the site only relies on them with 0.3.0 or later. Extension
+0.5.0 adds the chat identity (`identity.get`, `identity.channel`, `identity.setGlobal`,
+`identity.setChannel`); the site only asks for it with 0.5.0 or later.
 
 ## Security principles
 
@@ -62,9 +64,9 @@ extension to the page), tells in `hq.master` whether Twitch serves ads to the ac
   page script can't fake); a spend needs `navigator.userActivation.isActive`, a trusted
   click less than 5 s old, and that click not already used by another request (before,
   the browser's activation, true for a few seconds after any click, let several spends
-  through). `follow.set` and `clips.create` (account actions, not spends) need the same
-  click, but not that setting.
-- The site itself refuses spends, `follow.set` and `clips.create` when the extension's twitch.tv account
+  through). `follow.set`, `clips.create`, `identity.setGlobal` and `identity.setChannel`
+  (account actions, not spends) need the same click, but not that setting.
+- The site itself refuses spends, `follow.set`, `clips.create` and `identity.set*` when the extension's twitch.tv account
   isn't the one logged in on the site (error `account_mismatch`, never sent to the
   extension): they would go to another account than the site's follows and chat. The site also shows its own
   confirmation (amount, choice) before sending. A spend is never sent to Twitch more
@@ -96,7 +98,8 @@ Detection on the site's side: listen for announcements, and send `hello` at 0 s,
 1.5 s and 3 s as long as no answer has arrived. Timeout per request: 15 s (45 s for an
 operation that may have to get an integrity token: `points.claim`, `watch.beat`,
 `predictions.bet`, `polls.vote`, `raid.join`, `drops.claim`, `drops.pulse`,
-`rewards.redeem`, `hq.master`, `follow.set`, `clips.create`).
+`rewards.redeem`, `hq.master`, `follow.set`, `clips.create`, `identity.setGlobal`,
+`identity.setChannel`).
 
 After an install or an update of the extension, the content script is injected again
 into the site's tabs that are already open; the old one (orphaned under Chrome) no
@@ -255,6 +258,30 @@ longer answers.
    gone, or connection to the site turned off → closed. With “Claim automatically”,
    a chest announced by Hermes is claimed right away (`ClaimCommunityPoints`), and so is
    a drop that becomes claimable — never one whose game account isn't linked.
+23. `identity.get` `{}` (0.5.0) →
+   `{ available: [ { badgeSet, badgeVersion, title, imageUrl: string | null } ], selected: "<badgeSet>/<badgeVersion>" | null }`
+   The account's chat identity (iOS `ChatIdentity.swift`): the global badges Twitch
+   gives it (Prime Gaming, Turbo, an event…) and the one shown next to its name in every
+   chat, on Twitch too. Read with the session, in clear:
+   `currentUser { availableBadges { setID version title imageURL } selectedBadge { setID version } }`.
+   `badgeSet` and `badgeVersion`: `^[A-Za-z0-9_-]{1,64}$` (other badges left out);
+   `title`: 100 characters at most, the set's name when Twitch gives none; `imageUrl`:
+   https only. 100 badges at most, no duplicate.
+24. `identity.channel` `{ channel }` (0.5.0) → `{ available: [ … ], selected }` (same shape)
+   The badges the account can show in that channel's chat (subscription, bits…) and the
+   one chosen there: `user(login) { id self { availableBadges { … } selectedBadge { … } } }`.
+   Unknown channel → `twitch` `channel_not_found`.
+25. `identity.setGlobal` `{ badgeSet, badgeVersion }` (0.5.0, real click, not subject to
+   the spend setting) → `{ selected }`
+   The iOS app's mutation, in clear, values written in it (nothing to escape):
+   `selectGlobalBadge(input: { badgeSetID, badgeSetVersion }) { user { id } }`, with the
+   integrity token. The badges are read again first: a badge Twitch doesn't give the
+   account is never asked for (`twitch` `BADGE_NOT_AVAILABLE`); already chosen, nothing
+   is sent. Done only if the mutation's field is an object with `user`.
+26. `identity.setChannel` `{ channel, badgeSet, badgeVersion }` (0.5.0, real click, not
+   subject to the spend setting) → `{ selected }`
+   Same for one channel: `selectChannelBadge(input: { channelID, badgeSetID, badgeSetVersion }) { user { id } }`,
+   `channelID` read again as in op 24.
 
 Events (`dir: "event"`, closed list; unknown Twitch fields → `null`):
 
@@ -284,7 +311,7 @@ click), `spend_disabled`, `bad_args`, `unknown_op`, `rate_limited`, `integrity`
   (not an object, or more than 8 fields), or the name of the unknown or malformed field
   (`channel`, `eventId`, `outcomeId`, `points`, `pollId`, `choiceId`, `withPoints`,
   `raidId`, `dropInstanceId`, `rewardId`, `cost`, `title`, `prompt`, `input`,
-  `codecs`, and `id` for the variant id of `hq.playlist`);
+  `codecs`, `badgeSet`, `badgeVersion`, and `id` for the variant id of `hq.playlist`);
 - `hq.playlist`: `expired` (unknown id, older than 6 h, or from another session: ask
   for `hq.master` again);
 - `predictions.bet`: `eventId` (not the current prediction), `not_active` (not
@@ -300,7 +327,7 @@ click), `spend_disabled`, `bad_args`, `unknown_op`, `rate_limited`, `integrity`
   asked for).
 
 `message` of `twitch`: Twitch's code (`NOT_ENOUGH_POINTS`…, `UNKNOWN` if it can't be
-read), otherwise `channel_not_found`, `network`, `bad_response`, `http_<status>`,
+read), otherwise `channel_not_found`, `BADGE_NOT_AVAILABLE` (`identity.set*`), `network`, `bad_response`, `http_<status>`,
 `validate`, `validate_<status>`, `playback_token` and `forbidden` (`hq.master`), or a
 cleaned-up Twitch message (80 characters at most).
 
@@ -309,7 +336,8 @@ cleaned-up Twitch message (80 characters at most).
 Reads (`*.get`, `status`): at most one Twitch request per 3 s per channel (otherwise a
 cached answer); `points.claim`: 1 per 10 s; `watch.beat`: 1 per 50 s per channel;
 `raid.join`: 1 per 30 s per channel; `drops.claim`: 1 per 5 s; `drops.pulse`: 1 per
-8 s per channel; spends: 1 per 3 s; `follow.set`: 1 per 3 s; `clips.create`: 1 per 10 s; `hq.master`: one list asked from Twitch per 10 s,
+8 s per channel; spends: 1 per 3 s; `follow.set`: 1 per 3 s; `identity.setGlobal` and
+`identity.setChannel`: 1 per 3 s together; `clips.create`: 1 per 10 s; `hq.master`: one list asked from Twitch per 10 s,
 per channel and per choice of codecs (otherwise the same answer, same ids); all
 together: 60 requests a minute, beyond that `rate_limited`.
 

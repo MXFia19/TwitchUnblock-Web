@@ -47,7 +47,7 @@
 
 ## TwitchUnblock Connect
 
-A website can't use your twitch.tv session. This small browser extension lets the site use it, and the session never leaves the extension. It adds **channel points and bonus chests, drops, predictions, polls, raids, follows, clips, 1440p and ad-free lives with your sub**.
+A website can't use your twitch.tv session. This small browser extension lets the site use it, and the session never leaves the extension. It adds **channel points and bonus chests, drops, predictions, polls, raids, follows, clips, your chat badge, 1440p and ad-free lives with your sub**.
 
 **[Firefox Add-ons](https://addons.mozilla.org/firefox/addon/twitchunblock-connect/)** · **[Chrome, Edge, Brave](https://github.com/MXFia19/TwitchUnblock-Web/releases/latest)** (zip) · [install guide](extension/INSTALL.md) · [more about it](extension/README.md)
 

@@ -16,7 +16,7 @@ import * as multi from './multi.js'
 import * as dl from './download.js'
 import { initTv } from './tv.js'
 import { CHANGELOG } from './changelog.js'
-import { ACCOUNT_MIN_VERSION, EVENTS_KEEP_EVERY, canAccount, compareVersions, connect, extBrowser, installUrlFor } from './connect.js'
+import { ACCOUNT_MIN_VERSION, EVENTS_KEEP_EVERY, canAccount, canIdentity, compareVersions, connect, extBrowser, installUrlFor } from './connect.js'
 import { errorText as connectErrorText, freshDrop } from './chat/connect-live.js'
 import { captureGlobalErrors, clearErrors, errorCount, errorLines, logError } from './errlog.js'
 import { initConnectUpdate } from './connect-update.js'
@@ -5266,6 +5266,129 @@ function openClipMade(r) {
   }
 }
 
+// ── Identité dans le chat (extension 0.5.0) ────────────────────────────────
+// Comme « Identité dans le chat » de twitch.tv et de l'app (ChatIdentity) :
+// le badge montré à côté de son nom, sur Twitch aussi — le badge global
+// (Prime Gaming, Turbo, un événement…) et celui de la chaîne regardée
+// (abonnement, bits…), qui le remplace là. Ouverte depuis Réglages → Chat
+// ou TwitchUnblock Connect.
+const identity = { login: null, global: null, channel: null, channelError: null, busy: false, error: null, sending: null }
+
+actions['chat-identity'] = () => {
+  Object.assign(identity, { login: state.watch?.login || null, global: null, channel: null, channelError: null, error: null })
+  openSheet(`
+    <div class="sheet-head"><h2>${esc(t('ci_title'))}</h2><button class="icon-btn" type="button" data-sheet-close>${icon('x', 20)}</button></div>
+    <p class="muted sheet-sub">${esc(t('ci_sub'))}</p>
+    <div id="chat-identity" class="ci-box" aria-live="polite">${identityInner()}</div>`)
+  $('#sheet').onclick = (e) => {
+    if (e.target.closest('[data-sheet-close]')) return closeSheet()
+    if (e.target.closest('[data-ci-reload]')) return loadIdentity()
+    const b = e.target.closest('[data-ci-pick]')
+    if (b) pickBadge(b.dataset.ciScope, b.dataset.ciPick)
+  }
+  loadIdentity()
+}
+
+async function loadIdentity() {
+  if (identity.busy || connect.mismatch()) return paintIdentity()
+  identity.busy = true
+  paintIdentity()
+  const login = identity.login
+  try {
+    const [g, c] = await Promise.all([
+      connect.request('identity.get'),
+      login ? connect.request('identity.channel', { channel: login }).catch((e) => ({ error: e })) : null,
+    ])
+    identity.global = g
+    identity.channel = c && !c.error ? c : null
+    identity.channelError = c?.error ?? null
+    identity.error = null
+  } catch (e) {
+    identity.error = e
+  } finally {
+    identity.busy = false
+    paintIdentity()
+  }
+}
+
+function paintIdentity() {
+  const box = $('#chat-identity')
+  if (box) box.innerHTML = identityInner()
+}
+
+/** Image d'un badge : celle de Twitch en 72 px (« /3 ») plutôt qu'en 18. */
+const badgeImage = (url) => (/^https:\/\/static-cdn\.jtvnw\.net\/badges\/v1\/[\w-]+\/1$/.test(url) ? url.slice(0, -1) + '3' : url)
+
+function badgeGridHtml(scope, d) {
+  if (!d.available.length) return `<p class="muted small ci-empty">${esc(t('ci_none'))}</p>`
+  return `<div class="ci-grid">${d.available.map((b) => {
+    const on = b.key === d.selected
+    const img = b.imageUrl ? `<img src="${esc(badgeImage(b.imageUrl))}" alt="" loading="lazy">` : `<span class="ci-noimg">${icon('user', 18)}</span>`
+    const busy = identity.sending === `${scope}:${b.key}` ? ' aria-busy="true"' : ''
+    return `<button class="ci-badge${on ? ' on' : ''}" type="button" data-ci-scope="${scope}" data-ci-pick="${esc(b.key)}" aria-pressed="${on}"${identity.sending ? ' disabled' : ''}${busy}>${img}<span>${esc(b.title)}</span>${on ? icon('check', 16) : ''}</button>`
+  }).join('')}</div>`
+}
+
+function identityInner() {
+  // Autre compte dans l'extension : ses badges ne sont pas ceux du site.
+  const mismatch = connect.mismatch()
+  if (mismatch) return `<p class="cx-state" data-tone="warn" role="alert"><i></i><span>${esc(t('cx_mismatch', { e: mismatch.ext, s: mismatch.site }))}</span></p>`
+  const reload = `<button class="btn ghost sm dp-reload" type="button" data-ci-reload${identity.busy ? ' disabled' : ''}>${icon('refresh', 16)}<span>${esc(t('refresh'))}</span></button>`
+  const err = identity.error ? `<p class="cx-state" data-tone="warn" role="alert"><i></i><span>${esc(connectErrorText(identity.error))}</span></p>` : ''
+  if (!identity.global) return identity.error ? err + reload : `<p class="muted dp-empty">${esc(t('loading'))}</p>`
+  const w = state.watch
+  const name = w?.login === identity.login ? (w.info?.displayName || identity.login) : identity.login
+  const channel = !identity.login ? `<p class="muted small">${esc(t('ci_channel_hint'))}</p>`
+    : identity.channelError ? `<p class="cx-state" data-tone="warn" role="alert"><i></i><span>${esc(connectErrorText(identity.channelError))}</span></p>`
+    : identity.channel ? badgeGridHtml('channel', identity.channel) : ''
+  return `<h4>${esc(t('ci_global'))}</h4>
+    <p class="muted small">${esc(t('ci_global_sub'))}</p>
+    ${badgeGridHtml('global', identity.global)}
+    <h4>${esc(identity.login ? t('ci_channel', { c: name }) : t('ci_channel_any'))}</h4>
+    <p class="muted small">${esc(t('ci_channel_sub'))}</p>
+    ${channel}
+    ${reload}`
+}
+
+/** Choix d'un badge, envoyé dans le clic (l'extension veut un vrai clic). */
+function pickBadge(scope, key) {
+  const d = scope === 'global' ? identity.global : identity.channel
+  const b = d?.available.find((x) => x.key === key)
+  if (!b || identity.sending || b.key === d.selected) return
+  const args = { badgeSet: b.badgeSet, badgeVersion: b.badgeVersion }
+  const req = scope === 'global'
+    ? connect.request('identity.setGlobal', args)
+    : connect.request('identity.setChannel', { channel: identity.login, ...args })
+  identity.sending = `${scope}:${key}`
+  paintIdentity()
+  req.then((r) => {
+    d.selected = r.selected
+    toast(t('ci_done', { b: b.title }), 'success')
+  }, (e) => {
+    if (e?.code === 'twitch' && e.detail === 'BADGE_NOT_AVAILABLE') {
+      toast(t('ci_unavailable'), 'error')
+      setTimeout(loadIdentity, 0)
+    } else {
+      toast(connectErrorText(e, '', true), 'error')
+    }
+  }).finally(() => {
+    identity.sending = null
+    paintIdentity()
+  })
+}
+
+/** Réglages → Chat : « Identité dans le chat » (extension 0.5.0, comme
+ *  l'app) ; sans elle, une phrase et le lien vers l'extension. */
+function identitySettingInner() {
+  const s = connect.state()
+  if (canIdentity(s)) {
+    return `<span class="setting-text"><span>${esc(t('ci_title'))}</span><small>${esc(t('ci_row_sub'))}</small></span>
+      <button class="btn sm ghost" type="button" data-action="chat-identity">${esc(t('ci_choose'))}</button>`
+  }
+  return `<span class="setting-text"><span>${esc(t('ci_title'))}</span><small>${esc(t('ci_needs_ext'))}
+    <a href="${installUrlFor(s)}" target="_blank" rel="noopener">${esc(t('hq_get_ext'))}</a></small></span>`
+}
+
 // ── Page Drops (extension 0.3.0) ───────────────────────────────────────────
 // DropsView de l'app : toutes les campagnes du compte — commencées, puis
 // celles pas encore commencées —, progression, « Réclamer », compte de jeu à
@@ -6490,6 +6613,8 @@ function connectSectionInner() {
   const account = canAccount(s)
   const events = account ? `<p class="muted small">${esc(t(s.events ? 'cx_events_on' : 'cx_events_off'))}</p>` : ''
   const drops = account ? `<button class="sheet-row" type="button" data-action="drops-page">${icon('gift', 18)}<span>${esc(t('dp_title'))}</span>${icon('chevronRight', 16)}</button>` : ''
+  // 0.5.0 : badge du chat (global, et celui de la chaîne regardée).
+  const identityRow = canIdentity(s) && !mismatch ? `<button class="sheet-row" type="button" data-action="chat-identity">${icon('user', 18)}<span>${esc(t('ci_title'))}</span>${icon('chevronRight', 16)}</button>` : ''
   return `<h3>${esc(t('connect_title'))}</h3>
     <p class="cx-state" data-tone="${tone}" role="status"><i></i><span>${esc(line)}</span></p>
     ${warn}
@@ -6499,6 +6624,7 @@ function connectSectionInner() {
     <p class="muted small cx-about">${esc(t('connect_privacy'))}</p>
     <div class="sheet-group">
       ${drops}
+      ${identityRow}
       <a class="sheet-row" href="${installUrlFor(s)}" target="_blank" rel="noopener">${icon(extBrowser(s) === 'firefox' ? 'download' : 'github', 18)}<span>${esc(t(installed ? 'connect_page' : 'connect_install'))}</span>${icon('external', 16)}</a>
     </div>`
 }
@@ -6541,6 +6667,8 @@ function refreshHqSetting() {
 function refreshConnectUi() {
   const el = $('#set-connect')
   if (el) el.innerHTML = connectSectionInner()
+  const idRow = $('#set-identity')
+  if (idRow) idRow.innerHTML = identitySettingInner()
 }
 
 /** Pages des réglages : un menu, puis une page par rubrique (la feuille
@@ -6675,6 +6803,7 @@ function openSettings(page = 'menu') {
     </div>
     <div class="sheet-section" data-cat="chat">
       <h3>${esc(t('chat_settings'))}</h3>
+      <div class="setting" id="set-identity">${identitySettingInner()}</div>
       <h4>${esc(t('chat_group_display'))}</h4>
       <label class="setting">
         <span class="setting-text"><span>${esc(t('chat_size'))}</span></span>

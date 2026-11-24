@@ -6,6 +6,26 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.11.24b',
+    items: {
+      it: [
+        'Identità in chat, con l’estensione TwitchUnblock Connect 0.5.0: scegli il badge mostrato accanto al tuo nome in chat, quello globale (Prime Gaming, Turbo, un evento…) e quello del canale che stai guardando (abbonamento, bits…). Cambia anche su Twitch. In Impostazioni → Chat o Impostazioni → TwitchUnblock Connect.',
+      ],
+      fr: [
+        'Identité dans le chat, avec l’extension TwitchUnblock Connect 0.5.0 : choisis le badge montré à côté de ton nom dans le chat, le global (Prime Gaming, Turbo, un événement…) et celui de la chaîne que tu regardes (abonnement, bits…). Ça change aussi sur Twitch. Dans Réglages → Chat ou Réglages → TwitchUnblock Connect.',
+      ],
+      en: [
+        'Chat identity, with the TwitchUnblock Connect extension 0.5.0: pick the badge shown next to your name in chat, the global one (Prime Gaming, Turbo, an event…) and the one for the channel you’re watching (subscription, bits…). It changes on Twitch too. In Settings → Chat or Settings → TwitchUnblock Connect.',
+      ],
+      es: [
+        'Identidad en el chat, con la extensión TwitchUnblock Connect 0.5.0: elige la insignia que aparece junto a tu nombre en el chat, la global (Prime Gaming, Turbo, un evento…) y la del canal que estás viendo (suscripción, bits…). También cambia en Twitch. En Ajustes → Chat o Ajustes → TwitchUnblock Connect.',
+      ],
+      ru: [
+        'Личность в чате с расширением TwitchUnblock Connect 0.5.0: выберите значок рядом с вашим именем в чате — глобальный (Prime Gaming, Turbo, событие…) и значок канала, который вы смотрите (подписка, битсы…). На Twitch он тоже меняется. В Настройки → Чат или Настройки → TwitchUnblock Connect.',
+      ],
+    },
+  },
+  {
     version: '2026.11.24a',
     items: {
       it: [

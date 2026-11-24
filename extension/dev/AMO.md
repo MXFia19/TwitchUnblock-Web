@@ -128,9 +128,9 @@ with its own source code zip. Upload it from the add-on's page in the Developer 
 >   address); usher.ttvnw.net and *.playlist.ttvnw.net (live playlists: drops, 1440p);
 >   *.hls.ttvnw.net (HEAD on segments, drops); the website's origin (content script).
 >
-> Spending points (bets, votes, rewards), following and creating a clip need a real click
-> on the website (navigator.userActivation is checked); spending also needs the website's
-> confirmation and can be turned off in the extension's window.
+> Spending points (bets, votes, rewards), following, clips and the chat badge need a real
+> click on the website (navigator.userActivation is checked); spending also needs the
+> website's confirmation and can be turned off in the extension's window.
 >
 > How to test: log in on https://www.twitch.tv in Firefox, then open
 > https://twitchunblock-web.pages.dev and a live channel: the channel points button shows the
@@ -161,6 +161,13 @@ version's release notes and the notes for reviewers.
 
 One per version, under a `### <version>` heading, as a quote. The CI sends the one that
 matches `manifest.json` (paragraphs joined, in English).
+
+### 0.5.0
+
+> Chat identity from the TwitchUnblock website: pick the badge shown next to your name in
+> chat, the global one (Prime Gaming, Turbo, an event…) and, for the channel you're
+> watching, that channel's own (subscription, bits…). It changes on Twitch too. Like
+> following, it takes a real click. No new permission.
 
 ### 0.4.2
 

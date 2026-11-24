@@ -236,7 +236,23 @@ function makeTwitch() {
     streamStart: "2026-10-25T16:00:00Z",
     clipError: null,        // code rendu par createClip
     clipSchemaFull: false,  // forme complète refusée par le schéma (champ error)
-    clips: []               // createClip reçus
+    clips: [],              // createClip reçus
+    // Identité dans le chat
+    globalBadges: [
+      { setID: "premium", version: "1", title: "Prime Gaming", imageURL: "https://static-cdn.jtvnw.net/badges/v1/bbbe0db0-a598-423e-86d0-f9fb98ca1933/1" },
+      { setID: "glhf-pledge", version: "1", title: "GLHF Pledge", imageURL: "https://static-cdn.jtvnw.net/badges/v1/3158e758-3cb4-43c5-94b3-7639810451c5/1" },
+      { setID: "turbo", version: "1", title: "", imageURL: "javascript:alert(1)" },
+      { setID: "bad set!", version: "1", title: "Bad", imageURL: "https://static-cdn.jtvnw.net/badges/v1/x/1" },
+      { setID: "premium", version: "1", title: "Doublon", imageURL: null }
+    ],
+    globalBadge: { setID: "premium", version: "1" },
+    channelBadges: [
+      { setID: "subscriber", version: "3012", title: "1-Year Subscriber", imageURL: "https://static-cdn.jtvnw.net/badges/v1/5d9f2208-5dd8-11e7-8513-2ff4adfae661/1" },
+      { setID: "bits", version: "1000", title: "cheer 1000", imageURL: "https://static-cdn.jtvnw.net/badges/v1/0d85a29e-79ad-4c63-a285-3acd2c66f2ba/1" }
+    ],
+    channelBadge: null,
+    badgeError: null,       // message d'erreur GQL rendu par selectGlobalBadge / selectChannelBadge
+    badgeCalls: []          // choix reçus
   };
 }
 
@@ -435,6 +451,24 @@ function persistedOp(tw, op, headers) {
 }
 
 function rawMutation(tw, op, headers) {
+  if (op.operationName === "ChatIdentity_SelectGlobalBadge" || op.operationName === "ChatIdentity_SelectChannelBadge") {
+    const bad = needIntegrity(tw, headers);
+    if (bad) return bad[0];
+    assert.deepEqual(op.variables, {});
+    const global = op.operationName === "ChatIdentity_SelectGlobalBadge";
+    const m = global
+      ? /^mutation \{ selectGlobalBadge\(input: \{ badgeSetID: "([A-Za-z0-9_-]+)", badgeSetVersion: "([A-Za-z0-9_-]+)" \}\) \{ user \{ id \} \} \}$/.exec(op.query)
+      : /^mutation \{ selectChannelBadge\(input: \{ channelID: "([0-9]+)", badgeSetID: "([A-Za-z0-9_-]+)", badgeSetVersion: "([A-Za-z0-9_-]+)" \}\) \{ user \{ id \} \} \}$/.exec(op.query);
+    assert.ok(m, "requête de " + op.operationName + " : " + op.query);
+    if (!global) assert.equal(m[1], CHANNEL_ID);
+    const [setID, version] = global ? [m[1], m[2]] : [m[2], m[3]];
+    tw.badgeCalls.push((global ? "global " : "channel ") + setID + "/" + version);
+    const field = global ? "selectGlobalBadge" : "selectChannelBadge";
+    if (tw.badgeError) return { errors: [{ message: tw.badgeError }], data: { [field]: null } };
+    if (global) tw.globalBadge = { setID, version };
+    else tw.channelBadge = { setID, version };
+    return { data: { [field]: { user: { id: tw.userId } } } };
+  }
   if (op.operationName === "CreateClip") {
     const bad = needIntegrity(tw, headers);
     if (bad) return bad[0];
@@ -479,6 +513,16 @@ function rawQuery(tw, body, headers) {
     const cost = Number(/cost: (\d+),/.exec(q)[1]);
     tw.balance -= cost;
     return { data: { redeemCommunityPointsCustomReward: { redemption: { id: "rd-1" }, error: null } } };
+  }
+  if (q.includes("currentUser { id availableBadges")) {
+    assert.equal(headers.Authorization, "OAuth " + AUTH_TOKEN, "badges lus avec la session");
+    assert.equal(headers["Client-Integrity"], undefined);
+    return { data: { currentUser: { id: tw.userId, availableBadges: tw.globalBadges, selectedBadge: tw.globalBadge } } };
+  }
+  if (q.includes("self { availableBadges")) {
+    assert.equal(headers.Authorization, "OAuth " + AUTH_TOKEN, "badges de la chaîne lus avec la session");
+    if (body.variables.l !== CHANNEL) return { data: { user: null } };
+    return { data: { user: { id: CHANNEL_ID, self: { availableBadges: tw.channelBadges, selectedBadge: tw.channelBadge } } } };
   }
   if (q.includes("self { follower { followedAt } }")) {
     assert.equal(headers.Authorization, "OAuth " + AUTH_TOKEN, "suivi lu avec la session");
@@ -1897,6 +1941,68 @@ test("follow.get / follow.set : mutations de l'app, vrai clic, jeton d'intégrit
   assertNoLeaks(h, "follow");
 });
 
+test("identity.* : badge du chat, global et par chaîne, vrai clic, jeton d'intégrité", async () => {
+  const h = loadBackground({ tabs: [liveTab()] });
+  const [p, g] = h.tw.globalBadges;
+  const badge = (b, title, imageUrl) => ({ badgeSet: b.setID, badgeVersion: b.version, title, imageUrl });
+  // Lecture : jeu illisible et doublon écartés, adresse d'image en https seulement.
+  assert.deepEqual(await h.op("identity.get", {}), { ok: true, data: {
+    available: [badge(p, "Prime Gaming", p.imageURL), badge(g, "GLHF Pledge", g.imageURL),
+      { badgeSet: "turbo", badgeVersion: "1", title: "turbo", imageUrl: null }],
+    selected: "premium/1"
+  } });
+  // Sans vrai clic : refusé, sans requête.
+  const before = h.tw.log.length;
+  assert.equal(code(await h.op("identity.setGlobal", { badgeSet: "glhf-pledge", badgeVersion: "1" })), "needs_activation");
+  assert.equal(h.tw.log.length, before);
+  // Badge global choisi (le réglage des dépenses n'y fait rien).
+  assert.deepEqual(await h.spend("identity.setGlobal", { badgeSet: "glhf-pledge", badgeVersion: "1" }), { ok: true, data: { selected: "glhf-pledge/1" } });
+  assert.deepEqual(h.tw.badgeCalls, ["global glhf-pledge/1"]);
+  h.clock.now += 3001;
+  assert.equal((await h.op("identity.get", {})).data.selected, "glhf-pledge/1");
+  // Déjà choisi : rien d'envoyé.
+  assert.deepEqual(await h.spend("identity.setGlobal", { badgeSet: "glhf-pledge", badgeVersion: "1" }), { ok: true, data: { selected: "glhf-pledge/1" } });
+  assert.equal(h.tw.badgeCalls.length, 1);
+  // Badge que Twitch ne donne pas au compte : jamais demandé.
+  h.clock.now += 3001;
+  const missing = await h.spend("identity.setGlobal", { badgeSet: "turbo", badgeVersion: "2" });
+  assert.equal(code(missing), "twitch");
+  assert.equal(missing.error.message, "BADGE_NOT_AVAILABLE");
+  assert.equal(h.tw.badgeCalls.length, 1);
+  // Badge de la chaîne.
+  h.clock.now += 3001;
+  const [sub, bits] = h.tw.channelBadges;
+  assert.deepEqual(await h.op("identity.channel", { channel: CHANNEL }), { ok: true, data: {
+    available: [badge(sub, "1-Year Subscriber", sub.imageURL), badge(bits, "cheer 1000", bits.imageURL)],
+    selected: null
+  } });
+  assert.deepEqual(await h.spend("identity.setChannel", { channel: CHANNEL, badgeSet: "bits", badgeVersion: "1000" }), { ok: true, data: { selected: "bits/1000" } });
+  assert.deepEqual(h.tw.badgeCalls, ["global glhf-pledge/1", "channel bits/1000"]);
+  h.clock.now += 3001;
+  assert.equal((await h.op("identity.channel", { channel: CHANNEL })).data.selected, "bits/1000");
+  // Deux choix coup sur coup : le second attend 3 s.
+  assert.equal(code(await h.spend("identity.setChannel", { channel: CHANNEL, badgeSet: "subscriber", badgeVersion: "3012" })), "ok");
+  assert.equal(code(await h.spend("identity.setGlobal", { badgeSet: "premium", badgeVersion: "1" })), "rate_limited");
+  // Refus de Twitch : son message, nettoyé.
+  h.clock.now += 3001;
+  h.tw.badgeError = "badge not owned";
+  const refused = await h.spend("identity.setGlobal", { badgeSet: "premium", badgeVersion: "1" });
+  assert.equal(code(refused), "twitch");
+  assert.equal(refused.error.message, "badge not owned");
+  // Chaîne inconnue ; arguments refusés avant tout envoi.
+  h.clock.now += 3001;
+  assert.equal((await h.op("identity.channel", { channel: "nobody_here" })).error.message, "channel_not_found");
+  const sent = h.tw.log.length;
+  for (const args of [{ badgeSet: "pre mium", badgeVersion: "1" }, { badgeSet: "premium", badgeVersion: "x".repeat(65) },
+    { badgeSet: "premium" }, { badgeSet: "premium", badgeVersion: 1 }, { badgeSet: "premium", badgeVersion: "1", channel: CHANNEL }]) {
+    assert.equal(code(await h.spend("identity.setGlobal", args)), "bad_args", JSON.stringify(args));
+  }
+  assert.equal(h.tw.log.length, sent);
+  const off = loadBackground({ local: { settings: { siteEnabled: true, autoClaim: true, allowSpend: false } }, tabs: [liveTab()] });
+  assert.equal(code(await off.spend("identity.setGlobal", { badgeSet: "glhf-pledge", badgeVersion: "1" })), "ok", "pas une dépense");
+  assertNoLeaks(h, "identity");
+});
+
 test("drops.get : campagne à compte de jeu non lié, rien de réclamable et lien pour le lier", async () => {
   const h = loadBackground({ tabs: [liveTab()] });
   h.tw.channelCampaigns = ["camp-linked"];
@@ -2266,6 +2372,22 @@ test("content script : suivre une chaîne seulement après un vrai clic", async 
   assert.equal((await page.reply(page.request("follow.set", { channel: CHANNEL, follow: "yes" }))).error.code, "bad_args");
 });
 
+test("content script : badge du chat choisi seulement après un vrai clic", async () => {
+  const page = loadContent({ sendMessage: async () => ({ ok: true, data: { selected: "premium/1" } }) });
+  await ticks(5);
+  assert.equal((await page.reply(page.request("identity.get", {}))).ok, true, "lecture : pas de clic");
+  assert.equal((await page.reply(page.request("identity.channel", { channel: CHANNEL }))).ok, true);
+  const global = { badgeSet: "premium", badgeVersion: "1" };
+  assert.equal((await page.reply(page.request("identity.setGlobal", global))).error.code, "needs_activation");
+  page.click();
+  assert.equal((await page.reply(page.request("identity.setGlobal", global))).ok, true);
+  // Un clic, un choix.
+  assert.equal((await page.reply(page.request("identity.setChannel", { channel: CHANNEL, ...global }))).error.code, "needs_activation");
+  page.click();
+  assert.equal((await page.reply(page.request("identity.setChannel", { channel: CHANNEL, ...global }))).ok, true);
+  assert.equal((await page.reply(page.request("identity.setChannel", { channel: CHANNEL, badgeSet: "bits", badgeVersion: 1000 }))).error.code, "bad_args");
+});
+
 test("content script : au plus 16 demandes en cours", async () => {
   let release;
   const gate = new Promise((r) => { release = r; });
@@ -2409,7 +2531,8 @@ test("manifeste : origines, permissions et arrière-plan attendus", () => {
   // 0.4.1 (correctif : l'onglet du jeton d'intégrité garde ?tu=0) : rien de plus.
   // 0.4.2 (le site passe sur Cloudflare Pages) : ses deux origines changent,
   // rien de plus.
-  assert.equal(MANIFEST.version, "0.4.2");
+  // 0.5.0 (identité dans le chat) : rien de plus.
+  assert.equal(MANIFEST.version, "0.5.0");
   // 0.3.0 : plus de « tabs » — les accès d'hôte suffisent pour chercher les
   // onglets du site et de twitch.tv par leur adresse.
   assert.deepEqual([...MANIFEST.permissions].sort(), ["cookies", "scripting", "storage"]);

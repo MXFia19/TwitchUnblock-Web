@@ -26,10 +26,12 @@ export const AMO_URL = 'https://addons.mozilla.org/firefox/addon/twitchunblock-c
  *  (extension/dev/check-site-version.mjs le vérifie en CI). Installée à la
  *  main depuis GitHub (Chrome, Edge, Brave), l'extension ne se met jamais à
  *  jour seule : plus ancienne, le site le dit (connect-update.js). */
-export const CONNECT_LATEST = '0.4.2'
+export const CONNECT_LATEST = '0.5.0'
 /** Première version qui suit une chaîne (follow.*) et dit si le compte est
  *  sans pub (hq.master `account`). */
 export const ACCOUNT_MIN_VERSION = '0.3.0'
+/** Première version qui lit et choisit le badge du chat (identity.*). */
+export const IDENTITY_MIN_VERSION = '0.5.0'
 /** Version comptée par /stats : trois nombres (« 0.1.0 »), comme le Worker. */
 export const USAGE_VERSION_RE = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/
 
@@ -83,21 +85,25 @@ export function usageFields(st, ua = globalThis.navigator?.userAgent ?? '') {
 }
 /** Liste fermée du protocole : rien d'autre ne part. `hq.*` : extension
  *  0.2.0 et plus seulement (qualités supérieures, hq.js) ; `follow.*`,
- *  `clips.create`, `drops.inventory` et `events.keep` : 0.3.0. */
+ *  `clips.create`, `drops.inventory` et `events.keep` : 0.3.0 ;
+ *  `identity.*` (badge du chat) : 0.5.0. */
 export const OPS = Object.freeze(['hello', 'status', 'points.get', 'points.claim', 'watch.beat',
   'predictions.get', 'predictions.bet', 'polls.get', 'polls.vote', 'raid.join',
   'drops.get', 'drops.claim', 'drops.pulse', 'rewards.get', 'rewards.redeem',
-  'hq.master', 'hq.playlist', 'follow.get', 'follow.set', 'clips.create', 'drops.inventory', 'events.keep'])
+  'hq.master', 'hq.playlist', 'follow.get', 'follow.set', 'clips.create', 'drops.inventory', 'events.keep',
+  'identity.get', 'identity.channel', 'identity.setGlobal', 'identity.setChannel'])
 /** Peuvent devoir obtenir un jeton d'intégrité Twitch : 45 s au lieu de 15.
  *  `drops.pulse` et `hq.master` aussi : le jeton de lecture du compte peut en
  *  demander un. */
 const SLOW_OPS = new Set(['points.claim', 'watch.beat', 'predictions.bet', 'polls.vote',
-  'raid.join', 'drops.claim', 'drops.pulse', 'rewards.redeem', 'hq.master', 'follow.set', 'clips.create'])
+  'raid.join', 'drops.claim', 'drops.pulse', 'rewards.redeem', 'hq.master', 'follow.set', 'clips.create',
+  'identity.setGlobal', 'identity.setChannel'])
 /** Dépenses et actions du compte : refusées ici quand le compte twitch.tv de
  *  l'extension n'est pas celui du site (accountMismatch). Les points gagnés
  *  en regardant, les coffres et les drops vont au compte de l'extension :
  *  permis. */
-const GUARDED_OPS = new Set(['predictions.bet', 'polls.vote', 'rewards.redeem', 'follow.set', 'clips.create'])
+const GUARDED_OPS = new Set(['predictions.bet', 'polls.vote', 'rewards.redeem', 'follow.set', 'clips.create',
+  'identity.setGlobal', 'identity.setChannel'])
 
 /** Comptes différents : { ext, site } quand l'extension a une session à un
  *  autre pseudo que le compte connecté sur le site ; null sinon (pas de
@@ -112,6 +118,9 @@ export function accountMismatch(st, siteLogin) {
  *  Drops, événements du compte) : 0.3.0, branchée, avec une session. */
 export const canAccount = (st) => st?.availability === 'on' && Boolean(st.session) &&
   compareVersions(st.version, ACCOUNT_MIN_VERSION) >= 0
+/** Identité dans le chat par l'extension : 0.5.0, branchée, avec une session. */
+export const canIdentity = (st) => st?.availability === 'on' && Boolean(st.session) &&
+  compareVersions(st.version, IDENTITY_MIN_VERSION) >= 0
 /** Événements du compte : `events.keep` toutes les 25 s tant qu'une page en
  *  veut (l'extension garde la connexion 90 s après la dernière demande). */
 export const EVENTS_KEEP_EVERY = 25_000
@@ -140,6 +149,8 @@ const CLIP_SLUG_RE = /^[A-Za-z0-9_-]{3,120}$/
 const MOMENT_MIN = 1.5e12
 const MOMENT_MAX = 4.1e12
 const NUM_ID_RE = /^[0-9]{1,20}$/
+/** Badge du chat : son jeu (premium, subscriber…) et sa version (1, 3012…). */
+const BADGE_RE = /^[A-Za-z0-9_-]{1,64}$/
 
 /** Erreur d'une demande : `code` du protocole (disabled, no_session,
  *  needs_activation, spend_disabled, bad_args, unknown_op, rate_limited,
@@ -454,6 +465,34 @@ function normEventsKeep(d) {
   return typeof d.connected === 'boolean' ? { connected: d.connected } : null
 }
 
+/** Badge choisi, « jeu/version », ou null. */
+function badgeKey(v) {
+  if (!isStr(v)) return null
+  const parts = v.split('/')
+  return parts.length === 2 && BADGE_RE.test(parts[0]) && BADGE_RE.test(parts[1]) ? v : null
+}
+
+/** Badges du chat (identity.get, identity.channel) : jeu et version relus,
+ *  sans doublon, image https ; `key` = « jeu/version ». */
+function normIdentity(d) {
+  if (!Array.isArray(d.available)) return null
+  const seen = new Set()
+  const available = []
+  for (const b of d.available.slice(0, 100)) {
+    if (!isObj(b) || !isStr(b.badgeSet) || !BADGE_RE.test(b.badgeSet) || !isStr(b.badgeVersion) || !BADGE_RE.test(b.badgeVersion)) continue
+    const key = `${b.badgeSet}/${b.badgeVersion}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    available.push({ badgeSet: b.badgeSet, badgeVersion: b.badgeVersion, key, title: text(b.title, 100) || b.badgeSet, imageUrl: httpsUrl(b.imageUrl) })
+  }
+  return { available, selected: badgeKey(d.selected) }
+}
+
+function normIdentitySet(d) {
+  const selected = badgeKey(d.selected)
+  return selected ? { selected } : null
+}
+
 const numId = (v) => (isStr(v) && NUM_ID_RE.test(v) ? v : null)
 const int = (v) => (Number.isFinite(v) ? Math.trunc(v) : null)
 
@@ -503,7 +542,15 @@ const NORMALIZE = {
   'clips.create': normClip,
   'drops.inventory': normDropsInventory,
   'events.keep': normEventsKeep,
+  'identity.get': normIdentity,
+  'identity.channel': normIdentity,
+  'identity.setGlobal': normIdentitySet,
+  'identity.setChannel': normIdentitySet,
 }
+
+/** Badge demandé : jeu et version, ou null. */
+const badgeArgs = (a) => (isStr(a.badgeSet) && BADGE_RE.test(a.badgeSet) && isStr(a.badgeVersion) && BADGE_RE.test(a.badgeVersion)
+  ? { badgeSet: a.badgeSet, badgeVersion: a.badgeVersion } : null)
 
 /** Relit une réponse `data` d'une opération : sa forme propre, ou null. */
 export function normalize(op, data) {
@@ -513,14 +560,20 @@ export function normalize(op, data) {
 /** Arguments d'une demande, vérifiés comme le fera l'arrière-plan (le
  *  login de la chaîne en minuscules) : null s'ils ne passent pas. */
 export function cleanArgs(op, a) {
-  if (op === 'hello' || op === 'status' || op === 'drops.inventory' || op === 'events.keep') return {}
+  if (op === 'hello' || op === 'status' || op === 'drops.inventory' || op === 'events.keep' || op === 'identity.get') return {}
   if (!isObj(a)) return null
   // Sans chaîne : un drop se réclame par son instance, une playlist du
-  // compte se demande par l'identifiant de sa variante.
+  // compte se demande par l'identifiant de sa variante, le badge global
+  // par son jeu et sa version.
   if (op === 'drops.claim') return dropInstance(a.dropInstanceId) ? { dropInstanceId: a.dropInstanceId } : null
   if (op === 'hq.playlist') return isStr(a.id) && HQ_ID_RE.test(a.id) ? { id: a.id } : null
+  if (op === 'identity.setGlobal') return badgeArgs(a)
   const channel = isStr(a.channel) ? a.channel.trim().toLowerCase() : ''
   if (!LOGIN_RE.test(channel)) return null
+  if (op === 'identity.setChannel') {
+    const badge = badgeArgs(a)
+    return badge ? { channel, ...badge } : null
+  }
   if (op === 'hq.master') {
     // Liste fermée, sans doublon, H.264 compris ; envoyée dans l'ordre de HQ_CODECS.
     const list = Array.isArray(a.codecs) ? a.codecs : []
