@@ -421,7 +421,7 @@ Everything lives at the top of `public/assets/js/api.js`:
 ### Website (Cloudflare Pages)
 The Cloudflare Pages project `twitchunblock-web` is connected to this repository: every push to `main` is deployed to https://twitchunblock-web.pages.dev, every other branch to its own preview (`test-17d298` → https://test-17d298.twitchunblock-web.pages.dev). Settings: no framework, no build command, **build output directory `public`** (without it, the whole repository is served and the home page is a 404). With no top-level `404.html`, Pages serves `index.html` for unknown paths (channels, VODs…) and drops `.html` from addresses, like `vercel.json` did.
 
-The site was on Vercel (https://twitchunblock.vercel.app) until 21 November 2026, when Vercel paused the free account for going over its 1 million CDN requests a month. `vercel.json` stays for the day the account comes back (a redirect to the new address is the plan).
+The site was on Vercel (https://twitchunblock.vercel.app) until 21 November 2026, when Vercel paused the free account for going over its 1 million CDN requests a month. `vercel.json` now sends every address there to https://twitchunblock-web.pages.dev (permanent redirect, path and query kept), so old links and bookmarks land on the new site. It takes effect once the account is back (21 December 2026) and a new deployment of `main` goes out: **Redeploy** on the latest deployment in Vercel, or any push to `main`. It stays far below the quota: one request per visit, nothing else.
 
 ### Worker (Cloudflare)
 ```bash

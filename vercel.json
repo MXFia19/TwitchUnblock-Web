@@ -4,8 +4,7 @@
   "buildCommand": "",
   "installCommand": "",
   "outputDirectory": "public",
-  "cleanUrls": true,
-  "rewrites": [
-    { "source": "/((?!assets/|stats(?:/|$))[^.]+)", "destination": "/" }
+  "redirects": [
+    { "source": "/:path*", "destination": "https://twitchunblock-web.pages.dev/:path*", "permanent": true }
   ]
 }
