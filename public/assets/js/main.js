@@ -5323,7 +5323,9 @@ function badgeGridHtml(scope, d) {
   if (!d.available.length) return `<p class="muted small ci-empty">${esc(t('ci_none'))}</p>`
   return `<div class="ci-grid">${d.available.map((b) => {
     const on = b.key === d.selected
-    const img = b.imageUrl ? `<img src="${esc(badgeImage(b.imageUrl))}" alt="" loading="lazy">` : `<span class="ci-noimg">${icon('user', 18)}</span>`
+    // Sans loading="lazy" : la grille est refaite à chaque choix, les images
+    // (en cache) reviennent tout de suite au lieu de clignoter.
+    const img = b.imageUrl ? `<img src="${esc(badgeImage(b.imageUrl))}" alt="">` : `<span class="ci-noimg">${icon('user', 18)}</span>`
     const busy = identity.sending === `${scope}:${b.key}` ? ' aria-busy="true"' : ''
     return `<button class="ci-badge${on ? ' on' : ''}" type="button" data-ci-scope="${scope}" data-ci-pick="${esc(b.key)}" aria-pressed="${on}"${identity.sending ? ' disabled' : ''}${busy}>${img}<span>${esc(b.title)}</span>${on ? icon('check', 16) : ''}</button>`
   }).join('')}</div>`
@@ -5337,7 +5339,9 @@ function identityInner() {
   const err = identity.error ? `<p class="cx-state" data-tone="warn" role="alert"><i></i><span>${esc(connectErrorText(identity.error))}</span></p>` : ''
   if (!identity.global) return identity.error ? err + reload : `<p class="muted dp-empty">${esc(t('loading'))}</p>`
   const w = state.watch
-  const name = w?.login === identity.login ? (w.info?.displayName || identity.login) : identity.login
+  // Nom affiché : direct (info.displayName), VOD (info.owner), clip (info.broadcaster).
+  const info = w?.login === identity.login ? w.info : null
+  const name = info?.displayName || info?.owner?.displayName || info?.broadcaster?.displayName || identity.login
   const channel = !identity.login ? `<p class="muted small">${esc(t('ci_channel_hint'))}</p>`
     : identity.channelError ? `<p class="cx-state" data-tone="warn" role="alert"><i></i><span>${esc(connectErrorText(identity.channelError))}</span></p>`
     : identity.channel ? badgeGridHtml('channel', identity.channel) : ''
