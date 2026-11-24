@@ -8,6 +8,9 @@ export const CHANGELOG = [
   {
     version: '2026.11.22a',
     items: {
+      it: [
+        'Miniature al passaggio del mouse, grazie a CreepsoOff: sulla barra di avanzamento di un VOD, l’immagine del momento indicato appare sopra l’orario, come su Twitch (anche trascinando con il dito). Con il mouse, una scheda VOD scorre le immagini del VOD mentre ci passi sopra, e una scheda di diretta mostra l’immagine del momento.',
+      ],
       fr: [
         'Vignettes au survol, merci à CreepsoOff : sur la barre de progression d’une VOD, l’image du moment visé s’affiche au-dessus de l’heure, comme sur Twitch (en glissant au doigt aussi). À la souris, une carte de VOD fait défiler les images de la VOD quand tu passes dessus, et une carte de live montre l’image du moment.',
       ],
@@ -25,6 +28,11 @@ export const CHANGELOG = [
   {
     version: '2026.11.21b',
     items: {
+      it: [
+        'Il sito si trasferisce: ora è su twitchunblock-web.pages.dev. Il vecchio hosting l’ha messo in pausa dopo il superamento della sua quota gratuita mensile. Aggiungi il nuovo indirizzo ai preferiti.',
+        'Le impostazioni e la cronologia salvate nel browser restano legate al vecchio indirizzo: accedi di nuovo con il tuo account Twitch per ritrovare ciò che era salvato sul tuo account, e riattiva le notifiche delle dirette se le usavi.',
+        'TwitchUnblock Connect 0.4.2: l’estensione funziona sul nuovo indirizzo. Aggiornala (Firefox lo fa da solo quando Mozilla approva la versione; su Chrome, Edge o Brave, installa la nuova versione da GitHub).',
+      ],
       fr: [
         'Le site déménage : il est maintenant sur twitchunblock-web.pages.dev. L’ancien hébergeur l’a mis en pause après le dépassement de son quota gratuit du mois. Ajoute la nouvelle adresse à tes favoris.',
         'Les réglages et l’historique gardés dans le navigateur restent attachés à l’ancienne adresse : reconnecte-toi avec ton compte Twitch pour retrouver ce qui était sauvegardé sur ton compte, et réactive les notifications des lives si tu t’en servais.',
@@ -50,6 +58,12 @@ export const CHANGELOG = [
   {
     version: '2026.11.21a',
     items: {
+      it: [
+        'Tag nascosti: in Impostazioni → Nascosti, scrivi i tag delle dirette che non vuoi più vedere (ad esempio «vtuber»), separati da virgole. Anche l’occhio barrato di una scheda propone i suoi tag. Quelle dirette spariscono dalle dirette più seguite e dalle categorie, come un canale nascosto.',
+        'Ritardo del canale: quando uno streamer ritarda la propria diretta (contro lo stream sniping), il sito lo dice una volta, poi nel menu della qualità, così non lo si scambia per un ritardo di TwitchUnblock.',
+        'Menu della qualità: alcuni canali hanno solo la qualità Sorgente, perché Twitch non li transcodifica. Ora il menu lo spiega. E se il tuo blocker o il tuo filtro DNS blocca i relay del sito (liste «DNS dinamico»), il sito lo dice, con gli indirizzi da consentire.',
+        'App per TV LG: più account Twitch, con «Passa a…» nelle Impostazioni per cambiare con un clic. Una sessione web di un account diverso da quello della TV viene rifiutata, come nell’app per iPhone.',
+      ],
       fr: [
         'Tags masqués : dans Réglages → Masqués, écris les tags dont tu ne veux plus voir les lives (par exemple « vtuber »), séparés par des virgules. L’œil barré d’une carte propose aussi ses tags. Ces lives sortent du top et des catégories, comme une chaîne masquée.',
         'Délai de la chaîne : quand un streamer retarde lui-même sa diffusion (contre le « stream sniping »), le site le dit une fois, puis dans le menu de qualité, pour qu’on ne le prenne pas pour un retard de TwitchUnblock.',
@@ -79,6 +93,10 @@ export const CHANGELOG = [
   {
     version: '2026.11.19a',
     items: {
+      it: [
+        'VOD: ora restano sul relay video principale, anche quando è lento. Dal 18 novembre in quel caso passavano dal relay di Sofia, ma non può reggerli tutti: ora serve solo quando il relay principale è fuori servizio.',
+        'Dirette: quando il relay video principale cade, la diretta passa dal relay di Sofia prima dei server Cloudflare, che hanno un limite giornaliero, e torna sul relay principale appena è di nuovo disponibile. Lo stesso nell’app per TV LG.',
+      ],
       fr: [
         'VODs : elles restent sur le relais vidéo principal, même quand il est lent. Depuis le 18 novembre, elles passaient alors par le relais de Sofia, mais il ne peut pas toutes les porter : il ne sert plus qu’en cas de panne.',
         'Directs : quand le relais vidéo principal tombe, le direct passe par le relais de Sofia avant les serveurs Cloudflare, qui ont une limite par jour, et revient sur le relais principal dès son retour. Pareil dans l’app TV LG.',

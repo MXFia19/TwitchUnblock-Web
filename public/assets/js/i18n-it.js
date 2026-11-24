@@ -804,4 +804,14 @@ export const IT = {
   no_account: 'Senza Twitch',
   no_account_sub: 'Nasconde tutto ciò che ti invita a entrare: il pulsante di login, le schede di accesso, il conto nelle impostazioni, gli avvisi di chat.',
   no_account_logged: 'Non ha effetto finché l\'app è iniziata: chiudi prima.',
+  // Aggiunte dopo il 18/11, tradotte con l'IA come il resto del file.
+  q_source_only: 'Twitch offre solo la qualità Sorgente per questo canale (non viene transcodificato), quindi non c\'è niente di più basso. Se il video scatta, scegli «Solo audio».',
+  channel_delay_note: 'Ritardo aggiunto dal canale: circa {s} s (impostato dallo streamer).',
+  channel_delay_toast: 'Questo canale trasmette con circa {s} s di ritardo, impostato dallo streamer stesso (contro lo stream sniping): il ritardo non dipende da TwitchUnblock.',
+  relays_blocked: 'I relay di TwitchUnblock sembrano bloccati qui ({hosts}), spesso da una lista «DNS dinamico» di un ad blocker o di un filtro DNS: la sorgente Bulgaria non può partire e il video passa da un server di riserva più limitato. Aggiungi questo sito alle eccezioni del blocker, oppure consenti questi indirizzi.',
+  relays_blocked_menu: 'Relay bloccati qui ({hosts}): la sorgente Bulgaria non può partire. Aggiungi questo sito alle eccezioni del blocker, oppure consenti questi indirizzi nel filtro DNS.',
+  hidden_tags: 'Tag nascosti',
+  hidden_tags_sub: 'Le dirette con uno di questi tag spariscono dalle dirette più seguite e dalle categorie. Separali con delle virgole.',
+  hide_tag: 'Nascondi il tag «{t}»',
+  hidden_tag_done: 'Le dirette con il tag «{t}» non compariranno più tra le dirette più seguite né nelle categorie',
 }
