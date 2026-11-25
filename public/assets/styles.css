@@ -1356,7 +1356,11 @@ html.multi-open { overflow: hidden; }
 @media (max-width: 900px) {
   :root { --head-h: 52px; }
   .watch-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: 'video' 'info' 'chat'; }
-  .watch.chat-hidden .watch-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); }
+  /* Chat fermé (fenêtre étroite, écran partagé) : la vidéo prend la hauteur
+     libre, l'image centrée comme sur Twitch, au lieu d'un vide sous les
+     infos (fb_mwvjbyqn). Le lecteur réduit garde son 16:9. */
+  .watch.chat-hidden .watch-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto 0; }
+  .watch.chat-hidden:not(.minimized) .watch-video { aspect-ratio: auto; height: 100%; }
   .watch-video { max-height: none; }
   .watch-chat { border-left: 0; border-top: 1px solid var(--line); }
   .watch-info { align-items: center; padding: 10px 12px; gap: 10px; }

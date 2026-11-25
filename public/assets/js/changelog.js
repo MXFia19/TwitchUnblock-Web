@@ -6,6 +6,26 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.11.25a',
+    items: {
+      it: [
+        'Finestra stretta o schermo diviso con la chat chiusa: il video occupa tutta l’altezza libera, con l’immagine centrata come su Twitch, invece di un grande spazio vuoto sotto il titolo.',
+      ],
+      fr: [
+        'Fenêtre étroite ou écran partagé, chat fermé : la vidéo prend toute la hauteur libre, l’image centrée comme sur Twitch, au lieu d’un grand vide sous le titre.',
+      ],
+      en: [
+        'Narrow window or split view with the chat closed: the video takes all the free height, the picture centered like on Twitch, instead of a big empty space under the title.',
+      ],
+      es: [
+        'Ventana estrecha o pantalla dividida con el chat cerrado: el vídeo ocupa toda la altura libre, con la imagen centrada como en Twitch, en lugar de un gran espacio vacío bajo el título.',
+      ],
+      ru: [
+        'Узкое окно или разделённый экран при закрытом чате: видео занимает всю свободную высоту, изображение по центру, как на Twitch, вместо большого пустого места под заголовком.',
+      ],
+    },
+  },
+  {
     version: '2026.11.24b',
     items: {
       it: [
