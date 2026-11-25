@@ -2171,7 +2171,15 @@ export class ChatView {
       reply.classList.toggle('open')
       return
     }
-    parent.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    // Défilement automatique arrêté d'abord : sinon le message suivant
+    // ramenait le chat en bas, avant même d'arriver à l'origine. Puis
+    // l'origine au milieu de la liste, d'un coup (la page ne bouge pas).
+    const l = this.el.list
+    this.stick = false
+    this.showResume()
+    const lb = l.getBoundingClientRect()
+    const pb = parent.getBoundingClientRect()
+    l.scrollTop += pb.top - lb.top - (l.clientHeight - pb.height) / 2
     parent.classList.remove('msg-flash')
     void parent.offsetWidth
     parent.classList.add('msg-flash')
