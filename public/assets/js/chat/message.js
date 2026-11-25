@@ -174,6 +174,8 @@ export function fromIRC(irc, historical = false) {
     isFirstMessage: irc.tags['first-msg'] === '1',
     replyTo: irc.tags['reply-parent-display-name'] ? unescapeTag(irc.tags['reply-parent-display-name']) : null,
     replyBody: replyBody ? unescapeTag(replyBody) : null,
+    // Message d'origine d'une réponse : le toucher l'y amène (view.js).
+    replyParentId: irc.tags['reply-parent-msg-id'] || null,
     isHistorical: historical,
   })
 }

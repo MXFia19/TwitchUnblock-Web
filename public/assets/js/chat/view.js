@@ -1747,7 +1747,9 @@ export class ChatView {
 
     let html = ''
     if (m.replyTo) {
-      html += `<div class="msg-reply">${icon('reply', 12)}<span>${esc(t('reply_to', { u: m.replyTo }))}${m.replyBody ? ` : ${esc(m.replyBody)}` : ''}</span></div>`
+      // Bouton : le message d'origine (showReplyParent).
+      const parent = m.replyParentId ? ` data-parent="${esc(m.replyParentId)}"` : ''
+      html += `<button class="msg-reply" type="button"${parent} title="${esc(t('reply_show_original'))}">${icon('reply', 12)}<span>${esc(t('reply_to', { u: m.replyTo }))}${m.replyBody ? ` : ${esc(m.replyBody)}` : ''}</span></button>`
     }
     const time = this.mode === 'vod' && m.offset !== null ? formatClock(m.offset) : timeLabel(m.timestamp, this.o.prefs.timeFormat)
     html += `<span class="msg-time">${esc(time)}</span>`
@@ -2149,10 +2151,32 @@ export class ChatView {
     if (open) return this.o.onOpenChannel?.(open.dataset.openChannel)
     const mention = e.target.closest('.mention')
     if (mention) return this.showCard(mention.dataset.user, null)
+    const reply = e.target.closest('.msg-reply')
+    if (reply) return this.showReplyParent(reply)
     const row = e.target.closest('.msg:not(.sys)')
     if (!row || e.target.closest('a')) return
     const msg = this.messages.find((m) => m.id === row.dataset.id)
     this.showCard(row.dataset.user, msg)
+  }
+
+  /** Réponse touchée : son message d'origine (fb_mwds5tvi, comme l'app
+   *  Twitch et Chatterino). Encore dans le chat : il y défile et s'éclaire
+   *  un instant (le défilement automatique s'arrête, « Reprendre » le
+   *  relance). Sinon, la ligne s'ouvre sur tout le texte d'origine, que
+   *  Twitch joint à chaque réponse ; un second toucher la referme. */
+  showReplyParent(reply) {
+    const id = reply.dataset.parent
+    const parent = id ? [...this.el.list.querySelectorAll('.msg')].find((el) => el.dataset.id === id) : null
+    if (!parent || parent.hidden) {
+      reply.classList.toggle('open')
+      return
+    }
+    parent.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    parent.classList.remove('msg-flash')
+    void parent.offsetWidth
+    parent.classList.add('msg-flash')
+    clearTimeout(parent._flash)
+    parent._flash = setTimeout(() => parent.classList.remove('msg-flash'), 1800)
   }
 
   /** Filtres du chat (réglages) : utilisateurs masqués, bots, commandes,

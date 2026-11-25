@@ -68,8 +68,10 @@ const themeBg = () => (THEME_BGS.includes(store.prefs.themeBg) ? store.prefs.the
 const themeAccent = () => (THEME_ACCENTS.some(([id]) => id === store.prefs.themeAccent) ? store.prefs.themeAccent : 'twitch')
 
 /** Chat posé sur l'image en plein écran : côté et hauteur, comme dans les
- *  apps iPhone et TV (demande d'Alarez). Lu par la feuille de style. */
-const FS_CHAT = ['right-full', 'right-top', 'right-bottom', 'left-full', 'left-top', 'left-bottom']
+ *  apps iPhone et TV (demande d'Alarez). Lu par la feuille de style.
+ *  « -side » : à côté de l'image, la vidéo lui laisse sa largeur, rien
+ *  n'est posé dessus (fb_mw9wku8q, téléphone en paysage). */
+const FS_CHAT = ['right-full', 'right-side', 'right-top', 'right-bottom', 'left-full', 'left-side', 'left-top', 'left-bottom']
 function applyFsChat() {
   document.documentElement.dataset.fschat = FS_CHAT.includes(store.prefs.fsChat) ? store.prefs.fsChat : 'right-full'
   applyFsChatWidth()

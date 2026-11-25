@@ -6,6 +6,31 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.11.25b',
+    items: {
+      it: [
+        'Chat: toccando «Risposta a @qualcuno» vedi il messaggio originale — la chat ci scorre sopra se è ancora presente, altrimenti la riga si apre per intero.',
+        'Schermo intero: nuove posizioni «Destra (o Sinistra), accanto all’immagine» in Impostazioni → Chat → Chat a schermo intero — il video fa spazio alla chat e niente lo copre (comodo sul telefono in orizzontale).',
+      ],
+      fr: [
+        'Chat : toucher « En réponse à @untel » montre le message d’origine — le chat défile jusqu’à lui s’il y est encore, sinon la ligne s’ouvre en entier.',
+        'Plein écran : nouvelles positions « À droite (ou à gauche), à côté de l’image » dans Réglages → Chat → Chat en plein écran — la vidéo laisse sa place au chat, rien n’est posé dessus (pratique sur téléphone en paysage).',
+      ],
+      en: [
+        'Chat: clicking “Replying to @someone” shows the original message — the chat scrolls to it if it’s still there, otherwise the line opens in full.',
+        'Fullscreen: new “Right (or Left), beside the picture” positions in Settings → Chat → Chat in fullscreen — the video makes room for the chat, nothing covers it (handy on a phone in landscape).',
+      ],
+      es: [
+        'Chat: al tocar «Respondiendo a @alguien» ves el mensaje original — el chat se desplaza hasta él si sigue ahí; si no, la línea se abre entera.',
+        'Pantalla completa: nuevas posiciones «Derecha (o Izquierda), junto a la imagen» en Ajustes → Chat → Chat en pantalla completa — el vídeo deja sitio al chat y nada lo tapa (práctico en el móvil en horizontal).',
+      ],
+      ru: [
+        'Чат: нажатие на «В ответ @кому-то» показывает исходное сообщение — чат прокручивается к нему, если оно ещё есть, иначе строка раскрывается целиком.',
+        'Полноэкранный режим: новые положения «Справа (или слева), рядом с изображением» в Настройки → Чат → Чат в полноэкранном режиме — видео уступает место чату, ничто его не закрывает (удобно на телефоне в горизонтальном положении).',
+      ],
+    },
+  },
+  {
     version: '2026.11.25a',
     items: {
       it: [
