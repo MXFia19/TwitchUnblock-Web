@@ -718,8 +718,10 @@ a.card, a.cat-card { display: block; }
    largeur du chat (sa poignée la règle toujours), rien n'est posé dessus ;
    les commandes, dans la vidéo, n'ont plus à s'écarter ; chat opaque. Après
    les règles « left » et « -bottom » : à force égale, celles-ci l'emportent. */
-:root[data-fschat="right-side"] .watch:not(.chat-hidden) :is(.watch-body:fullscreen, .watch-body:-webkit-full-screen) .watch-video { right: var(--fs-chat-w); }
-:root[data-fschat="left-side"] .watch:not(.chat-hidden) :is(.watch-body:fullscreen, .watch-body:-webkit-full-screen) .watch-video { left: var(--fs-chat-w); }
+/* width: auto : avec left, right et width: 100 % (règle de .watch-video), le
+   navigateur ignorait `right` — la vidéo restait sous le chat (vu en test). */
+:root[data-fschat="right-side"] .watch:not(.chat-hidden) :is(.watch-body:fullscreen, .watch-body:-webkit-full-screen) .watch-video { right: var(--fs-chat-w); width: auto; }
+:root[data-fschat="left-side"] .watch:not(.chat-hidden) :is(.watch-body:fullscreen, .watch-body:-webkit-full-screen) .watch-video { left: var(--fs-chat-w); width: auto; }
 :root[data-fschat$="-side"] .watch:not(.chat-hidden) :is(.watch-body:fullscreen, .watch-body:-webkit-full-screen) :is(.p-bottom, .p-menu, .p-top) { margin-left: 0; margin-right: 0; }
 :root[data-fschat$="-side"] .watch:not(.chat-hidden) :is(.watch-body:fullscreen, .watch-body:-webkit-full-screen) .p-big { margin-left: 0; }
 :root[data-fschat$="-side"] :is(.watch-body:fullscreen, .watch-body:-webkit-full-screen) .chat { background: rgb(14, 14, 16); backdrop-filter: none; -webkit-backdrop-filter: none; }
