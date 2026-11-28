@@ -47,6 +47,9 @@ export const DEFAULT_PREFS = {
   // Faible latence : le direct au plus près (4 s environ). Coupé, ~10 s de
   // retard, sans saccades sur une connexion lente (Player.extraBehind).
   lowLatency: true,
+  // Onglet caché 10 s : la plus basse qualité vidéo, celle d'avant au retour
+  // (Player.onVisibility). Coupé par défaut.
+  bgDataSaver: false,
   showRecent: true,  // raccourcis vers les chaînes ouvertes récemment (onglet Streamer)
   // « Reprendre les VODs » : position retenue dans chaque VOD, rangée
   // « Reprendre » de l'accueil, barre violette des vignettes. Coupé : rien

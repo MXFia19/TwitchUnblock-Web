@@ -19,6 +19,11 @@ import { isHqUrl } from './hq.js'
 // Mêmes vitesses que dans l'app. Pas au-delà de 2× : Twitch ne publie pas
 // de playlist I-frame, et le débit double déjà à 2×.
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
+/** Espace tenu au-delà, sur une VOD qui joue : 2× tant qu'il l'est. */
+const SPACE_HOLD_MS = 350
+/** Onglet caché depuis, réglage « Économiser les données en arrière-plan » :
+ *  la plus basse qualité vidéo (un aller-retour d'onglet ne change rien). */
+const BG_SAVER_MS = 10_000
 const HIDE_AFTER = 2800
 // Empreinte du fichier attendu (identique sur les deux CDN) : un CDN
 // compromis ne peut pas substituer son propre script.
@@ -1249,6 +1254,12 @@ export class Player {
       if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
       if (this.o.keysActive ? this.o.keysActive() : this.root.contains(document.activeElement)) this.onKey(e)
     })
+    // Espace maintenu sur une VOD (onKey) : relâché, ou fenêtre quittée
+    // pendant l'appui (le relâchement n'arriverait jamais).
+    document.addEventListener('keyup', (e) => { if (e.key === ' ') this.endSpaceHold(true) })
+    window.addEventListener('blur', () => this.endSpaceHold(false))
+    // Onglet caché ou revenu : qualité minimale, puis celle d'avant (onVisibility).
+    document.addEventListener('visibilitychange', () => this.onVisibility())
 
     document.addEventListener('fullscreenchange', () => this.syncFullscreen())
     document.addEventListener('webkitfullscreenchange', () => this.syncFullscreen())
@@ -1269,6 +1280,11 @@ export class Player {
   load({ links, variants, kind, startAt = 0, clip = false }) {
     this.links = links
     this.unplayable = new Set()
+    // Qualité baissée pour l'onglet caché : celle de la vidéo d'avant. Encore
+    // caché (VOD suivante lancée seule) : de nouveau baissée dans 10 s.
+    this.bgQuality = null
+    clearTimeout(this.bgTimer)
+    if (document.hidden && this.o.prefs.bgDataSaver) this.bgTimer = setTimeout(() => this.lowerForBackground(), BG_SAVER_MS)
     this.variants = variants && typeof variants === 'object' ? variants : {}
     this.kind = kind
     this.keepSpeed = kind === 'vod' && !clip
@@ -1956,6 +1972,45 @@ export class Player {
     this.updateQualityLabel()
     this.attach(this.links[key], this.kind === 'vod' ? at : 0)
     if (wasPaused && this.kind === 'vod') this.video.addEventListener('playing', () => this.video.pause(), { once: true })
+    // Choisie à la main : c'est elle qui reviendra, pas celle d'avant l'onglet caché.
+    this.bgQuality = null
+  }
+
+  /** Onglet caché, réglage « Économiser les données en arrière-plan »
+   *  (suggestion de chippooo, 28/11) : au bout de BG_SAVER_MS, la plus basse
+   *  qualité vidéo, sans toucher à la qualité préférée. Revenu : celle
+   *  d'avant, tout de suite. */
+  onVisibility() {
+    clearTimeout(this.bgTimer)
+    if (document.hidden) {
+      if (this.o.prefs.bgDataSaver) this.bgTimer = setTimeout(() => this.lowerForBackground(), BG_SAVER_MS)
+      return
+    }
+    const back = this.bgQuality
+    this.bgQuality = null
+    if (back && this.links?.[back] && back !== this.quality) this.switchQualityQuietly(back)
+  }
+
+  /** Rien en pause, en son seul (moins que la plus basse vidéo), ni en
+   *  image dans l'image, où la vidéo se voit encore. */
+  lowerForBackground() {
+    if (!document.hidden || !this.links || !this.quality || this.video.paused) return
+    if (isAudioKey(this.quality) || document.pictureInPictureElement === this.video
+        || this.video.webkitPresentationMode === 'picture-in-picture') return
+    const keys = sortQualities(Object.keys(this.links), this.variants)
+      .filter((k) => !isAutoKey(k) && !isAudioKey(k) && !this.unplayable?.has(k))
+    const lowest = keys[keys.length - 1]
+    if (!lowest || lowest === this.quality) return
+    this.bgQuality = this.quality
+    this.switchQualityQuietly(lowest)
+  }
+
+  /** Autre qualité sans en faire la préférée (setQuality la retient). */
+  switchQualityQuietly(key) {
+    const at = this.resumeAt()
+    this.quality = key
+    this.updateQualityLabel()
+    this.attach(this.links[key], this.kind === 'vod' ? at : 0)
   }
 
   /** Bouton ⚙ : la qualité (« Auto · 360p » : ce que joue Auto), et la
@@ -1985,11 +2040,46 @@ export class Player {
     this.setSpeed(SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, i + d))])
   }
 
+  /** Espace tenu sur une VOD qui joue (onKey) : 2× jusqu'au relâchement,
+   *  comme sur YouTube (fb_mwwbx3nx). La vitesse d'avant n'est pas
+   *  remplacée dans les réglages : onRateChange ignore l'appui. */
+  startSpaceHold() {
+    const h = this.spaceHold
+    if (!h || this.kind !== 'vod') return
+    h.active = true
+    h.rate = this.video.playbackRate
+    this.video.playbackRate = 2
+    this.root.classList.add('speed-hold')
+    this.updateQualityLabel()
+    this.flash(speedText(2))
+    this.showUI()
+  }
+
+  /** Espace relâché (`up`), ou fenêtre quittée pendant l'appui : la vitesse
+   *  d'avant revient. Appui court : lecture / pause, comme avant. */
+  endSpaceHold(up) {
+    const h = this.spaceHold
+    if (!h) return
+    this.spaceHold = null
+    clearTimeout(h.timer)
+    if (h.active) {
+      this.video.playbackRate = h.rate
+      this.root.classList.remove('speed-hold')
+      this.updateQualityLabel()
+      this.flash(speedText(h.rate))
+    } else if (up) {
+      this.togglePlay()
+      this.showUI()
+    }
+  }
+
   /** Vitesse changée hors de notre menu — plein écran natif de l'iPhone, qui
    *  a le sien : gardée au changement de qualité et retenue comme si elle
    *  venait du menu. En direct, rien (la vitesse y reste à 1×). */
   onRateChange() {
     if (this.kind !== 'vod') return
+    // 2× le temps qu'Espace est tenu (startSpaceHold) : rien n'est retenu.
+    if (this.spaceHold?.active) { this.updateQualityLabel(); return }
     const v = this.video
     const r = v.playbackRate
     if (SPEEDS.includes(r)) {
@@ -2997,6 +3087,15 @@ export class Player {
   onKey(e) {
     if (e.target.closest('input, textarea, [contenteditable]')) return
     if (e.key === 'Escape' && !this.el.menu.hidden) { this.closeMenu(); return }
+    // Espace sur une VOD qui joue : appui court, pause au relâchement ;
+    // maintenu, 2× le temps de l'appui (startSpaceHold, endSpaceHold).
+    if (e.key === ' ' && this.kind === 'vod' && !this.video.paused) {
+      e.preventDefault()
+      if (!e.repeat && !this.spaceHold) {
+        this.spaceHold = { timer: setTimeout(() => this.startSpaceHold(), SPACE_HOLD_MS), active: false, rate: 1 }
+      }
+      return
+    }
     const k = e.key.toLowerCase()
     const handled = {
       ' ': () => this.togglePlay(),

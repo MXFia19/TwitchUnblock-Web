@@ -6783,6 +6783,7 @@ function openSettings(page = 'menu') {
       <div id="set-hq-box">${hqSettingInner()}</div>
       ${toggle('set-clickpause', t('click_pause'), p.clickPause !== false, t('click_pause_sub'))}
       ${toggle('set-lowlatency', t('low_latency'), p.lowLatency !== false, t('low_latency_sub'))}
+      ${toggle('set-bgsaver', t('bg_saver'), Boolean(p.bgDataSaver), t('bg_saver_sub'))}
       <div class="setting setting-col">
         <span class="setting-text"><span>${esc(t('live_source_order'))}</span><small>${esc(t('live_source_order_sub'))}</small></span>
         <ol class="src-order" id="src-order">${sourceOrderHtml()}</ol>
@@ -6989,6 +6990,8 @@ function openSettings(page = 'menu') {
     // Marge du direct (Player.extraBehind) : suivie par le lecteur en cours,
     // et entière au prochain direct.
     if (id === 'set-lowlatency') p.lowLatency = e.target.checked
+    // Onglet caché : qualité minimale (Player.onVisibility), dès le prochain.
+    if (id === 'set-bgsaver') p.bgDataSaver = e.target.checked
     // Vaut pour le prochain direct ou la prochaine VOD.
     if (id === 'set-quality') p.qualityPref = validQualityPref(e.target.value) ? e.target.value : 'auto'
     // Qualités supérieures, sans pub avec l'abonnement : pour le prochain
@@ -7139,6 +7142,7 @@ const BACKUP_SETTINGS = {
   audioCompressor: okBool,
   clickPause: okBool,
   lowLatency: okBool,
+  bgDataSaver: okBool,
   theatre: okBool,
   qualityPref: (v) => (validQualityPref(v) ? v : undefined),
   higherQualities: okBool,

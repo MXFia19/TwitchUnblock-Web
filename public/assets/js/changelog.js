@@ -6,6 +6,31 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.11.28a',
+    items: {
+      it: [
+        'VOD: tieni premuto Spazio per guardare a 2× finché lo tieni, come su YouTube — rilasciato, torna la velocità di prima; una pressione breve mette sempre in pausa.',
+        'Nuova impostazione «Risparmia dati in background» (Impostazioni → Lettore, disattivata di default): con la scheda nascosta da 10 secondi il video passa alla qualità più bassa, e la tua qualità torna appena rientri.',
+      ],
+      fr: [
+        'VODs : maintiens Espace pour passer en 2× le temps de l’appui, comme sur YouTube — relâché, la vitesse d’avant revient ; un appui court met toujours en pause.',
+        'Nouveau réglage « Économiser les données en arrière-plan » (Réglages → Lecteur, coupé par défaut) : onglet caché depuis 10 s, la vidéo passe à la plus basse qualité, et ta qualité revient dès que tu reviens.',
+      ],
+      en: [
+        'VODs: hold Space to play at 2× while it’s held, like on YouTube — let go and the previous speed comes back; a short press still pauses.',
+        'New setting “Save data in the background” (Settings → Player, off by default): once the tab has been hidden for 10 s, the video drops to the lowest quality, and your quality comes back as soon as you return.',
+      ],
+      es: [
+        'VODs: mantén pulsado Espacio para ver a 2× mientras lo sostienes, como en YouTube — al soltarlo vuelve la velocidad anterior; una pulsación corta sigue pausando.',
+        'Nuevo ajuste «Ahorrar datos en segundo plano» (Ajustes → Reproductor, desactivado por defecto): con la pestaña oculta 10 s, el vídeo pasa a la calidad más baja, y tu calidad vuelve en cuanto regresas.',
+      ],
+      ru: [
+        'VOD: удерживайте пробел, чтобы смотреть на 2×, пока он нажат, как на YouTube — отпустите, и вернётся прежняя скорость; короткое нажатие по-прежнему ставит на паузу.',
+        'Новая настройка «Экономить трафик в фоне» (Настройки → Плеер, выключена по умолчанию): если вкладка скрыта 10 с, видео переходит на самое низкое качество, а ваше качество возвращается, как только вы вернётесь.',
+      ],
+    },
+  },
+  {
     version: '2026.11.25b',
     items: {
       it: [
