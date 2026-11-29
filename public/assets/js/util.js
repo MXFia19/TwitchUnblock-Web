@@ -26,7 +26,8 @@ export function debounce(fn, ms) {
 
 export function formatViewers(n) {
   const v = Number(n) || 0
-  if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`
+  // Seuil arrondi : de 999 950 à 999 999, « 1000k » s'affichait au lieu de « 1M ».
+  if (v >= 999_950) return `${(v / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`
   if (v >= 1000) return `${(v / 1000).toFixed(1).replace(/\.0$/, '')}k`
   return String(v)
 }

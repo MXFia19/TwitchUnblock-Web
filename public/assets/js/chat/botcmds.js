@@ -128,6 +128,8 @@ export async function showBotCommands(box, channel, { onPick, alive = () => true
       .filter((s) => s.commands.length)
     list.innerHTML = !sets.length
       ? missing || `<p class="muted small">${esc(t('bot_commands_none'))}</p>`
+      // Filtre sans résultat : on le dit, au lieu d'une zone vide.
+      : !shown.length ? `<p class="muted small">${esc(t('no_result'))}</p>` + missing
       : shown.map((s) => `<section><h4><img src="${esc(s.icon)}" alt="">${esc(s.bot)} <span class="muted">${s.commands.length}</span></h4>
           ${s.commands.map((c) => `<div class="bot-cmd" role="button" tabindex="0" data-cmd="${esc(c.name)}"><code>${esc(c.name)}</code>${c.response ? `<span>${linkifyHtml(c.response)}</span>` : ''}</div>`).join('')}</section>`).join('') + missing
   }

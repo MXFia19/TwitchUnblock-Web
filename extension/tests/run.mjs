@@ -2542,7 +2542,8 @@ test("manifeste : origines, permissions et arrière-plan attendus", () => {
   // 0.4.2 (le site passe sur Cloudflare Pages) : ses deux origines changent,
   // rien de plus.
   // 0.5.0 (identité dans le chat) : rien de plus.
-  assert.equal(MANIFEST.version, "0.5.0");
+  // 0.5.1 (clic gardé si la demande est refusée, popup) : rien de plus.
+  assert.equal(MANIFEST.version, "0.5.1");
   // 0.3.0 : plus de « tabs » — les accès d'hôte suffisent pour chercher les
   // onglets du site et de twitch.tv par leur adresse.
   assert.deepEqual([...MANIFEST.permissions].sort(), ["cookies", "scripting", "storage"]);

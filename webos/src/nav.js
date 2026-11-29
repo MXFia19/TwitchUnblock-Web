@@ -310,6 +310,15 @@ export function initNav() {
     focusEl(el, { reveal: false })
   })
   document.addEventListener('wheel', (e) => {
+    // Rangée sous le pointeur d'abord : ses cartes hors écran n'étaient
+    // atteignables qu'aux flèches. Arrivée au bout (ou sans débord), la
+    // molette fait défiler la page comme avant.
+    const row = e.target.closest?.('[data-scroll="x"]')
+    if (row) {
+      const before = row.scrollLeft
+      row.scrollLeft += e.deltaY || e.deltaX
+      if (row.scrollLeft !== before) return
+    }
     const box = e.target.closest?.('[data-scroll="y"]')
     if (box) box.scrollTop += e.deltaY
   }, { passive: true })

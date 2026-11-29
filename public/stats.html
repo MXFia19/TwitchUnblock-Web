@@ -1090,12 +1090,16 @@
     }).join('')
   }
 
+  /** Plateforme d'une version (« ios 1.7.2 », « android 0.1.80 »…) : libellé.
+   *  Android et Apple TV s'affichaient « iOS ». */
+  const PLATFORM_LABELS = { ios: 'iOS', web: 'Web', tvos: 'Apple TV', android: 'Android' }
   function versions(s) {
     const list = (s.versions ?? []).slice(0, 12)
     $('#versions').innerHTML = `<thead><tr><th>${t('thVersion')}</th><th class="n">${t('thActive')}</th></tr></thead><tbody>${
       list.map((v) => {
-        const [plat, ...rest] = String(v.version).split(' ')
-        return `<tr><td><i class="dot ${plat === 'web' ? 'web' : 'ios'}" style="display:inline-block;margin-right:8px"></i>${esc(plat === 'web' ? 'Web' : 'iOS')} ${esc(rest.join(' '))}</td><td class="n">${fmt(v.count)}</td></tr>`
+        const [raw, ...rest] = String(v.version).split(' ')
+        const plat = Object.hasOwn(PLATFORM_LABELS, raw) ? raw : 'ios'
+        return `<tr><td><i class="dot ${plat}" style="display:inline-block;margin-right:8px"></i>${esc(PLATFORM_LABELS[plat])} ${esc(rest.join(' '))}</td><td class="n">${fmt(v.count)}</td></tr>`
       }).join('') || '<tr><td colspan="2" class="sub">—</td></tr>'}</tbody>`
   }
 
@@ -1186,7 +1190,8 @@
       const ps = String(e.platforms).split(',')
       if (q && ![e.login, e.version, e.platforms, e.key].join(' ').toLowerCase().includes(q)) return false
       if (kind && e.kind !== kind) return false
-      if (plat === 'both' && ps.length < 2) return false
+      // « iOS + Web » : les deux, et non n'importe quelle paire de plateformes.
+      if (plat === 'both' && !(ps.includes('ios') && ps.includes('web'))) return false
       if (['ios', 'web', 'tvos', 'android'].includes(plat) && !(ps.length === 1 && ps[0] === plat)) return false
       if (ver && String(e.version || '?') !== ver) return false
       return true

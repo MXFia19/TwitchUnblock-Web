@@ -49,7 +49,10 @@ export function searchScreen() {
     if (c.status === 'rejected' && g.status === 'rejected') { chans.innerHTML = errorHtml(); return }
     const users = c.status === 'fulfilled' ? c.value : []
     const games = g.status === 'fulfilled' ? g.value : []
-    chans.innerHTML = users.length ? users.map(channelCard).join('') : emptyHtml(t('no_result'))
+    // Recherche des chaînes en échec : l'erreur (avec « Réessayer »), et non
+    // « Aucun résultat ».
+    chans.innerHTML = c.status === 'rejected' ? errorHtml()
+      : users.length ? users.map(channelCard).join('') : emptyHtml(t('no_result'))
     cats.innerHTML = games.map(categoryCard).join('')
   }
 

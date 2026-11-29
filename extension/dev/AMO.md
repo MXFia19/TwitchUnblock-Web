@@ -162,6 +162,13 @@ version's release notes and the notes for reviewers.
 One per version, under a `### <version>` heading, as a quote. The CI sends the one that
 matches `manifest.json` (paragraphs joined, in English).
 
+### 0.5.1
+
+> Two fixes. A bet, vote or follow refused because too many requests were already on their
+> way no longer asks you for a new click. The popup no longer offers "Open twitch.tv" when
+> the session check failed for a network reason (signing in again would not change it).
+> No new permission.
+
 ### 0.5.0
 
 > Chat identity from the TwitchUnblock website: pick the badge shown next to your name in

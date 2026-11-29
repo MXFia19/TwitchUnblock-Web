@@ -92,7 +92,8 @@ published one.
   - *Claim automatically (chests and drops)*: the bonus chest and finished drops are
     claimed while a live is watched on the site.
   - *Bets, votes and rewards from the site*: always after a real click on the site and
-    its confirmation.
+    its confirmation. A request refused because too many are already on their way does
+    not use up the click (0.5.1).
   - *Open twitch.tv on TwitchUnblock* (off by default, 0.4.0): channel, VOD, clip and
     category pages of twitch.tv open on the site, at the same path. Sign-in, settings and
     the other Twitch pages stay on Twitch, and so does a page opened from the site or with

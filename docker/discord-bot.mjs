@@ -3513,9 +3513,10 @@ export function startDiscordBridge({
         .catch((e) => log.warn(`Discord bridge: roles answer not sent (${e.message})`))
       return
     }
-    // Trop tôt : rien ne change, le menu revient aux rôles actuels.
+    // Trop tôt : rien ne change, le menu revient aux rôles actuels. L'intro
+    // reste au-dessus de l'avis (elle disparaissait du message).
     if (wait) {
-      return respond(i, 7, { content: t('roles_wait'), components: recheck(i.message?.components, new Set(i.member?.roles || [])), allowed_mentions: { parse: [] } })
+      return respond(i, 7, { content: `${t('roles_intro')}\n${t('roles_wait')}`, components: recheck(i.message?.components, new Set(i.member?.roles || [])), allowed_mentions: { parse: [] } })
     }
     await respond(i, 6)
     const r = await changeRoles(i, user, t, false)
@@ -4960,17 +4961,24 @@ export function startDiscordBridge({
     const done = await kvGet('poll_done')
     const ids = Array.isArray(done) ? done : done ? [done] : []
     if (ids.includes(poll.id)) return
-    await kvSet('poll_done', [...ids, poll.id].slice(-20), 30 * 86400)
+    const markDone = () => kvSet('poll_done', [...ids, poll.id].slice(-20), 30 * 86400)
     const voters = results?.voters || 0
     const lines = poll.options.map((o, n) => {
       const c = results?.counts?.[n] || 0
       return `- ${o} — **${voters ? Math.round((c / voters) * 100) : 0}%** (${c})`
     })
     const text = `📊 **Poll results — ${poll.question}**\n${lines.join('\n')}\n\n${voters} ${voters === 1 ? 'voter' : 'voters'}${poll.multi ? ' · several choices per person' : ''}`
-    if (!st.settings.alerts) { log.log(`Discord bridge: poll ${poll.id} ended (no /setup alerts channel for its results)`); return }
+    if (!st.settings.alerts) {
+      log.log(`Discord bridge: poll ${poll.id} ended (no /setup alerts channel for its results)`)
+      await markDone()
+      return
+    }
     const id = `poll-${poll.id}`.toLowerCase().replace(/[^a-z0-9_-]/g, '_').slice(0, 50)
     await kvSet(`draft_${id}`, { text }, 30 * 86400)
     await sendChunks(st.settings.alerts, text)
+    // Marqué posté une fois le texte parti seulement : une erreur de Discord
+    // le laissait « posté » sans qu'il le soit, et il n'était jamais reposté.
+    await markDone()
     const where = st.settings.announcements ? `<#${st.settings.announcements}>` : 'the announcements channel (pick it with /setup)'
     await say(st.settings.alerts, `📝 **Poll results draft**\n“Publish” posts the text above in ${where}.`, {
       components: [row(button('Publish', `rel:pub:${id}`, 3), button('Discard', `rel:del:${id}`, 4))],
@@ -5036,17 +5044,25 @@ export function startDiscordBridge({
     if (JSON.stringify(next) !== JSON.stringify(prev)) await kvSet('alerts', next).catch(() => {})
   }
 
-  /** CI de l'app et du site : un échec, une alerte (une seule fois). Mémoire
-   *  illisible (Worker injoignable) : passage abandonné — prise pour un
-   *  premier passage, elle refaisait l'alerte des échecs déjà signalés. */
+  /** CI de l'app, du site et de l'app Android : un échec, une alerte (une
+   *  seule fois). Mémoire illisible (Worker injoignable) : passage abandonné
+   *  — prise pour un premier passage, elle refaisait l'alerte des échecs déjà
+   *  signalés. */
   async function watchActions() {
     const stored = await kvGet('runs')
     const seen = stored || { since: Date.now() - 15 * 60_000, ids: [] }
     let changed = false
-    for (const [name, repo] of [['iOS app', repos.ios], ['Website', repos.web]]) {
+    // Départ par dépôt : Android, ajouté après coup (ses échecs n'étaient
+    // jamais signalés), compte à partir de maintenant, sans rejouer les
+    // échecs d'avant.
+    if (!seen.from) seen.from = { [repos.ios]: seen.since, [repos.web]: seen.since }
+    for (const [name, repo] of [['iOS app', repos.ios], ['Website', repos.web], ['Android app', repos.android]]) {
+      if (!repo) continue
+      if (!seen.from[repo]) { seen.from[repo] = stored ? Date.now() : seen.since; changed = true }
+      const since = Math.max(seen.since, seen.from[repo])
       const data = await gh(`/repos/${repo}/actions/runs?per_page=15&status=completed`)
       for (const run of data?.workflow_runs || []) {
-        if (run.conclusion !== 'failure' || seen.ids.includes(run.id) || Date.parse(run.updated_at) < seen.since) continue
+        if (run.conclusion !== 'failure' || seen.ids.includes(run.id) || Date.parse(run.updated_at) < since) continue
         await alert(`❌ **${name} — “${run.name}” failed** on \`${run.head_branch}\` (\`${String(run.head_sha).slice(0, 7)}\`)\n<${run.html_url}>`)
         seen.ids.push(run.id)
         changed = true
@@ -5187,7 +5203,7 @@ export function startDiscordBridge({
 
   /** Résumé du jour : retours à traiter, fréquentation de la veille,
    *  notifications, versions. */
-  async function postSummary(channel) {
+  async function postSummary(channel, { needWorker = false } = {}) {
     if (!channel) return false
     const [fb, statsText, seen] = await Promise.all([
       call({ action: 'summary' }).catch(() => null),
@@ -5196,6 +5212,9 @@ export function startDiscordBridge({
     ])
     let stats = null
     try { stats = statsText ? JSON.parse(statsText) : null } catch {}
+    // Résumé du matin, Worker injoignable (ni retours ni stats) : rien n'est
+    // posté (null), l'horloge réessaie plus tard (voir summaryClock).
+    if (needWorker && !fb && !stats) return null
     const lines = [`☀️ **Daily summary** — <t:${Math.floor(Date.now() / 1000)}:D>`]
     if (fb) {
       lines.push(`**Reports**: ${fb.awaitingCount} awaiting your reply · ${fb.new24h} new in 24 h · ${fb.open} open`)
@@ -5229,13 +5248,28 @@ export function startDiscordBridge({
     return { day: `${get('year')}-${get('month')}-${get('day')}`, hour: Number(get('hour')) }
   }
 
+  /** Prochain essai du résumé du jour après un raté (Worker, Discord). */
+  let summaryRetryAt = 0
   async function summaryClock() {
     const now = localTime()
-    if (now.hour !== summaryHour || st.summaryDay === now.day || !st.settings.alerts) return
+    // Dès l'heure prévue et jusqu'à minuit : seule l'heure exacte était
+    // essayée, et un bot arrêté pendant cette heure-là perdait le résumé.
+    if (now.hour < summaryHour || st.summaryDay === now.day || !st.settings.alerts || Date.now() < summaryRetryAt) return
     st.summaryDay = now.day
     if ((await kvGet('summary_day').catch(() => null)) === now.day) return
     await kvSet('summary_day', now.day)
-    await postSummary(st.settings.alerts)
+    let posted = null
+    try {
+      posted = await postSummary(st.settings.alerts, { needWorker: true })
+    } catch (e) {
+      log.log(`Discord bridge: daily summary not posted (${e.message})`)
+    }
+    if (posted !== null) return
+    // Raté : marques retirées, nouvel essai dans 10 min (la marque était
+    // posée avant le travail, et le résumé perdu pour la journée).
+    st.summaryDay = null
+    summaryRetryAt = Date.now() + 10 * 60_000
+    await kvSet('summary_day', '').catch(() => {})
   }
 
   /** Posts des retours supprimés dans /stats (liste `trash` écrite par le

@@ -223,11 +223,13 @@
       reply(id, failure("needs_activation"));
       return;
     }
-    if (needsClick) clickUsed = true;
     if (inFlight >= MAX_IN_FLIGHT) {
       reply(id, failure("rate_limited"));
       return;
     }
+    // Clic consommé seulement pour une demande qui part : refusée ci-dessus
+    // (trop de demandes en cours), elle en redemandait un nouveau.
+    if (needsClick) clickUsed = true;
 
     inFlight++;
     toBackground({ tuConnect: 1, kind: "op", id, op, args: checked.args, activation })

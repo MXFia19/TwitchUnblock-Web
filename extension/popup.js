@@ -101,7 +101,8 @@ async function showState() {
     return;
   }
   const s = st.session || {};
-  $("open-twitch").hidden = s.state === "ok";
+  // Vérification en échec (réseau) : se connecter sur twitch.tv n'y changerait rien.
+  $("open-twitch").hidden = s.state === "ok" || s.state === "error";
   if (s.state === "ok") {
     setDot(sDot, "ok");
     sText.textContent = t("sessionConnected", [s.login]);

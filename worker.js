@@ -2240,9 +2240,10 @@ async function handleAdminUsageDelete(request, env) {
     }[target];
     if (!match) return jsonError('Cible inconnue', 400);
     if (target === 'key' && !String(body.key || '').startsWith(USAGE_PREFIX)) return jsonError('Clé invalide', 400);
-    // Chaque suppression compte comme une écriture KV : plafonnée par appel.
+    // Plafonnée par appel ; en un seul lot (deleteKeys) : une requête D1 par
+    // clé donnait une erreur 500 vers la 48e, effacement partiel.
     const doomed = keys.filter(match).slice(0, 500);
-    for (const k of doomed) await store(env).delete(k.name);
+    await store(env).deleteKeys(doomed.map((k) => k.name));
     await dropStatsCache(env);
     return jsonResponse({ ok: true, deleted: doomed.length, remaining: keys.filter(match).length - doomed.length });
 }
@@ -5233,6 +5234,20 @@ function store(env) {
             const end = prefixEnd(prefix);
             await db.prepare(`DELETE FROM kv WHERE key >= ?2${end ? ' AND key < ?3' : ''} AND substr(key, 1, ?1) = ?2`)
                 .bind(prefix.length, prefix, ...(end ? [end] : [])).run();
+        },
+        /** Plusieurs clés d'un coup : 100 par requête (plafond des paramètres
+         *  liés de D1), toutes dans un seul lot. Une suppression par clé
+         *  dépassait le plafond de requêtes D1 d'un appel vers la 48e. */
+        async deleteKeys(keys) {
+            const list = [...new Set(keys)].filter(Boolean);
+            if (!list.length) return;
+            await ensureSchema(env);
+            const statements = [];
+            for (let i = 0; i < list.length; i += 100) {
+                const part = list.slice(i, i + 100);
+                statements.push(db.prepare(`DELETE FROM kv WHERE key IN (${part.map((_, j) => `?${j + 1}`).join(', ')})`).bind(...part));
+            }
+            await db.batch(statements);
         },
         /** Écrit seulement si valeur et métadonnées sont encore celles lues
          *  (`prev` : rendu par getWithMetadata) ; false sinon. Deux réponses

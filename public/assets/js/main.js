@@ -960,6 +960,10 @@ function swapAccountPrefs(from, to) {
 /** Réglages changés d'un coup (autre onglet, autre compte) : ce qui en
  *  dépend est repeint. */
 function repaintPrefs() {
+  // Thème et grille/liste aussi : changés dans un autre onglet, ils
+  // n'étaient pas réappliqués ici.
+  applyTheme()
+  applyLayout()
   applyFsChat()
   chat?.applyPrefs()
   multiChat?.applyPrefs()
@@ -1764,9 +1768,9 @@ function toggleLocalFollow(login) {
   if (!list.includes(l)) store.prefs.hiddenChannels = hiddenChannels().filter((x) => x.login !== l)
   store.savePrefs()
   state.loaded.followed = 0
-  // Sans compte (sinon la liste du compte n'est pas encore connue ici) ;
-  // un jeton en cours de validation compte comme un compte.
-  if (!store.token) syncPush()
+  // Liste des notifications renvoyée tout de suite, compte compris : avec un
+  // compte, syncPushNow attend que ses suivis soient lus (pushListReady).
+  syncPush()
   refreshHidden()
 }
 
@@ -1867,7 +1871,9 @@ async function sendPush(sub, channels) {
 
 async function enablePush() {
   if (!pushSupported()) {
-    const ios = isIOS && !isStandalone()
+    // iPad compris (Safari s'y présente comme un Mac) : les étapes
+    // d'installation, et non « non pris en charge ».
+    const ios = isIOSLike && !isStandalone()
     toast(t(ios ? 'push_ios_install' : 'push_unsupported'), 'error')
     // L'interrupteur est dans la même feuille que les étapes d'installation.
     if (ios) actions['install-how']()
@@ -2102,7 +2108,9 @@ function installKind() {
   if (!shellInstallable()) return null
   if (installEvt) return 'prompt'
   if (pwaInstalledFlag()) return 'already'
-  if (isIOS) return 'ios'
+  // iPad : étapes de l'iPhone (Partager → Sur l'écran d'accueil), pas celles
+  // de Safari sur Mac (« Ajouter au Dock »).
+  if (isIOSLike) return 'ios'
   const ua = navigator.userAgent
   // Chrome, Firefox, Samsung Internet… : chacun depuis son menu, d'où des étapes neutres.
   if (/Android/i.test(ua)) return 'android'
@@ -5079,6 +5087,9 @@ function liveEnded(token) {
   token.ended = true
   if (token.info) token.info.stream = null
   clearInterval(uptimeTimer)
+  // Relecture des infos arrêtée aussi : 30 s plus tard, elle remettait la
+  // pastille « EN DIRECT » à la place de « Hors ligne », puis toutes les 30 s.
+  clearInterval(infoTimer)
   const box = $('#watch-ended')
   const raid = token.raidTarget
   box.innerHTML = `
@@ -6439,6 +6450,9 @@ function openSheet(html) {
 
 function closeSheet() {
   const sheet = $('#sheet')
+  // Discussion d'un retour fermée : plus relue. Restée dans la feuille cachée,
+  // elle marquait lues des réponses jamais vues (ni pastille ni bandeau).
+  clearInterval(fbThreadTimer)
   sheet.classList.remove('open')
   $('#sheet-backdrop').classList.remove('open')
   setTimeout(() => {
@@ -6801,12 +6815,12 @@ function openSettings(page = 'menu') {
     </div>
     <div class="sheet-section" data-cat="push">
       <h3>${esc(t('push_title'))}</h3>
-      ${toggle('set-push', t('push_live'), pushOn(), t(isIOS && !isStandalone() ? 'push_live_sub_ios' : 'push_live_sub'))}
+      ${toggle('set-push', t('push_live'), pushOn(), t(isIOSLike && !isStandalone() ? 'push_live_sub_ios' : 'push_live_sub'))}
       <p class="muted small push-status" id="push-status" ${pushOn() ? '' : 'hidden'}>${esc(pushStatusText())}</p>
       <div class="push-actions">
         <button class="btn ghost sm" type="button" id="push-test" data-action="push-test" ${pushOn() ? '' : 'hidden'}>${icon('send', 15)}<span>${esc(t('push_test'))}</span></button>
         <button class="btn ghost sm" type="button" id="push-channels" data-action="push-channels" ${pushOn() ? '' : 'hidden'}>${icon('list', 15)}<span>${esc(t('push_channels'))}</span></button>
-        ${isIOS && !isStandalone() && installKind() ? `<button class="link-btn" type="button" data-action="install-how">${esc(t('install_how'))}</button>` : ''}
+        ${isIOSLike && !isStandalone() && installKind() ? `<button class="link-btn" type="button" data-action="install-how">${esc(t('install_how'))}</button>` : ''}
       </div>
       ${isIOSLike && isStandalone() ? `<label class="setting setting-col">
         <span class="setting-text"><span>${esc(t('notif_app'))}</span><small>${esc(t('notif_app_sub'))}</small></span>
@@ -7478,7 +7492,9 @@ function renderPoll() {
   // encore fini pour le Worker : une horloge décalée ne relit pas en boucle.
   // Sinon redessiné à l'échéance, attente bornée à un jour (au-delà de
   // 24,8 jours, setTimeout part aussitôt).
-  if (ended && !p.ended && pollFetchedAt < p.until) loadPoll(true)
+  // Pendant la réserve du quota, pas de relecture : loadPoll rappelait aussitôt
+  // renderPoll, qui le rappelait… jusqu'au dépassement de pile (page figée).
+  if (ended && !p.ended && pollFetchedAt < p.until) { if (!api.quotaPaused()) loadPoll(true) }
   else if (!ended) pollEndTimer = setTimeout(renderPoll, Math.min(p.until - Date.now() + 1000, 86_400_000))
   let body
   if (results && (ended || (mine.length && !pollEditing))) {

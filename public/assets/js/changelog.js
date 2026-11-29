@@ -6,6 +6,41 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.11.29b',
+    items: {
+      it: [
+        'Diretta: alla fine di una diretta, il badge «In diretta» non ricompare più 30 secondi dopo.',
+        'Clip: non sono più mute con il compressore audio attivo.',
+        'Segnalazioni: una risposta arrivata dopo aver chiuso la conversazione non viene più segnata come letta senza essere vista. Su iPad, notifiche e installazione mostrano ora i passaggi dell’iPhone.',
+        'Piccole correzioni: tema e griglia/elenco seguono una modifica fatta in un’altra scheda, «Senza risultati» quando il filtro dei comandi dei bot non trova nulla, «1M» invece di «1000k» spettatori, e un sondaggio che finisce durante la riserva della quota non blocca più la pagina.',
+      ],
+      fr: [
+        'Direct : à la fin d’un live, la pastille « En direct » ne revient plus 30 secondes plus tard.',
+        'Clips : ils ne sont plus muets quand le compresseur audio est activé.',
+        'Signalements : une réponse arrivée après avoir fermé la discussion n’est plus marquée lue sans avoir été vue. Sur iPad, notifications et installation donnent maintenant les étapes de l’iPhone.',
+        'Petites corrections : thème et grille/liste suivent un changement fait dans un autre onglet, « Aucun résultat » quand le filtre des commandes de bots ne trouve rien, « 1M » au lieu de « 1000k » spectateurs, et un sondage terminé pendant la réserve du quota ne fige plus la page.',
+      ],
+      en: [
+        'Live: when a stream ends, the “Live” badge no longer comes back 30 seconds later.',
+        'Clips: no longer silent when the audio compressor is on.',
+        'Reports: a reply that arrives after you close the conversation is no longer marked as read without being seen. On iPad, notifications and install now show the iPhone steps.',
+        'Small fixes: theme and grid/list follow a change made in another tab, “No results” when the bot commands filter finds nothing, “1M” instead of “1000k” viewers, and a poll ending during the quota reserve no longer freezes the page.',
+      ],
+      es: [
+        'Directo: al terminar un directo, la etiqueta «En directo» ya no vuelve 30 segundos después.',
+        'Clips: ya no quedan mudos con el compresor de audio activado.',
+        'Reportes: una respuesta que llega después de cerrar la conversación ya no se marca como leída sin haberla visto. En iPad, las notificaciones y la instalación muestran ahora los pasos del iPhone.',
+        'Pequeñas correcciones: el tema y la cuadrícula/lista siguen un cambio hecho en otra pestaña, «Sin resultados» cuando el filtro de comandos de bots no encuentra nada, «1M» en lugar de «1000k» espectadores, y una encuesta que termina durante la reserva de cuota ya no congela la página.',
+      ],
+      ru: [
+        'Трансляции: после окончания трансляции значок «В эфире» больше не возвращается через 30 секунд.',
+        'Клипы: больше не остаются без звука при включённом аудиокомпрессоре.',
+        'Обращения: ответ, пришедший после закрытия переписки, больше не отмечается прочитанным, пока вы его не увидели. На iPad уведомления и установка теперь показывают шаги для iPhone.',
+        'Мелкие исправления: тема и вид «сетка/список» следуют изменению в другой вкладке, «Ничего не найдено», когда фильтр команд ботов ничего не находит, «1M» вместо «1000k» зрителей, а опрос, завершившийся во время резерва квоты, больше не замораживает страницу.',
+      ],
+    },
+  },
+  {
     version: '2026.11.29a',
     items: {
       it: [

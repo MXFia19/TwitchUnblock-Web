@@ -1382,6 +1382,10 @@ export class Player {
     this.o.prefs.audioCompressor = on
     this.o.savePrefs()
     this.applyCompressor()
+    // Clip déjà lancé depuis son CDN : relancé par le relais, sinon le
+    // compresseur le rend muet (voir attach).
+    const src = this.video.currentSrc
+    if (on && canCompress && /\.mp4(\?|$)/i.test(src) && !src.includes('/api/proxy?')) this.attach(src)
   }
 
   async attach(url, startAt = 0) {
@@ -1435,13 +1439,22 @@ export class Player {
       this.tryPlay()
     }
 
-    // Clip : un simple MP4, lu tel quel.
+    // Clip : un simple MP4, lu tel quel. Avec le compresseur, le son passe
+    // par Web Audio, qui rend du silence pour un fichier d'une autre origine
+    // sans CORS (le CDN des clips) : le clip passe alors par le relais
+    // (/api/proxy, en-tête CORS), lu en « anonymous ».
     if (/\.mp4(\?|$)/i.test(url)) {
-      v.src = url
+      const viaRelay = canCompress && Boolean(this.o.prefs.audioCompressor)
+      if (viaRelay) v.crossOrigin = 'anonymous'
+      else v.removeAttribute('crossorigin')
+      v.src = viaRelay ? `${playbackBase()}/api/proxy?url=${encodeURIComponent(url)}&isVod=true` : url
       v.addEventListener('loadedmetadata', start, { once: true })
       v.load()
       return
     }
+    // Directs et VODs : sans « crossorigin » (le HLS natif de Safari lit des
+    // adresses sans CORS), même après un clip passé par le relais.
+    v.removeAttribute('crossorigin')
 
     // hls.js dès qu'il est utilisable — iPhone compris depuis iOS 17.1 —,
     // comme l'ancienne version du site : lui seul permet de corriger à la
