@@ -1009,7 +1009,8 @@ again in the welcome channel.
 for example one where members suggest names; *Stop the votes in this channel*
 to turn it off there): every message a member posts there gets ✅ then ❌ from
 the bot — replies included, not bots or system messages — so the others vote
-with a tap. Up to 10 channels. When a channel is picked, its last 100
+with a tap. Up to 10 channels (an 11th replaces the oldest, and the answer
+says which one). When a channel is picked, its last 100
 messages get them too; after a restart, so do those posted while the bot was
 off.
 
@@ -1145,7 +1146,10 @@ Setting it up:
    and release drafts*), in the announcements channel (*Release
    announcements*, optionally with the role to mention at each release), in
    the test builds channel (*Test builds*, with the role to mention) and in
-   the to-do channel (*To-do list*). Make the roles mentionable. Optionally:
+   the to-do channel (*To-do list*). Make the roles mentionable. Run again
+   without `role:`, the role already picked stays; *Release announcements:
+   stop mentioning a role* and *Test builds: stop mentioning the iPhone
+   testers role* remove it. Optionally:
    the public suggestions channel (*Suggestions*), the welcome channel
    (*Welcome messages for new members*, once the Server Members Intent is on),
    channels where every message gets ✅ and ❌ (*Votes*), and a webhook of the private channel in the Worker's `ALERT_WEBHOOK`

@@ -172,6 +172,8 @@ const COMMANDS = [
           { name: 'Alerts, daily summary and release drafts (private)', value: 'alerts' },
           { name: 'Release announcements', value: 'announcements' },
           { name: 'Test builds', value: 'testers' },
+          { name: 'Release announcements: stop mentioning a role', value: 'announcements-no-role' },
+          { name: 'Test builds: stop mentioning the iPhone testers role', value: 'testers-no-role' },
           { name: 'Apple TV testers role (with role:)', value: 'testers-tv' },
           { name: 'Android testers role (with role:)', value: 'testers-android' },
           { name: 'Polls role, offered in /roles (with role:)', value: 'polls-role' },
@@ -2823,9 +2825,16 @@ export function startDiscordBridge({
       if (problem) return `❌ Not set: ${problem}`
     }
     const settings = { ...((await kvGet('settings').catch(() => null)) || st.settings) }
+    // Salon de votes retiré pour faire place (10 au plus) : dit dans la réponse.
+    let droppedVotes = []
     if (use === 'alerts') settings.alerts = i.channel_id
-    else if (use === 'announcements') { settings.announcements = i.channel_id; settings.announcementsRole = role }
-    else if (use === 'testers') { settings.testers = i.channel_id; settings.testersRole = role }
+    // Sans role: le rôle déjà choisi reste (il était effacé sans un mot :
+    // plus de mention, bouton disparu). Pour le retirer : les choix « …stop
+    // mentioning… ».
+    else if (use === 'announcements') { settings.announcements = i.channel_id; settings.announcementsRole = role ?? settings.announcementsRole ?? null }
+    else if (use === 'testers') { settings.testers = i.channel_id; settings.testersRole = role ?? settings.testersRole ?? null }
+    else if (use === 'announcements-no-role') settings.announcementsRole = null
+    else if (use === 'testers-no-role') settings.testersRole = null
     else if (use === 'testers-tv') settings.testersRoleTv = role
     else if (use === 'testers-android') settings.testersRoleAndroid = role
     else if (use === 'polls-role') settings.pollsRole = role
@@ -2835,7 +2844,11 @@ export function startDiscordBridge({
     else if (use === 'welcome') { settings.welcome = i.channel_id; delete settings.welcomeBlocked }
     else if (use === 'welcome-off') { settings.welcome = null; delete settings.welcomeBlocked }
     // Votes : plusieurs salons possibles (10 au plus).
-    else if (use === 'votes') settings.votes = [...new Set([...(settings.votes || []), i.channel_id])].slice(-10)
+    else if (use === 'votes') {
+      const all = [...new Set([...(settings.votes || []), i.channel_id])]
+      droppedVotes = all.slice(0, Math.max(0, all.length - 10))
+      settings.votes = all.slice(-10)
+    }
     else if (use === 'votes-off') settings.votes = (settings.votes || []).filter((c) => c !== i.channel_id)
     // Entraide : une question sans réponse depuis 30 min mentionne Helper.
     else if (use === 'support') settings.support = i.channel_id
@@ -2854,33 +2867,39 @@ export function startDiscordBridge({
     // Journal d'audit du Worker (un Worker d'avant refuse : sans importance).
     call({ action: 'audit', what: 'bot.setup', detail: `${use} → #${i.channel_id}${role ? ` (role ${role})` : ''}`, by: byOf(i.member?.user || i.user) }).catch(() => {})
     // Rôle des sorties : un bouton dans le salon, pour le prendre ou le rendre.
-    if (use === 'announcements' && role) await postReleasePing(i.channel_id)
+    // (Rôle gardé d'avant compris : le salon a pu changer.)
+    if (use === 'announcements' && settings.announcementsRole) await postReleasePing(i.channel_id)
     // Salon ou rôle des testeurs choisi : les boutons du salon des builds de
     // test suivent (un par rôle choisi).
-    if (['testers', 'testers-tv', 'testers-android'].includes(use) && settings.testers) {
+    if (['testers', 'testers-tv', 'testers-android', 'testers-no-role'].includes(use) && settings.testers) {
       await postTestPing(settings.testers).catch((e) => log.warn(`Discord bridge: test pings buttons not posted (${e.message})`))
     }
     // Les rôles des sorties, des sondages et des testeurs sont dans la liste
     // de /roles ; un rôle qu'on ne peut pas donner sans risque (permissions,
     // salon qu'il ouvre…) sert aux mentions sans y être proposé.
     const offered = ['announcements', 'testers', 'testers-tv', 'testers-android', 'polls-role'].includes(use)
-    if (offered) refreshRolesMessage().catch((e) => log.warn(`Discord bridge: roles message not updated (${e.message})`))
+    if (offered || use === 'announcements-no-role' || use === 'testers-no-role') refreshRolesMessage().catch((e) => log.warn(`Discord bridge: roles message not updated (${e.message})`))
     const unsafe = offered && role && use !== 'announcements'
       ? await releaseRoleProblem(i.guild_id || st.guild, role, i.data?.resolved?.roles?.[role], true).catch(() => null) : null
+    // Rôle en place (gardé s'il n'est pas donné cette fois).
+    const kept = use === 'announcements' ? settings.announcementsRole : use === 'testers' ? settings.testersRole : role
     const text = {
       alerts: 'This channel now gets the alerts, the daily summary and the release-notes drafts. Keep it private.',
-      announcements: role
-        ? `Published release notes will go to this channel and mention <@&${role}> (the role must be mentionable). `
+      announcements: kept
+        ? `Published release notes will go to this channel and mention <@&${kept}> (the role must be mentionable). `
           + 'Members take or drop it with /release-pings or the button I just posted — I need “Manage Roles”, above that role.'
         : 'Published release notes will go to this channel (add a role to mention it at each release).',
-      testers: `New test builds will be posted here, one message per platform${role ? `; the iPhone ones mention <@&${role}>` : ''}. The Apple TV and Android ones mention their own testers role (use: “Apple TV testers role”, “Android testers role”). Members take or drop these roles with the buttons I keep at the bottom of this channel.`,
+      testers: `New test builds will be posted here, one message per platform${kept ? `; the iPhone ones mention <@&${kept}>` : ''}. The Apple TV and Android ones mention their own testers role (use: “Apple TV testers role”, “Android testers role”). Members take or drop these roles with the buttons I keep at the bottom of this channel.`,
       'testers-tv': role ? `Apple TV test builds will mention <@&${role}>.` : 'Apple TV test builds won’t mention anyone.',
       'testers-android': role ? `Android test builds will mention <@&${role}>.` : 'Android test builds won’t mention anyone.',
+      'announcements-no-role': 'Release notes won’t mention a role anymore (same channel).',
+      'testers-no-role': 'iPhone test builds won’t mention anyone anymore (same channel).',
       todo: 'To-do items will be listed here: right-click a message → Apps → “Add to to-do” (or “Add conversation to to-do” on the first message of a conversation), or /todo.',
       suggestions: 'Suggestions (/suggest) will be posted here as public cards that members vote on. Their report also gets a post in the forum, tagged “Suggestion”.',
       welcome: 'New members will be welcomed here, with Download, Pick roles and Help buttons. This needs the **Server Members Intent** (developer portal → your application → Bot → Privileged Gateway Intents): if it’s off, Discord refuses the connection — I then reconnect without it, turn the welcome off and say so in the alerts channel.',
       'welcome-off': 'Welcome messages are off.',
-      votes: 'Every message posted in this channel now gets ✅ and ❌ so members can vote (replies included; not bots). The last 100 messages get them too — it takes about a minute.',
+      votes: 'Every message posted in this channel now gets ✅ and ❌ so members can vote (replies included; not bots). The last 100 messages get them too — it takes about a minute.'
+        + (droppedVotes.length ? `\n⚠️ 10 vote channels at most: ${droppedVotes.map((c) => `<#${c}>`).join(' ')} no longer get${droppedVotes.length > 1 ? '' : 's'} votes.` : ''),
       'votes-off': 'New messages in this channel won’t get ✅ and ❌ anymore (the ones already added stay).',
       support: settings.helperRole
         ? `A question posted here that gets no answer within 30 minutes will ping <@&${settings.helperRole}> (members take it in /roles).`

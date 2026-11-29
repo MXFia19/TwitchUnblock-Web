@@ -246,7 +246,8 @@ test('textes : les cinq langues du site et de la TV', () => {
   }
   const tv = read('webos/src/strings.js')
   for (const k of ['tv_add_account', 'tv_other_accounts', 'tv_switch_to', 'tv_remove_account', 'tv_switching', 'tv_account_removed', 'tv_ws_mismatch']) {
-    assert.equal((tv.match(new RegExp(`\\b${k}: '`, 'g')) || []).length, 5, `${k} dans les 5 langues de la TV`)
+    // 6 depuis l'italien (LG-2, lot 3 du 29/11).
+    assert.equal((tv.match(new RegExp(`\\b${k}: '`, 'g')) || []).length, 6, `${k} dans les 6 langues de la TV`)
   }
 })
 

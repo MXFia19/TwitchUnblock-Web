@@ -446,8 +446,12 @@ export function watchScreen(what) {
   }
 
   // ── Écrire dans le chat (compte connecté) ────────────────────────────────
+  /** Chat pas prêt : compte là mais chat pas encore connecté (juste après
+   *  le lancement), ou pas de compte — il disait « connecte ton compte » à
+   *  un compte connecté. */
+  const notReady = () => toast(tt(canChat() ? 'tv_chat_connecting' : 'tv_chat_readonly'), 'info', 4000)
   function openCompose() {
-    if (!chat.canSend) { toast(tt('tv_chat_readonly'), 'info', 4000); return }
+    if (!chat.canSend) { notReady(); return }
     const kb = createKeyboard({
       placeholder: tt('tv_chat_placeholder'),
       max: 500,
@@ -455,7 +459,7 @@ export function watchScreen(what) {
       submit: tt('tv_send'),
       onSubmit: (text) => {
         if (!text.trim()) return
-        if (!chat.send(text)) { toast(tt('tv_chat_readonly'), 'info', 4000); return }
+        if (!chat.send(text)) { notReady(); return }
         closeCompose()
       },
     })

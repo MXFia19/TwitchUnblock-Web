@@ -6,6 +6,26 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.11.29e',
+    items: {
+      it: [
+        'Testi: durata delle fasce del programma nella tua lingua, il testo sulla condivisione dell’utilizzo dice anche che vengono contate le pause pubblicitarie viste, l’aiuto delle pause e delle sorgenti cita l’estensione TwitchUnblock Connect per guardare senza pubblicità con il tuo abbonamento, e una copia rifiutata del registro errori viene segnalata come tale.',
+      ],
+      fr: [
+        'Textes : durée des créneaux du planning dans ta langue, texte du partage d’utilisation qui dit aussi que les pauses pub vues sont comptées, aide des pauses pub et des sources qui parle de l’extension TwitchUnblock Connect pour regarder sans pub avec ton abonnement, et copie refusée du journal des erreurs dite comme telle.',
+      ],
+      en: [
+        'Texts: schedule slot lengths in your language, the usage sharing text now says ad breaks seen are counted too, the ad break and sources help mentions the TwitchUnblock Connect extension to watch ad-free with your subscription, and a refused copy of the error log is reported as such.',
+      ],
+      es: [
+        'Textos: duración de las franjas del calendario en tu idioma, el texto sobre compartir el uso indica también que se cuentan las pausas publicitarias vistas, la ayuda de las pausas y de las fuentes menciona la extensión TwitchUnblock Connect para ver sin anuncios con tu suscripción, y una copia rechazada del registro de errores se indica como tal.',
+      ],
+      ru: [
+        'Тексты: длительность слотов расписания на вашем языке, текст об отправке статистики теперь говорит, что учитываются и увиденные рекламные паузы, справка о паузах и источниках упоминает расширение TwitchUnblock Connect для просмотра без рекламы по подписке, а отказ в копировании журнала ошибок сообщается как есть.',
+      ],
+    },
+  },
+  {
     version: '2026.11.29d',
     items: {
       it: [

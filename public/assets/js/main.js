@@ -3758,12 +3758,17 @@ function scheduleDay(ms) {
 /** Heure d'un créneau, en 12 h ou 24 h comme celle du chat. */
 const scheduleTime = (ms) => timeLabel(ms, store.prefs.timeFormat)
 
-/** Durée d'un créneau : « 3 h », « 3 h 30 » ou « 45 min ». */
+/** Durée d'un créneau dans la langue du site : « 3 h », « 3 h 30 min »,
+ *  « 45 min » (« 3 hr 30 min » en anglais). Elle restait en français. */
 function segmentLength(ms) {
   const min = Math.round(ms / 60_000)
   const h = Math.floor(min / 60)
   const m = min % 60
-  return h ? `${h} h${m ? ` ${String(m).padStart(2, '0')}` : ''}` : `${m} min`
+  const fmt = (n, unit) => {
+    try { return new Intl.NumberFormat(lang(), { style: 'unit', unit, unitDisplay: 'short' }).format(n) } catch { return `${n} ${unit === 'hour' ? 'h' : 'min'}` }
+  }
+  if (!h) return fmt(m, 'minute')
+  return m ? `${fmt(h, 'hour')} ${fmt(m, 'minute')}` : fmt(h, 'hour')
 }
 
 /** Ligne d'une chaîne hors ligne : ses vacances en cours, sinon « Prochain
@@ -6293,8 +6298,26 @@ function openErrorLog() {
     if (!b) return
     if (b.dataset.errlog === 'clear') { clearErrors(); return openErrorLog() }
     const text = `TwitchUnblock ${usage.SITE_VERSION} · ${navigator.userAgent}\n${lines.join('\n')}`
-    try { await navigator.clipboard.writeText(text); toast(t('errlog_copied'), 'success') } catch { toast(t('errlog_copied'), 'error') }
+    // Refusée : dit comme tel (« Journal copié » s'affichait en rouge).
+    const done = await copyText(text)
+    toast(t(done ? 'errlog_copied' : 'errlog_copy_failed'), done ? 'success' : 'error')
   }
+}
+
+/** Texte copié : le presse-papiers, sinon l'ancienne commande du navigateur
+ *  (permission refusée, page sans HTTPS). false si les deux refusent. */
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true } catch {}
+  const area = document.createElement('textarea')
+  area.value = text
+  area.setAttribute('readonly', '')
+  area.style.cssText = 'position:fixed;top:0;left:0;opacity:0'
+  document.body.appendChild(area)
+  area.select()
+  let ok = false
+  try { ok = document.execCommand('copy') } catch {}
+  area.remove()
+  return ok
 }
 
 /** Nom joint au retour (formulaire ouvert), pour que le développeur

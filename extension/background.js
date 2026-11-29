@@ -1373,6 +1373,19 @@ async function opPointsClaim(args, session) {
   return claimChest(session, args.channel, pts, false);
 }
 
+// Chaînes regardées sur le site (battement de présence, chaque minute) :
+// id → dernier battement. Les coffres annoncés par Hermes ne sont réclamés
+// que pour elles (onAccountEvent) — avant, pour toute chaîne dès qu'une page
+// du site était ouverte, même regardée sur twitch.tv ou le téléphone.
+const watchedAt = new Map();
+const WATCHED_MS = 3 * 60000;
+function noteWatched(channelId) {
+  if (!channelId) return;
+  const now = Date.now();
+  watchedAt.set(String(channelId), now);
+  for (const [id, at] of watchedAt) if (now - at > WATCHED_MS) watchedAt.delete(id);
+}
+
 async function opWatchBeat(args, session, settings) {
   const channel = args.channel;
   const [pts, broadcastId] = await Promise.all([
@@ -1380,6 +1393,7 @@ async function opWatchBeat(args, session, settings) {
     readBroadcastId(session, channel, true)
   ]);
   if (!broadcastId) return { live: false, balance: pts.balance, claimed: null };
+  noteWatched(pts.channelId);
   await sendMinuteWatched(session, channel, pts.channelId, broadcastId).catch(() => false);
   let claimed = null;
   let balance = pts.balance;
@@ -2833,7 +2847,8 @@ async function onAccountEvent(topic, msg) {
       let claimed = false;
       let balance = null;
       const fails = mem.claimFails[claimId];
-      if (settings.autoClaim && !(fails && fails.n >= 3) && takeSlot("claim", LIMIT.claimMs)) {
+      const watched = Date.now() - (watchedAt.get(String(channelId)) || 0) < WATCHED_MS;
+      if (settings.autoClaim && watched && !(fails && fails.n >= 3) && takeSlot("claim", LIMIT.claimMs)) {
         try {
           balance = await claimChestById(session, channelId, claimId);
           claimed = true;

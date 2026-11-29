@@ -171,7 +171,9 @@ matches `manifest.json` (paragraphs joined, in English).
 > seconds, and a raid answer given for one account is no longer reused for another. Two
 > tabs opening at once no longer leave a second events connection running. A failed read
 > of a channel's points name and icon is tried again instead of being kept for 10 minutes.
-> No new permission.
+> The bonus chest is now claimed automatically only for the channel you're watching on the
+> website, as the help says (before: for any channel, as soon as a page of the site was
+> open). No new permission.
 
 ### 0.5.0
 

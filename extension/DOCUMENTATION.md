@@ -131,7 +131,10 @@ published one.
   points, predictions and drops topics only, and closed 90 s after the last request, when
   the session changes or when the connection to the site is turned off. The page only
   gets reduced events (numbers and ids, closed list checked again by the content script).
-  Chests and drops announced there are claimed right away with “Claim automatically”.
+  Drops announced there are claimed right away with “Claim automatically”, and so are
+  chests, but only for a channel watched on the site (a presence beat within the last
+  3 minutes, 0.5.1): before, a chest was claimed for any channel as soon as a page of the
+  site was open, even while watching on twitch.tv or a phone.
 - Clips (0.3.0): a real click per clip, 1 per 10 s; made on the account, never twice
   for one request.
 - Chat identity (0.5.0): a real click per badge choice, 1 per 3 s; the badges are read

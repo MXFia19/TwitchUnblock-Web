@@ -2172,6 +2172,13 @@ test("événements : Hermes authentifié avec la session, sujets du compte, év�
   await until(() => sentEvents(h).length === 1, "points");
   assert.deepEqual(sentEvents(h)[0], [3, { type: "points", channelId: CHANNEL_ID, balance: 1010, gain: 10, reason: "WATCH" }]);
   assert.deepEqual(h.tabLog.messages.at(-1).options, { frameId: 0 });
+  // Direct regardé sur le site (battement de présence) : c'est pour lui que
+  // le coffre annoncé par Hermes est réclamé. Pas de coffre au battement
+  // (il le réclamerait lui-même).
+  const chest = h.tw.claimId;
+  h.tw.claimId = null;
+  assert.equal(code(await h.op("watch.beat", { channel: CHANNEL })), "ok");
+  h.tw.claimId = chest;
   // Coffre disponible : réclamé tout de suite (« Réclamer automatiquement »).
   notification(ws, "community-points-user-v1", { type: "claim-available", data: { timestamp: "t", claim: { id: h.tw.claimId, channel_id: CHANNEL_ID } } });
   await until(() => sentEvents(h).length === 2, "coffre");
@@ -2206,6 +2213,13 @@ test("événements : Hermes authentifié avec la session, sujets du compte, év�
   ws.receive({ id: "n9", type: "notification", notification: { type: "pubsub", subscription: { id: "unknown" }, pubsub: "{}" } });
   await settle();
   assert.equal(sentEvents(h).length, 7);
+  // Coffre d'une chaîne qui n'est pas regardée sur le site : annoncé, pas réclamé.
+  const other = "c1a2b3c4-0000-4000-8000-000000000002";
+  h.tw.claimId = other;
+  notification(ws, "community-points-user-v1", { type: "claim-available", data: { timestamp: "t", claim: { id: other, channel_id: "987654" } } });
+  await until(() => sentEvents(h).length === 8, "coffre d'une autre chaîne");
+  assert.equal(h.tw.claimId, other, "coffre d'une chaîne pas regardée : pas réclamé");
+  assert.deepEqual(sentEvents(h)[7], [3, { type: "chest", channelId: "987654", claimed: false, balance: null }]);
   assertNoLeaks(h, "événements");
   for (const m of h.tabLog.messages) assertNoSecret(m, "message vers l'onglet", h.tw);
 });
