@@ -1161,6 +1161,7 @@ export class Player {
       this.scheduleHide()
       // Fin d'un décrochage, ou première image de la source (santé).
       this.playedSinceAttach = true
+      this.holdPaused = false
       this.health?.stallEnd()
     })
     v.addEventListener('canplay', () => { this.el.spinner.hidden = true })
@@ -1322,8 +1323,11 @@ export class Player {
     // VOD sans son chez Twitch : sondée pour chaque VOD (pas les clips).
     this.silentVod = false
     this.silentNoteClosed = false
+    // Jeton de la vidéo : comparer `this.links` perdait le verdict dès que les
+    // liens étaient recréés (autre Worker, qualité écartée) pour la même VOD.
+    const loadToken = (this.loadToken = (this.loadToken ?? 0) + 1)
     clearTimeout(this.silenceTimer)
-    if (kind === 'vod' && !clip) this.silenceTimer = setTimeout(() => this.probeSilence(links), SILENCE_PROBE_MS)
+    if (kind === 'vod' && !clip) this.silenceTimer = setTimeout(() => this.probeSilence(this.links, loadToken), SILENCE_PROBE_MS)
     this.setMuted([])
     // Nouvelle vidéo : pauses pub de la précédente oubliées, son rétabli.
     this.endAdBreak()
@@ -1388,10 +1392,13 @@ export class Player {
     if (on && canCompress && /\.mp4(\?|$)/i.test(src) && !src.includes('/api/proxy?')) this.attach(src)
   }
 
-  async attach(url, startAt = 0) {
+  async attach(url, startAt = 0, { keepPaused = false } = {}) {
     const v = this.video
     // Avant tout : un attach() précédent encore en attente n'ira pas plus loin.
     const token = (this.attachToken = (this.attachToken ?? 0) + 1)
+    // Même VOD rechargée alors qu'elle était en pause (pausedForReattach) :
+    // elle y reste, jusqu'à la prochaine lecture.
+    this.holdPaused = keepPaused
     // Santé : images de l'ancienne source relevées avant qu'elle parte ; le
     // démarrage de la nouvelle n'est pas un décrochage.
     this.health?.newSource(v)
@@ -1436,7 +1443,7 @@ export class Player {
       if (startAt > 1 && this.kind === 'vod') {
         try { v.currentTime = startAt } catch {}
       }
-      this.tryPlay()
+      if (!keepPaused) this.tryPlay()
     }
 
     // Clip : un simple MP4, lu tel quel. Avec le compresseur, le son passe
@@ -1541,7 +1548,9 @@ export class Player {
           })
           if (best >= 0) hls.startLevel = best
         }
-        this.tryPlay()
+        // VOD en pause rechargée (qualité, relais, Worker) : elle reste en
+        // pause — la lecture repartait toute seule.
+        if (!keepPaused) this.tryPlay()
       })
       // Débit du relais principal pendant une VOD (noteRelaySpeed), guetté
       // par instance.
@@ -1726,7 +1735,7 @@ export class Player {
     // le diffuse encore à ses propres contrôleurs.
     this.rebuildTimer = setTimeout(() => {
       this.rebuildTimer = null
-      if (token === this.attachToken) this.attach(this.links[this.quality], this.kind === 'vod' ? this.resumeAt() : 0)
+      if (token === this.attachToken) this.attach(this.links[this.quality], this.kind === 'vod' ? this.resumeAt() : 0, { keepPaused: this.pausedForReattach() })
     }, 1000)
   }
 
@@ -1916,6 +1925,9 @@ export class Player {
     // Un attach() encore en attente (chargement de hls.js) ne démarre plus :
     // la vidéo pouvait partir après la fermeture, son en arrière-plan.
     this.attachToken = (this.attachToken ?? 0) + 1
+    // Sonde de silence annulée (requêtes et ligne de journal après fermeture).
+    this.loadToken = (this.loadToken ?? 0) + 1
+    clearTimeout(this.silenceTimer)
     this.destroyHls()
     this.health = null
     this.endAdBreak()
@@ -1938,7 +1950,7 @@ export class Player {
     if (!links[this.quality]) this.quality = pickQuality(Object.keys(links), this.o.prefs.qualityPref, this.variants)
     this.health?.add('swap')
     this.updateQualityLabel()
-    this.attach(links[this.quality], this.kind === 'vod' ? this.resumeAt() : 0)
+    this.attach(links[this.quality], this.kind === 'vod' ? this.resumeAt() : 0, { keepPaused: this.pausedForReattach() })
   }
 
   /** Segment chargé (FRAG_LOADED) : pendant une VOD servie par le relais
@@ -2000,7 +2012,7 @@ export class Player {
     this.health?.add('codec')
     this.updateQualityLabel()
     this.o.onUnplayable?.(qualityText(bad), qualityText(next))
-    this.attach(keep[next], this.kind === 'vod' ? this.resumeAt() : 0)
+    this.attach(keep[next], this.kind === 'vod' ? this.resumeAt() : 0, { keepPaused: this.pausedForReattach() })
     return true
   }
 
@@ -2017,13 +2029,14 @@ export class Player {
   setQuality(key) {
     if (!this.links[key] || key === this.quality) return
     const at = this.resumeAt()
-    const wasPaused = this.video.paused
+    const keepPaused = this.pausedForReattach()
     this.quality = key
     this.o.prefs.qualityPref = prefFromKey(key, this.variants, Object.keys(this.links))
     this.o.savePrefs()
     this.updateQualityLabel()
-    this.attach(this.links[key], this.kind === 'vod' ? at : 0)
-    if (wasPaused && this.kind === 'vod') this.video.addEventListener('playing', () => this.video.pause(), { once: true })
+    // Pause gardée par attach : l'écouteur « playing » qui remettait en pause
+    // pouvait rester en attente et arrêter plus tard une autre vidéo.
+    this.attach(this.links[key], this.kind === 'vod' ? at : 0, { keepPaused })
     // Choisie à la main : c'est elle qui reviendra, pas celle d'avant l'onglet caché.
     this.bgQuality = null
   }
@@ -2060,9 +2073,18 @@ export class Player {
   /** Autre qualité sans en faire la préférée (setQuality la retient). */
   switchQualityQuietly(key) {
     const at = this.resumeAt()
+    const keepPaused = this.pausedForReattach()
     this.quality = key
     this.updateQualityLabel()
-    this.attach(this.links[key], this.kind === 'vod' ? at : 0)
+    this.attach(this.links[key], this.kind === 'vod' ? at : 0, { keepPaused })
+  }
+
+  /** VOD mise en pause (déjà lue sur cette source, ou gardée en pause au
+   *  rechargement précédent) : à garder telle quelle sur la prochaine source.
+   *  Lu avant attach(), qui vide la vidéo (elle passe alors en pause). Pas
+   *  avant la première image : une source remplacée au démarrage doit partir. */
+  pausedForReattach() {
+    return this.kind === 'vod' && this.video.paused && Boolean(this.playedSinceAttach || this.holdPaused)
   }
 
   /** Bouton ⚙ : la qualité (« Auto · 360p » : ce que joue Auto), et la
@@ -2914,13 +2936,13 @@ export class Player {
    *  l'avis du haut plutôt que de laisser croire à une panne. Sondée par le
    *  relais qui sert la vidéo : le CDN n'autorise que twitch.tv à le lire
    *  depuis une page. */
-  async probeSilence(links) {
+  async probeSilence(links, token) {
     const link = Object.values(links ?? {}).find((l) => typeof l === 'string' && silenceTargets(directUrl(l)).length)
     if (!link) return
     const base = proxyBaseOf(link) ?? vpsRelayOf(link)
     const wrap = (u) => (base ? `${base}/api/proxy?url=${encodeURIComponent(u)}&isVod=true` : u)
     const verdict = await probeVodSilence({ raw: directUrl(link), wrap }).catch(() => 'unknown')
-    if (this.links !== links || verdict !== 'silent') return
+    if (token !== this.loadToken || verdict !== 'silent') return
     this.silentVod = true
     logError('lecteur', 'VOD sans son chez Twitch : piste audio vide (silence à 10, 50 et 90 %)')
     this.updateMutedNote(this.video.currentTime)
@@ -3178,7 +3200,9 @@ export class Player {
 
   // ── Menu qualité / vitesse ─────────────────────────────────────────────
   toggleMenu() {
-    if (!this.el.menu.hidden) return this.closeMenu()
+    // Déjà ouvert : fermé seulement si c'est lui. La liste des chapitres
+    // ouverte, ⚙ la fermait au lieu d'ouvrir le menu.
+    if (!this.el.menu.hidden && this.el.menu.dataset.kind !== 'chapters') return this.closeMenu()
     const keys = sortQualities(Object.keys(this.links), this.variants)
     const rate = this.video.playbackRate
     let html = `<div class="p-menu-title">${esc(t('quality'))}</div>`

@@ -572,10 +572,14 @@ export class ChatView {
     this.el.card.addEventListener('click', (e) => this.onCardClick(e))
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return
+      // Feuille du site ouverte par-dessus (réglages, signalement…) : c'est
+      // elle qui se ferme, pas la fiche ou le sélecteur du chat dessous.
+      if (document.querySelector('#sheet.open')) return
       // La fiche d'une emote d'abord : elle peut couvrir la fiche
       // utilisateur ou le sélecteur, qui restent ouverts dessous.
-      if (!this.el.info.hidden) { this.el.info.hidden = true; return }
-      if (!this.el.rewards.hidden) { this.cx?.closeRewards(); return }
+      if (!this.el.info.hidden) { this.el.info.hidden = true; e.preventDefault(); return }
+      if (!this.el.rewards.hidden) { this.cx?.closeRewards(); e.preventDefault(); return }
+      if (!this.el.card.hidden) e.preventDefault()
       this.hideCard()
       this.hidePicker()
     })
@@ -679,6 +683,9 @@ export class ChatView {
     this.close()
     this.mode = 'live'
     this.channel = channel
+    // Retenu pour sessionChanged : rouvert après une connexion, le chat
+    // hors ligne repartait comme un direct (hype, drops, extension).
+    this.offline = offline
     this.authFailed = false
     this.el.title.textContent = t('chat')
     this.setStatus('connecting')
@@ -816,7 +823,9 @@ export class ChatView {
       try { list = (await gql(DROPS_QUERY, { l: channel }))?.user?.channel?.viewerDropCampaigns } catch { return }
       if (this.mode !== 'live' || this.channel !== channel) return
       // Rien en public : la campagne lue par l'extension, s'il y en a une.
-      this.renderDrops(pickCampaign(list) ?? this.cx?.dropsFallback(new Set(dismissedDrops())) ?? null)
+      const pub = pickCampaign(list)
+      if (pub) this.renderDrops(pub)
+      else this.renderDrops(this.cx?.dropsFallback(new Set(dismissedDrops())) ?? null, true)
     }
     load()
     this.dropsTimer = setInterval(load, 600_000)
@@ -826,14 +835,21 @@ export class ChatView {
    *  progression du compte — celle du GQL public, ou à défaut la première
    *  campagne de l'extension pas encore fermée. */
   connectDrops() {
-    if (this.dropsCard) { this.cx?.dropsChanged(); return }
-    const c = this.cx?.dropsFallback(new Set(dismissedDrops()))
-    if (c) this.renderDrops(c)
+    // Carte du GQL public : l'extension n'y ajoute que la progression.
+    if (this.dropsCard && !this.dropsFromCx) { this.cx?.dropsChanged(); return }
+    // Carte de secours (venue de l'extension) : relue à chaque fois — celle
+    // que l'extension ne renvoie plus (campagne finie ou réclamée) restait
+    // jusqu'à la relecture suivante, 10 min plus tard.
+    const c = this.cx?.dropsFallback(new Set(dismissedDrops())) ?? null
+    if (c && c.id === this.dropsCard?.id) { this.cx?.dropsChanged(); return }
+    if (c || this.dropsCard) this.renderDrops(c, true)
   }
 
-  renderDrops(c) {
+  /** `fromCx` : campagne lue par l'extension faute de campagne publique. */
+  renderDrops(c, fromCx = false) {
     const box = this.el.drops
     this.dropsCard = c ?? null
+    this.dropsFromCx = Boolean(c) && fromCx
     if (!c) { box.hidden = true; box.innerHTML = ''; delete box.dataset.id; return }
     const head = c.reward && c.minutes ? t('drops_notice_title', { m: c.minutes, r: c.reward }) : c.name
     const sub = [c.name, c.game].filter(Boolean).join(' · ') + (c.more ? ` · ${t('drops_notice_more', { n: c.more })}` : '')
@@ -1420,7 +1436,9 @@ export class ChatView {
   /** La session a changé (connexion, déconnexion) : on reconnecte le live. */
   sessionChanged() {
     if (this.mode === 'live' && this.channel) {
-      this.openLive({ channel: this.channel, channelId: this.client?.o.channelId ?? null })
+      const channelId = this.client?.o.channelId ?? null
+      if (this.offline) this.openOffline(this.channel, channelId)
+      else this.openLive({ channel: this.channel, channelId })
     }
   }
 
@@ -1439,7 +1457,9 @@ export class ChatView {
           this.enqueue(systemMessage(t('chat_rescope')))
           this.refreshComposer(true)
         }
-        if (payload === 'connected') this.refreshComposer()
+        // À chaque changement (déconnexion comprise) : le champ restait actif
+        // pendant une coupure, et Entrée ne faisait rien.
+        else this.refreshComposer()
         break
       case 'add':
         this.el.empty.hidden = true
@@ -1788,10 +1808,13 @@ export class ChatView {
           // si elle ne charge pas).
           return `<img class="chat-gif" src="${esc(tk.url)}" alt="${esc(tk.value)}" title="${esc(tk.value)}" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.replaceWith(this.alt)">`
         case 'link': {
-          const href = /^https?:\/\//i.test(tk.value) ? tk.value : `https://${tk.value}`
+          // Ponctuation finale (« discord.gg/abc. », « (voir …/a) ») : hors
+          // du lien, comme linkifyHtml ; l'adresse ouverte la gardait (404).
+          const [, link, tail] = /^(.*?)([.,!?;:)\]}'"]*)$/.exec(tk.value)
+          const href = /^https?:\/\//i.test(link) ? link : `https://${link}`
           // Lien de clip : lu ici plutôt que sur Twitch.
-          const clip = clipSlugFrom(tk.value)
-          return `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer nofollow"${clip ? ` data-clip-link="${esc(clip)}"` : ''}>${esc(tk.value)}</a>`
+          const clip = clipSlugFrom(link)
+          return `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer nofollow"${clip ? ` data-clip-link="${esc(clip)}"` : ''}>${esc(link)}</a>${esc(tail)}`
         }
         default:
           return esc(tk.value)

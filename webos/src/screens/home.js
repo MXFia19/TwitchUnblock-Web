@@ -69,13 +69,18 @@ export function homeScreen() {
    *  de l'iPhone (GQL) et de cette TV, sans doublon. Une source qui échoue
    *  (null) n'empêche pas les autres ; l'erreur ne s'affiche que si rien
    *  d'autre ne vient. */
+  // Génération de la relecture (comme search.js) : la réponse la plus lente
+  // gagnait — après une déconnexion, les suivis de l'ancien compte revenaient.
+  let followedGen = 0
   async function loadFollowed() {
+    const gen = ++followedGen
     const local = store.prefs.localFollows ?? []
     const lists = await Promise.all([
       user ? withAuth(() => api.getFollowedStreams(user.id)).catch(() => null) : [],
       webSession && !webSession.expired ? followedLiveByWebSession().catch(() => null) : [],
       local.length ? api.getLiveByLogins(local).catch(() => null) : [],
     ])
+    if (gen !== followedGen) return
     const streams = []
     const seen = new Set()
     for (const s of lists.flatMap((l) => l ?? [])) {

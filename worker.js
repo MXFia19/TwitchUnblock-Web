@@ -1544,7 +1544,8 @@ const BOT_UA = /headless|bot\b|crawler|spider|slurp|playwright|puppeteer|seleniu
 // Ce que le ping peut ajouter (pour /stats) : langue de l'interface, type
 // d'appareil, version majeure d'iOS, et des compteurs de lectures — la source
 // qui a servi un direct, les échecs. Jamais de chaîne ni de titre.
-const USAGE_DEVICES = ['iphone', 'ipad', 'tv', 'mobile', 'desktop'];
+// « mac » : la version Mac Catalyst de l'app (comptée comme iPhone/iPad avant).
+const USAGE_DEVICES = ['iphone', 'ipad', 'mac', 'tv', 'mobile', 'desktop'];
 // Langue (l) et appareil (d) par plateforme : i(OS), w(eb), t(vOS) ; version
 // d'iOS ; extension TwitchUnblock Connect vue par le site (x…, voir handlePing).
 const USAGE_META_FIELDS = ['li', 'lw', 'lt', 'la', 'di', 'dw', 'dt', 'da', 'os', 'xv', 'xb', 'xd'];
@@ -1580,7 +1581,12 @@ async function handlePing(request, env) {
     // navigateurs automatisés, et pings « web » hors du site officiel.
     const origin = request.headers.get('Origin');
     const ua = request.headers.get('User-Agent') || '';
-    if (BOT_UA.test(ua) || (origin && !USAGE_ORIGINS.includes(origin))) {
+    // Docker (CRON_SECRET n'existe que là) : le site de l'instance ouvert par
+    // une autre adresse que PUBLIC_URL (réseau local…), signalé par le
+    // frontal (docker/front.mjs) — ses visiteurs n'étaient jamais comptés.
+    const sameOrigin = Boolean(env.CRON_SECRET) && request.headers.get('X-TU-Same-Origin') === '1';
+    const siteOrigin = Boolean(origin) && (USAGE_ORIGINS.includes(origin) || sameOrigin);
+    if (BOT_UA.test(ua) || (origin && !siteOrigin)) {
         return jsonResponse({ ok: true, ignored: true });
     }
 
@@ -1593,7 +1599,7 @@ async function handlePing(request, env) {
     // qu'elle n'embarque le jeton. Un simple marqueur, pas une protection : il
     // se lit dans l'IPA publique (d'où le plafond des nouvelles installations,
     // plus bas).
-    const fromOfficialSite = origin && USAGE_ORIGINS.includes(origin);
+    const fromOfficialSite = siteOrigin;
     if (env.PING_KEY && !fromOfficialSite && body.forget !== true
         && request.headers.get('X-TU-Key') !== env.PING_KEY) {
         return jsonResponse({ ok: true, ignored: true });
@@ -1624,6 +1630,10 @@ async function handlePing(request, env) {
 
     // Première connexion sur cet appareil : l'historique anonyme est repris
     // par le compte, puis effacé (sinon la même personne compterait deux fois).
+    // `merged` force l'écriture plus bas : la fusion modifie `prev` sur place,
+    // et le test « rien de neuf » le comparait ensuite à lui-même (date de
+    // première venue et jours de l'anonyme jamais écrits).
+    let merged = false;
     if (who) {
         let anon = null;
         try { anon = (await store(env).getWithMetadata(anonKey)).metadata; } catch (e) { logCaught('ping/anon', e); }
@@ -1634,6 +1644,7 @@ async function handlePing(request, env) {
             // Les plateformes vues anonymement restent acquises au compte.
             const seen = new Set([...(prev.ps ? String(prev.ps).split(',') : (prev.p ? [prev.p] : [])), ...(anon.ps ? String(anon.ps).split(',') : (anon.p ? [anon.p] : []))]);
             prev.ps = [...seen].filter((x) => PLATFORMS.includes(x)).sort().join(',');
+            merged = true;
             await store(env).delete(anonKey);
         }
     }
@@ -1734,7 +1745,7 @@ async function handlePing(request, env) {
 
     // Rien de neuf aujourd'hui : pas d'écriture.
     const same = (f) => prev[f] === meta[f];
-    if (prev.last === day && prev.v === version && prev.ps === platforms && (!who || prev.l === meta.l)
+    if (!merged && prev.last === day && prev.v === version && prev.ps === platforms && (!who || prev.l === meta.l)
         && USAGE_META_FIELDS.every(same)) {
         return jsonResponse({ ok: true, days, unchanged: true });
     }
@@ -4048,7 +4059,10 @@ async function feedbackReleased(env, versions) {
                 const message = FEEDBACK_LIVE_MESSAGES[p](v);
                 const fx = { ...m.fx, done: { ...(m.fx.done || {}), [p]: v } };
                 const r = await feedbackTeamUpdate(env, name, { message, extra: { fx } });
-                if (r.error) continue;
+                // Erreur passagère (503) : ce retour sera repris au prochain
+                // passage ; les versions enregistrées quand même, il n'était
+                // prévenu qu'à la sortie suivante.
+                if (r.error) { if (r.code === 503) complete = false; continue; }
                 notified++;
                 const where = `${FEEDBACK_RELEASE_WHERE[p]} ${v}`;
                 await echoTeamToDiscord(env, null, r.metadata, { note: `🚀 **Live in ${where}** — the user was told:\n${message}` });
@@ -6737,6 +6751,15 @@ async function forgetPerson(env, ctx, raw, { dry = true, actor = null } = {}) {
             if (k.startsWith(POLL_VOTE_PREFIX)) doomed.add(`${POLL_COUNT_PREFIX}${k.slice(POLL_VOTE_PREFIX.length, k.lastIndexOf('_'))}`);
         }
         if (doomed.size) ops.push(db.prepare(`DELETE FROM kv WHERE key IN (SELECT value FROM json_each(?1))`).bind(JSON.stringify([...doomed])));
+        // Limites des suggestions venues de Discord (`sgcd_<compte>`,
+        // `lim:sgp_<compte>:<jour>`) : elles portaient encore l'identifiant.
+        if (people.length) {
+            ops.push(db.prepare(`DELETE FROM kv WHERE key IN (SELECT ?2 || value FROM json_each(?1))`)
+                .bind(JSON.stringify(people), SUGGEST_COOLDOWN_PREFIX));
+            ops.push(db.prepare(`DELETE FROM kv WHERE key >= 'lim:sgp_' AND key < 'lim:sgp\`'
+                AND EXISTS (SELECT 1 FROM json_each(?1) AS j WHERE substr(kv.key, 9, length(j.value) + 1) = j.value || ':')`)
+                .bind(JSON.stringify(people)));
+        }
         if (reportKeys.size) {
             ops.push(db.prepare(`DELETE FROM kv WHERE ${FORGET_PHOTOS}`).bind(reportList));
             // Votes des suggestions effacées (ceux des autres membres : sans eux, rien n'y renvoie).

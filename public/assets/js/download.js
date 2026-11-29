@@ -318,9 +318,12 @@ async function fetchAll(segs, restore, writer, signal) {
         if (++tries.fails >= 3 && !tries.ok) tries.off = true
       }
     }
-    if (s.original) job.muted += s.duration
     try {
-      return await fetchPart(s.url, signal)
+      const part = await fetchPart(s.url, signal)
+      // Compté muet une fois la version muette reçue : purgée (404), il
+      // était compté à la fois muet et manquant.
+      if (s.original) job.muted += s.duration
+      return part
     } catch (e) {
       // Segment purgé du CDN (404, 410) : sauté, et dit à la fin. Tout le
       // fichier était perdu, parfois après des Go.

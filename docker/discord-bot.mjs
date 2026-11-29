@@ -1728,10 +1728,14 @@ export function serverPlan({ guild, channels = [], roles = [], settings = {}, fo
         c = pick(spec)
         if (c) used.add(c.id)
       }
+      // Réglage de /setup qui vise le salon d'un autre réglage (le même salon
+      // pour les deux) : rien à créer — un #test-build inutile l'était.
+      const same = !c && spec.key && settings[spec.key] && byId.has(settings[spec.key]) ? settings[spec.key] : null
       return {
         spec,
         id: c?.id || null,
-        create: !c && !spec.forum && !spec.keep,
+        same,
+        create: !c && !spec.forum && !spec.keep && !same,
         // Faute de frappe (« gerenal ») : renommé.
         rename: c && (spec.fix || []).map(layoutName).includes(layoutName(c.name)) ? spec.name : null,
         move: Boolean(c) && (!existing || c.parent_id !== existing.id),
@@ -1755,6 +1759,7 @@ export function serverPlanLines(plan) {
     for (const ch of cat.channels) {
       const notes = [ch.move ? 'moved here' : '', ch.rename ? `renamed to #${ch.rename}` : ''].filter(Boolean)
       if (ch.id) out.push(`${ch.move || ch.rename ? '→' : '✓'} <#${ch.id}>${notes.length ? ` (${notes.join(', ')})` : ''}`)
+      else if (ch.same) out.push(`= #${ch.spec.name}: same channel as <#${ch.same}> (your \`/setup\`), nothing created`)
       else if (ch.create) out.push(`+ ${ch.spec.type === 2 ? '🔊 ' : '#'}${ch.spec.name} (new)`)
       else if (ch.spec.forum) out.push('· reports forum: not found (the webhook’s channel)')
       if (ch.exposed) warn.push(`⚠️ <#${ch.id}> is visible to everyone but goes in ${cat.name}: make it private if it should be (its permissions aren’t changed).`)
@@ -1856,7 +1861,12 @@ export function onboardingPlan({ onboarding, plan, newId = snowflake }) {
   ].filter(Boolean)
   const apps = appSpecs.map((r) => answer(appsFrom, role(r.key), r.name, r.onboarding, r.emoji, [role(r.key)]))
   const langs = langSpecs.map((r) => answer(langsFrom, role(r.key), r.name, null, r.emoji, [role(r.key)]))
-  const question = (from, title, required, options) => ({ id: from?.id || newId(), title, single_select: false, required, in_onboarding: true, type: 0, options })
+  const fromOf = new Map()
+  const question = (from, title, required, options) => {
+    const q = { id: from?.id || newId(), title, single_select: false, required, in_onboarding: true, type: 0, options }
+    fromOf.set(q, from)
+    return q
+  }
   const made = [
     ...(pings.length ? [question(pingsFrom, 'What should we ping you for?', base.length > 0, pings)] : []),
     ...(apps.length ? [question(appsFrom, 'Which TwitchUnblock apps do you use?', false, apps)] : []),
@@ -1864,6 +1874,20 @@ export function onboardingPlan({ onboarding, plan, newId = snowflake }) {
     ...(tests.length ? [question(testsFrom, 'Want to try test builds before everyone else?', false, tests)] : []),
   ]
   const kept = prompts.filter((p) => !replaced.includes(p))
+  // Rôles de tous (« Member ») : portés par une question obligatoire. Sans
+  // rôle de pings (onboarding lancé avant /server-setup), la question qui
+  // les donnait pouvait être remplacée sans qu'aucune ne les reprenne : plus
+  // de Member pour les nouveaux, et l'aperçu disait le contraire. La
+  // première question faite les porte alors (obligatoire, avec « Nothing
+  // for now »), sauf si une question gardée les donne déjà.
+  const keptGivesBase = kept.some((p) => p.required && p.options?.length && base.every((r) => p.options.every((o) => rolesOf(o).includes(r))))
+  let baseCarrier = base.length ? made.find((q) => q.required) ?? null : null
+  if (base.length && !baseCarrier && !keptGivesBase && made.length) {
+    baseCarrier = made[0]
+    baseCarrier.required = true
+    for (const o of baseCarrier.options) o.role_ids = [...new Set([...o.role_ids, ...base])]
+    baseCarrier.options.push(answer(fromOf.get(baseCarrier), null, 'Nothing for now', 'Change it anytime in Channels & Roles', '🔕', [...base]))
+  }
   const defaults = [...(onboarding?.default_channel_ids || [])]
   const added = []
   for (const cat of plan.categories) {
@@ -1877,7 +1901,7 @@ export function onboardingPlan({ onboarding, plan, newId = snowflake }) {
   const shape = (list) => JSON.stringify(list.map((p) => [p.title, Boolean(p.required), Boolean(p.single_select), p.in_onboarding !== false,
     (p.options || []).map((o) => [o.title, o.description || '', onboardingEmoji(o), [...rolesOf(o)].sort(), [...(o.channel_ids || [])].sort()])]))
   return {
-    prompts: next, defaults, added, base, made, kept, replaced,
+    prompts: next, defaults, added, base, made, kept, replaced, baseCarrier: baseCarrier?.title ?? null,
     missing: ['releases', 'polls', 'tester', 'testerTv', 'testerAndroid'].filter((k) => !role(k)),
     missingGroups: [...(appSpecs.length ? [] : ['apps']), ...(langSpecs.length ? [] : ['langs'])],
     unchanged: !added.length && shape(prompts) === shape(next),
@@ -1896,7 +1920,10 @@ export function onboardingPlanLines(o) {
   if (o.kept.length) out.push('', `**Kept as they are:** ${o.kept.map((p) => `“${p.title}”`).join(' · ')}`)
   out.push('', `**Default channels:** ${o.defaults.map((c) => `<#${c}>`).join(' ') || 'none'}`)
   if (o.added.length) out.push(`+ ${o.added.map((c) => `<#${c}>`).join(' ')}: new members didn’t see ${o.added.length > 1 ? 'these categories' : 'this category'} (not in the onboarding).`)
-  if (o.base.length) out.push(`Everyone still gets ${o.base.map((r) => `<@&${r}>`).join(' ')} (the pings question stays required).`)
+  if (o.base.length) {
+    const roles = o.base.map((r) => `<@&${r}>`).join(' ')
+    out.push(o.baseCarrier ? `Everyone still gets ${roles} (“${o.baseCarrier}” is required).` : `Everyone still gets ${roles} (from a kept required question).`)
+  }
   const names = { releases: 'release pings', polls: 'polls', tester: 'iPhone testers', testerTv: 'Apple TV testers', testerAndroid: 'Android testers' }
   if (o.missing.length) out.push('', `No role for: ${o.missing.map((k) => names[k]).join(', ')} — \`/setup\` picks one (role:); \`/server-setup apply:True\` creates the others, not the polls one.`)
   if (o.missingGroups?.length) out.push('', `No roles yet for the ${o.missingGroups.map((g) => (g === 'apps' ? 'apps' : 'languages')).join(' and ')} question: \`/roles-setup apply:True\` creates them.`)
@@ -2244,7 +2271,9 @@ export function startDiscordBridge({
   /** `key` : boutons pour répondre, en texte (« Reply », le formulaire le
    *  plus simple, lu par tous les clients) ou en captures. Long texte : en
    *  plusieurs messages (photos sur le premier, boutons sur le dernier). */
-  async function sendDm(userId, content, key, files = []) {
+  /** `from` : premier morceau à envoyer (reprise après un échec en cours de
+   *  route). Un échec porte `sent`, le nombre de morceaux déjà partis. */
+  async function sendDm(userId, content, key, files = [], from = 0) {
     let ch = dmChannels.get(userId)
     if (!ch) {
       ch = (await rest('POST', '/users/@me/channels', { recipient_id: userId }))?.id
@@ -2252,11 +2281,16 @@ export function startDiscordBridge({
       dmChannels.set(userId, ch)
     }
     const parts = chunks(content)
-    for (let n = 0; n < parts.length; n++) {
-      await rest('POST', `/channels/${ch}/messages`, {
-        content: parts[n], allowed_mentions: { parse: [] },
-        ...(key && n === parts.length - 1 ? { components: [row(button('Reply', `ur:${key}`, 1), button('Send screenshots', `us:${key}`))] } : {}),
-      }, n === 0 ? files : [])
+    for (let n = from; n < parts.length; n++) {
+      try {
+        await rest('POST', `/channels/${ch}/messages`, {
+          content: parts[n], allowed_mentions: { parse: [] },
+          ...(key && n === parts.length - 1 ? { components: [row(button('Reply', `ur:${key}`, 1), button('Send screenshots', `us:${key}`))] } : {}),
+        }, n === 0 ? files : [])
+      } catch (e) {
+        if (e && typeof e === 'object') e.sent = n
+        throw e
+      }
     }
   }
 
@@ -2289,8 +2323,14 @@ export function startDiscordBridge({
             // MP fermés : rien ne passera. Autre refus avec des fichiers
             // (trop lourds, délai…) : le texte seul.
             if (!files.length || e.code === 50007) throw e
-            await sendDm(r.du, withLost(text, ph), r.key)
-            await say(thread, `⚠️ The picture(s) couldn’t be sent to the user in a direct message (${e.message}) — the text went through.`)
+            if (e.sent > 0) {
+              // Premier morceau parti, images comprises : la suite seulement —
+              // tout renvoyer doublait le texte, et l'avis des images était faux.
+              await sendDm(r.du, withLost(text, ph - files.length), r.key, [], e.sent)
+            } else {
+              await sendDm(r.du, withLost(text, ph), r.key)
+              await say(thread, `⚠️ The picture(s) couldn’t be sent to the user in a direct message (${e.message}) — the text went through.`)
+            }
           }
         } catch (e) {
           if (e.code !== 50007) log.warn(`Discord bridge: DM to the user of post ${thread} not sent (${e.message})`)
@@ -6068,14 +6108,24 @@ export function startDiscordBridge({
   /** Un nouveau live : un message privé à chacun de ses abonnés, dans sa
    *  langue — l'encadré de /live, avec ses boutons. */
   async function notifyLive(c) {
+    // MP fermés (50007) ou compte supprimé (10013) : désabonné — il restait
+    // abonné pour toujours, un envoi raté à chaque live.
+    const gone = []
     for (const [member, a] of Object.entries(alerts || {})) {
       if (!a?.c?.includes(c.login)) continue
       const t = lang(a.l)
       const msg = liveMessage(t, { found: true, lastLive: null, ...c })
       await dmMember(member, { content: t('la_now_live', md(c.name)), ...(typeof msg === 'string' ? {} : msg) })
-        .catch((e) => log.warn(`Discord bridge: live alert to ${member} not sent (${e.message})`))
+        .catch((e) => {
+          if (e?.code === 50007 || e?.code === 10013) gone.push(member)
+          else log.warn(`Discord bridge: live alert to ${member} not sent (${e.message})`)
+        })
       await sleep(300)
     }
+    if (!gone.length) return
+    await editAlerts((all) => { for (const id of gone) delete all[id] })
+      .catch((e) => log.warn(`Discord bridge: live alerts — ${e.message}`))
+    log.log(`Discord bridge: live alerts — ${gone.length} member(s) unsubscribed (DMs closed or account gone)`)
   }
 
   /** /forget-user : ce que le bot garde lui-même de ces membres (alertes de

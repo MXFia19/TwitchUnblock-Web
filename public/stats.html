@@ -893,7 +893,7 @@
     let names = null
     try { names = new Intl.DisplayNames([LOCALE], { type: 'language' }) } catch {}
     const langName = (c) => { const n = names?.of(c) || c; return n.charAt(0).toUpperCase() + n.slice(1) }
-    const devName = (k) => ({ iphone: 'iPhone', ipad: 'iPad', tv: 'Apple TV', mobile: t('dvMobile'), desktop: t('dvDesktop') })[k] || k
+    const devName = (k) => ({ iphone: 'iPhone', ipad: 'iPad', mac: 'Mac', tv: 'Apple TV', mobile: t('dvMobile'), desktop: t('dvDesktop') })[k] || k
     const block = (title, obj, label, color) => {
       const list = Object.entries(obj || {}).sort((x, y) => y[1] - x[1])
       if (!list.length) return ''

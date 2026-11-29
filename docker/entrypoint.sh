@@ -38,7 +38,11 @@ set -- --config /app/wrangler.docker.toml --ip 127.0.0.1 --port "$INNER_PORT" \
 # Les outils d'administration n'acceptent que les jetons des applications
 # Twitch connues : celle de ce site en fait partie.
 [ -n "$TWITCH_CLIENT_ID" ] && set -- "$@" --var "TWITCH_CLIENT_ID:$TWITCH_CLIENT_ID"
-[ -n "$PUBLIC_URL" ] && set -- "$@" --var "SITE_ORIGINS:$(echo "$PUBLIC_URL" | sed 's#/*$##')"
+# Origine seule (schéma, hôte, port) : une PUBLIC_URL avec un chemin
+# (« https://hote/tu/ ») ne correspondait jamais à l'Origin des visiteurs.
+# Le site ouvert par une autre adresse (réseau local…) est accepté à part
+# (en-tête X-TU-Same-Origin posé par docker/front.mjs).
+[ -n "$PUBLIC_URL" ] && set -- "$@" --var "SITE_ORIGINS:$(node -e 'try { process.stdout.write(new URL(process.env.PUBLIC_URL).origin) } catch {}')"
 # Version du Worker (pas de version_metadata hors de Cloudflare) : le commit
 # de l'image, posé à sa construction (Dockerfile).
 [ -n "$GIT_SHA" ] && set -- "$@" --var "BUILD_SHA:$GIT_SHA"

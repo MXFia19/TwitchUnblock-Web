@@ -164,9 +164,13 @@ matches `manifest.json` (paragraphs joined, in English).
 
 ### 0.5.1
 
-> Two fixes. A bet, vote or follow refused because too many requests were already on their
+> Fixes. A bet, vote or follow refused because too many requests were already on their
 > way no longer asks you for a new click. The popup no longer offers "Open twitch.tv" when
 > the session check failed for a network reason (signing in again would not change it).
+> After you switch Twitch accounts, the site no longer sees the previous one for a few
+> seconds, and a raid answer given for one account is no longer reused for another. Two
+> tabs opening at once no longer leave a second events connection running. A failed read
+> of a channel's points name and icon is tried again instead of being kept for 10 minutes.
 > No new permission.
 
 ### 0.5.0

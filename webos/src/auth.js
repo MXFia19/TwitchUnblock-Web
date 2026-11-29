@@ -96,7 +96,8 @@ export async function waitForApproval(code, cancelled) {
       // Un autre compte que celui qui était connecté : 'switched' (l'écran
       // de connexion fait redémarrer l'app pour lui).
       const other = await adopt(r.data.access_token, r.data.refresh_token)
-      return user ? (other ? 'switched' : 'ok') : 'failed'
+      if (other === null) return 'failed'
+      return other ? 'switched' : 'ok'
     }
     const msg = String(r.data.message || '').toLowerCase()
     if (msg.includes('slow_down')) interval += 5
@@ -122,18 +123,44 @@ function activeEntry() {
   return { user, token: store.token, refresh: read(REFRESH_KEY), ws: ws && typeof ws === 'object' ? ws : null }
 }
 
-/** Nouveau jeton : gardé, et le compte lu chez Twitch. Un autre compte que
- *  l'actif : celui-ci est rangé avec sa session web, et un compte déjà
- *  rangé reprend la sienne. true si le compte a changé (l'app redémarre). */
+/** Compte rangé retiré à l'instant pour faire place au nouveau (au-delà de
+ *  MAX_ACCOUNTS) : son nom, pour l'avis de l'écran de connexion ; sinon null. */
+export let droppedAccount = null
+
+/** Nouveau jeton : son compte lu chez Twitch d'abord. Illisible (panne,
+ *  refus) : l'état d'avant revient, le jeton est révoqué et null est rendu
+ *  (« Connexion impossible ») — il était gardé avec le compte d'avant (chat
+ *  refusé, ce compte perdu), ou un premier compte se disait refusé alors
+ *  que son jeton était enregistré. Un autre compte que l'actif : celui-ci
+ *  est rangé avec sa session web, et un compte déjà rangé reprend la sienne.
+ *  true si le compte a changé (l'app redémarre). */
 async function adopt(token, refresh) {
   const prev = activeEntry()
+  const before = { token: store.token, refresh: read(REFRESH_KEY) }
   store.token = token
   write(REFRESH_KEY, refresh || null)
-  await loadUser()
-  const other = Boolean(prev && user && prev.user.id !== user.id)
+  const me = await getMe().catch(() => null)
+  if (!me?.id) {
+    store.token = before.token
+    write(REFRESH_KEY, before.refresh)
+    post('revoke', { client_id: HELIX_CLIENT_ID, token }).catch(() => {})
+    return null
+  }
+  user = { id: me.id, login: me.login, name: me.display_name || me.login, avatar: me.profile_image_url || '' }
+  write(USER_KEY, user)
+  droppedAccount = null
+  const other = Boolean(prev && prev.user.id !== user.id)
   if (other) {
     const saved = savedAccounts().find((a) => a.user.id === user.id)
-    write(ACCOUNTS_KEY, [prev, ...savedAccounts().filter((a) => a.user.id !== prev.user.id && a.user.id !== user.id)].slice(0, MAX_ACCOUNTS))
+    const list = [prev, ...savedAccounts().filter((a) => a.user.id !== prev.user.id && a.user.id !== user.id)]
+    // Au-delà de MAX_ACCOUNTS, le plus ancien part : révoqué chez Twitch
+    // comme removeAccount, et nommé par l'écran de connexion — il
+    // disparaissait sans un mot, son jeton toujours valable.
+    for (const a of list.slice(MAX_ACCOUNTS)) {
+      post('revoke', { client_id: HELIX_CLIENT_ID, token: a.token }).catch(() => {})
+      droppedAccount = a.user.name || a.user.login || null
+    }
+    write(ACCOUNTS_KEY, list.slice(0, MAX_ACCOUNTS))
     try {
       if (saved?.ws) localStorage.setItem(WS_KEY, JSON.stringify(saved.ws))
       else localStorage.removeItem(WS_KEY)

@@ -118,7 +118,12 @@ const downMem = {}
 function downStored() {
   try { return JSON.parse(localStorage.getItem(DOWN_KEY) || '{}') || {} } catch { return {} }
 }
-const isDown = (base) => Math.max(downStored()[base] || 0, downMem[base] || 0) > Date.now()
+// Relais bloqués sur cet appareil (« Relais bloqués chez le spectateur »,
+// plus bas) : écartés tant que c'est le cas, pas seulement 2 min — sinon
+// chaque vidéo échouait d'abord sur les deux relais.
+let blocked = false
+const isDown = (base) => (blocked && Boolean(base) && (base === RELAY_BASE || base === SOFIA_BASE))
+  || Math.max(downStored()[base] || 0, downMem[base] || 0) > Date.now()
 
 // ── Réserve du quota du jour (worker.js) ───────────────────────────────────
 // Passé 80 % de son quota, le Worker principal le signale (en-tête
@@ -324,8 +329,8 @@ const answers = async (url) => (await reach(url)) === 'ok'
 // hébergeurs et sous deux noms différents, échouent sans aucune réponse
 // alors qu'un Worker répond. Une vraie panne des deux à la fois est rare.
 // L'avis (« tu-relays-blocked » : main.js, app TV) et une ligne du menu de
-// qualité (player.js) le disent, avec les adresses à autoriser.
-let blocked = false
+// qualité (player.js) le disent, avec les adresses à autoriser. (`blocked`
+// est déclaré avec isDown, plus haut.)
 export const relaysBlocked = () => blocked
 /** Noms des relais officiels (avis « relais bloqués »). */
 export const relayHosts = () => [RELAY_BASE, SOFIA_BASE].filter(Boolean).map((b) => new URL(b).hostname)
@@ -484,6 +489,39 @@ export async function gqlRaw(query, variables = {}) {
     headers: { 'Client-ID': GQL_CLIENT_ID, 'Content-Type': 'application/json' },
     body: JSON.stringify({ query, variables }),
   })
+}
+
+/** Prédiction en cours d'une chaîne (ouverte, sinon verrouillée), lue à
+ *  l'ouverture du direct : Hermes ne dit que les changements, et une
+ *  prédiction lancée avant n'apparaissait qu'à son résultat. Même requête
+ *  enregistrée que l'app iPhone (ChannelPointsPredictionContext), sans
+ *  compte. Rendue sous la forme d'un événement d'Hermes (predFromHermes),
+ *  ou null. */
+export async function activePrediction(login) {
+  const res = await json('https://gql.twitch.tv/gql', {
+    method: 'POST',
+    headers: { 'Client-ID': GQL_CLIENT_ID, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      operationName: 'ChannelPointsPredictionContext',
+      variables: { count: 1, channelLogin: String(login).toLowerCase() },
+      extensions: { persistedQuery: { version: 1, sha256Hash: 'beb846598256b75bd7c1fe54a80431335996153e358ca9c7837ce7bb83d7d383' } },
+    }),
+  }).catch(() => null)
+  const chan = res?.data?.community?.channel
+  const open = chan?.activePredictionEvents?.[0]
+  const ev = open ?? chan?.lockedPredictionEvents?.[0]
+  if (!ev?.id) return null
+  return {
+    id: ev.id,
+    title: ev.title ?? '',
+    status: ev.status ?? (open ? 'ACTIVE' : 'LOCKED'),
+    created_at: ev.createdAt,
+    prediction_window_seconds: ev.predictionWindowSeconds,
+    winning_outcome_id: ev.winningOutcome?.id ?? null,
+    outcomes: (ev.outcomes ?? []).map((o) => ({
+      id: o.id, title: o.title, color: o.color, total_points: o.totalPoints, total_users: o.totalUsers,
+    })),
+  }
 }
 
 /** Page suivante d'une liste, avec le Client-ID Android (voir

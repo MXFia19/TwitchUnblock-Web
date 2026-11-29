@@ -6,7 +6,7 @@
 
 import { t } from '../../../public/assets/js/i18n.js'
 import { esc, toast } from '../../../public/assets/js/util.js'
-import { requestCode, user, waitForApproval } from '../auth.js'
+import { droppedAccount, requestCode, user, waitForApproval } from '../auth.js'
 import { focusEl } from '../nav.js'
 import { actions, el, loadingHtml } from '../ui.js'
 import { tt } from '../strings.js'
@@ -56,7 +56,9 @@ export function loginScreen() {
     // redémarre pour lui (suivis, chat, points, session web).
     if (result === 'switched') {
       toast(tt('tv_logged_in', { u: user?.name || '' }), 'success', 3500)
-      setTimeout(() => location.reload(), 1200)
+      // 6e compte : le plus ancien des comptes rangés a dû partir (auth.js).
+      if (droppedAccount) toast(tt('tv_account_dropped', { u: droppedAccount }), 'info', 6000)
+      setTimeout(() => location.reload(), droppedAccount ? 3500 : 1200)
       return
     }
     paintError(tt(result === 'expired' ? 'tv_login_expired' : 'tv_login_failed'))

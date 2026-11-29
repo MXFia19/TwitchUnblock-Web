@@ -54,7 +54,10 @@ const fmt = (n) => Number(n).toLocaleString(lang())
 const compact = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e4 ? `${(n / 1e3).toFixed(1)}k` : fmt(n))
 /** « 1 000 », « 1.000 », « 1,000 » → 1000 ; autre chose → NaN. */
 const parseAmount = (s) => {
-  const v = String(s ?? '').replace(/[\s  .,']/g, '')
+  const t = String(s ?? '').trim()
+  // Séparateur de milliers seulement suivi de 3 chiffres : « 12.5 » donnait 125.
+  if (!/^\d{1,9}$/.test(t) && !/^\d{1,3}([\s.,']\d{3})+$/.test(t)) return NaN
+  const v = t.replace(/[\s.,']/g, '')
   return /^\d{1,9}$/.test(v) ? Number(v) : NaN
 }
 
@@ -348,13 +351,15 @@ export class ConnectLive {
 
   /** « +N » quelques secondes à la place du solde (et dit au lecteur
    *  d'écran). */
-  gained(n) {
+  gained(n, chest = true) {
     // Coffre dit par watch.beat puis par l'événement du compte (ou
     // l'inverse) : un seul « +50 ».
     const now = Date.now()
     if (this.lastGain?.n === n && now - this.lastGain.at < GAIN_SAME) return
     this.lastGain = { n, at: now }
-    if (this.points) this.points.claimAvailable = false
+    // Seul un gain de coffre retire « Réclamer le coffre » (tout gain le
+    // cachait, minutes regardées comprises).
+    if (chest && this.points) this.points.claimAvailable = false
     this.gain = n
     clearTimeout(this.gainTimer)
     this.gainTimer = setTimeout(() => { this.gain = null; this.renderPoints() }, GAIN_SHOWN)
@@ -674,7 +679,7 @@ export class ConnectLive {
     const here = Boolean(p?.channelId) && ev.channelId === p.channelId
     if (ev.type === 'points' && here) {
       this.setBalance(ev.balance)
-      if (ev.gain > 0) this.gained(ev.gain)
+      if (ev.gain > 0) this.gained(ev.gain, ev.reason === 'CLAIM')
     } else if (ev.type === 'chest' && here) {
       // Réclamé par l'extension (le gain arrive à part), ou à réclamer ici.
       p.claimAvailable = !ev.claimed

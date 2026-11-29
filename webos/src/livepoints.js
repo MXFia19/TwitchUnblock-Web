@@ -192,6 +192,14 @@ export class LivePoints {
   listenPredictions(channelId) {
     this.hermes?.stop()
     this.hermesFor = channelId
+    // Prédiction lancée avant l'ouverture : Hermes ne dit que les
+    // changements (rien pendant qu'elle est verrouillée, jusqu'au résultat).
+    const login = this.core.ch?.login
+    if (login) {
+      api.activePrediction(login).then((ev) => {
+        if (ev && this.hermesFor === channelId && !this.pred) this.showPrediction(predFromHermes(ev))
+      })
+    }
     this.hermes = new Hermes({
       topics: [`predictions-channel-v1.${channelId}`],
       onEvent: (topic, data) => {

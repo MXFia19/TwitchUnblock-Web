@@ -464,6 +464,21 @@ function playerKey(k) {
 }
 
 function media(k) {
+  // Mosaïque du multi-live ouverte (devant le lecteur) : les touches allaient
+  // au lecteur caché derrière, sans effet. La tuile qui a le focus, sinon
+  // celle qui a le son ; seules les VODs ont lecture et sauts (leurs boutons).
+  const multi = $('#multi')
+  if (multi && !multi.hidden) {
+    if (k === 'stop') { $('[data-action="multi-close"]', multi)?.click(); return true }
+    const tile = document.activeElement?.closest?.('.mtile') ?? $('.mtile.audible', multi)
+    const sel = k === 'rewind' ? '[data-mt="back"]' : k === 'forward' ? '[data-mt="fwd"]' : '[data-mt="play"]'
+    const btn = tile && $(sel, tile)
+    const v = tile && $('video', tile)
+    if (!btn || !v) return true
+    if ((k === 'play' && !v.paused) || (k === 'pause' && v.paused)) return true
+    btn.click()
+    return true
+  }
   const watch = watchEl()
   const p = $('#player')
   const video = p && $('video', p)

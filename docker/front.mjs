@@ -92,12 +92,16 @@ const ALLOWED = [...(ORIGINS_SETTING.length ? ORIGINS_SETTING : OFFICIAL_ORIGINS
   .filter(Boolean)
   .map((p) => new RegExp(`^${p.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[a-z0-9-]*')}$`, 'i'))
 
+/** Origin du même hôte que la requête : le site de l'instance, ouvert par
+ *  une autre adresse que PUBLIC_URL (réseau local…). */
+function sameHost(req) {
+  try { return new URL(req.headers.origin).host === String(req.headers.host || '').toLowerCase() } catch { return false }
+}
+
 function originOk(req) {
   const origin = req.headers.origin
   if (!origin || ANY_ORIGIN) return true
-  // Même hôte que la requête : le site de l'instance, ouvert par une autre
-  // adresse que PUBLIC_URL (réseau local…).
-  try { if (new URL(origin).host === String(req.headers.host || '').toLowerCase()) return true } catch {}
+  if (sameHost(req)) return true
   return ALLOWED.some((re) => re.test(origin))
 }
 
@@ -125,13 +129,17 @@ function forwardHeaders(req) {
   const named = String(req.headers.connection || '').toLowerCase().split(',').map((s) => s.trim())
   const out = {}
   for (const [k, v] of Object.entries(req.headers)) {
-    if (HOP.has(k) || named.includes(k) || k.startsWith('mf-') || k === 'cf-connecting-ip') continue
+    if (HOP.has(k) || named.includes(k) || k.startsWith('mf-') || k === 'cf-connecting-ip' || k === 'x-tu-same-origin') continue
     out[k] = v
   }
   // Adresse du client pour les limites du Worker (clientKey), comme la posait
   // wrangler quand il recevait la connexion lui-même.
   const ip = clientIp(req)
   if (ip) out['cf-connecting-ip'] = ip
+  // Site de l'instance ouvert par une autre adresse que PUBLIC_URL : ses
+  // comptages sont acceptés (handlePing, worker.js). Posé ici seulement —
+  // celui qu'enverrait le client est retiré plus haut.
+  if (sameHost(req)) out['x-tu-same-origin'] = '1'
   return out
 }
 

@@ -21,7 +21,7 @@ import { API_URL, noteQuotaHint, quotaPaused } from './api.js'
 import { uid } from './util.js'
 import { connect, usageFields } from './connect.js'
 
-export const SITE_VERSION = '2026.11.29b'
+export const SITE_VERSION = '2026.11.29c'
 const ID_KEY = 'tu_install_id'
 const LAST_KEY = 'tu_last_ping'
 const EV_KEY = 'tu_usage_ev'
@@ -173,7 +173,10 @@ function usageLang(l) {
 
 async function pingOnce(enabled) {
   const on = () => (typeof enabled === 'function' ? enabled() : enabled)
-  if (!on()) return
+  // Partage coupé : un effacement pas encore confirmé repart (voir forget).
+  // Rallumé : plus rien à effacer.
+  if (!on()) return retryForget(false)
+  try { localStorage.removeItem(FORGET_KEY) } catch {}
   // Navigateur piloté par un programme (tests automatisés, robots).
   if (navigator.webdriver) return
   if (!storageWorks()) return
@@ -212,15 +215,33 @@ export function pingNow(enabled) {
   return ping(enabled)
 }
 
+/** Effacement demandé mais pas confirmé (hors ligne, Worker en panne, 5xx,
+ *  429) : renvoyé au prochain passage du comptage et au retour du réseau,
+ *  comme sur l'iPhone (avant : l'échec était avalé, rien ne repartait). */
+const FORGET_KEY = 'tu_usage_forget'
+
 /** Refus du comptage : on efface l'identifiant côté serveur. */
 export async function forget() {
   try {
-    await post({ id: installId(), forget: true })
+    localStorage.setItem(FORGET_KEY, '1')
     localStorage.removeItem(LAST_KEY)
     localStorage.removeItem(EV_KEY)
     localStorage.removeItem(ADH_KEY)
   } catch {}
+  await retryForget()
 }
+
+/** `waitPing` : un signal parti juste avant le refus l'aurait réinscrit
+ *  après coup ; faux depuis le comptage lui-même (il s'attendrait). */
+async function retryForget(waitPing = true) {
+  try { if (!localStorage.getItem(FORGET_KEY)) return } catch { return }
+  if (waitPing) await inflight?.catch(() => {})
+  try {
+    const res = await post({ id: installId(), forget: true })
+    if (res.ok) localStorage.removeItem(FORGET_KEY)
+  } catch {}
+}
+window.addEventListener('online', () => { retryForget() })
 
 /** Chiffres agrégés. `null` si le Worker n'a pas encore les routes. */
 export async function fetchStats() {

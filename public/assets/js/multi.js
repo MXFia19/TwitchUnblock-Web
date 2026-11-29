@@ -374,6 +374,7 @@ export function close({ url = true } = {}) {
 /** Les tuiles suivent la liste : ajoutées, retirées, remises dans l'ordre. */
 function sync() {
   const grid = $('#multi-grid')
+  const before = tiles.size
   for (const [key, tile] of tiles) {
     if (!find(key)) { destroyTile(tile); tiles.delete(key) }
   }
@@ -385,6 +386,22 @@ function sync() {
   grid.className = `multi-grid n${list.length}`
   $('#multi-add-form').hidden = list.length >= MULTI_MAX
   setAudible(find(audible) ? audible : list[0] ? keyOf(list[0]) : null)
+  if (tiles.size !== before) refitVodQualities()
+}
+
+/** Nombre de tuiles changé : les VODs déjà lancées prennent la qualité qui
+ *  tient à ce nombre (pickByCount), au même endroit — elles gardaient celle
+ *  de leur départ (1080p à côté de 3 autres vidéos). Une tuile en pause le
+ *  reste (play), une tuile finie ou en erreur n'est pas touchée. */
+function refitVodQualities() {
+  for (const tile of tiles.values()) {
+    if (!tile.entry?.vod || !tile.vodLinks || (tile.state !== null && tile.state !== 'loading')) continue
+    if (pickByCount(tile.vodLinks, tile.vodVariants ?? {}) === tile.vodUrl) continue
+    const next = ++tile.token
+    stopMedia(tile)
+    setState(tile, 'loading')
+    attachVod(tile, tile.vodLinks, tile.vodVariants ?? {}, tile.pos > 0 ? tile.pos : (tile.startAt ?? 0), next)
+  }
 }
 
 function mountTile(entry) {
@@ -504,7 +521,8 @@ async function startLive(tile, { avoid = null } = {}) {
   } else if (v.canPlayType('application/vnd.apple.mpegurl')) {
     // HLS natif (Safari sans MSE) : une erreur relance comme avec hls.js —
     // la roue tournait sans fin.
-    v.onerror = () => retryLive(tile, token, v.error?.code === 2 && navigator.onLine !== false ? api.proxyBaseOf(url) : null, true)
+    // vpsRelayOf : proxyBaseOf ne connaît pas Sofia, sa panne passait inaperçue.
+    v.onerror = () => retryLive(tile, token, v.error?.code === 2 && navigator.onLine !== false ? (api.proxyBaseOf(url) ?? api.vpsRelayOf(url)) : null, true)
     v.src = url
     v.addEventListener('loadedmetadata', () => play(tile), { once: true })
     v.load()
@@ -534,7 +552,8 @@ window.addEventListener('tu-relay-back', () => {
     const next = ++tile.token
     stopMedia(tile)
     setState(tile, 'loading')
-    attachVod(tile, links, tile.vodVariants ?? {}, tile.pos > 0 ? tile.pos : 0, next)
+    // Pas encore partie : à son départ (reprise, lien ?t=), pas au début.
+    attachVod(tile, links, tile.vodVariants ?? {}, tile.pos > 0 ? tile.pos : (tile.startAt ?? 0), next)
   }
 })
 
@@ -587,10 +606,13 @@ async function startVod(tile) {
 
 /** Lecture d'une VOD dans sa tuile, à partir de `at`. */
 async function attachVod(tile, links, variants, at, token) {
-  // Pour le retour au relais principal (« tu-relay-back »).
+  // Pour le retour au relais principal (« tu-relay-back ») et le changement
+  // du nombre de tuiles (refitVodQualities).
   tile.vodLinks = links
   tile.vodVariants = variants
+  tile.startAt = at
   const url = pickByCount(links, variants)
+  tile.vodUrl = url
   const v = tile.video
   tile.ready = false
   v.onplaying = () => {
@@ -664,7 +686,23 @@ async function attachVod(tile, links, variants, at, token) {
       tile.timer = setTimeout(() => start(tile), 4000)
     })
   } else if (v.canPlayType('application/vnd.apple.mpegurl')) {
-    v.onerror = () => { if (tile.token === token) setState(tile, t('err_vod'), true) }
+    // Comme avec hls.js : relais en panne → son secours, au même endroit ;
+    // sinon quelques relances, puis l'erreur (avant : l'erreur d'emblée).
+    v.onerror = () => {
+      if (tile.token !== token) return
+      const from = tile.pos > 0 ? tile.pos : at
+      const down = v.error?.code === 2 && api.RELAY_BASE && navigator.onLine !== false ? (api.proxyBaseOf(url) ?? api.vpsRelayOf(url)) : null
+      if (down && (down === api.RELAY_BASE || down === api.SOFIA_BASE) && api.markWorkerDown(down)) {
+        console.info(`[TwitchUnblock] ${down === api.RELAY_BASE ? 'Relais vidéo' : 'Relais de Sofia'} injoignable (multi-live) : la tuile passe par son secours.`)
+        const next = ++tile.token
+        stopMedia(tile)
+        setState(tile, 'loading')
+        return attachVod(tile, down === api.RELAY_BASE ? api.withoutRelay(links) : api.withoutSofia(links), variants, from, next)
+      }
+      if (++tile.restarts > MAX_RESTARTS) return setState(tile, t('err_vod'), true)
+      setState(tile, 'loading')
+      tile.timer = setTimeout(() => start(tile), 4000)
+    }
     v.src = url
     v.addEventListener('loadedmetadata', () => {
       if (tile.token !== token) return

@@ -2,12 +2,21 @@
 // (HTML, CSS, JS) s'ouvre même hors ligne. Réseau d'abord, toujours : une
 // mise à jour du site est servie dès qu'elle est en ligne, le cache ne sert
 // que de secours. Rien d'autre que nos propres fichiers n'est mis en cache.
-const CACHE = 'tu-shell-v1'
+const CACHE = 'tu-shell-v1'   // même nom dans main.js (adresse du Worker pour les notifications)
+// Clés gardées : « / » (index.html), « /stats », « /__push-api » et les
+// fichiers sans query (voir fetch).
+const keptKey = (u) => !u.search && (['/', '/stats', '/__push-api'].includes(u.pathname) || /\.[a-z0-9]+$/i.test(u.pathname))
 
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
     for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k)
+    // Entrées d'avant (une copie d'index.html par adresse ouverte, rangée
+    // avec sa query) : retirées.
+    try {
+      const c = await caches.open(CACHE)
+      for (const r of await c.keys()) if (!keptKey(new URL(r.url))) await c.delete(r)
+    } catch {}
     await self.clients.claim()
   })())
 })
@@ -20,16 +29,20 @@ self.addEventListener('fetch', (e) => {
   // L'API (même origine en Docker) : ni les segments vidéo ni les listes
   // n'ont leur place dans ce cache.
   if (url.pathname.startsWith('/api/')) return
+  // Une entrée par fichier, sans la query : les pages du site (/channel/…,
+  // /vod/…) sont toutes index.html, rangé sous « / » — le cache en gardait
+  // une copie par adresse ouverte, sans limite. /stats a sa propre page.
+  const key = req.mode === 'navigate' ? (url.pathname.startsWith('/stats') ? '/stats' : '/') : url.pathname
   e.respondWith((async () => {
     try {
       const res = await fetch(req)
-      if (res.ok && res.type === 'basic') {
+      if (res.ok && res.type === 'basic' && !res.redirected) {
         const copy = res.clone()
-        caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {})
+        caches.open(CACHE).then((c) => c.put(key, copy)).catch(() => {})
       }
       return res
     } catch {
-      const hit = await caches.match(req) ?? (req.mode === 'navigate' ? await caches.match('/') : null)
+      const hit = await caches.match(key) ?? (req.mode === 'navigate' ? await caches.match('/') : null)
       return hit ?? Response.error()
     }
   })())

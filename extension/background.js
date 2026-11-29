@@ -395,7 +395,7 @@ const mem = {
   predBets: {},                  // id de prédiction → { outcomeId, points, at } paris faits d'ici
   pollVotes: {},                 // id de sondage → { choiceIds, votes, at } votes faits d'ici
   claimFails: {},                // id de coffre → { n, at } échecs du coffre automatique
-  raidJoins: {},                 // id de raid → { res, at } réponse donnée pour ce raid
+  raidJoins: {},                 // « empreinte du compte:id de raid » → { res, at } réponse donnée
   dropPulse: {},                 // chaîne → état de la pulsation des drops (adresse signée,
                                  // segments vus…) : ne sort jamais vers la page
   hq: {}                         // identifiant donné à la page → { url, fp, channel, at } :
@@ -1018,19 +1018,16 @@ function readStreaks(session) {
 }
 
 // Nom et icône des points de la chaîne (requête brute, pas dans l'app iOS).
-// Un échec ne bloque rien : null.
+// Un échec ne bloque rien : null — sans être gardé en cache (il l'était
+// 10 min : ni nom ni icône jusque-là, même la requête suivante réussie).
 function readPointsLook(session, channel) {
   return cachedRead("look:" + channel, LIMIT.lookMs, async () => {
-    try {
-      const json = await gql({ query: Q.pointsLook, variables: { l: channel } }, session, { auth: false });
-      const s = json.data && json.data.channel && json.data.channel.communityPointsSettings;
-      const name = s && typeof s.name === "string" && s.name.trim() ? s.name.trim().slice(0, 64) : null;
-      const url = s && s.image && typeof s.image.url2x === "string" ? s.image.url2x : "";
-      return { pointsName: name, pointsIconUrl: /^https:\/\/[^\s"'<>\\]{1,500}$/.test(url) ? url : null };
-    } catch (e) {
-      return { pointsName: null, pointsIconUrl: null };
-    }
-  });
+    const json = await gql({ query: Q.pointsLook, variables: { l: channel } }, session, { auth: false });
+    const s = json.data && json.data.channel && json.data.channel.communityPointsSettings;
+    const name = s && typeof s.name === "string" && s.name.trim() ? s.name.trim().slice(0, 64) : null;
+    const url = s && s.image && typeof s.image.url2x === "string" ? s.image.url2x : "";
+    return { pointsName: name, pointsIconUrl: /^https:\/\/[^\s"'<>\\]{1,500}$/.test(url) ? url : null };
+  }).catch(() => ({ pointsName: null, pointsIconUrl: null }));
 }
 
 // Id du direct en cours, null hors ligne (fetchBroadcastId de l'app).
@@ -1312,9 +1309,11 @@ async function sendMinuteWatched(session, channel, channelId, broadcastId) {
 // --- Opérations du protocole -----------------------------------------------------------
 
 async function opStatus(settings) {
-  const key = "status:" + settings.autoClaim + ":" + settings.allowSpend;
+  // Empreinte de la session dans la clé : dans les 3 s après un changement
+  // de compte, l'ancien était encore renvoyé.
+  const s = await readSession();
+  const key = "status:" + (s ? s.fp : "-") + ":" + settings.autoClaim + ":" + settings.allowSpend;
   return cachedRead(key, LIMIT.readMs, async () => {
-    const s = await readSession();
     let session = null;
     if (s) {
       try {
@@ -1515,12 +1514,13 @@ async function opRaidJoin(args, session) {
   return { joined: !!join };
 }
 
-// Réponse gardée pour ce raid (au plus une fois par raid), sauf échec passager.
-function rememberRaid(raidId, res) {
+// Réponse gardée pour ce raid et ce compte (« <empreinte>:<raid> », au plus
+// une fois par raid), sauf échec passager.
+function rememberRaid(key, res) {
   const msg = res.ok ? "" : String(res.error.message || "");
   const lasting = res.ok || (res.error.code === "twitch" && msg !== "network" && msg !== "bad_response" && !msg.startsWith("http_"));
   if (lasting) {
-    mem.raidJoins[raidId] = { res, at: Date.now() };
+    mem.raidJoins[key] = { res, at: Date.now() };
     pruneMap(mem.raidJoins, 20);
     save("raidJoins");
   }
@@ -2625,6 +2625,9 @@ function hermesClose() {
   clearTimeout(hermes.timer);
   clearTimeout(hermes.retryTimer);
   hermes.timer = hermes.retryTimer = 0;
+  // Une ouverture en préparation (ensureHermes) n'ira pas plus loin.
+  hermes.gen = (hermes.gen || 0) + 1;
+  hermes.pendingFp = "";
   hermesDrop();
   hermes.fp = "";
   hermes.userId = "";
@@ -2638,14 +2641,28 @@ async function ensureHermes(session) {
   if (hermes.fp === session.fp && (hermes.ws || hermes.retryTimer)) return;
   // Session refusée par Hermes il y a peu : pas de nouvel essai tout de suite.
   if (hermes.badFp === session.fp && Date.now() - hermes.badAt < LIMIT.eventsAuthRetryMs) return;
+  // Ouverture déjà en préparation pour cette session (deux onglets à la
+  // fois) : la seconde remplaçait le WebSocket de la première sans le fermer.
+  if (hermes.pendingFp === session.fp) return;
   hermesClose();
-  const user = await sessionUser(session);
+  const gen = hermes.gen;
+  hermes.pendingFp = session.fp;
+  let user;
+  try {
+    user = await sessionUser(session);
+  } finally {
+    if (hermes.gen === gen) hermes.pendingFp = "";
+  }
+  // Fermée ou reprise pour une autre session pendant l'attente.
+  if (hermes.gen !== gen) return;
   hermes.fp = session.fp;
   hermes.userId = user.userId;
   hermesConnect(HERMES_URL);
 }
 
 function hermesConnect(url) {
+  // Jamais deux WebSocket : l'ancien est fermé, pas seulement oublié.
+  hermesDrop();
   let ws;
   try {
     ws = new WebSocket(url);
@@ -2953,7 +2970,10 @@ async function handleSiteRequest(msg) {
   if (op === "clips.create" && !takeSlot("clip", LIMIT.clipMs)) return fail("rate_limited");
   if (op.startsWith("identity.set") && !takeSlot("identity", LIMIT.spendMs)) return fail("rate_limited");
   if (op === "raid.join") {
-    const prev = mem.raidJoins[args.raidId];
+    // Réponse gardée par compte : celle d'un autre compte (changé entre-temps)
+    // ne vaut pas pour celui-ci.
+    const s = await readSession().catch(() => null);
+    const prev = s ? mem.raidJoins[s.fp + ":" + args.raidId] : null;
     const now = Date.now();
     if (prev && prev.res && prev.at <= now && now - prev.at < LIMIT.raidKeepMs) return prev.res;
     if (!takeSlot("raid:" + args.channel, LIMIT.raidMs)) return fail("rate_limited");
@@ -2973,7 +2993,7 @@ async function handleSiteRequest(msg) {
       return fail("no_session");
     }
     const res = await asResponse(OPS[op](args, session, settings));
-    return op === "raid.join" ? rememberRaid(args.raidId, res) : res;
+    return op === "raid.join" ? rememberRaid(session.fp + ":" + args.raidId, res) : res;
   } catch (e) {
     return e instanceof TuError ? fail(e.code, e.detail) : fail("internal");
   }

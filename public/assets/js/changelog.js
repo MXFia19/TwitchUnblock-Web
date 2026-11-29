@@ -6,6 +6,46 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.11.29c',
+    items: {
+      it: [
+        'Lettore: una VOD in pausa non riparte più da sola quando cambiano la qualità o il relay, e il pulsante ⚙ apre il suo menu anche con l’elenco dei capitoli aperto.',
+        'Chat: una chat aperta su un canale offline resta tale dopo l’accesso o l’uscita, il campo si disattiva durante una disconnessione, Esc chiude prima il pannello aperto sopra, un link seguito da un punto o da una parentesi non li include più, e un pronostico già aperto al tuo arrivo viene mostrato.',
+        'Pagine dei canali: un canale aperto offline passa in diretta quando la live inizia, e se clip o playlist non si caricano puoi riprovare invece di leggere che non ce ne sono.',
+        'Multi-live: la qualità delle VOD si adatta quando aggiungi o togli un video, e una VOD non ancora partita riprende dal punto giusto al ritorno del relay.',
+        'Piccole correzioni: le impostazioni cambiate subito prima di uscire vengono salvate sull’account, i relay bloccati da un adblocker restano esclusi, i passaggi silenziati non vengono più contati due volte in un download, i tasti multimediali della modalità TV funzionano nel mosaico e la cache offline non cresce più.',
+      ],
+      fr: [
+        'Lecteur : une VOD en pause ne repart plus toute seule quand la qualité ou le relais change, et le bouton ⚙ ouvre bien son menu même avec la liste des chapitres ouverte.',
+        'Chat : un chat ouvert sur une chaîne hors ligne le reste après une connexion ou une déconnexion, le champ se grise pendant une coupure, Échap ferme d’abord la feuille ouverte par-dessus, un lien suivi d’un point ou d’une parenthèse ne les emporte plus, et un pronostic déjà ouvert à l’arrivée s’affiche.',
+        'Pages des chaînes : une chaîne ouverte hors ligne passe en direct quand le live commence, et un échec de chargement des clips ou des playlists propose de réessayer au lieu de dire qu’il n’y en a pas.',
+        'Multi-live : la qualité des VODs s’adapte quand on ajoute ou retire une vidéo, et une VOD pas encore partie reprend au bon endroit au retour du relais.',
+        'Petites corrections : réglages changés juste avant de se déconnecter bien enregistrés sur le compte, relais bloqués par un bloqueur de pubs laissés de côté, passages coupés plus comptés deux fois dans un téléchargement, touches média du mode TV actives dans la mosaïque, et cache hors ligne qui ne grossit plus.',
+      ],
+      en: [
+        'Player: a paused VOD no longer starts playing by itself when the quality or relay changes, and the ⚙ button opens its menu even while the chapter list is open.',
+        'Chat: a chat opened on an offline channel stays that way after you sign in or out, the input is disabled while disconnected, Escape closes the panel on top first, a link followed by a period or a parenthesis no longer takes it along, and a prediction already open when you arrive is shown.',
+        'Channel pages: a channel opened while offline switches to live when the stream starts, and when clips or playlists fail to load you can retry instead of being told there are none.',
+        'Multi-live: VOD quality adapts when you add or remove a video, and a VOD that hadn’t started yet resumes at the right spot when the relay comes back.',
+        'Small fixes: settings changed right before signing out are saved to the account, relays blocked by an ad blocker stay set aside, muted parts are no longer counted twice in a download, TV mode media keys work in the multi-live grid, and the offline cache no longer grows.',
+      ],
+      es: [
+        'Reproductor: un VOD en pausa ya no se reanuda solo cuando cambian la calidad o el relé, y el botón ⚙ abre su menú aunque la lista de capítulos esté abierta.',
+        'Chat: un chat abierto en un canal desconectado sigue así tras iniciar o cerrar sesión, el campo se desactiva durante una desconexión, Escape cierra primero el panel abierto encima, un enlace seguido de un punto o un paréntesis ya no los incluye, y se muestra una predicción ya abierta al llegar.',
+        'Páginas de canales: un canal abierto desconectado pasa a directo cuando empieza el directo, y si los clips o las listas no cargan puedes reintentar en lugar de leer que no hay ninguno.',
+        'Multi-live: la calidad de los VODs se adapta al añadir o quitar un vídeo, y un VOD que aún no había empezado retoma en el punto correcto cuando vuelve el relé.',
+        'Pequeñas correcciones: los ajustes cambiados justo antes de cerrar sesión se guardan en la cuenta, los relés bloqueados por un bloqueador de anuncios quedan apartados, los fragmentos silenciados ya no se cuentan dos veces en una descarga, las teclas multimedia del modo TV funcionan en el mosaico y la caché sin conexión ya no crece.',
+      ],
+      ru: [
+        'Плеер: VOD на паузе больше не запускается сам при смене качества или ретранслятора, а кнопка ⚙ открывает меню, даже когда открыт список глав.',
+        'Чат: чат канала не в эфире остаётся таким после входа или выхода, поле ввода отключается при обрыве связи, Esc сначала закрывает панель поверх, ссылка с точкой или скобкой в конце больше их не захватывает, а уже открытый прогноз показывается сразу.',
+        'Страницы каналов: открытая страница канала не в эфире переключается на трансляцию, когда она начинается, а если клипы или плейлисты не загрузились, можно повторить попытку вместо сообщения, что их нет.',
+        'Мульти-просмотр: качество VOD подстраивается при добавлении или удалении видео, а ещё не начавшаяся VOD продолжает с нужного места, когда ретранслятор возвращается.',
+        'Мелкие исправления: настройки, изменённые прямо перед выходом, сохраняются в аккаунте, ретрансляторы, заблокированные блокировщиком рекламы, остаются в стороне, заглушённые фрагменты больше не считаются дважды при скачивании, медиаклавиши режима ТВ работают в мозаике, а офлайн-кэш больше не растёт.',
+      ],
+    },
+  },
+  {
     version: '2026.11.29b',
     items: {
       it: [

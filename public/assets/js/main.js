@@ -549,14 +549,16 @@ function logout() {
   // fois l'envoi fini, ou au bout de 5 s : révoqué avant, il ne passait plus.
   const token = session.token
   const sent = stashAccountHistory()
-  flushPrefs()   // réglages changés à l'instant : partent aussi, avec le jeton
+  // La révocation attend aussi les réglages (changés puis déconnexion dans
+  // les 4 s, ils n'atteignaient pas le compte).
+  const pushed = flushPrefs()   // réglages changés à l'instant : partent aussi, avec le jeton
   if (token) {
     const revoke = () => fetch('https://id.twitch.tv/oauth2/revoke', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ client_id: api.HELIX_CLIENT_ID, token }),
     }).catch(() => {})
-    Promise.race([sent, new Promise((r) => setTimeout(r, 5000))]).finally(revoke)
+    Promise.race([Promise.allSettled([sent, pushed]), new Promise((r) => setTimeout(r, 5000))]).finally(revoke)
   }
   store.token = null
   forgetAccount()
@@ -1222,21 +1224,24 @@ function prefsAccepted(userId, send, sentFrom, res) {
  *  un échange normal (relecture d'abord) ; s'il n'a pas le temps de finir,
  *  elles partent au prochain. */
 function flushPrefs() {
-  if (!prefsTimer) return
+  if (!prefsTimer) return Promise.resolve()
   clearTimeout(prefsTimer)
   prefsTimer = 0
   const userId = session.userId
   const st = prefsState()
   notePrefsChanges(st)
   savePrefsState(st)
-  if (!prefsOn() || st.owner !== userId) return
+  if (!prefsOn() || st.owner !== userId) return Promise.resolve()
+  // Envois en cours, attendus par la déconnexion avant de révoquer le jeton.
+  const jobs = []
   const x = st.sec.common
   if (x.at > x.srv) {
     const send = { common: { at: x.at, data: prefsSection('common') } }
     // Onglet seulement masqué : la réponse arrive, et compte comme un échange.
-    api.prefsPush(userId, send).then((res) => prefsAccepted(userId, send, { common: x.at }, res))
+    jobs.push(api.prefsPush(userId, send).then((res) => prefsAccepted(userId, send, { common: x.at }, res)).catch(() => {}))
   }
-  if (PREFS_SECTIONS.some((n) => n !== 'common' && st.sec[n].at > st.sec[n].srv)) syncPrefs()
+  if (PREFS_SECTIONS.some((n) => n !== 'common' && st.sec[n].at > st.sec[n].srv)) jobs.push(syncPrefs())
+  return Promise.all(jobs)
 }
 
 // ── Navigation ─────────────────────────────────────────────────────────────
@@ -1460,6 +1465,8 @@ const actions = {
     if (b) searchChannel(b.dataset.raw, { tab: b.dataset.retryTab || undefined })
   },
   'retry-highlights': () => loadChannelHighlights(),
+  'retry-clips': () => loadChannelClips(),
+  'retry-playlists': () => loadChannelPlaylists(),
   // Page d'une chaîne hors ligne : ses commandes de bots, sans chat ouvert.
   'bot-commands': (e) => {
     const login = e.target.closest('[data-login]')?.dataset.login
@@ -2636,7 +2643,7 @@ function hiddenSectionInner() {
       <span class="setting-text"><span>${esc(t('hidden_tags'))}</span><small>${esc(t('hidden_tags_sub'))}</small></span>
       <input class="text-input" type="text" id="set-hidden-tags" autocomplete="off" spellcheck="false" maxlength="600" placeholder="vtuber, asmr" value="${esc(hiddenTags().join(', '))}">
     </label>
-    ${!channels.length && !cats.length ? `<p class="muted small hidden-empty">${esc(t('hidden_empty'))}</p>` : `
+    ${!channels.length && !cats.length ? (hiddenTags().length ? '' : `<p class="muted small hidden-empty">${esc(t('hidden_empty'))}</p>`) : `
       ${channels.length ? `<p class="hidden-list-title">${esc(t('hidden_channels_n', { n: channels.length }))}</p>
         <div class="chips hidden-chips">${channels.map((x) => chip('data-unhide-channel', x.login, x.name || x.login)).join('')}</div>` : ''}
       ${cats.length ? `<p class="hidden-list-title">${esc(t('hidden_categories_n', { n: cats.length }))}</p>
@@ -4033,7 +4040,9 @@ async function recoverAndPlay(card) {
  *  chaîne et passe la vidéo en mini-lecteur (data-channel, bindGlobal). Pas
  *  d'adresse e-mail : il faut un blanc ou une ponctuation avant le @. */
 function titleHtml(text) {
-  return esc(text).replace(/(^|[^\w@&;])@([a-z0-9_]{3,25})\b/gi, (_, before, login) => {
+  // Après une apostrophe ou un guillemet (déjà échappés en &#39; / &quot;) :
+  // lié aussi (« avec '@test' » restait du texte).
+  return esc(text).replace(/(^|&#39;|&quot;|[^\w@&;])@([a-z0-9_]{3,25})\b/gi, (_, before, login) => {
     const l = login.toLowerCase()
     return `${before}<a class="title-mention" href="/${l}" data-channel="${l}">@${login}</a>`
   })
@@ -4203,11 +4212,13 @@ function openBotCommandsSheet(login) {
 /**
  * Page streamer : le temps de live avance chaque seconde et les spectateurs
  * sont relus chaque minute. Rendue une seule fois, la page restait figée.
+ * Hors ligne aussi : la page ouverte avant le début du live passe en direct
+ * à la relecture suivante (elle restait hors ligne jusqu'au rechargement).
  */
 function watchChannelLive() {
   clearInterval(channelTimer)
   const ch = state.channel
-  if (!ch?.info?.stream) return
+  if (!ch?.info) return
   let ticks = 0
   channelTimer = setInterval(async () => {
     if (state.channel !== ch) return clearInterval(channelTimer)
@@ -5030,6 +5041,11 @@ async function openLive(rawLogin) {
 // ── Temps réel (Hermes) ──────────────────────────────────────────────────
 function startHermes(token, login, channelId) {
   hermes?.stop()
+  // Prédiction lancée avant l'ouverture : Hermes ne dit que les changements
+  // (rien pendant qu'elle est verrouillée, jusqu'au résultat).
+  api.activePrediction(login).then((ev) => {
+    if (ev && state.watch === token && !chat?.pred) chat?.setPrediction(ev)
+  })
   hermes = new Hermes({
     topics: [`raid.${channelId}`, `video-playback-by-id.${channelId}`, `predictions-channel-v1.${channelId}`, `pinned-chat-updates-v1.${channelId}`, `hype-train-events-v2.${channelId}`],
     onEvent: (topic, data) => {
@@ -5703,6 +5719,7 @@ async function loadChannelClips(period = state.clipPeriod ?? 'LAST_WEEK', { more
   state.clipCache ??= new Map()
   let entry = state.clipCache.get(key)
   let added = null
+  let failed = false
   if (!entry || more) {
     if (more && !entry?.cursor) return
     if (!more) box.innerHTML = skeleton(4, 'vod')
@@ -5715,11 +5732,14 @@ async function loadChannelClips(period = state.clipPeriod ?? 'LAST_WEEK', { more
       entry = { items: more ? [...entry.items, ...added] : added, cursor: page.cursor, locked: page.locked }
       state.clipCache.set(key, entry)
     } else if (more) entry = { ...entry, cursor: null }
+    else failed = true
   }
   if (state.channel?.login !== login || state.clipPeriod !== period || !$('#channel-clips')) return
   // « Charger plus » ajoute à la suite : la grille ne remonte pas en haut.
   if (more && added) $('#channel-clips').insertAdjacentHTML('beforeend', added.map(clipCard).join(''))
-  else $('#channel-clips').innerHTML = entry?.items?.length ? entry.items.map(clipCard).join('') : emptyState(t('no_clips'), 'film')
+  // Chargement en échec : pas « Aucun clip », et de quoi réessayer.
+  else $('#channel-clips').innerHTML = failed ? retryState(t('err_loading'), 'data-action="retry-clips"')
+    : entry?.items?.length ? entry.items.map(clipCard).join('') : emptyState(t('no_clips'), 'film')
   setMore('#channel-clips-more', moreHtml(entry, 'clips-more'))
 }
 
@@ -5737,7 +5757,8 @@ async function loadChannelPlaylists() {
   }
   const box = $('#channel-playlists')
   if (state.channel?.login !== login || !box) return
-  if (!lists?.length) { box.innerHTML = emptyState(t('no_playlists'), 'list'); return }
+  if (!lists) { box.innerHTML = retryState(t('err_loading'), 'data-action="retry-playlists"'); return }
+  if (!lists.length) { box.innerHTML = emptyState(t('no_playlists'), 'list'); return }
   const name = state.channel.info?.displayName || login
   box.innerHTML = `
     ${lists.map((c) => `
