@@ -6,6 +6,36 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.11.29a',
+    items: {
+      it: [
+        'Chat: toccando «Risposta a @qualcuno» ora si apre la cronologia della conversazione — il primo messaggio e tutte le risposte, con quella toccata evidenziata, come nelle app. Tocca un messaggio per aprire la scheda del suo autore.',
+        'VOD: un video bloccato senza ricevere nulla per 25 secondi ora riparte da solo nello stesso punto, invece di caricare all’infinito (anche dopo un ricaricamento).',
+        'Diretta: due cambi di sorgente rapidi non si confondono più — vince l’ultima scelta.',
+      ],
+      fr: [
+        'Chat : toucher « En réponse à @untel » ouvre maintenant l’historique de la conversation — le premier message puis toutes les réponses, celle touchée en surbrillance, comme dans les apps. Toucher un message ouvre la fiche de son auteur.',
+        'VODs : une vidéo bloquée sans rien recevoir pendant 25 secondes repart toute seule au même endroit, au lieu de tourner sans fin (même après un rechargement).',
+        'Direct : deux changements de source rapides ne s’emmêlent plus — la dernière choisie l’emporte.',
+      ],
+      en: [
+        'Chat: tapping “Replying to @someone” now opens the conversation history — the first message and every reply, with the one you tapped highlighted, like in the apps. Tap a message to open its author’s card.',
+        'VODs: a video stuck without receiving anything for 25 seconds now restarts on its own at the same spot, instead of spinning forever (even after a refresh).',
+        'Live: two quick source changes no longer get mixed up — the last one you picked wins.',
+      ],
+      es: [
+        'Chat: tocar «Respondiendo a @alguien» ahora abre el historial de la conversación — el primer mensaje y todas las respuestas, con la que tocaste resaltada, como en las apps. Toca un mensaje para abrir la ficha de su autor.',
+        'VODs: un vídeo atascado sin recibir nada durante 25 segundos ahora se reinicia solo en el mismo punto, en lugar de cargar sin fin (incluso tras recargar).',
+        'Directo: dos cambios de fuente rápidos ya no se mezclan — gana el último que elegiste.',
+      ],
+      ru: [
+        'Чат: нажатие на «В ответ @кому-то» теперь открывает историю переписки — первое сообщение и все ответы, нажатый ответ подсвечен, как в приложениях. Нажмите на сообщение, чтобы открыть карточку автора.',
+        'VOD: видео, которое 25 секунд ничего не получает, теперь само перезапускается с того же места, а не грузится бесконечно (даже после обновления страницы).',
+        'Трансляции: две быстрые смены источника больше не путаются — побеждает последний выбранный.',
+      ],
+    },
+  },
+  {
     version: '2026.11.28a',
     items: {
       it: [

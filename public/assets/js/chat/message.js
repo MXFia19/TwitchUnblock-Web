@@ -174,8 +174,10 @@ export function fromIRC(irc, historical = false) {
     isFirstMessage: irc.tags['first-msg'] === '1',
     replyTo: irc.tags['reply-parent-display-name'] ? unescapeTag(irc.tags['reply-parent-display-name']) : null,
     replyBody: replyBody ? unescapeTag(replyBody) : null,
-    // Message d'origine d'une réponse : le toucher l'y amène (view.js).
+    // Réponse : son message d'origine (parent direct) et le premier message
+    // de son fil (Twitch : reply-thread-parent-*) — la conversation (view.js).
     replyParentId: irc.tags['reply-parent-msg-id'] || null,
+    replyThreadId: irc.tags['reply-thread-parent-msg-id'] || null,
     isHistorical: historical,
   })
 }

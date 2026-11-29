@@ -314,6 +314,17 @@ const MEDIA_FIX_MS = 30_000
 const STALL_REBUILD_MS = 30_000
 const MAX_REBUILDS = 3
 const REBUILD_WINDOW_MS = 5 * 60_000
+// VOD figée (watchVod) : position immobile alors que la lecture est
+// demandée — saut en attente compris —, page affichée, appareil en ligne, et
+// plus aucun octet reçu depuis VOD_STALL_MS : relais muet en plein segment,
+// tampon de Safari arrêté, reprise jamais partie après un rechargement
+// (fb_mwnriow1 : « elle s'arrête au hasard, et rechargée, elle tourne sans
+// fin »). Le guet des directs (watchStall) ne la voyait pas : sans erreur de
+// hls.js, la roue tournait sans fin. Nouvelle instance à la même position
+// (rebuild), puis l'erreur après MAX_REBUILDS. Un réseau lent qui reçoit
+// encore n'est pas relancé : il recommencerait le même segment.
+const VOD_STALL_MS = 25_000
+const VOD_WATCH_MS = 5_000
 
 /** Erreur média fatale : se répare-t-elle encore sur place ? Non si la
  *  dernière réparation de `state` (le lecteur, une tuile du multi-live) a
@@ -1459,6 +1470,9 @@ export class Player {
             const mv = this.relayMove
             if (mv?.token === token) fixed = linkMoved(fixed, mv.from, mv.to)
             if (fixed !== reqUrl) xhr.open('GET', fixed, true)
+            // Octets reçus : une VOD immobile qui reçoit encore n'est pas
+            // figée, juste lente (watchVod).
+            xhr.addEventListener('progress', () => { this.bytesAt = Date.now() })
           },
         }),
         // Tampons bornés, en direct surtout (voir bufferConfig).
@@ -1495,6 +1509,7 @@ export class Player {
       if (usesManagedMediaSource(hls.config)) guardManagedMediaSource(Hls, hls, v, (name) => this.health?.add(name))
       hls.loadSource(url)
       hls.attachMedia(v)
+      if (this.kind === 'vod' && !hqSource) this.watchVod(token)
       hls.on(Hls.Events.MANIFEST_PARSED, () => {
         // « Auto » démarrait toujours en 480p30 ou en dessous (hls.js écarte
         // les niveaux à 60 i/s au premier choix) : départ au plus haut niveau
@@ -1725,6 +1740,29 @@ export class Player {
     }, STALL_REBUILD_MS)
   }
 
+  /** VOD figée (voir VOD_STALL_MS) : guet toutes les VOD_WATCH_MS, propre à
+   *  chaque instance de hls.js (une relance en démarre un nouveau). */
+  watchVod(token) {
+    clearInterval(this.vodTimer)
+    let pos = -1
+    let since = Date.now()
+    this.bytesAt = since
+    this.vodTimer = setInterval(() => {
+      const v = this.video
+      if (token !== this.attachToken || !this.hls) { clearInterval(this.vodTimer); return }
+      const now = Date.now()
+      // À la fin (« ended » ne vient pas toujours, la vidéo s'arrête parfois
+      // juste avant), il n'y a plus rien à attendre.
+      const atEnd = v.ended || (Number.isFinite(v.duration) && v.duration - v.currentTime < 2)
+      if (v.paused || atEnd || document.hidden || navigator.onLine === false || this.rebuildTimer) { pos = -1; since = now; return }
+      if (v.currentTime !== pos) { pos = v.currentTime; since = now; return }
+      if (now - since < VOD_STALL_MS || now - (this.bytesAt || 0) < VOD_STALL_MS) return
+      since = now
+      logError('lecteur', `VOD figée à ${formatClock(v.currentTime)}${v.seeking ? ' (saut en attente)' : ''} : plus rien reçu depuis ${VOD_STALL_MS / 1000} s, relance`)
+      this.rebuild(token)
+    }, VOD_WATCH_MS)
+  }
+
   /** VOD : segment introuvable (404, 410 — purgé, VOD reconstruite). Plutôt
    *  que de le redemander, hls.js repart après lui quand la lecture y arrive
    *  (passHole) : ce qui est déjà chargé avant lui se lit. `false` si ce
@@ -1843,6 +1881,7 @@ export class Player {
 
   clearRebuild() {
     clearTimeout(this.stallTimer)
+    clearInterval(this.vodTimer)
     clearTimeout(this.formatStallTimer)
     clearTimeout(this.rebuildTimer)
     this.rebuildTimer = null

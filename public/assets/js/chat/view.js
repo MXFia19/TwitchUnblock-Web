@@ -322,6 +322,7 @@ export class ChatView {
     this.client = null
     this.mode = null
     this.messages = []         // gardés pour la fiche utilisateur et les mentions
+    this.conv = null           // conversation ouverte dans la fiche (showConversation)
     this.queue = []
     this.frame = 0
     this.stick = true
@@ -1662,6 +1663,9 @@ export class ChatView {
     const frag = document.createDocumentFragment()
     for (const m of batch) frag.appendChild(this.renderMessage(m))
     this.messages.push(...batch)
+    // Conversation ouverte : une réponse de son fil arrive, elle s'y ajoute.
+    const conv = this.conv
+    if (conv && !this.el.card.hidden && batch.some((m) => m.replyThreadId === conv.rootId || m.replyParentId === conv.rootId)) this.renderConversation()
     if (this.messages.length > MAX_NODES * 2) this.messages.splice(0, this.messages.length - MAX_NODES * 2)
     this.el.list.appendChild(frag)
 
@@ -1747,9 +1751,9 @@ export class ChatView {
 
     let html = ''
     if (m.replyTo) {
-      // Bouton : le message d'origine (showReplyParent).
+      // Bouton : l'historique de la conversation (showConversation).
       const parent = m.replyParentId ? ` data-parent="${esc(m.replyParentId)}"` : ''
-      html += `<button class="msg-reply" type="button"${parent} title="${esc(t('reply_show_original'))}">${icon('reply', 12)}<span>${esc(t('reply_to', { u: m.replyTo }))}${m.replyBody ? ` : ${esc(m.replyBody)}` : ''}</span></button>`
+      html += `<button class="msg-reply" type="button"${parent} title="${esc(t('reply_show_conversation'))}">${icon('reply', 12)}<span>${esc(t('reply_to', { u: m.replyTo }))}${m.replyBody ? ` : ${esc(m.replyBody)}` : ''}</span></button>`
     }
     const time = this.mode === 'vod' && m.offset !== null ? formatClock(m.offset) : timeLabel(m.timestamp, this.o.prefs.timeFormat)
     html += `<span class="msg-time">${esc(time)}</span>`
@@ -2152,39 +2156,79 @@ export class ChatView {
     const mention = e.target.closest('.mention')
     if (mention) return this.showCard(mention.dataset.user, null)
     const reply = e.target.closest('.msg-reply')
-    if (reply) return this.showReplyParent(reply)
+    if (reply) return this.showConversation(reply)
     const row = e.target.closest('.msg:not(.sys)')
     if (!row || e.target.closest('a')) return
     const msg = this.messages.find((m) => m.id === row.dataset.id)
     this.showCard(row.dataset.user, msg)
   }
 
-  /** Réponse touchée : son message d'origine (fb_mwds5tvi, comme l'app
-   *  Twitch et Chatterino). Encore dans le chat : il y défile et s'éclaire
-   *  un instant (le défilement automatique s'arrête, « Reprendre » le
-   *  relance). Sinon, la ligne s'ouvre sur tout le texte d'origine, que
-   *  Twitch joint à chaque réponse ; un second toucher la referme. */
-  showReplyParent(reply) {
-    const id = reply.dataset.parent
-    const parent = id ? [...this.el.list.querySelectorAll('.msg')].find((el) => el.dataset.id === id) : null
-    if (!parent || parent.hidden) {
+  /** Réponse touchée : l'historique de sa conversation, comme dans les apps
+   *  (iOS ConversationSheet, Android ConversationCard) — le premier message
+   *  du fil puis ses réponses encore en mémoire, celle touchée éclairée. Le
+   *  chat, lui, ne bouge pas. Toucher un message de la conversation : la
+   *  fiche de son auteur (répondre, mentionner). Réponse plus en mémoire : la
+   *  ligne s'ouvre sur tout le texte d'origine, que Twitch joint à chaque
+   *  réponse ; un second toucher la referme. */
+  showConversation(reply) {
+    const id = reply.closest('.msg')?.dataset.id
+    const msg = id ? this.messages.find((m) => m.id === id) : null
+    if (!msg) {
       reply.classList.toggle('open')
       return
     }
-    // Défilement automatique arrêté d'abord : sinon le message suivant
-    // ramenait le chat en bas, avant même d'arriver à l'origine. Puis
-    // l'origine au milieu de la liste, d'un coup (la page ne bouge pas).
-    const l = this.el.list
-    this.stick = false
-    this.showResume()
-    const lb = l.getBoundingClientRect()
-    const pb = parent.getBoundingClientRect()
-    l.scrollTop += pb.top - lb.top - (l.clientHeight - pb.height) / 2
-    parent.classList.remove('msg-flash')
-    void parent.offsetWidth
-    parent.classList.add('msg-flash')
-    clearTimeout(parent._flash)
-    parent._flash = setTimeout(() => parent.classList.remove('msg-flash'), 1800)
+    this.conv = { rootId: msg.replyThreadId || msg.replyParentId || msg.id, ref: msg }
+    this.renderConversation(true)
+  }
+
+  /** La conversation ouverte : ses messages du plus ancien au plus récent
+   *  (mêmes filtres que le chat) et, si son premier message n'est plus là,
+   *  sa ligne refaite d'après une réponse directe (Twitch joint à chacune
+   *  l'auteur et le texte de son message d'origine). */
+  conversation() {
+    const { rootId, ref } = this.conv
+    const thread = this.messages
+      .filter((m) => (m.id === rootId || m.replyThreadId === rootId || m.replyParentId === rootId) && !this.isFiltered(m))
+      .sort((a, b) => a.timestamp - b.timestamp)
+    let origin = null
+    if (!thread.some((m) => m.id === rootId)) {
+      const direct = thread.find((m) => m.replyParentId === rootId && m.replyTo)
+      if (direct) origin = { name: direct.replyTo, body: direct.replyBody }
+      else if (ref.replyTo && !thread.some((m) => m.id === ref.replyParentId)) origin = { name: ref.replyTo, body: ref.replyBody }
+    }
+    return { thread, origin }
+  }
+
+  /** Dessine la conversation dans la fiche. `first` : à l'ouverture, la
+   *  réponse touchée au milieu ; ensuite (réponse arrivée), la liste reste
+   *  en bas si on y était. */
+  renderConversation(first = false) {
+    const card = this.el.card
+    const old = card.hidden ? null : $('.conv-msgs', card)
+    const atBottom = !first && old && old.scrollHeight - old.scrollTop - old.clientHeight < 24
+    const keep = old?.scrollTop ?? 0
+    const { thread, origin } = this.conversation()
+    const refId = this.conv.ref.id
+    card.dataset.login = ''
+    card.dataset.msg = ''
+    card.innerHTML = `
+      <div class="user-card-head">
+        <div class="user-card-id"><strong>${esc(t('conversation_title'))}</strong></div>
+        <span class="muted">${thread.length + (origin ? 1 : 0)}</span>
+        <button class="icon-btn sm" type="button" data-act="close">${icon('x', 18)}</button>
+      </div>
+      <div class="user-card-msgs conv-msgs">${origin
+        ? `<div class="uc-msg conv-gone"><span class="muted">${esc(t('conversation_origin_gone'))}</span><b>${esc(origin.name)}</b>${origin.body ? ` : ${esc(origin.body)}` : ''}</div>`
+        : ''}${thread.map((m) => `<div class="uc-msg conv-msg${m.id === refId ? ' on' : ''}${m.isDeleted ? ' deleted' : ''}" data-conv="${esc(m.id)}"><span class="msg-time">${esc(timeLabel(m.timestamp, this.o.prefs.timeFormat))}</span> <b style="color:${esc(m.color)}">${esc(m.displayName || m.userName)}</b> : ${this.renderTokens(m.tokens, null)}</div>`).join('')}</div>`
+    card.hidden = false
+    const list = $('.conv-msgs', card)
+    const on = $('.conv-msg.on', list)
+    if (first && on) {
+      // Au milieu de la liste, d'un coup (la page ne bouge pas).
+      const lb = list.getBoundingClientRect()
+      const pb = on.getBoundingClientRect()
+      list.scrollTop += pb.top - lb.top - (list.clientHeight - pb.height) / 2
+    } else list.scrollTop = atBottom ? list.scrollHeight : keep
   }
 
   /** Filtres du chat (réglages) : utilisateurs masqués, bots, commandes,
@@ -2227,6 +2271,7 @@ export class ChatView {
 
   async showCard(login, msg) {
     if (!login) return
+    this.conv = null
     const theirs = this.messages.filter((m) => m.userName === login).slice(-25)
     const ref = msg ?? theirs[theirs.length - 1]
     const name = ref?.displayName ?? login
@@ -2271,6 +2316,15 @@ export class ChatView {
     // d'un appui long, qui vient de l'ouvrir).
     const img = e.target.closest('img.emote, img.badge')
     if (img) return this.takePress(img) ? undefined : this.showInfo(img)
+    // Conversation : une mention ouvre la fiche de la personne citée, un
+    // message celle de son auteur (les liens restent des liens).
+    const conv = e.target.closest('[data-conv]')
+    if (conv && !e.target.closest('a')) {
+      const mention = e.target.closest('.mention')
+      if (mention) return this.showCard(mention.dataset.user, null)
+      const m = this.messages.find((x) => x.id === conv.dataset.conv)
+      if (m?.userName) return this.showCard(m.userName, m)
+    }
     const act = e.target.closest('[data-act]')?.dataset.act
     if (!act) return
     const card = this.el.card
@@ -2292,7 +2346,7 @@ export class ChatView {
     }
   }
 
-  hideCard() { this.el.card.hidden = true }
+  hideCard() { this.conv = null; this.el.card.hidden = true }
 }
 
 export { plainText }

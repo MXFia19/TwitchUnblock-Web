@@ -960,7 +960,7 @@ a.card, a.cat-card { display: block; }
 .msg.deleted .msg-body { text-decoration: line-through; opacity: 0.45; }
 .msg.sys { padding: 6px 16px; color: var(--muted); font-size: 0.88em; font-style: italic; text-align: center; cursor: default; }
 .msg.sys:hover { background: none; }
-/* Ligne « En réponse à » : un bouton (message d'origine, showReplyParent). */
+/* Ligne « En réponse à » : un bouton (historique de la conversation, showConversation). */
 .msg-reply { display: flex; align-items: center; gap: 4px; width: 100%; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.82em; text-align: left; cursor: pointer; }
 .msg-reply:hover { color: var(--text); }
 .msg-reply > svg { flex: none; }
@@ -968,8 +968,6 @@ a.card, a.cat-card { display: block; }
 .msg-reply.open { align-items: flex-start; }
 .msg-reply.open span { white-space: normal; overflow-wrap: anywhere; }
 /* Message d'origine retrouvé : éclairé un instant. */
-@keyframes msg-flash { from { background: rgba(var(--purple-rgb), 0.38); } to { background: transparent; } }
-.msg.msg-flash { animation: msg-flash 1.8s ease-out; }
 .msg-sep { display: flex; align-items: center; gap: 10px; padding: 8px 12px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 .msg-sep::before, .msg-sep::after { content: ''; flex: 1; height: 1px; background: var(--line-strong); }
 
@@ -1069,6 +1067,13 @@ a.card, a.cat-card { display: block; }
 .user-card-label { margin: 14px 0 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 .user-card-msgs { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
 .uc-msg.deleted { text-decoration: line-through; opacity: 0.5; }
+/* Conversation d'une réponse dans la fiche (showConversation). */
+.user-card-head > .muted { font-size: 13px; }
+.conv-msgs .uc-msg { margin: 0 -6px; padding: 2px 6px; border-radius: 6px; }
+.conv-msg { cursor: pointer; }
+.conv-msg:hover { background: rgba(var(--purple-rgb), 0.08); }
+.conv-msg.on { background: rgba(var(--purple-rgb), 0.18); }
+.conv-gone .muted { display: block; font-size: 11px; }
 
 /* ═══════════════════════════════════════════════════════════════════════════
    Feuilles (réglages, ouvrir dans…)

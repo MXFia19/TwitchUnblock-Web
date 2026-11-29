@@ -4623,12 +4623,17 @@ actions['src-up'] = (e) => moveLiveSource(e.target.closest('[data-src]')?.datase
 actions['src-down'] = (e) => moveLiveSource(e.target.closest('[data-src]')?.dataset.src, 1)
 actions['src-reset'] = () => setLiveSourceOrder([...api.LIVE_SOURCES])
 
-/** Le direct en cours repart par l'ordre des sources. */
+/** Le direct en cours repart par l'ordre des sources. Deux choix rapides
+ *  dans le menu : seule la dernière demande compte — la réponse la plus
+ *  lente revenait après l'autre et remettait l'ancienne source, le menu et
+ *  la lecture n'étaient plus d'accord (fb_mwnrnn9o). */
+let liveReloads = 0
 async function reloadLiveSource() {
   const w = state.watch
   if (w?.kind !== 'live') return
+  const seq = ++liveReloads
   const links = await api.getLive(w.login).catch(() => null)
-  if (state.watch !== w) return
+  if (state.watch !== w || seq !== liveReloads) return
   if (!links?.links || !Object.keys(links.links).length) return toast(t('err_live'), 'error')
   w.links = links.links
   w.variants = links.variants ?? {}
