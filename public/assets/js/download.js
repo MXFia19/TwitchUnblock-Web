@@ -248,9 +248,13 @@ function refreshRange() {
 }
 
 // ── Téléchargement ───────────────────────────────────────────────────────
+/** Choix du fichier en cours : un second clic (double-clic) n'en ouvre pas
+ *  un autre — il finissait en « échec » alors que le premier continuait. */
+let picking = false
+
 async function start() {
   const plan = setup.plans.get(setup.quality)
-  if (!plan || job?.state === 'running') return
+  if (!plan || job?.state === 'running' || picking) return
   const from = Math.floor(setup.start)
   const to = Math.ceil(setup.end)
   const segs = plan.segments.filter((s) => s.end > from && s.start < to)
@@ -261,11 +265,14 @@ async function start() {
 
   // Le choix du fichier d'abord : il doit suivre le clic.
   let writer
+  picking = true
   try {
     writer = await makeWriter(name, mime, ext)
   } catch (e) {
     if (e?.name !== 'AbortError') toast(t('dl_failed_msg'), 'error')
     return
+  } finally {
+    picking = false
   }
 
   const controller = new AbortController()
@@ -323,11 +330,15 @@ async function fetchAll(segs, restore, writer, signal) {
       // Compté muet une fois la version muette reçue : purgée (404), il
       // était compté à la fois muet et manquant.
       if (s.original) job.muted += s.duration
+      job.fetchedOk = (job.fetchedOk || 0) + 1
       return part
     } catch (e) {
       // Segment purgé du CDN (404, 410) : sauté, et dit à la fin. Tout le
-      // fichier était perdu, parfois après des Go.
-      if (signal.aborted || (e.status !== 404 && e.status !== 410)) throw e
+      // fichier était perdu, parfois après des Go. Un 403 aussi quand
+      // d'autres segments sont arrivés (le CDN sert ainsi certains segments
+      // absents) ; dès le premier, c'est un vrai refus.
+      const missing = e.status === 404 || e.status === 410 || (e.status === 403 && job.fetchedOk > 0)
+      if (signal.aborted || !missing) throw e
       job.skipped += s.duration
       job.skippedCount++
       return null
@@ -473,13 +484,25 @@ function renderProgress(force = false) {
     job.muted > 0 ? t('dl_muted', { d: formatClock(job.muted) }) : '',
     job.skipped > 0 ? t('dl_skipped', { d: formatClock(job.skipped) }) : '',
   ].filter(Boolean).join(' · ')
-  box.innerHTML = `
-    <div class="dl-bar"><span style="width:${(ratio * 100).toFixed(1)}%"></span></div>
-    <p class="dl-state">${esc(state)}</p>
-    ${sound ? `<p class="muted small">${esc(sound)}</p>` : ''}
-    ${job.state === 'running'
-      ? `<button class="btn ghost full" type="button" id="dl-cancel">${icon('x', 16)}<span>${esc(t('cancel'))}</span></button>`
-      : `<button class="btn ghost full" type="button" id="dl-again">${icon('download', 16)}<span>${esc(t('dl_another'))}</span></button>`}`
+  // Structure refaite seulement au changement d'état : pendant le
+  // téléchargement, la barre et les textes changent, pas le bouton Annuler
+  // (recréé à chaque segment, un clic se perdait entre l'appui et le relâchement).
+  const mode = job.state === 'running' ? 'running' : 'end'
+  if (box.dataset.mode !== mode) {
+    box.dataset.mode = mode
+    box.innerHTML = `
+      <div class="dl-bar"><span></span></div>
+      <p class="dl-state"></p>
+      <p class="muted small dl-sound" hidden></p>
+      ${mode === 'running'
+        ? `<button class="btn ghost full" type="button" id="dl-cancel">${icon('x', 16)}<span>${esc(t('cancel'))}</span></button>`
+        : `<button class="btn ghost full" type="button" id="dl-again">${icon('download', 16)}<span>${esc(t('dl_another'))}</span></button>`}`
+  }
+  $('.dl-bar span', box).style.width = `${(ratio * 100).toFixed(1)}%`
+  $('.dl-state', box).textContent = state
+  const soundLine = $('.dl-sound', box)
+  soundLine.textContent = sound
+  soundLine.hidden = !sound
 }
 
 // ── Outils ───────────────────────────────────────────────────────────────

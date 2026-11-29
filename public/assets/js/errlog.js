@@ -17,18 +17,21 @@ function read() {
 }
 
 /** Note une erreur. `where` : d'où elle vient (« api », « lecteur »…) ;
- *  `msg` : texte ou Error. La même, moins de 30 s après, est comptée (×N). */
+ *  `msg` : texte ou Error. La même, moins de 30 s après, est comptée (×N),
+ *  parmi les 5 dernières : deux erreurs en alternance remplissaient le journal. */
 export function logError(where, msg) {
   const text = String(msg?.message || msg || '').trim().slice(0, 300)
   if (!text) return
   console.warn(`[${where}]`, text)
   try {
     const list = read()
-    const last = list[0]
     const now = Date.now()
-    if (last && last.w === where && last.m === text && now - last.at < 30_000) {
-      last.n = (last.n || 1) + 1
-      last.at = now
+    const i = list.slice(0, 5).findIndex((e) => e.w === where && e.m === text && now - e.at < 30_000)
+    if (i >= 0) {
+      const [same] = list.splice(i, 1)
+      same.n = (same.n || 1) + 1
+      same.at = now
+      list.unshift(same)
     } else {
       list.unshift({ at: now, w: String(where).slice(0, 40), m: text })
     }

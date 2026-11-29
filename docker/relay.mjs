@@ -174,6 +174,11 @@ const NTFY_WORKER = (process.env.NTFY_WORKER ?? 'https://test2.kurzmathis4.worke
 const NTFY_URL = 'https://ntfy.sh'
 const NTFY_TOPIC = /^tu-[a-z0-9]{20,40}$/
 const NTFY_MAX = 50                // messages par lot
+// Temps de publication d'un lot : le Worker le confie chaque minute et ne
+// retire ses lignes qu'à la réponse. Un lot lent (ntfy.sh qui traîne) était
+// encore en cours au passage suivant, qui renvoyait les mêmes messages. Au-delà,
+// le reste revient au Worker en 503 (« budget ») : gardé pour le passage suivant.
+const NTFY_BUDGET_MS = 35_000
 const NTFY_BODY_MAX = 64 * 1024    // octets
 // Liens qui n'ouvrent que l'app (« TU Test » a son propre schéma).
 const APP_LINK = /^twitchunblock(-test)?:\/\//
@@ -238,8 +243,11 @@ async function signedByWorker(auth, body) {
  *  d'erreur d'un 429 (42908 : quota du jour). */
 async function publishNtfy(messages) {
   const results = []
+  const deadline = Date.now() + NTFY_BUDGET_MS
   for (const m of messages) {
     if (results.at(-1)?.status === 429) { results.push(results.at(-1)); continue }
+    // Temps écoulé : pas tenté, ni compté comme un échec (relay) par le Worker.
+    if (Date.now() > deadline) { results.push({ status: 503, code: 0, relay: 'budget' }); continue }
     if (!NTFY_TOPIC.test(String(m?.topic ?? ''))) { results.push({ status: 400, code: 0 }); continue }
     // Champs connus seulement ; un clic n'ouvre que l'app.
     const msg = {
@@ -491,8 +499,14 @@ server.listen(PORT, () => {
 // ── Pont Discord des retours (facultatif) ─────────────────────────────────
 // Avec un jeton de bot : les retours se lisent, se répondent et changent
 // d'état dans un salon forum de Discord (voir discord-bot.mjs).
-bridge = process.env.DISCORD_BOT_TOKEN?.trim()
-  ? (await import('./discord-bot.mjs')).startDiscordBridge({
+// Un échec du bot (variable mal écrite, erreur de syntaxe, exception au
+// démarrage) ne fait plus tomber le relais : le conteneur bouclait, et
+// /api/proxy, ntfy et /api/get-live avec lui. Le bot est alors absent (dit
+// au journal), la vidéo continue.
+if (process.env.DISCORD_BOT_TOKEN?.trim()) {
+  try {
+    const { startDiscordBridge } = await import('./discord-bot.mjs')
+    bridge = startDiscordBridge({
       token: process.env.DISCORD_BOT_TOKEN.trim(),
       secret: (process.env.FEEDBACK_BOT_SECRET || '').trim(),
       worker: (process.env.FEEDBACK_WORKER || NTFY_WORKER || 'https://test2.kurzmathis4.workers.dev').trim(),
@@ -508,7 +522,14 @@ bridge = process.env.DISCORD_BOT_TOKEN?.trim()
       branch: BRANCH,
       cloudflare: { token: (process.env.CLOUDFLARE_API_TOKEN || '').trim(), account: (process.env.CLOUDFLARE_ACCOUNT_ID || '').trim() },
     })
-  : null
+  } catch (e) {
+    console.error(`Pont Discord non démarré : ${e?.stack || e}`)
+    bridge = null
+  }
+}
+// Promesse rejetée sans être attrapée (le bot surtout) : notée, le relais
+// continue — Node arrêtait le processus, et la vidéo avec lui.
+process.on('unhandledRejection', (e) => { console.error(`[relais] promesse rejetée non attrapée : ${e?.stack || e}`) })
 
 // Arrêt propre (docker stop) : on finit les réponses en cours.
 for (const sig of ['SIGTERM', 'SIGINT']) {

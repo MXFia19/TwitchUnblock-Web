@@ -74,6 +74,19 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # Relais, bot et Worker lus avant de construire : une erreur de syntaxe
+      # dans le bot faisait boucler le conteneur (relais vidéo compris), sans
+      # que la CI le voie. Aucune image n'est publiée avec.
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Scripts parse
+        run: |
+          for f in docker/*.mjs; do node --check "$f"; done
+          cp worker.js "$RUNNER_TEMP/worker.mjs" && node --check "$RUNNER_TEMP/worker.mjs"
+
       # Émulation arm64 pour construire les deux architectures sur la même machine.
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3

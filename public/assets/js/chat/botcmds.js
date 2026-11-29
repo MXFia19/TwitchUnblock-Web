@@ -114,7 +114,15 @@ export async function showBotCommands(box, channel, { onPick, alive = () => true
     <div class="bot-cmds-list"><p class="muted small">${esc(t('loading'))}</p></div>`)
   const filter = box.querySelector('.bot-cmds-filter')
   const list = box.querySelector('.bot-cmds-list')
-  const { sets, failed } = await fetchBotCommands(channel)
+  // Réponse d'un bot mal formée (exception en la lisant) : un message
+  // d'échec, plus « Chargement… » sans fin.
+  let sets = [], failed = []
+  try {
+    ({ sets, failed } = await fetchBotCommands(channel))
+  } catch {
+    if (list.isConnected && alive()) list.innerHTML = `<p class="muted small">${esc(t('err_loading'))}</p>`
+    return
+  }
   // Panneau refait (rouvert, autre feuille) ou fermé pendant la lecture.
   if (!list.isConnected || !alive()) return
   // Bots qui n'ont pas répondu (délai, réseau, panne) : nommés, sous les
@@ -124,7 +132,7 @@ export async function showBotCommands(box, channel, { onPick, alive = () => true
   const missing = failed.length ? `<p class="muted small">${esc(t('bot_commands_failed', { b: failed.join(', ') }))}</p>` : ''
   const render = (q = '') => {
     q = q.trim().toLowerCase()
-    const shown = sets.map((s) => ({ ...s, commands: q ? s.commands.filter((c) => c.name.toLowerCase().includes(q) || c.response.toLowerCase().includes(q)) : s.commands }))
+    const shown = sets.map((s) => ({ ...s, commands: q ? s.commands.filter((c) => String(c?.name ?? '').toLowerCase().includes(q) || String(c?.response ?? '').toLowerCase().includes(q)) : s.commands }))
       .filter((s) => s.commands.length)
     list.innerHTML = !sets.length
       ? missing || `<p class="muted small">${esc(t('bot_commands_none'))}</p>`

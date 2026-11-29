@@ -357,7 +357,9 @@ export function watchScreen(what) {
   }
 
   function showUI({ focus = true } = {}) {
-    if (!session) return
+    // Message de fin ou d'erreur affiché : pas de barre dessous (la pause qui
+    // l'accompagne la rallumait, ses boutons atteignables sous le voile).
+    if (!session || !ui.msg.hidden) return
     if (!uiOn) {
       uiOn = true
       root.classList.add('ui')
@@ -627,6 +629,10 @@ export function watchScreen(what) {
       if (session !== token) return clearInterval(infoTimer)
       const fresh = await api.getChannelInfo(login).catch(() => null)
       if (!fresh || session !== token) return
+      // Deux fiches sans direct de suite (comme le site) : une seule (OBS qui
+      // se reconnecte, raté de Twitch) arrêtait lecture, chat et points.
+      if (!fresh.stream && token.info?.stream && (token.noStream = (token.noStream || 0) + 1) < 2) return
+      if (fresh.stream) token.noStream = 0
       if (!fresh.stream && token.info?.stream) {
         clearInterval(infoTimer)
         p.stop()

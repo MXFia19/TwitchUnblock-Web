@@ -2360,16 +2360,24 @@ export function startDiscordBridge({
   async function postQuickReplies(thread, kind = '') {
     if (st.quickDone.has(thread)) return
     st.quickDone.add(thread)
+    const prevPing = lastPing
     const mention = Boolean(st.owner) && Date.now() - lastPing >= 10 * 60_000
     if (mention) lastPing = Date.now()
     const ping = mention ? `🔔 <@${st.owner}> New report${kind ? `: ${kind}` : ''}\n` : ''
-    await say(thread, `${ping}⚡ **Quick replies** — sent to the user as your reply:`, {
+    const posted = await say(thread, `${ping}⚡ **Quick replies** — sent to the user as your reply:`, {
       ...(mention ? { allowed_mentions: { parse: [], users: [st.owner] } } : {}),
       components: [
         row(...QUICK.slice(0, 3).map((q, n) => button(q.label, `qr:${n}`))),
         row(...QUICK.slice(3).map((q, n) => button(q.label, `qr:${n + 3}`))),
       ],
     })
+    // Envoi raté (Discord refuse, réseau) : rien de retenu — les boutons
+    // seront reposés à la prochaine occasion, et la mention du propriétaire
+    // n'est pas comptée (elle bloquait les suivantes 10 min).
+    if (!posted) {
+      st.quickDone.delete(thread)
+      if (mention) lastPing = prevPing
+    }
   }
 
   async function fixPrompt(thread) {
@@ -3247,9 +3255,9 @@ export function startDiscordBridge({
       }
     }
     if (!m?.id) return
-    const settings = { ...st.settings, releasePingMsg: { channel, id: m.id } }
-    await kvSet('settings', settings)
-    st.settings = settings
+    // Relus avant d'écrire (saveSettings) : un /setup fait entre-temps était
+    // écrasé par la copie en mémoire.
+    await saveSettings({ releasePingMsg: { channel, id: m.id } })
   }
 
   // ── Boutons des testeurs, toujours en bas du salon des builds de test ──
@@ -3621,9 +3629,11 @@ export function startDiscordBridge({
         const want = toggle ? !have.has(id) : picked.has(id)
         if (want !== have.has(id)) (want ? add : drop).push(id)
       }
-      // Revérifiés à l'instant : un rôle qui n'est plus sûr n'est pas touché.
+      // Revérifiés à l'instant : un rôle qui n'est plus sûr n'est pas donné.
+      // Le rendre, si : sinon il ne pouvait plus être retiré par /roles (un
+      // refus de Discord, rôle au-dessus du bot, est dit comme un échec).
       const adds = add.filter((id) => safe.has(id))
-      const drops = drop.filter((id) => safe.has(id))
+      const drops = drop
       const skipped = add.length + drop.length - adds.length - drops.length
       // L'un après l'autre : rest attend, sur un 429, le temps demandé
       // (retry_after). Un échec n'empêche pas les autres.
@@ -5839,8 +5849,11 @@ export function startDiscordBridge({
     try {
       await rest('PUT', `/guilds/${st.guild}/members/${du}/roles/${role}`)
     } catch (e) {
-      // Plus sur le serveur : noté comme donné, sans nouvel essai.
-      if (e.code !== 10007 && e.code !== 10013) { log.warn(`Discord bridge: earned role not given to ${du} (${e.message})`); return false }
+      // Membre absent du serveur (10007) : pas noté, il le reçoit s'il revient
+      // (rattrapage à la connexion du bot). Compte supprimé (10013) : noté,
+      // sans nouvel essai.
+      if (e.code === 10007) return false
+      if (e.code !== 10013) { log.warn(`Discord bridge: earned role not given to ${du} (${e.message})`); return false }
     }
     awarded.add(key)
     await kvSet('awards_given', [...awarded].slice(-5000)).catch((e) => log.warn(`Discord bridge: earned roles memory — ${e.message}`))
@@ -5996,21 +6009,29 @@ export function startDiscordBridge({
     const raw = String(opt(i, 'name') || '').trim().slice(0, 100)
     const now = Date.now()
     if (now - (emotePosts.get(user.id) || 0) < EMOTE_COOLDOWN) return respond(i, 4, quiet(t('em_wait')))
-    let e = null
-    try {
+    const find = async () => {
       const id = raw.match(/^7tv:([0-9A-Za-z]{20,30})$/)?.[1]
-      if (id) e = emoteCache.get(id) || emoteOf((await seventv(`query($id: ObjectID!) { emote(id: $id) { ${EMOTE_FIELDS} } }`, { id }))?.data?.emote)
-      else if (raw) {
-        const list = await searchEmotes(raw)
-        e = list.find((x) => x.name === raw) || list.find((x) => x.name.toLowerCase() === raw.toLowerCase()) || null
-      }
-    } catch {
-      return respond(i, 4, quiet(t('em_error')))
+      if (id) return emoteCache.get(id) || emoteOf((await seventv(`query($id: ObjectID!) { emote(id: $id) { ${EMOTE_FIELDS} } }`, { id }))?.data?.emote)
+      if (!raw) return null
+      const list = await searchEmotes(raw)
+      return list.find((x) => x.name === raw) || list.find((x) => x.name.toLowerCase() === raw.toLowerCase()) || null
     }
-    if (!e) return respond(i, 4, quiet(t('em_none', md(raw.replace(/^7tv:/, '')))))
+    const lookup = find().then((found) => ({ found }), () => ({ failed: true }))
+    // 7TV lent : réponse différée (publique, comme l'emote) avant les 3 s de
+    // Discord, puis le message édité — sinon « L'application ne répond pas ».
+    const slow = await Promise.race([lookup.then(() => false), new Promise((r) => setTimeout(() => r(true), 1500))])
+    if (slow) await respond(i, 5, null)
+    const reply = (data) => {
+      if (!slow) return respond(i, 4, data)
+      const { flags, ...rest } = data   // visibilité fixée par la réponse différée
+      return editOriginal(i, rest)
+    }
+    const { found: e, failed } = await lookup
+    if (failed) return reply(quiet(t('em_error')))
+    if (!e) return reply(quiet(t('em_none', md(raw.replace(/^7tv:/, '')))))
     if (emotePosts.size > 5000) for (const [k, at] of emotePosts) if (now - at >= EMOTE_COOLDOWN) emotePosts.delete(k)
     emotePosts.set(user.id, now)
-    return respond(i, 4, {
+    return reply({
       embeds: [{ color: 0x9146ff, image: { url: e.url }, footer: { text: `${e.name} · 7TV${e.owner ? ` · by ${e.owner}` : ''}` } }],
       allowed_mentions: { parse: [] },
     })
@@ -6120,7 +6141,10 @@ export function startDiscordBridge({
       alertedAt.set(login, now)
       news.push(c)
     }
-    for (const login of Object.keys(liveSeen)) if (!channels.includes(login)) { delete liveSeen[login]; changed = true }
+    // Liste relue juste avant le ménage : une chaîne ajoutée par /live-alerts
+    // pendant ce passage perdait son « déjà en live » noté, et alertait au suivant.
+    const followed = new Set(alertChannels())
+    for (const login of Object.keys(liveSeen)) if (!followed.has(login)) { delete liveSeen[login]; changed = true }
     if (changed) await kvSet('live_seen', liveSeen).catch((e) => log.warn(`Discord bridge: live alerts memory — ${e.message}`))
     for (const c of news) await notifyLive(c)
   }

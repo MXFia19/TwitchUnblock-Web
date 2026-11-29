@@ -657,9 +657,12 @@ function servePage(c, step) {
   const items = c.rest.slice(0, step)
   const rest = c.rest.slice(step)
   const canGql = Boolean(c.next && !c.blocked)
-  const later = c.more && (canGql || Boolean(store.token))
+  // Suite Helix (compte) impossible sans l'id de la chaîne (clips :
+  // broadcasterId null) : « Charger plus » restait, et ne chargeait rien.
+  const helixOk = c.broadcasterId !== null
+  const later = c.more && (canGql || (Boolean(store.token) && helixOk))
   // `locked` : Twitch en a d'autres, mais il faut le compte pour les voir.
-  return { items, cursor: rest.length || later ? { ...c, rest } : null, locked: !rest.length && c.more && !canGql && !store.token }
+  return { items, cursor: rest.length || later ? { ...c, rest } : null, locked: !rest.length && c.more && !canGql && !store.token && helixOk }
 }
 
 /** Page suivante sans compte, sans ce qui est déjà affiché : les lives
@@ -930,7 +933,9 @@ export async function getLive(login, { avoid = null } = {}) {
   // (un Worker pas encore à jour ne la connaît pas, et ça lui épargne une
   // requête). Sans réponse, le Worker fait la suite de l'ordre, sans elle.
   if (order[0] === 'bg') {
-    const bg = await bulgariaLive(login)
+    // Relais de Sofia écarté (panne, bloqué ici) : pas d'essai — 8 s perdues
+    // à chaque direct avant la source suivante.
+    const bg = isDown(BG_RELAY) ? null : await bulgariaLive(login)
     if (bg) return bg
     order = order.length > 1 ? order.slice(1) : ['twitch']
   }
@@ -1291,6 +1296,12 @@ export async function syncPull(userId) {
   }
 }
 
+/** Envoi qui peut finir après la fermeture de l'onglet (keepalive) : le
+ *  navigateur le borne à 64 Ko pour tous les envois en cours, en octets. La
+ *  longueur comptait les caractères (un accent pèse deux octets) ; la marge
+ *  laisse aussi passer la sauvegarde et les réglages partis ensemble. */
+const keepaliveOk = (body) => new TextEncoder().encode(body).length < 30_000
+
 /** Réponse du Worker (`{ success, gens }`) s'il a gardé la sauvegarde,
  *  false sinon. */
 export async function syncPush(userId, data) {
@@ -1301,7 +1312,7 @@ export async function syncPush(userId, data) {
       headers: { 'Content-Type': 'application/json', ...authHeader() },
       body,
       // Permet à l'envoi de finir quand l'onglet se ferme (limite : 64 Ko).
-      keepalive: body.length < 60_000,
+      keepalive: keepaliveOk(body),
     })
     if (!res.ok) return false
     return await res.json().catch(() => ({}))
@@ -1328,7 +1339,7 @@ export async function prefsPush(userId, sections) {
       headers: { 'Content-Type': 'application/json', ...authHeader() },
       body,
       // L'envoi finit même si l'onglet se ferme (limite : 64 Ko).
-      keepalive: body.length < 60_000,
+      keepalive: keepaliveOk(body),
     })
     return res.ok ? await res.json() : null
   } catch { return null }

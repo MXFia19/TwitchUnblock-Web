@@ -231,7 +231,7 @@ export default {
                 case '/api/cron': return await handleCron(request, env);
 
                 // Commandes Moobot pour le site (son API refuse les navigateurs)
-                case '/api/bot-commands/moobot': return quotaHint(await handleMoobotCommands(url), level);
+                case '/api/bot-commands/moobot': return quotaHint(await handleMoobotCommands(url, request), level);
                 case '/api/admin/announcement': return await audited(request, env, ctx, (r) => handleAdminAnnouncement(r, env));
 
                 default:
@@ -359,7 +359,7 @@ async function handleSyncPost(request, env) {
     const asked = Array.isArray(incoming.reset) ? incoming.reset.slice(0, SYNC_MAX_RESETS_PER_POST) : [];
     for (const raw of asked) {
         const id = String(raw);
-        if (!/^\d{1,20}$/.test(id) || resetNow.has(id)) continue;
+        if (!/^\d{1,12}$/.test(id) || resetNow.has(id)) continue;
         resetNow.add(id);
         const prev = resets[id];
         resets[id] = { g: (Number(prev?.g) || 0) + 1, from: Math.max(Number(progress[id]) || 0, Number(prev?.from) || 0) };
@@ -372,7 +372,9 @@ async function handleSyncPost(request, env) {
     const known = incoming.gens && typeof incoming.gens === 'object' && !Array.isArray(incoming.gens) ? incoming.gens : null;
     for (const [id, t] of Object.entries(incoming.progress || {})) {
         const v = Number(t);
-        if (!/^\d+$/.test(id) || !Number.isFinite(v)) continue;
+        // Identifiant de VOD de Twitch (une dizaine de chiffres) : un id
+        // fantaisiste restait pour toujours (« le plus récent » par BigInt).
+        if (!/^\d{1,12}$/.test(id) || !Number.isFinite(v)) continue;
         const r = resets[id];
         if (r && !resetNow.has(id) && (known ? (Number(known[id]) || 0) < r.g : v <= r.from)) continue;
         if (v > (Number(progress[id]) || 0)) progress[id] = Math.round(v);
@@ -948,7 +950,11 @@ async function bulgariaLive(login, workerOrigin) {
  *  null s'il ne répond pas ou si la chaîne y est hors ligne (pas de
  *  « #EXT-X-STREAM-INF »). */
 async function proxyLiveMaster(c) {
-    const r = await fetch(c.url, { headers: c.headers, signal: AbortSignal.timeout(LIVE_SOURCE_TIMEOUT) });
+    // Aucune redirection suivie : l'adresse vient du visiteur (source perso).
+    // Un serveur qui redirigeait vers une adresse interne (169.254.169.254,
+    // réseau local d'une instance Docker) en faisait une requête du Worker
+    // vers elle (SSRF aveugle). Une redirection (3xx) compte comme un échec.
+    const r = await fetch(c.url, { headers: c.headers, redirect: 'manual', signal: AbortSignal.timeout(LIVE_SOURCE_TIMEOUT) });
     if (!r.ok) return null;
     const text = await r.text();
     return text.includes('#EXT-X-STREAM-INF') ? { text, url: r.url } : null;
@@ -2915,15 +2921,17 @@ async function handleFeedback(request, env, ctx) {
     if (request.method !== 'POST') return jsonError('Method Not Allowed', 405);
     if (!env.DB) return jsonError("Base D1 'DB' non liée au Worker.", 500);
     if (BOT_UA.test(request.headers.get('User-Agent') || '')) return jsonResponse({ ok: true, ignored: true });
-    // 5 retours par heure et par adresse : de quoi tout dire, pas de quoi inonder.
-    if (overLimit(feedbackHits, clientKey(request), 5)) {
-        return jsonError('Trop de messages, réessaie dans une heure', 429);
-    }
 
     let body;
     if (!(body = await readJsonObject(request))) return jsonError('JSON invalide', 400);
     const message = cleanText(body.message, 2000);
     if (message.length < 5) return jsonError('Message trop court', 400);
+    // 5 retours par heure et par adresse : de quoi tout dire, pas de quoi
+    // inonder. Compté une fois le message validé : un envoi refusé (trop
+    // court, illisible) usait une des cinq places.
+    if (overLimit(feedbackHits, clientKey(request), 5)) {
+        return jsonError('Trop de messages, réessaie dans une heure', 429);
+    }
     if (await dbBytes(env) > FEEDBACK_DB_MAX) return jsonError('Retours en pause (base presque pleine), réessaie plus tard', 429);
     // Compté aussi en base, une fois le message validé (avant, dix requêtes
     // invalides bloquaient pour la journée une adresse partagée) : le
@@ -3310,18 +3318,40 @@ async function feedbackTeamUpdate(env, key, { message = '', photos = [], status 
     if (ph.length && !out.thread) await dropFeedbackPhotos(env, key, ph, photos);
     if (out.gone) return { error: 'Retour introuvable', en: 'Report not found', code: 404 };
     if (out.busy) return { error: 'Réessaie dans un instant', en: 'Busy, try again', code: 503 };
-    if (out.error || out.unchanged) return out;
+    if (out.error) return out;
+    if (out.unchanged) {
+        // État déjà celui-là : les doublons qu'un passage précédent n'a pas
+        // tous suivis (borne de followDups) sont rattrapés en le redonnant.
+        if (follow && status !== null && Array.isArray(out.metadata?.dups)) {
+            const dupThreads = await followDups(env, out.metadata.dups, status);
+            if (dupThreads.length) return { ...out, dupThreads };
+        }
+        return out;
+    }
     const { thread, metadata: next } = out;
     if (next.dt) await linkDiscordThread(env, key, next.dt, false);
     // Doublons fusionnés (/merge) : ils suivent l'état de celui-ci.
-    const dupThreads = [];
-    if (follow && status !== null && Array.isArray(next.dups)) {
-        for (const dup of next.dups.slice(0, 20)) {
-            const d = await feedbackTeamUpdate(env, dup, { status, follow: false });
-            if (d.metadata?.dt && !d.unchanged && !d.error) dupThreads.push(d.metadata.dt);
-        }
-    }
+    const dupThreads = follow && status !== null && Array.isArray(next.dups) ? await followDups(env, next.dups, status) : [];
     return { metadata: next, thread, ...(dupThreads.length ? { dupThreads } : {}) };
+}
+
+/** Doublons fusionnés (/merge) mis à l'état `status` du retour principal.
+ *  Au plus 8 changés par appel : chaque mise à jour fait plusieurs requêtes
+ *  D1, 50 au plus par appel du Worker — 14 doublons faisaient échouer
+ *  l'appel au milieu, et ceux d'après n'étaient jamais repris. Le reste suit
+ *  quand l'état est redonné (feedbackTeamUpdate le rattrape). Rend les posts
+ *  Discord des doublons changés. */
+async function followDups(env, dups, status) {
+    const threads = [];
+    let changed = 0;
+    for (const dup of dups.slice(0, 20)) {
+        if (changed >= 8) break;
+        const d = await feedbackTeamUpdate(env, dup, { status, follow: false });
+        if (d.error || d.unchanged) continue;
+        changed++;
+        if (d.metadata?.dt) threads.push(d.metadata.dt);
+    }
+    return threads;
 }
 
 // ── Pont Discord (bot du relais) ───────────────────────────────────────────
@@ -3603,9 +3633,10 @@ async function feedbackBotTool(env, body) {
         case 'create': {
             const du = String(body.user?.id || '');
             if (!/^\d{5,25}$/.test(du)) return jsonError('Bad Discord user', 400);
-            if (overLimit(discordReportHits, du, 5)) return jsonError('Too many reports — try again in an hour', 429);
             const message = cleanText(body.message, 2000);
             if (message.length < 5) return jsonError('Message too short', 400);
+            // Compté une fois le message validé (un refus usait une place).
+            if (overLimit(discordReportHits, du, 5)) return jsonError('Too many reports — try again in an hour', 429);
             // Plafonds communs avec le site et les apps (FEEDBACK_PER_DAY).
             if (await dbBytes(env) > FEEDBACK_DB_MAX) return jsonError('Reports are paused (database almost full) — try again later', 429);
             if (!(await takeNtfyLimits(env, [['fbd', FEEDBACK_PER_DAY]]).catch(() => true))) {
@@ -3681,7 +3712,10 @@ async function feedbackBotTool(env, body) {
             const now = Date.now();
             const list = (await listStoreKeys(env, FEEDBACK_PREFIX)).map(({ name, metadata }) => ({ key: name, m: metadata || {} }));
             const finished = (m) => m.s === 'done' || m.s === 'refused';
-            const awaiting = list.filter(({ m }) => m.r === 'u' && !m.bl && !m.mg && !(finished(m) && m.r === 'a'))
+            // Dernier mot à la personne (même sur un retour fini : elle a
+            // réécrit), conversation ouverte, pas fusionné. La clause « fini et
+            // dernier mot au développeur » ne filtrait rien (r vaut déjà 'u').
+            const awaiting = list.filter(({ m }) => m.r === 'u' && !m.bl && !m.mg)
                 .sort((a, b) => (a.m.u || 0) - (b.m.u || 0))
                 .map(({ key, m }) => ({ key, thread: m.dt || null, kind: m.k || 'other', excerpt: String(m.m || '').replace(/\s+/g, ' ').slice(0, 70), since: m.u || m.at || 0 }));
             return jsonResponse({
@@ -4098,12 +4132,20 @@ async function feedbackReleased(env, versions) {
         const awaits = (fx, p) => (fx.p === p || (fx.p === 'both' && (p === 'ios' || p === 'web'))) && !fx.done?.[p];
         const pending = (await listStoreKeys(env, FEEDBACK_PREFIX)).filter(({ metadata: m }) => m?.fx
             && shipped.some(({ p }) => awaits(m.fx, p)));
-        // Par lots de 30 (requêtes par appel) : le reste au passage suivant du bot.
-        if (pending.length > 30) complete = false;
-        for (const { name } of pending.slice(0, 30)) {
+        // Par petits lots : au plus 8 retours prévenus par appel, doublons
+        // compris. Chacun fait plusieurs requêtes (D1, Discord), 50 au plus
+        // par appel du Worker : un lot de 30 échouait au milieu. Un retour et
+        // ses doublons partent ensemble (ceux-ci ne seraient pas repris) ; le
+        // reste au passage suivant du bot.
+        const BUDGET = 8;
+        let used = 0;
+        outer: for (const { name } of pending) {
             for (const { p, v } of shipped) {
                 const { metadata: m } = await store(env).getWithMetadata(name);
                 if (!m?.fx || !awaits(m.fx, p)) continue;
+                const cost = 1 + Math.min(20, (m.dups || []).length);
+                if (used && used + cost > BUDGET) { complete = false; break outer; }
+                used += cost;
                 const message = FEEDBACK_LIVE_MESSAGES[p](v);
                 const fx = { ...m.fx, done: { ...(m.fx.done || {}), [p]: v } };
                 const r = await feedbackTeamUpdate(env, name, { message, extra: { fx } });
@@ -5069,16 +5111,20 @@ async function handleAdminPoll(request, env) {
 // Moobot n'autorise que moo.bot (CORS), d'où ce relais. Cache 10 min par
 // chaîne, sauf quand Moobot n'a pas répondu.
 const moobotCache = new Map();   // chaîne → { at, body }
-async function handleMoobotCommands(url) {
+const moobotHits = new Map();   // adresse → { n, until } (lectures chez Moobot, voir overLimit)
+async function handleMoobotCommands(url, request) {
     const channel = String(url.searchParams.get('channel') || '').toLowerCase();
     if (!/^[a-z0-9_]{1,25}$/.test(channel)) return jsonError('Chaîne invalide', 400);
     const hit = moobotCache.get(channel);
     if (hit && Date.now() - hit.at < 10 * 60 * 1000) {
         return new Response(hit.body, { headers: { ...RESPONSE_HEADERS, 'Content-Type': 'application/json' } });
     }
+    // Lecture chez Moobot (hors cache) : 60 par heure et par adresse, et
+    // 8 s au plus — sans délai, un Moobot lent retenait l'appel.
+    if (request && overLimit(moobotHits, clientKey(request), 60)) return jsonError('Trop de requêtes', 429);
     let commands = [];
     const moo = async (u) => {
-        const res = await fetch(u);
+        const res = await fetch(u, { signal: AbortSignal.timeout(8000) });
         if (!res.ok) throw new Error(`Moobot ${res.status}`);
         return res.json();
     };
@@ -5658,6 +5704,8 @@ async function sendPush(env, sub, payload) {
                 Urgency: 'high',
             },
             body: await encryptPush(sub, JSON.stringify(payload)),
+            // Service de push lent : 10 s au plus (la tâche planifiée attendait).
+            signal: AbortSignal.timeout(10000),
         });
         return res.status;
     } catch (e) {
@@ -5728,6 +5776,7 @@ async function sendNtfy(env, msgs) {
                 headers: { 'Content-Type': 'application/json',
                            ...(env.NTFY_TOKEN ? { Authorization: `Bearer ${env.NTFY_TOKEN}` } : {}) },
                 body: JSON.stringify(msg),
+                signal: AbortSignal.timeout(15000),
             });
             const err = res.status === 429 ? await res.json().catch(() => null) : null;
             out.push({ status: res.status, code: Number(err?.code) || 0 });
@@ -5755,6 +5804,8 @@ async function ntfyViaRelay(env, msgs) {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${jwt}` },
             body,
+            // Le relais publie 35 s au plus, plus un dernier message (15 s).
+            signal: AbortSignal.timeout(55000),
         });
         const out = res.ok ? (await res.json().catch(() => null))?.results : null;
         if (Array.isArray(out) && out.length === msgs.length && out.every((r) => Number.isInteger(r?.status))) return out;
@@ -6008,6 +6059,8 @@ async function handlePushSubscribe(request, env) {
 
 async function handlePushUnsubscribe(request, env) {
     if (request.method !== 'POST' || !env.DB) return jsonError('Méthode non autorisée', 405);
+    // Même limite que l'abonnement : quatre écritures par appel.
+    if (overLimit(pushHits, clientKey(request), 60)) return jsonError('Trop de requêtes', 429);
     const body = await request.json().catch(() => null);
     const endpoint = String(body?.subscription?.endpoint || readNtfySubscription(body)?.endpoint || '');
     if (!endpoint) return jsonError('Abonnement invalide', 400);

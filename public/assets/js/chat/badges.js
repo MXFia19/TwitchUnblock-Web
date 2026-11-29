@@ -40,12 +40,22 @@ export function loadGlobalBadges() {
 
 /** Badges propres à la chaîne. Sans login (chaîne d'une VOD inconnue), ceux
  *  de la chaîne précédente sont retirés : ils s'appliquaient à tort. */
+/** Lecture en cours (ou finie) des badges de la chaîne, rendue aux appels
+ *  suivants pour la même chaîne : le second rendait la main avant eux. */
+let channelPromise = null
+
 export async function loadChannelBadges(login) {
-  if (login && loadedLogin === login) return
+  if (login && loadedLogin === login) return channelPromise
   loadedLogin = login || null
   for (const k of Object.keys(channelBadges)) delete channelBadges[k]
   for (const k of Object.keys(channelTitles)) delete channelTitles[k]
+  channelPromise = null
   if (!login) return
+  channelPromise = readChannelBadges(login)
+  return channelPromise
+}
+
+async function readChannelBadges(login) {
   try {
     const d = await gql(
       'query($l: String!) { user(login: $l) { broadcastBadges { setID version title description imageURL(size: DOUBLE) } } }',

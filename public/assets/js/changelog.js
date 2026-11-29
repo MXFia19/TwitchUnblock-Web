@@ -6,6 +6,26 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.11.29f',
+    items: {
+      it: [
+        'Correzioni: un numero da solo nel multi-live aggiunge il canale se non è una VOD, «1h30» nei link viene letto come 1 h 30, la pagina si apre dalla cache quando la rete è lenta, la fine della diretta è confermata da due controlli, il nome di un raid non mostra più caratteri sbagliati, emote e badge del canale vengono caricati una sola volta, un avviso lungo non viene più interrotto, la finestra di accesso si chiude in caso di errore e l’avanzamento dei download è più fluido.',
+      ],
+      fr: [
+        'Corrections : un nombre seul dans le multi-live ajoute la chaîne s’il n’est pas une VOD, « 1h30 » dans les liens est lu comme 1 h 30, la page s’ouvre depuis le cache quand le réseau traîne, la fin du direct est confirmée par deux relevés, le nom d’un raid ne montre plus de caractères abîmés, emotes et badges de la chaîne sont chargés une seule fois, un avis long n’est plus coupé, la fenêtre de connexion se ferme sur une erreur et la progression des téléchargements est plus fluide.',
+      ],
+      en: [
+        'Fixes: a bare number in multi-live adds the channel when it isn’t a VOD, “1h30” in links is read as 1 h 30, the page opens from the cache when the network is slow, the end of a live is confirmed by two checks, a raid’s name no longer shows garbled characters, channel emotes and badges load only once, a long notice is no longer cut short, the sign-in window closes on an error, and download progress is smoother.',
+      ],
+      es: [
+        'Correcciones: un número solo en el multi-live añade el canal si no es un VOD, «1h30» en los enlaces se lee como 1 h 30, la página se abre desde la caché cuando la red va lenta, el fin del directo se confirma con dos comprobaciones, el nombre de un raid ya no muestra caracteres estropeados, los emotes e insignias del canal se cargan una sola vez, un aviso largo ya no se corta, la ventana de inicio de sesión se cierra ante un error y el progreso de las descargas es más fluido.',
+      ],
+      ru: [
+        'Исправления: одно число в мульти-просмотре добавляет канал, если это не VOD, «1h30» в ссылках читается как 1 ч 30 мин, страница открывается из кэша при медленной сети, конец трансляции подтверждается двумя проверками, имя рейда больше не показывает искажённые символы, эмоуты и значки канала загружаются один раз, длинное уведомление больше не обрывается, окно входа закрывается при ошибке, а прогресс загрузок стал плавнее.',
+      ],
+    },
+  },
+  {
     version: '2026.11.29e',
     items: {
       it: [

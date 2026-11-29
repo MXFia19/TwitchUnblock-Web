@@ -1954,7 +1954,9 @@ async function sendPush(sub, channels) {
   const r = await api.pushSubscribe(sub.toJSON(), channels, lang(), before && before !== sub.endpoint ? before : '')
   // Pour le service worker : où renvoyer un abonnement que le navigateur
   // renouvelle hors de toute visite (pushsubscriptionchange, voir sw.js).
-  globalThis.caches?.open('tu-shell-v1').then((c) => c.put('/__push-api', new Response(api.API_URL))).catch(() => {})
+  // Dans le cache à part (sw.js, PUSH_CACHE), et dans celui du site pour un
+  // service worker d'avant la mise à jour.
+  for (const name of ['tu-push', 'tu-shell-v1']) globalThis.caches?.open(name).then((c) => c.put('/__push-api', new Response(api.API_URL))).catch(() => {})
   savePushState({
     on: true, hash: pushHash(channels), at: Date.now(), ep: sub.endpoint,
     n: Number.isFinite(r?.channels) ? r.channels : channels.length,
@@ -5116,7 +5118,14 @@ async function openLive(rawLogin) {
     const fresh = await api.getChannelInfo(login).catch(() => null)
     if (!fresh || state.watch !== token) return
     // Repli si Hermes n'a rien dit : le live a disparu entre deux relectures.
-    if (!fresh.stream && token.info?.stream) return liveEnded(token)
+    // Deux fiches sans direct de suite : une seule (OBS qui se reconnecte,
+    // raté de Twitch) arrêtait lecture, chat et points.
+    if (!fresh.stream && token.info?.stream) {
+      token.noStream = (token.noStream || 0) + 1
+      if (token.noStream >= 2) return liveEnded(token)
+      return
+    }
+    token.noStream = 0
     token.info = fresh
     renderLiveInfo(fresh, links)
   }, 30_000)
@@ -5418,21 +5427,29 @@ async function loadIdentity() {
   identity.busy = true
   paintIdentity()
   const login = identity.login
+  // Feuille rouverte pour une autre chaîne pendant la lecture : réponse
+  // écartée (les badges de l'ancienne chaîne s'affichaient sous le nom de la
+  // nouvelle), puis relecture pour elle.
+  let stale = false
   try {
     const [g, c] = await Promise.all([
       connect.request('identity.get'),
       login ? connect.request('identity.channel', { channel: login }).catch((e) => ({ error: e })) : null,
     ])
-    identity.global = g
-    identity.channel = c && !c.error ? c : null
-    identity.channelError = c?.error ?? null
-    identity.error = null
+    stale = identity.login !== login
+    if (!stale) {
+      identity.global = g
+      identity.channel = c && !c.error ? c : null
+      identity.channelError = c?.error ?? null
+      identity.error = null
+    }
   } catch (e) {
-    identity.error = e
-  } finally {
-    identity.busy = false
-    paintIdentity()
+    stale = identity.login !== login
+    if (!stale) identity.error = e
   }
+  identity.busy = false
+  if (stale) return loadIdentity()
+  paintIdentity()
 }
 
 function paintIdentity() {
@@ -6256,7 +6273,12 @@ function photoPicker(box, input, attach, textarea) {
   const add = async (files) => {
     for (const f of [...files].filter((x) => x.type?.startsWith('image/'))) {
       if (photos.length >= MAX_FB_PHOTOS) { toast(t('fb_photos_max')); break }
-      try { photos.push(await shrinkImage(f)) } catch {}
+      let img
+      try { img = await shrinkImage(f) } catch { continue }
+      // Retestée après la réduction : deux ajouts en même temps (collage et
+      // choix de fichier) passaient tous deux la limite, la 4e jamais envoyée.
+      if (photos.length >= MAX_FB_PHOTOS) { toast(t('fb_photos_max')); break }
+      photos.push(img)
     }
     draw()
   }
@@ -6565,7 +6587,12 @@ for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) {
   document.addEventListener(ev, () => { if (!$('#sheet').hidden) placeSheet() })
 }
 
+/** Fin de la fermeture (200 ms, animation) : annulée par une feuille rouverte
+ *  entre-temps — elle était aussitôt cachée. */
+let sheetHideTimer = 0
+
 function openSheet(html) {
+  clearTimeout(sheetHideTimer)
   const sheet = $('#sheet')
   // Chaque feuille pose ses propres gestionnaires : ceux de la précédente partent.
   sheet.onclick = sheet.oninput = sheet.onchange = null
@@ -6584,7 +6611,8 @@ function closeSheet() {
   clearInterval(fbThreadTimer)
   sheet.classList.remove('open')
   $('#sheet-backdrop').classList.remove('open')
-  setTimeout(() => {
+  clearTimeout(sheetHideTimer)
+  sheetHideTimer = setTimeout(() => {
     sheet.hidden = true
     $('#sheet-backdrop').hidden = true
     // Ouverte en plein écran : rendue à la page.

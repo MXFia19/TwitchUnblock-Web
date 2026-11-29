@@ -96,7 +96,10 @@ function isDirectSegment(u) {
  *  faire. Sert aussi aux tuiles du multi-live, qui ne l'activaient jamais :
  *  chez qui le CDN est bloqué, toutes finissaient « Hors ligne ». */
 export function noteDirectSegmentError(Hls, data, counter) {
+  // Un délai dépassé (réseau lent) n'est pas un blocage : il comptait, et
+  // l'avis « Firefox / bloqueur de pubs » venait à tort.
   if (segmentProxyOn() || data.type !== Hls.ErrorTypes.NETWORK_ERROR || !/^frag/i.test(data.details || '')
+      || data.details === (Hls.ErrorDetails?.FRAG_LOAD_TIMEOUT ?? 'fragLoadTimeOut')
       || data.response?.code || !isDirectSegment(data.frag?.url || data.url || '') || navigator.onLine === false) return false
   counter.directFails = (counter.directFails || 0) + 1
   if (counter.directFails < SEG_PROXY_FAILS) return false

@@ -1386,6 +1386,10 @@ function noteWatched(channelId) {
   for (const [id, at] of watchedAt) if (now - at > WATCHED_MS) watchedAt.delete(id);
 }
 
+// Échecs gardés (coffres et drops, par identifiant) : une seule borne — les
+// drops élaguaient à 20, au risque d'oublier les échecs des coffres.
+const CLAIM_FAILS_MAX = 50;
+
 async function opWatchBeat(args, session, settings) {
   const channel = args.channel;
   const [pts, broadcastId] = await Promise.all([
@@ -1398,7 +1402,7 @@ async function opWatchBeat(args, session, settings) {
   let claimed = null;
   let balance = pts.balance;
   const fails = pts.claimId ? mem.claimFails[pts.claimId] : null;
-  if (settings.autoClaim && pts.claimId && !(fails && fails.n >= 3) && takeSlot("claim", LIMIT.claimMs)) {
+  if (settings.autoClaim && pts.claimId && !(fails && fails.n >= 3) && takeSlot("claimAuto", LIMIT.claimMs)) {
     try {
       const r = await claimChest(session, channel, pts, true);
       claimed = r.claimed;
@@ -1407,7 +1411,7 @@ async function opWatchBeat(args, session, settings) {
       if (e instanceof TuError && e.code === "no_session") throw e;
       // Échec : nouvel essai au battement suivant, abandon au 3e (comme l'app, qui s'arrête au 4e).
       mem.claimFails[pts.claimId] = { n: ((fails && fails.n) || 0) + 1, at: Date.now() };
-      pruneMap(mem.claimFails, 20);
+      pruneMap(mem.claimFails, CLAIM_FAILS_MAX);
     }
     save("claimFails");
   }
@@ -1842,20 +1846,29 @@ function autoClaimDrops(session, channel) {
         if (!d.dropInstanceId) continue;
         const fails = mem.claimFails[d.dropInstanceId];
         if (fails && fails.n >= 3) continue;
+        let ok = false;
         try {
-          if (await claimDrop(session, d.dropInstanceId, true)) names.push(d.name || d.id);
+          ok = await claimDrop(session, d.dropInstanceId, true);
         } catch (e) {
           // Session partie ou jeton d'intégrité impossible : les suivants échoueraient aussi.
           if (e instanceof TuError && (e.code === "no_session" || e.code === "integrity")) break all;
+        }
+        if (ok) names.push(d.name || d.id);
+        else {
+          // Refus sans erreur (false) compté aussi : il était retenté sans fin.
           mem.claimFails[d.dropInstanceId] = { n: ((fails && fails.n) || 0) + 1, at: Date.now() };
-          pruneMap(mem.claimFails, 20);
+          pruneMap(mem.claimFails, CLAIM_FAILS_MAX);
           save("claimFails");
         }
       }
     }
-    const st = mem.dropPulse[channel];
-    if (names.length && st) {
-      st.claimed = arr(st.claimed).concat(names).slice(-20);
+    // Pour toutes les chaînes suivies par la pulsation de ce compte : la
+    // réclamation est commune, les noms n'allaient qu'à celle qui l'avait
+    // lancée (avis dans le mauvais onglet, ou perdu).
+    if (names.length) {
+      for (const st of Object.values(mem.dropPulse)) {
+        if (st && st.fp === session.fp) st.claimed = arr(st.claimed).concat(names).slice(-20);
+      }
       save("dropPulse");
     }
   })().catch(() => {}).finally(() => {
@@ -2848,13 +2861,13 @@ async function onAccountEvent(topic, msg) {
       let balance = null;
       const fails = mem.claimFails[claimId];
       const watched = Date.now() - (watchedAt.get(String(channelId)) || 0) < WATCHED_MS;
-      if (settings.autoClaim && watched && !(fails && fails.n >= 3) && takeSlot("claim", LIMIT.claimMs)) {
+      if (settings.autoClaim && watched && !(fails && fails.n >= 3) && takeSlot("claimAuto", LIMIT.claimMs)) {
         try {
           balance = await claimChestById(session, channelId, claimId);
           claimed = true;
         } catch (e) {
           mem.claimFails[claimId] = { n: (fails ? fails.n : 0) + 1, at: Date.now() };
-          pruneMap(mem.claimFails, 50);
+          pruneMap(mem.claimFails, CLAIM_FAILS_MAX);
           save("claimFails");
         }
       }
@@ -2887,7 +2900,7 @@ async function onAccountEvent(topic, msg) {
       // être perdue), comme la pulsation et l'app.
       const inventory = await readDropsInventory(session, true).catch(() => null);
       const needsLink = !!(inventory && inventory.some((c) => c.needsLink && c.campaign.drops.some((x) => x.id === dropId)));
-      if (settings.autoClaim && !needsLink && takeSlot("dropsClaim", LIMIT.dropsClaimMs)) {
+      if (settings.autoClaim && !needsLink && takeSlot("dropsClaimAuto", LIMIT.dropsClaimMs)) {
         claimed = await claimDrop(session, instance, true).catch(() => false);
       }
       await emitEvent({

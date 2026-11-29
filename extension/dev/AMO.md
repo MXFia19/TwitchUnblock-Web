@@ -173,7 +173,12 @@ matches `manifest.json` (paragraphs joined, in English).
 > of a channel's points name and icon is tried again instead of being kept for 10 minutes.
 > The bonus chest is now claimed automatically only for the channel you're watching on the
 > website, as the help says (before: for any channel, as soon as a page of the site was
-> open). No new permission.
+> open). Drops: a claim Twitch refuses now counts as a failure, a claimed drop is
+> remembered for every tab of the same account, and automatic chest and drop claims no
+> longer get in each other's way. Two settings changed quickly in the popup are both
+> saved. "Open twitch.tv on TwitchUnblock" recognises the website only by its exact
+> address, and sends a link to the website as a clip only when it really is one. No new
+> permission.
 
 ### 0.5.0
 

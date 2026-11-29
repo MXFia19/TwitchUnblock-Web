@@ -1078,7 +1078,8 @@ export class ChatView {
       box.className = 'chat-raid'
       this.el.events.prepend(box)
     }
-    const target = esc(raid.target_display_name || raid.target_login || '')
+    // Échappé une seule fois, avec le texte (un nom avec « & » s'affichait « &amp; »).
+    const target = raid.target_display_name || raid.target_login || ''
     const avatar = /^https:\/\//.test(raid.target_profile_image ?? '') ? raid.target_profile_image.replace('%s', '70x70') : ''
     box.innerHTML = `
       ${avatar ? `<img class="raid-avatar" src="${esc(avatar)}" alt="">` : `<span class="raid-avatar">${icon('users', 16)}</span>`}

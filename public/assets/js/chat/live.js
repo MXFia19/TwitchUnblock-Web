@@ -37,6 +37,14 @@ const CAPS = 'twitch.tv/tags twitch.tv/commands twitch.tv/membership'
 /** Pseudos présents (NAMES, JOIN) gardés pour l'autocomplétion : au plus
  *  PRESENT_MAX — sur une grosse chaîne, la liste grossissait toute la séance. */
 const PRESENT_MAX = 5000
+/** Pseudo noté présent ; au-delà de PRESENT_MAX, le plus ancien part (un Set
+ *  garde l'ordre d'ajout) — les nouveaux venus n'entraient plus du tout. */
+function notePresent(set, name) {
+  if (!name) return
+  set.delete(name)
+  if (set.size >= PRESENT_MAX) set.delete(set.values().next().value)
+  set.add(name)
+}
 
 /** Couples « compte#chaîne » refusés par Twitch (banni) pendant la séance :
  *  le chat du multi-live, recréé à chaque changement de son, et une
@@ -449,12 +457,12 @@ export class LiveChat {
         // RPL_NAMREPLY : la liste est le dernier paramètre — pas params[1],
         // qui vaut « = ».
         const names = irc.params.length >= 4 ? irc.params[irc.params.length - 1] : null
-        if (names) for (const n of names.split(' ')) if (n && this.present.size < PRESENT_MAX) this.present.add(n.toLowerCase())
+        if (names) for (const n of names.split(' ')) notePresent(this.present, n.toLowerCase())
         break
       }
       case 'JOIN': {
         const who = irc.tags.login ?? prefixNick(irc)
-        if (who && this.present.size < PRESENT_MAX) this.present.add(who)
+        if (who) notePresent(this.present, who)
         break
       }
       case 'PART': {

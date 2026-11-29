@@ -9,11 +9,18 @@
 // chemin chez lui) : l'accueil, une chaîne et ses onglets, une VOD, un clip,
 // les catégories. Connexion, réglages, abonnements, portefeuille… restent sur
 // Twitch : la session de l'extension en a besoin. Une page ouverte depuis le
-// site, ou avec ?tu=0 dans l'adresse, reste aussi sur Twitch.
+// site (son adresse en référent : le site officiel ou une copie de test), ou
+// avec ?tu=0 dans l'adresse, reste aussi sur Twitch. Un lien « noreferrer »
+// (ceux du chat) n'a pas de référent : il part sur le site comme les autres.
 // ---------------------------------------------------------------------------
 
 (() => {
   const SITE = "https://twitchunblock-web.pages.dev";
+  // Le site officiel et ses copies de test (<branche>.twitchunblock-web.pages.dev).
+  const SITE_ORIGIN = /^https:\/\/([a-z0-9-]+\.)?twitchunblock-web\.pages\.dev$/;
+  // Pages de clips.twitch.tv qui ne sont pas un clip.
+  const CLIP_RESERVED = new Set(["embed", "create", "manager", "login"]);
+  const CLIP_SLUG = /^[A-Za-z0-9_-]{4,100}$/;
   // Premiers segments de Twitch qui ne sont pas des chaînes.
   const RESERVED = new Set([
     "activate", "bits", "broadcast", "checkout", "creatorcamp", "dashboard", "downloads",
@@ -28,8 +35,11 @@
   /** Chemin du site pour cette page de Twitch, ou null pour la laisser. */
   function target(url) {
     if (url.hostname === "clips.twitch.tv") {
-      const slug = url.pathname.split("/").filter(Boolean)[0];
-      return slug && slug !== "embed" ? "/clip/" + encodeURIComponent(slug) : null;
+      // Un seul segment au format d'un clip : /create, /<clip>/edit et les
+      // autres pages partaient sur le site.
+      const parts = url.pathname.split("/").filter(Boolean);
+      const slug = parts.length === 1 ? parts[0] : null;
+      return slug && CLIP_SLUG.test(slug) && !CLIP_RESERVED.has(slug.toLowerCase()) ? "/clip/" + encodeURIComponent(slug) : null;
     }
     const [a = "", b = "", c = ""] = url.pathname.split("/").filter(Boolean);
     const first = a.toLowerCase();
@@ -46,7 +56,7 @@
     if (window.top !== window) return;
     const url = new URL(location.href);
     if (url.searchParams.get("tu") === "0") return;
-    if (document.referrer && new URL(document.referrer).origin === SITE) return;
+    if (document.referrer && SITE_ORIGIN.test(new URL(document.referrer).origin)) return;
     const path = target(url);
     if (path) location.replace(SITE + path + url.search + url.hash);
   } catch (e) {

@@ -149,15 +149,21 @@ function updateDependents() {
   $("set-openOnSite").disabled = !on;
 }
 
-async function saveSetting(key, value) {
-  const next = await readSettings();
-  next[key] = value;
-  try {
-    await api.storage.local.set({ settings: next });
-  } catch (e) {
-    // la case reviendra à l'état enregistré à la prochaine ouverture
-  }
-  updateDependents();
+// Enregistrements à la file : deux cases changées coup sur coup lisaient le
+// même état, et le second écrasait le premier.
+let saving = Promise.resolve();
+function saveSetting(key, value) {
+  saving = saving.then(async () => {
+    const next = await readSettings();
+    next[key] = value;
+    try {
+      await api.storage.local.set({ settings: next });
+    } catch (e) {
+      // la case reviendra à l'état enregistré à la prochaine ouverture
+    }
+    updateDependents();
+  });
+  return saving;
 }
 
 async function loadSettings() {

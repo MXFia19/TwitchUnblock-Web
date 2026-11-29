@@ -171,9 +171,24 @@ export class TvChat {
         for (const m of payload) if (!this.filtered(m)) this.pending.push(m)
         break
       case 'prepend': {
-        // Historique du direct : avant tout le reste, sans attendre.
-        const old = payload.filter((m) => !m.isDeleted && !this.filtered(m) && m.notice !== 'clear')
-        this.pending.unshift(...old.slice(-60))
+        // Historique du direct : avant tout le reste, sans attendre, et sans
+        // ce qui est déjà arrivé en direct (peint, en attente) — il passait
+        // sous les messages déjà peints, en double (comme sur le site).
+        const known = new Set([
+          ...[...this.el.list.querySelectorAll('.msg[data-id]')].map((n) => n.dataset.id),
+          ...this.pending.map((m) => m.id), ...this.waiting.map((w) => w.msg.id),
+        ].filter(Boolean))
+        const old = payload.filter((m) => !m.isDeleted && !this.filtered(m) && m.notice !== 'clear' && !(m.id && known.has(m.id))).slice(-60)
+        if (!old.length) break
+        const list = this.el.list
+        if (list.childElementCount) {
+          const frag = document.createDocumentFragment()
+          for (const m of old) frag.appendChild(this.render(m))
+          list.prepend(frag)
+          let extra = list.childElementCount - MAX_LINES
+          while (extra-- > 0) list.firstElementChild.remove()
+          list.scrollTop = list.scrollHeight
+        } else this.pending.unshift(...old)
         break
       }
       case 'moderate': {

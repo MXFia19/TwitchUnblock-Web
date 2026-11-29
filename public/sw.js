@@ -2,7 +2,11 @@
 // (HTML, CSS, JS) s'ouvre même hors ligne. Réseau d'abord, toujours : une
 // mise à jour du site est servie dès qu'elle est en ligne, le cache ne sert
 // que de secours. Rien d'autre que nos propres fichiers n'est mis en cache.
-const CACHE = 'tu-shell-v1'   // même nom dans main.js (adresse du Worker pour les notifications)
+const CACHE = 'tu-shell-v1'
+// Adresse du Worker pour le réabonnement aux notifications (écrite par
+// main.js) : un cache à part, au nom qui ne change pas — changer celui du
+// site coupait le réabonnement automatique. L'ancien est encore lu.
+const PUSH_CACHE = 'tu-push'
 // Clés gardées : « / » (index.html), « /stats », « /__push-api » et les
 // fichiers sans query (voir fetch).
 const keptKey = (u) => !u.search && (['/', '/stats', '/__push-api'].includes(u.pathname) || /\.[a-z0-9]+$/i.test(u.pathname))
@@ -10,7 +14,7 @@ const keptKey = (u) => !u.search && (['/', '/stats', '/__push-api'].includes(u.p
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k)
+    for (const k of await caches.keys()) if (k !== CACHE && k !== PUSH_CACHE) await caches.delete(k)
     // Entrées d'avant (une copie d'index.html par adresse ouverte, rangée
     // avec sa query) : retirées.
     try {
@@ -33,20 +37,34 @@ self.addEventListener('fetch', (e) => {
   // /vod/…) sont toutes index.html, rangé sous « / » — le cache en gardait
   // une copie par adresse ouverte, sans limite. /stats a sa propre page.
   const key = req.mode === 'navigate' ? (url.pathname.startsWith('/stats') ? '/stats' : '/') : url.pathname
-  e.respondWith((async () => {
-    try {
-      const res = await fetch(req)
-      if (res.ok && res.type === 'basic' && !res.redirected) {
-        const copy = res.clone()
-        caches.open(CACHE).then((c) => c.put(key, copy)).catch(() => {})
-      }
-      return res
-    } catch {
-      const hit = await caches.match(key) ?? (req.mode === 'navigate' ? await caches.match('/') : null)
-      return hit ?? Response.error()
+  const fromCache = async () => (await caches.match(key)) ?? (req.mode === 'navigate' ? await caches.match('/') : null)
+  const fromNetwork = fetch(req).then((res) => {
+    if (res.ok && res.type === 'basic' && !res.redirected) {
+      const copy = res.clone()
+      caches.open(CACHE).then((c) => c.put(key, copy)).catch(() => {})
     }
+    return res
+  })
+  e.respondWith((async () => {
+    // Navigation : le réseau d'abord, mais 3,5 s au plus quand une copie
+    // existe (Wi-Fi faible, portail captif : des dizaines de secondes avant
+    // le secours). Le réseau continue en fond et met la copie à jour.
+    if (req.mode === 'navigate') {
+      const first = await Promise.race([fromNetwork.catch(() => FAILED), new Promise((r) => setTimeout(() => r(SLOW), 3500))])
+      if (first !== SLOW && first !== FAILED) return first
+      const hit = await fromCache()
+      if (hit) {
+        if (first === SLOW) e.waitUntil(fromNetwork.catch(() => {}))
+        return hit
+      }
+      if (first === FAILED) return Response.error()
+      try { return await fromNetwork } catch { return Response.error() }
+    }
+    try { return await fromNetwork } catch { return (await fromCache()) ?? Response.error() }
   })())
 })
+const SLOW = Symbol('lent')
+const FAILED = Symbol('échec')
 
 // ── Notifications de live (site installé) ───────────────────────────────
 // Le Worker envoie une notification chiffrée quand une chaîne suivie passe
@@ -75,7 +93,8 @@ self.addEventListener('pushsubscriptionchange', (e) => {
     const sub = e.newSubscription ?? await self.registration.pushManager.getSubscription()
       ?? await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key })
     if (!sub || !old.endpoint || sub.endpoint === old.endpoint) return
-    const api = await (await caches.open(CACHE)).match('/__push-api').then((r) => r?.text())
+    const api = await (await caches.open(PUSH_CACHE)).match('/__push-api').then((r) => r?.text())
+      ?? await (await caches.open(CACHE)).match('/__push-api').then((r) => r?.text())
     if (!api) return
     await fetch(`${api}/api/push/subscribe`, {
       method: 'POST',

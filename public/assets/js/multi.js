@@ -86,8 +86,11 @@ export function shareUrl() {
  *  et plus), sinon une chaîne. */
 function parseInput(raw) {
   const s = String(raw ?? '').trim()
-  const id = (/(?:videos|\/v)\/v?(\d{6,20})/.exec(s) ?? /^(\d{8,20})$/.exec(s))?.[1]
-  if (id) return { vod: id, at: twitchTime(/[?&]t=([^&#\s]+)/.exec(s)?.[1]) }
+  const link = /(?:videos|\/v)\/v?(\d{6,20})/.exec(s)?.[1]
+  // `bare` : un nombre seul, peut-être une chaîne au nom tout en chiffres.
+  const bare = link ? null : /^(\d{8,20})$/.exec(s)?.[1]
+  const id = link ?? bare
+  if (id) return { vod: id, at: twitchTime(/[?&]t=([^&#\s]+)/.exec(s)?.[1]), bare: Boolean(bare) }
   const login = api.cleanLogin(/twitch\.tv\/([A-Za-z0-9_]{1,25})(?:[/?#]|$)/i.exec(s)?.[1] ?? s)
   return login ? { login } : null
 }
@@ -112,13 +115,19 @@ export function init(o) {
     if (rm) remove(rm.dataset.mbRemove)
   })
   // Ajouter une chaîne, ou une VOD par son lien ou son ID, depuis la mosaïque.
-  $('#multi-add-form').addEventListener('submit', (e) => {
+  $('#multi-add-form').addEventListener('submit', async (e) => {
     e.preventDefault()
     const input = $('#multi-add-input')
     const what = parseInput(input.value)
     if (!what) return toast(t('not_found'), 'error')
     input.value = ''
     input.blur()
+    // Nombre seul sans VOD de ce numéro : la chaîne de ce nom (tout en
+    // chiffres), prise pour une VOD introuvable. Réseau en panne : la VOD.
+    if (what.vod && what.bare && api.cleanLogin(what.vod)) {
+      const meta = await api.getVodMeta(what.vod).catch(() => undefined)
+      if (meta === null) return add(api.cleanLogin(what.vod))
+    }
     if (what.vod) addVod(what.vod, { at: what.at })
     else add(what.login)
   })

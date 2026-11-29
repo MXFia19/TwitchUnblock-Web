@@ -67,14 +67,28 @@ export function loadGlobalEmotes() {
   return globalsPromise
 }
 
+/** Lecture des emotes de la chaîne en cours (ou finie), rendue aux appels
+ *  suivants pour la même chaîne : le second rendait la main tout de suite,
+ *  avant les emotes (messages affichés sans elles). */
+let channelPromise = null
+/** Emote FFZ ou 7TV recouverte par une emote BTTV du même nom ajoutée en
+ *  direct : remise quand celle-ci est retirée (elle disparaissait avec). */
+const shadowed = new Map()
+
 export async function loadChannelEmotes(channelId, login) {
-  if (loadedChannelId === channelId && channelId) return
+  if (loadedChannelId === channelId && channelId) return channelPromise
   // Toujours vider : sans identifiant (infos de la chaîne indisponibles),
   // les emotes de la chaîne précédente restaient affichées.
   loadedChannelId = channelId || null
   channel.clear()
+  shadowed.clear()
+  channelPromise = null
   if (!channelId) return
+  channelPromise = readChannelEmotes(channelId, login)
+  return channelPromise
+}
 
+async function readChannelEmotes(channelId, login) {
   const [bttv, ffz, stv] = await Promise.all([
     getJSON(`https://api.betterttv.net/3/cached/users/twitch/${channelId}`),
     getJSON(`https://api.frankerfacez.com/v1/room/${login}`),
@@ -405,13 +419,22 @@ function onBttvEvent(raw) {
     const old = [...channel.values()].find((e) => e.source === 'bttv' && e.id === d.emote.id)
     const code = d.emote.code ?? old?.name
     if (!code) return
-    if (old) channel.delete(old.name)
+    if (old) unshadow(old.name)
+    const prev = channel.get(code)
+    if (prev && prev.source !== 'bttv') shadowed.set(code, prev)
     channel.set(code, {
       id: d.emote.id, name: code, url: `https://cdn.betterttv.net/emote/${d.emote.id}/2x`, source: 'bttv', scope: 'channel',
       by: d.emote.user?.displayName || d.emote.user?.name || old?.by, mod: old?.mod ?? false,
     })
   } else if (evt.name === 'emote_delete' && chan === loadedChannelId && d.emoteId) {
     const old = [...channel.values()].find((e) => e.source === 'bttv' && e.id === d.emoteId)
-    if (old) channel.delete(old.name)
+    if (old) unshadow(old.name)
   }
+}
+
+/** Emote BTTV `name` retirée (ou renommée) : celle qu'elle recouvrait revient. */
+function unshadow(name) {
+  channel.delete(name)
+  const prev = shadowed.get(name)
+  if (prev) { channel.set(name, prev); shadowed.delete(name) }
 }

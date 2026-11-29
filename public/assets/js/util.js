@@ -42,10 +42,14 @@ export function formatClock(seconds) {
 }
 
 /** « 1h2m3s », « 3723s » ou « 3723 » → secondes (null sinon), comme le
- *  « ?t= » des liens de Twitch. Sert au lecteur et au multi-live. */
+ *  « ?t= » des liens de Twitch. Sert au lecteur et au multi-live. Après des
+ *  heures, un nombre seul compte en minutes : « 1h30 » = 1 h 30 min (il
+ *  donnait 1 h 0 min 30 s, liens écrits à la main). */
 export function twitchTime(raw) {
-  const m = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?$/i.exec(String(raw ?? '').trim())
-  const sec = m ? Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0) : 0
+  const m = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)(s?))?$/i.exec(String(raw ?? '').trim())
+  if (!m) return null
+  const bareMinutes = m[1] !== undefined && m[2] === undefined && m[3] !== undefined && !m[4]
+  const sec = Number(m[1] ?? 0) * 3600 + (bareMinutes ? Number(m[3]) * 60 : Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0))
   return sec > 0 ? sec : null
 }
 
@@ -63,9 +67,11 @@ export function uptimeSince(iso) {
   return formatClock((Date.now() - start) / 1000)
 }
 
+/** Adresse d'une image à la taille voulue : « {width} » ou « %{width} »
+ *  (clips, catégories). Le premier remplacement laissait « %320 » dans le
+ *  second format. */
 export function thumb(url, w, h) {
-  return String(url || '').replace('{width}', w).replace('{height}', h)
-    .replace('%{width}', w).replace('%{height}', h)
+  return String(url || '').replace(/%?\{width\}/g, w).replace(/%?\{height\}/g, h)
 }
 
 // ── Icônes (tracés Lucide, licence ISC) ────────────────────────────────────
@@ -149,6 +155,12 @@ export function icon(name, size = 20) {
 
 // ── Notifications ──────────────────────────────────────────────────────────
 let toastTimer = null
+/** Avis long (6 s ou plus, un conseil à lire) remplacé avant sa fin : remis
+ *  ensuite pour le temps qu'il lui restait (4 s au moins). Un avis montré
+ *  « une seule fois » (relais bloqués, délai de la chaîne) se perdait si un
+ *  autre arrivait aussitôt. */
+let toastShown = null   // { message, kind, ms, at }
+let toastResume = null
 /** Avis en bas de l'écran ; `ms` : durée d'affichage (plus longue pour un
  *  conseil à lire). */
 export function toast(message, kind = 'info', ms = 2600) {
@@ -159,10 +171,22 @@ export function toast(message, kind = 'info', ms = 2600) {
     el.setAttribute('role', 'status')
     document.body.appendChild(el)
   }
+  const now = Date.now()
+  const cur = toastShown
+  if (cur && cur.ms >= 6000 && now - cur.at < cur.ms - 1000 && cur.message !== message) {
+    toastResume = { message: cur.message, kind: cur.kind, ms: Math.max(4000, cur.ms - (now - cur.at)) }
+  }
+  toastShown = { message, kind, ms, at: now }
   el.textContent = message
   el.className = `toast show ${kind}`
   clearTimeout(toastTimer)
-  toastTimer = setTimeout(() => { el.className = `toast ${kind}` }, ms)
+  toastTimer = setTimeout(() => {
+    el.className = `toast ${kind}`
+    toastShown = null
+    const next = toastResume
+    toastResume = null
+    if (next) setTimeout(() => { if (!toastShown) toast(next.message, next.kind, next.ms) }, 300)
+  }, ms)
 }
 
 export const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
