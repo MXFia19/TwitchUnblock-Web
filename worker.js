@@ -3512,18 +3512,27 @@ async function feedbackBotTool(env, body) {
         // faire (reportsAction, `todo`) que le bot a traitées : retirées sur
         // place, chacune seulement si carte, sens et date sont les mêmes —
         // une demande arrivée entre-temps reste, même pour la même carte.
+        // Le bot d'avant ne rend pas `state` (il ne le lit pas) : sans lui,
+        // carte, `done` et date suffisent.
         // Rend le nombre de demandes qui attendent encore (`left`).
         case 'todo-actions-done': {
             const items = (Array.isArray(body.items) ? body.items : []).slice(0, TODO_ACTIONS_MAX)
-                .filter((x) => TODO_CARD_RE.test(String(x?.id ?? '')) && typeof x?.done === 'boolean' && Number.isSafeInteger(x?.at))
-                .map((x) => ({ id: String(x.id), done: x.done, at: x.at }));
+                .filter((x) => TODO_CARD_RE.test(String(x?.id ?? '')) && Number.isSafeInteger(x?.at)
+                    && (typeof x?.done === 'boolean' || TODO_ACTION_STATES.includes(x?.state)))
+                .map((x) => ({
+                    id: String(x.id), at: x.at,
+                    ...(typeof x.done === 'boolean' ? { done: x.done } : {}),
+                    ...(TODO_ACTION_STATES.includes(x.state) ? { state: x.state } : {}),
+                }));
             if (!items.length) return jsonResponse({ ok: true, left: null });
             await ensureSchema(env);
             const row = await env.DB.prepare(`UPDATE kv SET value = (
                     SELECT json_group_array(json(o.value)) FROM json_each(kv.value) AS o
                     WHERE o.type = 'object' AND NOT EXISTS (SELECT 1 FROM json_each(?2) AS d
                         WHERE json_extract(d.value, '$.id') = json_extract(o.value, '$.id')
-                          AND json_extract(d.value, '$.done') = json_extract(o.value, '$.done')
+                          AND json_extract(d.value, '$.done') IS json_extract(o.value, '$.done')
+                          AND (json_extract(d.value, '$.state') IS NULL
+                               OR json_extract(d.value, '$.state') IS json_extract(o.value, '$.state'))
                           AND json_extract(d.value, '$.at') = json_extract(o.value, '$.at')))
                 WHERE key = ?1 AND json_valid(value) AND json_type(value) = 'array'
                 RETURNING json_array_length(value) AS n`).bind(TODO_ACTIONS_KEY, JSON.stringify(items)).first();
@@ -4488,19 +4497,24 @@ async function reportsPhoto(env, ctx, url, reply) {
 //       personne est prévenue à la sortie) et transmet l'état à qui a écrit
 //       depuis Discord, comme après /stats. Rend { ok, key, status,
 //       previous, unchanged, kind, suggestion, title, dups }.
-//   { action: 'todo', ids: ['<carte>', …], done: true | false }
-//     → le Worker ne parle pas à Discord : chaque demande { id, done, at }
+//   { action: 'todo', ids: ['<carte>', …], state: 'done' | 'open' | 'test' }
+//   (l'outil d'avant envoyait seulement done: true | false)
+//     → le Worker ne parle pas à Discord : chaque demande { id, state, at }
+//       (plus `done` pour Done / Reopen, seul champ que lit le bot d'avant)
 //       va dans la mémoire du bot (`dcbot_todo_actions`, queueTodoActions),
 //       qui la relit toutes les 2 min et fait ce que font ses boutons Done
-//       / Reopen. Rend { ok, done, cards: [{ id, known, wasDone, type,
-//       text }] (d'après la copie de la liste, `mirrorAt`), pending, oldest }.
+//       / Reopen / In test build. Rend { ok, done, state, cards: [{ id,
+//       known, wasDone, type, text }] (d'après la copie de la liste,
+//       `mirrorAt`), pending, oldest }.
 // Ni réponse, ni suppression, ni fusion : aucun message n'est écrit aux
 // personnes (un nouvel état leur parvient comme après /stats, rien de plus).
 // Chaque changement est noté au journal d'audit (qui : REPORTS_KEY, d'où :
-// « key » ; « report.status », « todo.done » ou « todo.reopen »).
+// « key » ; « report.status », « todo.done », « todo.reopen » ou « todo.test »).
 const REPORTS_SET_STATUSES = ['done', 'refused', 'accepted', 'progress', 'seen'];
 const TODO_ACTIONS_KEY = `${BOT_STORE_PREFIX}todo_actions`;
 const TODO_ACTIONS_MAX = 100;     // demandes gardées pour le bot, les plus récentes
+// États qu'une demande peut donner à une carte (boutons Done, Reopen, In test build).
+const TODO_ACTION_STATES = ['done', 'open', 'test'];
 const TODO_CARD_RE = /^\d{5,25}$/;
 const REPORTS_TOOL = "the developer's tool";
 
@@ -4560,18 +4574,24 @@ async function reportsAction(request, env, ctx, reply) {
         if (!ids.length || ids.length > TODO_ACTIONS_MAX || !ids.every((x) => TODO_CARD_RE.test(x))) {
             return reply({ error: `ids : 1 à ${TODO_ACTIONS_MAX} identifiants de cartes (des chiffres)` }, 400);
         }
-        if (typeof body.done !== 'boolean') return reply({ error: 'done : true ou false' }, 400);
+        // État voulu : `state` ; l'outil d'avant n'envoyait que `done`.
+        const state = typeof body.state === 'string' ? body.state
+            : typeof body.done === 'boolean' ? (body.done ? 'done' : 'open') : '';
+        if (!TODO_ACTION_STATES.includes(state)) return reply({ error: `state : ${TODO_ACTION_STATES.join(', ')}` }, 400);
         const at = Date.now();
-        const list = await queueTodoActions(env, ids.map((id) => ({ id, done: body.done, at })));
+        // `done` gardé pour Done / Reopen : le bot d'avant ne lit que lui, et
+        // laisse en file une demande « test » jusqu'à sa mise à jour.
+        const list = await queueTodoActions(env, ids.map((id) => (state === 'test'
+            ? { id, state, at } : { id, done: state === 'done', state, at })));
         // Ce qu'en dit la copie de la liste (une lecture), pour l'affichage.
         let mirror = null;
         try { mirror = JSON.parse(await store(env).get(TODO_MIRROR_KEY) || 'null'); } catch (e) { logCaught('reports/todo', e); }
         const known = new Map((Array.isArray(mirror?.items) ? mirror.items : []).slice(0, TODO_VIEW_ITEMS)
             .map(todoItemView).filter(Boolean).map((x) => [x.id, x]));
-        await noteReportsRead(env, ctx, `${ids.length} card(s): ${ids.join(', ')}`, body.done ? 'todo.done' : 'todo.reopen');
+        await noteReportsRead(env, ctx, `${ids.length} card(s): ${ids.join(', ')}`, state === 'open' ? 'todo.reopen' : `todo.${state}`);
         const times = list.map((x) => Number(x?.at)).filter((t) => t > 0);
         return reply({
-            ok: true, done: body.done,
+            ok: true, done: state === 'done', state,
             cards: ids.map((id) => {
                 const x = known.get(id);
                 return { id, known: Boolean(x), wasDone: x ? x.done : null, type: x?.type || null, text: x ? auditExcerpt(x.text, 100) : null };

@@ -32,6 +32,7 @@
 //                                          comme depuis /stats) et des cartes de la liste
 //                                          à faire (identifiants donnés par --todo), mêlés
 //   node tools/reports.mjs --reopen 123…   rouvre des cartes de la liste à faire
+//   node tools/reports.mjs --test 123…     passe des cartes à « 🧪 In test build »
 //   node tools/reports.mjs --status fb_… --to progress
 //                                          autre état : seen | accepted | progress | done | refused
 //                                          (ces trois-là se combinent ; listes séparées par des
@@ -74,9 +75,11 @@ Marquer ce qui est fait (POST, même clé ; listes séparées par des virgules) 
   node tools/reports.mjs --done fb_…,123…  retours (fb_…) passés à « Fait », comme depuis /stats, et
                                          cartes de la liste à faire (identifiants de --todo) faites
   node tools/reports.mjs --reopen 123…   cartes de la liste à faire rouvertes
+  node tools/reports.mjs --test 123…     cartes de la liste à faire passées à « 🧪 In test build »
+                                         (un retour n'a pas cet état : --status fb_… --to progress)
   node tools/reports.mjs --status fb_… --to <état>
                                          autre état d'un retour : seen | accepted | progress | done | refused
-  Ces trois-là se combinent (avec --url seulement). Une carte change par le bot du relais, dans les
+  Ces quatre-là se combinent (avec --url seulement). Une carte change par le bot du relais, dans les
   2 min ; un retour, tout de suite (son post Discord le dit, le bot remet l'étiquette). Rien d'autre :
   ni réponse, ni suppression, ni fusion.
 
@@ -112,10 +115,10 @@ function fail(text, code = 1) {
 function parseArgs(argv) {
   const o = {
     all: false, json: false, help: false, todo: false, since: '', kind: '', platform: '', id: '', limit: '', url: '', photos: '', files: '', out: '',
-    done: '', reopen: '', status: '', to: '',
+    done: '', reopen: '', test: '', status: '', to: '',
   }
   const flags = ['all', 'json', 'help', 'todo']
-  const values = ['since', 'kind', 'platform', 'id', 'limit', 'url', 'photos', 'files', 'out', 'done', 'reopen', 'status', 'to']
+  const values = ['since', 'kind', 'platform', 'id', 'limit', 'url', 'photos', 'files', 'out', 'done', 'reopen', 'test', 'status', 'to']
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (a === '-h') { o.help = true; continue }
@@ -638,6 +641,9 @@ async function downloadTodoFiles(base, opt) {
 const SET_STATUSES = ['seen', 'accepted', 'progress', 'done', 'refused']
 const CHANGES_MAX = 50   // éléments par option
 const DONE_LABEL = { true: 'faite', false: 'ouverte' }
+// État demandé pour une carte → ce que l'outil en dit.
+const CARD_ASK = { done: 'marquer faite', open: 'rouvrir', test: 'passer en test' }
+const CARD_NOW = { done: 'faite', open: 'rouverte', test: 'en test (In test build)' }
 
 /** « a,b,a » → [a, b], chaque élément vérifié par `check` (rend la raison
  *  d'un refus, ou rien). Jamais de valeur recopiée dans une erreur : sa
@@ -656,7 +662,7 @@ function idList(name, value, check) {
 /** { reports: Map(clé → état), cards: { done: [], open: [] } }, ou arrêt. */
 function changePlan(opt) {
   const reports = new Map()
-  const cards = { done: [], open: [] }
+  const cards = { done: [], open: [], test: [] }
   if (opt.done) {
     const list = idList('done', opt.done, (x) => (FEEDBACK_KEY_RE.test(x) || TODO_ID_RE.test(x) ? null
       : 'ni une clé de retour (fb_…), ni un identifiant de carte de la liste à faire (des chiffres, donné par --todo).'))
@@ -670,6 +676,12 @@ function changePlan(opt) {
       : FEEDBACK_KEY_RE.test(x) ? 'un retour ne se rouvre pas ainsi : --status <clé> --to seen (ou accepted, progress).'
         : 'pas un identifiant de carte de la liste à faire (des chiffres, donné par --todo).'))
     if (cards.open.some((x) => cards.done.includes(x))) fail('Une même carte dans --done et --reopen.')
+  }
+  if (opt.test) {
+    cards.test = idList('test', opt.test, (x) => (TODO_ID_RE.test(x) ? null
+      : FEEDBACK_KEY_RE.test(x) ? 'un retour n\'a pas l\'état « In test build » : --status <clé> --to progress (« En cours »).'
+        : 'pas un identifiant de carte de la liste à faire (des chiffres, donné par --todo).'))
+    if (cards.test.some((x) => cards.done.includes(x) || cards.open.includes(x))) fail('Une même carte dans --test et --done ou --reopen.')
   }
   if (opt.status || opt.to) {
     if (!opt.status || !opt.to) fail('--status et --to vont ensemble : --status <fb_…> --to <état>.')
@@ -720,33 +732,40 @@ async function applyChanges(base, plan) {
     out()
     out('Comme depuis /stats : la personne voit le nouvel état dans l\'app ou sur le site, le post Discord du retour le dit (« from the developer\'s tool ») et le bot du relais remet son étiquette — pour « Fait », il demande où sortira le correctif.')
   }
-  const lists = [[true, plan.cards.done], [false, plan.cards.open]].filter(([, ids]) => ids.length)
+  const lists = [['done', plan.cards.done], ['open', plan.cards.open], ['test', plan.cards.test]].filter(([, ids]) => ids.length)
   if (lists.length) {
     out()
     out('## Cartes de la liste à faire')
     out()
     let last = null
-    for (const [done, ids] of lists) {
-      const r = await postChange(base, { action: 'todo', ids, done })
+    for (const [state, ids] of lists) {
+      // `done` gardé pour Done / Reopen : le Worker d'avant ne lit que lui.
+      const r = await postChange(base, state === 'test' ? { action: 'todo', ids, state }
+        : { action: 'todo', ids, state, done: state === 'done' })
       if (r.error) {
         failures += ids.length
-        for (const id of ids) out(`- ${id} : pas demandé, ${r.error}.`)
+        // Worker d'avant « state » : il réclame `done`.
+        const why = state === 'test' && /done : true ou false/.test(r.error)
+          ? 'le Worker ne connaît pas encore « In test build » (à déployer depuis main, puis le bot du VPS à mettre à jour)'
+          : r.error
+        for (const id of ids) out(`- ${id} : pas demandé, ${why}.`)
         continue
       }
       last = r.data
       for (const c of r.data.cards || []) {
         if (!c.known) {
-          out(`- ${c.id} — absente de la copie de la liste${r.data.mirrorAt ? ` (copie du ${when(r.data.mirrorAt)})` : ''} : à ${done ? 'marquer faite' : 'rouvrir'} ; le bot la cherchera quand même dans le salon (introuvable : demande abandonnée, notée dans son journal).`)
+          out(`- ${c.id} — absente de la copie de la liste${r.data.mirrorAt ? ` (copie du ${when(r.data.mirrorAt)})` : ''} : à ${CARD_ASK[state]} ; le bot la cherchera quand même dans le salon (introuvable : demande abandonnée, notée dans son journal).`)
           continue
         }
         const what = `${TODO_TYPES[c.type] || c.type} « ${clip(oneLine(c.text), 80)} »`
-        out(c.wasDone === done ? `- ${c.id} — ${what} : déjà ${DONE_LABEL[done]} d'après la copie de la liste (le bot vérifie quand même).`
-          : `- ${c.id} — ${what} : ${DONE_LABEL[c.wasDone]} → **${done ? 'faite' : 'rouverte'}**.`)
+        // La copie ne distingue que faite / ouverte : pour « test », le bot vérifie.
+        out(state !== 'test' && c.wasDone === (state === 'done') ? `- ${c.id} — ${what} : déjà ${DONE_LABEL[state === 'done']} d'après la copie de la liste (le bot vérifie quand même).`
+          : `- ${c.id} — ${what} : ${DONE_LABEL[c.wasDone]} → **${CARD_NOW[state]}**.`)
       }
     }
     if (last) {
       out()
-      out(`Demandes rangées pour le bot du relais : il les fait dans les 2 min, comme ses boutons Done / Reopen, puis la copie de --todo suit. En attente : ${nb(last.pending, 'demande', 'demandes')}${last.oldest ? ` (la plus ancienne du ${when(last.oldest)})` : ''}.`)
+      out(`Demandes rangées pour le bot du relais : il les fait dans les 2 min, comme ses boutons Done / Reopen / In test build, puis la copie de --todo suit. En attente : ${nb(last.pending, 'demande', 'demandes')}${last.oldest ? ` (la plus ancienne du ${when(last.oldest)})` : ''}.`)
       if (Date.parse(last.oldest || '') < Date.now() - 10 * 60_000) {
         out()
         out('Attention : une demande attend depuis plus de 10 min — le bot du VPS tourne-t-il, et est-il à jour ?')
@@ -763,9 +782,9 @@ async function main() {
   const opt = parseArgs(process.argv.slice(2))
   if (opt.help) return out(HELP)
   if (typeof fetch !== 'function') fail('Node 18 ou plus est nécessaire (fetch intégré).')
-  if (opt.done || opt.reopen || opt.status || opt.to) {
+  if (opt.done || opt.reopen || opt.test || opt.status || opt.to) {
     if (opt.todo || opt.id || opt.kind || opt.platform || opt.since || opt.limit || opt.all || opt.json || opt.photos || opt.files || opt.out) {
-      fail('--done, --reopen et --status … --to … se combinent seulement entre eux et avec --url.')
+      fail('--done, --reopen, --test et --status … --to … se combinent seulement entre eux et avec --url.')
     }
     // Tout est vérifié avant la moindre requête.
     const plan = changePlan(opt)

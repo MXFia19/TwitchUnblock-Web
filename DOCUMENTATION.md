@@ -1073,12 +1073,13 @@ read, and take the new look at their first button or edit. The bot keeps a
 copy of the list in the Worker, read from the owner's computer with
 [`tools/reports.mjs --todo`](#reading-reports-from-your-computer) (*In test
 build* shown, *Won't do* counted with the done ones as closed); cards can
-also be marked done or reopened from there (`--done`, `--reopen`): the
-Worker keeps each request in the bot's memory (`todo_actions`), and every 2
-minutes — and before each read of the channel — the bot updates those cards
-exactly like their **Done** / **Reopen** button (a card it can't find in the
-to-do channel is dropped and noted once in its log; a *Won't do* card already
-counts as closed).
+also be marked done, reopened or put *In test build* from there (`--done`,
+`--reopen`, `--test`): the Worker keeps each request in the bot's memory
+(`todo_actions`), and every 2 minutes — and before each read of the channel —
+the bot updates those cards exactly like their **Done** / **Reopen** / **In
+test build** button (a card it can't find in the to-do channel is dropped and
+noted once in its log; a *Won't do* card already counts as closed, an *In
+test build* one as open).
 
 **Other servers and direct messages**: `/help`, `/version`, `/download`,
 `/live`, `/top`, `/emote`, `/live-alerts`, `/bug`, `/idea` and `/my-reports`
@@ -1270,8 +1271,9 @@ card.
 - A **to-do card** (an id from `--todo`): the Worker doesn't talk to
   Discord. It keeps the request in the bot's memory (`todo_actions`: one per
   card — the latest wins —, the 100 latest), and the bot applies it within 2
-  minutes exactly like the card's **Done** / **Reopen** button, then the
-  `--todo` copy follows. The tool says what the copy knows of each card
+  minutes exactly like the card's **Done** / **Reopen** / **In test build**
+  button (`--test`; reports have no such status, use `--status … --to
+  progress`), then the `--todo` copy follows. The tool says what the copy knows of each card
   (text, open or done) and how many requests are waiting — and warns when
   one has been waiting for more than 10 minutes (bot stopped or not up to
   date?). A card the bot can't find in the to-do channel is dropped, noted

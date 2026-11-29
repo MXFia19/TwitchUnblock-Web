@@ -66,9 +66,9 @@
 //  tools/reports.mjs --todo la lit depuis le PC du développeur, et --files
 //  télécharge les pièces jointes des messages d'origine (liens copiés et
 //  renouvelés avant leur expiration, jamais les fichiers eux-mêmes). Les
-//  cartes marquées faites ou rouvertes avec --done / --reopen arrivent par
-//  la mémoire du bot (todo_actions), relue toutes les 2 min : il fait ce
-//  que font ses boutons.
+//  cartes marquées faites, rouvertes ou en test avec --done / --reopen /
+//  --test arrivent par la mémoire du bot (todo_actions), relue toutes les
+//  2 min : il fait ce que font ses boutons.
 //  Exploitation (salon privé) : plafonds du jour à 80 %, base à 70 % de sa
 //  taille, tâche planifiée muette depuis 5 min, quotas gratuits de
 //  Cloudflare à 70 % (avec CLOUDFLARE_API_TOKEN), VPS ou Worker en retard
@@ -1516,27 +1516,35 @@ export function fitTodoMirror({ at, channel, open, done, partial = false, max = 
 }
 
 // ── Cartes marquées depuis l'outil du développeur ──────────────────────────
-// tools/reports.mjs --done / --reopen : le Worker (POST /api/admin/reports,
-// clé REPORTS_KEY) range chaque demande { id, done, at } dans la mémoire du
-// bot (`todo_actions` : 100 au plus, une par carte). Le bot la relit toutes
-// les 2 min et avant chaque relecture du salon (applyTodoActions).
+// tools/reports.mjs --done / --reopen / --test : le Worker (POST
+// /api/admin/reports, clé REPORTS_KEY) range chaque demande { id, state, at }
+// (plus `done` pour Done / Reopen) dans la mémoire du bot (`todo_actions` :
+// 100 au plus, une par carte). Le bot la relit toutes les 2 min et avant
+// chaque relecture du salon (applyTodoActions).
 const TODO_ACTIONS_KEY = 'todo_actions'
 const TODO_ACTIONS_EVERY = 2 * 60_000
+/** États qu'une demande peut donner (boutons Done, Reopen, In test build). */
+const TODO_ACTION_STATES = ['done', 'open', 'test']
 
-/** Demandes lues dans `todo_actions` → { cards: [{ id, done }], entries } :
- *  pour chaque carte, le sens de sa demande la plus récente ; `entries`,
- *  toutes les demandes lisibles, à retirer une fois traitées (le Worker ne
+/** Demandes lues dans `todo_actions` → { cards: [{ id, state }], entries } :
+ *  pour chaque carte, l'état voulu par sa demande la plus récente (`state` ;
+ *  une demande d'avant n'a que `done`) ; `entries`, toutes les demandes
+ *  lisibles, rendues telles quelles au Worker une fois traitées (il ne
  *  retire que celles-là, à l'identique : une demande arrivée entre-temps
  *  reste). */
 export function todoActionPlan(value) {
   const entries = (Array.isArray(value) ? value : [])
     .filter((x) => x && typeof x === 'object' && /^\d{5,25}$/.test(String(x.id ?? ''))
-      && typeof x.done === 'boolean' && Number.isSafeInteger(x.at))
-    .map((x) => ({ id: String(x.id), done: x.done, at: x.at }))
+      && (typeof x.done === 'boolean' || TODO_ACTION_STATES.includes(x.state)) && Number.isSafeInteger(x.at))
+    .map((x) => ({
+      id: String(x.id), at: x.at,
+      ...(typeof x.done === 'boolean' ? { done: x.done } : {}),
+      ...(TODO_ACTION_STATES.includes(x.state) ? { state: x.state } : {}),
+    }))
     .sort((a, b) => a.at - b.at)
   const latest = new Map()
-  for (const x of entries) latest.set(x.id, x.done)
-  return { cards: [...latest].map(([id, done]) => ({ id, done })), entries }
+  for (const x of entries) latest.set(x.id, x.state ?? (x.done ? 'done' : 'open'))
+  return { cards: [...latest].map(([id, state]) => ({ id, state })), entries }
 }
 
 // ── /server-setup : la structure du serveur ───────────────────────────────
@@ -4676,7 +4684,7 @@ export function startDiscordBridge({
     if (!channel || !st.me || !st.guild) return 0
     const { cards, entries } = todoActionPlan(await kvGet(TODO_ACTIONS_KEY))
     if (!entries.length) return 0
-    for (const { id, done } of cards) {
+    for (const { id, state } of cards) {
       let m = null
       try {
         m = await rest('GET', `/channels/${channel}/messages/${id}`)
@@ -4690,10 +4698,12 @@ export function startDiscordBridge({
         todoActs.missing.add(id)
         continue
       }
-      if (card.done === done) continue
-      // Ce que font les boutons Done / Reopen (onComponent, `todo`), sans
-      // interaction ; une carte « Won't do » compte déjà comme fermée.
-      await rest('PATCH', `/channels/${channel}/messages/${id}`, todoUpdate(m, done ? 'done' : 'open', { me: st.me, guild: st.guild, channel }))
+      // Déjà dans cet état : rien. Done / Reopen : une carte « Won't do »
+      // compte déjà comme fermée, une carte « In test build » comme ouverte.
+      if (state === 'test' ? card.status === 'test' : card.done === (state === 'done')) continue
+      // Ce que font les boutons Done / Reopen / In test build (onComponent,
+      // `todo`), sans interaction.
+      await rest('PATCH', `/channels/${channel}/messages/${id}`, todoUpdate(m, state, { me: st.me, guild: st.guild, channel }))
     }
     await call({ action: 'todo-actions-done', items: entries })
     return entries.length
