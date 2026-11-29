@@ -1291,7 +1291,8 @@ export async function syncPull(userId) {
   }
 }
 
-/** true si le Worker a gardé la sauvegarde. */
+/** Réponse du Worker (`{ success, gens }`) s'il a gardé la sauvegarde,
+ *  false sinon. */
 export async function syncPush(userId, data) {
   try {
     const body = JSON.stringify({ userId, data })
@@ -1302,7 +1303,8 @@ export async function syncPush(userId, data) {
       // Permet à l'envoi de finir quand l'onglet se ferme (limite : 64 Ko).
       keepalive: body.length < 60_000,
     })
-    return res.ok
+    if (!res.ok) return false
+    return await res.json().catch(() => ({}))
   } catch { return false /* la sauvegarde distante est un plus, pas une dépendance */ }
 }
 

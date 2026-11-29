@@ -260,6 +260,11 @@ export const store = {
     if (this.prefs.vodProgress === false) return
     try { localStorage.setItem(`vod_progress_${vodId}`, String(seconds)) } catch {}
   },
+  /** Position d'une VOD oubliée (× de « Reprendre », ou effacée sur un
+   *  autre appareil : voir resetVodProgress, main.js). */
+  forgetProgress(vodId) {
+    try { localStorage.removeItem(`vod_progress_${vodId}`) } catch {}
+  },
   /** Durées connues, pour dessiner la barre de progression des cartes. */
   getLength(vodId) { return read('tu_lengths', {})[vodId] ?? 0 },
   setLength(vodId, seconds) {

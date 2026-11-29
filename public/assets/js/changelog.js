@@ -6,6 +6,26 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.11.29d',
+    items: {
+      it: [
+        'Continua a guardare: la × di una VOD dimentica anche la sua posizione sul tuo account, e gli altri dispositivi non la riportano più (come «Rimuovi dall’elenco» nelle app). Per il resto, l’account tiene sempre la posizione più avanzata di ogni VOD.',
+      ],
+      fr: [
+        'Reprendre : le × d’une VOD oublie aussi sa position sur ton compte, et tes autres appareils ne la ramènent plus (comme « Retirer de la liste » dans les apps). Sinon, le compte garde toujours la position la plus avancée de chaque VOD.',
+      ],
+      en: [
+        'Continue watching: the × on a VOD also forgets its position on your account, and your other devices no longer bring it back (like “Remove from the list” in the apps). Otherwise, the account still keeps the furthest position of each VOD.',
+      ],
+      es: [
+        'Seguir viendo: la × de un VOD también olvida su posición en tu cuenta, y tus otros dispositivos ya no la recuperan (como «Quitar de la lista» en las apps). Por lo demás, la cuenta sigue guardando la posición más avanzada de cada VOD.',
+      ],
+      ru: [
+        'Продолжить просмотр: крестик на VOD теперь стирает и её позицию в аккаунте, и другие устройства больше её не возвращают (как «Убрать из списка» в приложениях). В остальном аккаунт по-прежнему хранит самую дальнюю позицию каждой VOD.',
+      ],
+    },
+  },
+  {
     version: '2026.11.29c',
     items: {
       it: [

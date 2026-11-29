@@ -307,7 +307,21 @@ async function handleSyncGet(url, request, env) {
     if (denied) return denied;
 
     const data = await store(env).get(`user_${userId}`, { type: "json" });
-    return jsonResponse(data || { history: [], progress: {} });
+    return jsonResponse(syncView(data));
+}
+
+/** Sauvegarde telle que la lisent les apps : les effacements (`resets`) y
+ *  paraissent en générations par VOD (`gens`, voir handleSyncPost), sans
+ *  la position effacée. Les anciennes versions ignorent `gens`. */
+function syncView(data) {
+    const d = data || {};
+    return { history: d.history || [], progress: d.progress || {}, gens: syncGens(d.resets) };
+}
+
+function syncGens(resets) {
+    const gens = {};
+    for (const [id, r] of Object.entries(resets || {})) if (r && Number(r.g) > 0) gens[id] = Number(r.g);
+    return gens;
 }
 
 async function handleSyncPost(request, env) {
@@ -334,34 +348,68 @@ async function handleSyncPost(request, env) {
     const incoming = body.data || {};
     const current = (await store(env).get(key, { type: 'json' })) || {};
     const progress = { ...(current.progress || {}) };
+    // Effacements demandés par un geste explicite (« Retirer de la liste »
+    // des apps, × de « Reprendre » sur le site) : la position de la VOD est
+    // oubliée et sa génération monte. Avant, la plus avancée revenait
+    // toujours (WEB-2) : un autre appareil la renvoyait au premier échange.
+    // `from` : la position effacée (la plus haute), pour les anciennes
+    // versions des apps, qui ne connaissent pas les générations.
+    const resets = { ...(current.resets || {}) };
+    const resetNow = new Set();
+    const asked = Array.isArray(incoming.reset) ? incoming.reset.slice(0, SYNC_MAX_RESETS_PER_POST) : [];
+    for (const raw of asked) {
+        const id = String(raw);
+        if (!/^\d{1,20}$/.test(id) || resetNow.has(id)) continue;
+        resetNow.add(id);
+        const prev = resets[id];
+        resets[id] = { g: (Number(prev?.g) || 0) + 1, from: Math.max(Number(progress[id]) || 0, Number(prev?.from) || 0) };
+        delete progress[id];
+    }
+    // Client qui connaît les générations (`gens`, même vide) : une position
+    // d'une génération dépassée date d'avant l'effacement, elle est ignorée.
+    // Ancienne version (sans `gens`) : seule passe une position plus loin
+    // que celle effacée. La VOD effacée par cet envoi même repart de zéro.
+    const known = incoming.gens && typeof incoming.gens === 'object' && !Array.isArray(incoming.gens) ? incoming.gens : null;
     for (const [id, t] of Object.entries(incoming.progress || {})) {
         const v = Number(t);
-        if (/^\d+$/.test(id) && Number.isFinite(v) && v > (Number(progress[id]) || 0)) progress[id] = Math.round(v);
+        if (!/^\d+$/.test(id) || !Number.isFinite(v)) continue;
+        const r = resets[id];
+        if (r && !resetNow.has(id) && (known ? (Number(known[id]) || 0) < r.g : v <= r.from)) continue;
+        if (v > (Number(progress[id]) || 0)) progress[id] = Math.round(v);
     }
     // Progression bornée aux VODs les plus récentes (les identifiants Twitch
     // croissent avec le temps) : la fusion « garder le plus avancé » ne
     // retirait jamais rien, l'objet grossissait sans fin.
-    const ids = Object.keys(progress);
-    if (ids.length > SYNC_MAX_PROGRESS) {
-        ids.sort((a, b) => (BigInt(b) > BigInt(a) ? 1 : -1));
-        for (const id of ids.slice(SYNC_MAX_PROGRESS)) delete progress[id];
-    }
+    const newest = (map) => {
+        const list = Object.keys(map);
+        if (list.length <= SYNC_MAX_PROGRESS) return;
+        list.sort((a, b) => (BigInt(b) > BigInt(a) ? 1 : -1));
+        for (const id of list.slice(SYNC_MAX_PROGRESS)) delete map[id];
+    };
+    newest(progress);
+    // Les effacements de même : ceux des VODs les plus récentes.
+    newest(resets);
     const next = {
         history: Array.isArray(incoming.history) ? incoming.history.slice(0, 50).map(cleanHistoryItem).filter(Boolean) : (current.history || []),
         progress
     };
+    if (Object.keys(resets).length) next.resets = resets;
 
     // Rien de neuf : pas d'écriture (quota D1 gratuit : 100 000 lignes par jour).
-    const before = JSON.stringify({ history: current.history || [], progress: current.progress || {} });
+    // Les générations repartent toujours : le client y lit celle de la VOD
+    // qu'il vient d'effacer.
+    const was = { history: current.history || [], progress: current.progress || {} };
+    if (current.resets && Object.keys(current.resets).length) was.resets = current.resets;
     const after = JSON.stringify(next);
-    if (before === after) return jsonResponse({ success: true, unchanged: true });
+    if (JSON.stringify(was) === after) return jsonResponse({ success: true, unchanged: true, gens: syncGens(resets) });
 
     await store(env).put(key, after);
-    return jsonResponse({ success: true });
+    return jsonResponse({ success: true, gens: syncGens(resets) });
 }
 
 const SYNC_MAX_BYTES = 256 * 1024;
 const SYNC_MAX_PROGRESS = 500;
+const SYNC_MAX_RESETS_PER_POST = 50;
 // Seuls les champs connus, en texte de longueur raisonnable : la sauvegarde
 // ne doit pas servir à stocker n'importe quoi.
 function cleanHistoryItem(it) {

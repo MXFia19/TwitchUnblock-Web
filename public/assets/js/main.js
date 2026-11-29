@@ -700,7 +700,25 @@ async function pullSync() {
   if (data) {
     // Relecture réussie : les envois peuvent partir (voir flushSync).
     pulledFor = userId
+    // Effacée sur un autre appareil (génération plus haute que celle connue
+    // ici) : la position d'ici date d'avant, celle du compte la remplace —
+    // même plus basse, ou aucune. Sauf un effacement d'ici pas encore parti.
+    const gens = syncGens(userId)
+    const mine = new Set(pendingResets(userId))
+    let gensChanged = false
+    for (const [id, g] of Object.entries(data.gens && typeof data.gens === 'object' ? data.gens : {})) {
+      const n = Number(g) || 0
+      if (n <= (Number(gens[id]) || 0)) continue
+      gens[id] = n
+      gensChanged = true
+      if (mine.has(id)) continue
+      const t = Number(data.progress?.[id])
+      if (Number.isFinite(t) && t > 0) store.setProgress(id, t)
+      else store.forgetProgress(id)
+    }
+    if (gensChanged) saveSyncGens(userId, gens)
     for (const [id, time] of Object.entries(data.progress ?? {})) {
+      if (mine.has(id)) continue
       if (time > store.getProgress(id)) store.setProgress(id, time)
     }
   }
@@ -722,6 +740,50 @@ let lastSyncAt = 0
  *  ratée laissait l'envoi suivant écraser toute la sauvegarde du serveur). */
 let pulledFor = null
 let pulling = false
+
+// ── Effacements de la progression (WEB-2) ─────────────────────────────────
+// Le Worker garde la position la plus avancée de chaque VOD : une position
+// plus basse venue d'un appareil ne la fait jamais reculer (un appareil en
+// retard ne doit pas effacer l'avancée d'un autre). Un geste explicite (×
+// de « Reprendre », « Retirer de la liste » des apps) l'efface et monte sa
+// génération : les positions d'avant, qu'un autre appareil a encore, ne la
+// ramènent plus. Ici, au nom du compte : les générations connues (jointes à
+// chaque envoi) et les effacements pas encore partis.
+const SYNC_GENS_KEY = 'tu_sync_gens'
+const SYNC_RESETS_KEY = 'tu_sync_resets'
+function syncGens(userId) {
+  try {
+    const o = JSON.parse(localStorage.getItem(SYNC_GENS_KEY) || 'null')
+    return o && o.userId === String(userId) && o.gens && typeof o.gens === 'object' ? o.gens : {}
+  } catch { return {} }
+}
+function saveSyncGens(userId, gens) {
+  try { localStorage.setItem(SYNC_GENS_KEY, JSON.stringify({ userId: String(userId), gens })) } catch {}
+}
+function pendingResets(userId) {
+  try {
+    const o = JSON.parse(localStorage.getItem(SYNC_RESETS_KEY) || 'null')
+    return o && o.userId === String(userId) && Array.isArray(o.ids) ? o.ids.map(String) : []
+  } catch { return [] }
+}
+function savePendingResets(userId, ids) {
+  try {
+    if (ids.length) localStorage.setItem(SYNC_RESETS_KEY, JSON.stringify({ userId: String(userId), ids }))
+    else localStorage.removeItem(SYNC_RESETS_KEY)
+  } catch {}
+}
+/** Position de cette VOD effacée ici et, au prochain envoi (tout de
+ *  suite), sur le compte. */
+function resetVodProgress(vodId) {
+  const id = String(vodId)
+  store.forgetProgress(id)
+  const userId = session.userId
+  if (!userId) return
+  const ids = pendingResets(userId)
+  if (!ids.includes(id)) savePendingResets(userId, [...ids, id].slice(-50))
+  pushSync()
+  flushSync({ force: true })
+}
 /** Entrées de l'historique du compte que ce navigateur ne garde pas
  *  (« Reprendre les VODs » ou « Chaînes récentes » coupé) : en mémoire
  *  seulement, et renvoyées avec chaque envoi — le serveur prend l'historique
@@ -758,7 +820,12 @@ function flushSync({ force = false } = {}) {
     .filter(([id]) => vods.has(id)).map(([id, t]) => [id, Math.round(t)]))
   // Entrées du compte gardées hors de ce navigateur : renvoyées telles quelles.
   const kept = accountHidden?.userId === session.userId ? accountHidden.items : []
-  const data = { history: kept.length ? mergeHistory(store.history, kept) : store.history, progress }
+  const userId = session.userId
+  // Générations connues (même aucune : le Worker sait alors que ce site les
+  // suit) et effacements pas encore partis (resetVodProgress).
+  const resetIds = pendingResets(userId)
+  const data = { history: kept.length ? mergeHistory(store.history, kept) : store.history, progress, gens: syncGens(userId) }
+  if (resetIds.length) data.reset = resetIds
   const body = JSON.stringify(data)
   syncDirty = false
   if (body === lastSyncBody) return
@@ -766,8 +833,21 @@ function flushSync({ force = false } = {}) {
   lastSyncAt = Date.now()
   // Raté (401, 413, 429, 500, coupure) : refait au passage suivant — il était
   // compté comme parti et jamais renvoyé.
-  return api.syncPush(session.userId, data).then((ok) => {
-    if (ok || lastSyncBody !== body) return
+  return api.syncPush(userId, data).then((res) => {
+    if (res) {
+      // Génération des VODs effacées par cet envoi : celles-là seulement.
+      // Celle d'une VOD effacée ailleurs attend la relecture, qui remplace
+      // d'abord la position d'ici (sinon elle repartirait comme neuve).
+      if (resetIds.length) {
+        const gens = syncGens(userId)
+        const got = res.gens && typeof res.gens === 'object' ? res.gens : {}
+        for (const id of resetIds) if (Number(got[id]) > (Number(gens[id]) || 0)) gens[id] = Number(got[id])
+        saveSyncGens(userId, gens)
+        savePendingResets(userId, pendingResets(userId).filter((id) => !resetIds.includes(id)))
+      }
+      return
+    }
+    if (lastSyncBody !== body) return
     lastSyncBody = ''
     syncDirty = true
   })
@@ -1283,7 +1363,12 @@ function bindGlobal() {
     const del = e.target.closest('[data-del]')
     if (del) {
       e.stopPropagation()
+      // VOD de « Reprendre » : sa position est oubliée aussi, ici et sur le
+      // compte (comme « Retirer de la liste » dans les apps) — elle restait,
+      // et la VOD rouverte repartait de là.
+      const vod = store.history.find((h) => h.term === del.dataset.del)?.type === 'vod'
       store.removeHistory(del.dataset.del)
+      if (vod) resetVodProgress(del.dataset.del)
       pushSync()
       renderContinue()
       renderRecentChannels()
