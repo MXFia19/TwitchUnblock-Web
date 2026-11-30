@@ -6,6 +6,26 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.11.30b',
+    items: {
+      it: [
+        'VOD: sui canali che trasmettono in 1440p (Enhanced Broadcasting), la qualità originale è ora proposta come «1440p (Source)», senza account. Twitch la riservava agli account connessi e si fermava a 1080p, a volte a 720p. In HEVC compare solo se il browser la decodifica in hardware.',
+      ],
+      fr: [
+        'VODs : sur les chaînes qui diffusent en 1440p (Enhanced Broadcasting), la qualité d’origine est maintenant proposée en « 1440p (Source) », sans compte. Twitch la gardait pour les comptes connectés et s’arrêtait à 1080p, parfois à 720p. En HEVC, elle n’apparaît que si le navigateur la décode en matériel.',
+      ],
+      en: [
+        'VODs: on channels streaming in 1440p (Enhanced Broadcasting), the original quality is now offered as “1440p (Source)”, no account needed. Twitch kept it for logged-in viewers and stopped at 1080p, sometimes 720p. In HEVC, it only shows when your browser decodes it in hardware.',
+      ],
+      es: [
+        'VODs: en los canales que emiten en 1440p (Enhanced Broadcasting), la calidad original se ofrece ahora como «1440p (Source)», sin cuenta. Twitch la reservaba a las cuentas conectadas y se quedaba en 1080p, a veces en 720p. En HEVC, solo aparece si el navegador la decodifica por hardware.',
+      ],
+      ru: [
+        'VOD: на каналах, которые транслируют в 1440p (Enhanced Broadcasting), теперь доступно исходное качество «1440p (Source)» без аккаунта. Twitch оставлял его для вошедших в аккаунт и ограничивался 1080p, а иногда и 720p. В HEVC оно появляется, только если браузер декодирует его аппаратно.',
+      ],
+    },
+  },
+  {
     version: '2026.11.30a',
     items: {
       it: [

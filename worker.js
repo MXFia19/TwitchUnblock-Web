@@ -680,11 +680,23 @@ async function handleGetM3U8(url, workerOrigin) {
         const token = await getAccessToken(vodId, false);
         if (token) {
             const res = await fetch(`https://usher.ttvnw.net/vod/${vodId}.m3u8?nauth=${encodeURIComponent(token.value)}&nauthsig=${encodeURIComponent(token.signature)}&allow_source=true&allow_audio_only=true&player_backend=mediaplayer`, { headers: REQUEST_HEADERS });
-            if (res.ok) { 
+            if (res.ok) {
                 // allow_audio_only : « Audio seul » existe aussi pour les VODs.
                 const text = await res.text();
-                const links = parseAndProxyM3U8(text, res.url, workerOrigin, true, useProxy); 
-                return jsonResponse({ links, variants: variantInfo(text), best: links["Source"] || links["Auto"] }); 
+                let links = parseAndProxyM3U8(text, res.url, workerOrigin, true, useProxy);
+                const variants = variantInfo(text);
+                // Pas de « Source » : Twitch cache l'original au-dessus de
+                // 1080p à un jeton sans compte. On le reprend sur le CDN
+                // (cdnOriginal), juste après « Auto ».
+                if (!Object.keys(links).some((k) => /source/i.test(k))) {
+                    const orig = await cdnOriginal(text).catch(() => null);
+                    if (orig) {
+                        const { Auto, ...rest } = links;
+                        links = { Auto, Source: useProxy ? `${workerOrigin}/api/proxy?url=${encodeURIComponent(orig.url)}&isVod=true` : orig.url, ...rest };
+                        variants.Source = { h: orig.h, fps: 0, bw: 0, codecs: orig.codecs };
+                    }
+                }
+                return jsonResponse({ links, variants, best: links["Source"] || links["Auto"] });
             }
             // Sans ce journal, l'échec ne laissait aucune trace (Docker compris).
             console.warn(`get-m3u8 ${vodId} : usher ${res.status}`);
@@ -709,7 +721,11 @@ async function handleGetM3U8(url, workerOrigin) {
                 for (const q of QUALITY_ORDER) {
                     if (q !== 'chunked' && q !== 'source' && rawLinks[q]) finalLinks[q] = proxied(rawLinks[q]);
                 }
-                return jsonResponse({ links: finalLinks, best: finalLinks["Source"] || finalLinks["Auto"], info: "Backup" });
+                // Hauteur et codec de l'original : sans liste maîtresse, le
+                // site ne savait pas qu'il était en HEVC avant d'échouer dessus.
+                const info = source ? await originalInfo(source).catch(() => null) : null;
+                const variants = info ? { Source: { h: info.h, fps: 0, bw: 0, codecs: info.codecs } } : undefined;
+                return jsonResponse({ links: finalLinks, ...(variants ? { variants } : {}), best: finalLinks["Source"] || finalLinks["Auto"], info: "Backup" });
             }
             console.warn(`get-m3u8 ${vodId} : secours sans résultat`);
         } else console.warn(`get-m3u8 ${vodId} : pas d'aperçu (VOD supprimée ?)`);
@@ -1547,6 +1563,107 @@ async function storyboardHack(seekUrl, vodId) {
         }));
         return found;
     } catch(e) { return {}; }
+}
+
+// ── Original d'une VOD (dossier « chunked » du CDN) ──────────────────────
+// Twitch garde l'original en 1440p et plus (Enhanced Broadcasting, souvent
+// en HEVC), mais le jeton sans compte s'arrête à 1080p (maximum_resolution
+// FULL_HD ; QUAD_HD : AUTHZ_NOT_LOGGED_IN). La liste d'usher n'a alors pas de
+// « Source », et une chaîne en 1440p sans 1080p n'y a que du 720p (mesuré le
+// 30/11 sur 65 chaînes). Le dossier reste lisible sur le CDN, sous le même
+// nom de playlist que les autres qualités (index-dvr.m3u8 ou
+// index-muted-….m3u8), donc avec les mêmes passages coupés.
+
+/** Original d'après la liste maîtresse d'usher : adresse, hauteur et codec ;
+ *  null s'il ne répond pas. */
+async function cdnOriginal(master) {
+    const variant = master.split('\n').map((l) => l.trim()).find((l) => /^https:\/\/[^/?#]+\/[^?#]+\.m3u8$/.test(l));
+    const url = variant && variant.replace(/\/[^/]+\/([^/]+\.m3u8)$/, '/chunked/$1');
+    if (!url || url === variant) return null;
+    const info = await originalInfo(url);
+    return info ? { url, ...info } : null;
+}
+
+/** Hauteur et codec d'un original, lus dans son segment d'initialisation
+ *  (fMP4 : HEVC, AV1, H.264 récent). Original en TS (H.264) : { h: 0,
+ *  codecs: '' }, rien de plus sans télécharger un morceau. null si la
+ *  playlist ne répond pas. */
+async function originalInfo(url) {
+    const res = await fetch(url, { headers: REQUEST_HEADERS, signal: AbortSignal.timeout(8000) });
+    if (!res.ok || !res.body) { await res.body?.cancel(); return null; }
+    // Le début suffit (EXT-X-MAP est en tête) : la playlist d'une VOD de
+    // 48 h pèse près d'un mégaoctet.
+    const head = await readHead(res, 16384);
+    if (!head.startsWith('#EXTM3U')) return null;
+    const map = (head.match(/#EXT-X-MAP:URI="([^"]+)"/) || [])[1];
+    if (!map) return { h: 0, codecs: '' };
+    const init = await fetch(new URL(map, url).href, { headers: REQUEST_HEADERS, signal: AbortSignal.timeout(8000) });
+    if (!init.ok) { await init.body?.cancel(); return { h: 0, codecs: '' }; }
+    return mp4VideoInfo(new Uint8Array(await init.arrayBuffer()));
+}
+
+/** Les `max` premiers octets d'une réponse, en texte ; le reste n'est pas téléchargé. */
+async function readHead(res, max) {
+    const reader = res.body.getReader();
+    const parts = [];
+    let size = 0;
+    try {
+        while (size < max) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            parts.push(value);
+            size += value.length;
+        }
+    } finally { reader.cancel().catch(() => {}); }
+    const all = new Uint8Array(size);
+    let at = 0;
+    for (const p of parts) { all.set(p, at); at += p.length; }
+    return new TextDecoder().decode(all.subarray(0, max));
+}
+
+/** Hauteur et codec (attribut CODECS, RFC 6381) de la piste vidéo d'un
+ *  segment d'initialisation MP4 ; { h: 0, codecs: '' } si rien n'est
+ *  reconnu. Twitch y met l'audio en premier, et « avc1 » parmi les marques
+ *  de ftyp, même en HEVC : on lit l'entrée de chaque stsd. */
+function mp4VideoInfo(b) {
+    const tagAt = (i) => String.fromCharCode(b[i], b[i + 1], b[i + 2], b[i + 3]);
+    const find = (tag, from) => {
+        for (let i = from; i + 4 <= b.length; i++) if (tagAt(i) === tag) return i;
+        return -1;
+    };
+    // stsd : version et drapeaux (4), nombre d'entrées (4), puis la première
+    // entrée : taille (4) et type (4).
+    let at = -1;
+    for (let s = find('stsd', 4); s >= 0; s = find('stsd', s + 4)) {
+        if (s + 48 <= b.length && ['hvc1', 'hev1', 'av01', 'avc1', 'avc3'].includes(tagAt(s + 16))) { at = s + 16; break; }
+    }
+    if (at < 0) return { h: 0, codecs: '' };
+    const entry = tagAt(at);
+    // VisualSampleEntry : 24 octets après le type, puis largeur et hauteur.
+    const h = (b[at + 30] << 8) | b[at + 31];
+    const hex = (n) => n.toString(16).toUpperCase();
+    let codecs = entry;
+    if (entry === 'hvc1' || entry === 'hev1') {
+        const c = find('hvcC', at) + 4;
+        if (c > 3 && c + 13 <= b.length) {
+            const space = b[c + 1] >> 6, tier = (b[c + 1] >> 5) & 1, profile = b[c + 1] & 0x1f;
+            let compat = ((b[c + 2] << 24) | (b[c + 3] << 16) | (b[c + 4] << 8) | b[c + 5]) >>> 0, rev = 0;
+            for (let i = 0; i < 32; i++) { rev = ((rev << 1) | (compat & 1)) >>> 0; compat >>>= 1; }
+            const flags = Array.from(b.subarray(c + 6, c + 12));
+            while (flags.length && flags[flags.length - 1] === 0) flags.pop();
+            codecs = `${entry}.${['', 'A', 'B', 'C'][space]}${profile}.${hex(rev)}.${tier ? 'H' : 'L'}${b[c + 12]}${flags.length ? '.' + flags.map(hex).join('.') : ''}`;
+        }
+    } else if (entry === 'av01') {
+        const c = find('av1C', at) + 4;
+        if (c > 3 && c + 3 <= b.length) {
+            const depth = (b[c + 2] >> 5) & 1 ? 12 : ((b[c + 2] >> 6) & 1 ? 10 : 8);
+            codecs = `av01.${b[c + 1] >> 5}.${String(b[c + 1] & 0x1f).padStart(2, '0')}${b[c + 2] >> 7 ? 'H' : 'M'}.${String(depth).padStart(2, '0')}`;
+        }
+    } else {
+        const c = find('avcC', at) + 4;
+        if (c > 3 && c + 4 <= b.length) codecs = `${entry}.${[1, 2, 3].map((i) => b[c + i].toString(16).padStart(2, '0')).join('')}`;
+    }
+    return { h: h > 0 && h <= 4320 ? h : 0, codecs };
 }
 
 // En-têtes pour Luminous : un Referer pointant sur la chaîne demandée.

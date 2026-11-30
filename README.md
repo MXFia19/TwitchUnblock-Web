@@ -25,7 +25,7 @@
 
 #### 📺 Player
 - **Lives from the source you pick:** the Bulgaria relay (test) or official Twitch, a few seconds behind live. Channel ad breaks are explained, and the sound comes back after them.
-- **Rewind a live**, pick the quality (Source, or 1440p and up with the extension), change the speed, skip ±10 s, and use theatre mode, picture in picture or the mini player.
+- **Rewind a live**, pick the quality (Source, including 1440p on VODs, or 1440p and up on lives with the extension), change the speed, skip ±10 s, and use theatre mode, picture in picture or the mini player.
 - **VODs** resume where you left off, with chapters, muted parts, preview thumbnails and the real time of day. Download a whole VOD or a part of it.
 - **Multi-live:** up to four lives and VODs side by side, with the chat of the one you hear.
 

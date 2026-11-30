@@ -5,6 +5,7 @@
 
 import { store } from './store.js'
 import { logError } from './errlog.js'
+import { browserCodecs, videoFamily } from './hq.js'
 
 // Auto-hébergement : public/config.js peut remplacer l'adresse du Worker
 // (« same-origin » = le site et le Worker servis ensemble, comme sous Docker)
@@ -1019,16 +1020,36 @@ export function liveSourceOrder(prefs = store.prefs) {
 
 export async function getVodLinks(id, { avoid = null } = {}) {
   const path = `/api/get-m3u8?id=${encodeURIComponent(id)}&proxy=true`
+  let data
   try {
-    return viaRelay(await workerJson(path, { avoid }))
+    data = viaRelay(await workerJson(path, { avoid }))
   } catch (e) {
     // Une vraie réponse d'un Worker (404 : VOD introuvable) n'est pas une
     // panne : les relais diraient la même chose.
     if (e?.status || e?.name === 'AbortError') throw e
-    const data = await vpsVodLinks(path, avoid)
-    if (data) return data
-    throw e
+    data = await vpsVodLinks(path, avoid)
+    if (!data) throw e
   }
+  return withoutUndecodableSource(data)
+}
+
+/** L'original d'une VOD (« Source », repris sur le CDN par le Worker au-dessus
+ *  de 1080p : worker.js, cdnOriginal) en HEVC ou en AV1 que ce navigateur ne
+ *  décode pas en matériel (hq.js, browserCodecs, comme les qualités
+ *  supérieures des directs) est retiré d'avance, avec tout autre nom qui sert
+ *  la même playlist (« Auto » du secours). Sinon la lecture partait dessus,
+ *  puis l'écartait avec un avis, à chaque VOD d'une chaîne en 1440p. Sans
+ *  codec connu (Worker d'avant, original en TS), rien ne change. */
+async function withoutUndecodableSource(data) {
+  const fam = videoFamily(data?.variants?.Source?.codecs)
+  const url = data?.links?.Source
+  if (!url || (fam !== 'h265' && fam !== 'av1')) return data
+  if ((await browserCodecs()).includes(fam)) return data
+  const links = Object.fromEntries(Object.entries(data.links).filter(([, u]) => u !== url))
+  if (!Object.keys(links).length) return data
+  console.info(`[TwitchUnblock] Original de la VOD en ${fam === 'av1' ? 'AV1' : 'HEVC'}, non décodé en matériel par ce navigateur : qualité retirée.`)
+  const { Source: _dropped, ...variants } = data.variants
+  return { ...data, links, variants }
 }
 
 /** Liens d'une VOD quand aucun Worker ne répond (quota du jour épuisé
