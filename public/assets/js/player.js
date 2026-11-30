@@ -1366,6 +1366,14 @@ export class Player {
     this.speedNotice = this.keepSpeed && rate !== 1
     // Qualité préférée (réglages), ou la plus proche qui existe.
     this.quality = pickQuality(Object.keys(links), this.o.prefs.qualityPref, this.variants)
+    // Auto, et un original au-dessus de 1080p repris sur le CDN (worker.js,
+    // cdnOriginal ; déjà écarté s'il n'est pas décodé : api.js) : la liste
+    // adaptative d'usher ne le contient pas. On part dessus, et Auto reprend
+    // s'il ne suit pas (autoOriginalStall).
+    this.autoOriginal = kind === 'vod' && isAutoKey(this.quality) && Boolean(links.Source)
+      && links.Source !== links.Auto && this.variants.Source?.h > 1080
+    this.autoStalls = []
+    if (this.autoOriginal) this.quality = 'Source'
     this.updateQualityLabel()
     this.attach(links[this.quality], startAt)
     this.applyCompressor()
@@ -2041,6 +2049,7 @@ export class Player {
    *  (en hauteur : « 720p60 » → 720p, valable sur toutes les chaînes). */
   setQuality(key) {
     if (!this.links[key] || key === this.quality) return
+    this.autoOriginal = false
     const at = this.resumeAt()
     const keepPaused = this.pausedForReattach()
     this.quality = key
@@ -2291,6 +2300,20 @@ export class Player {
     if (!this.health || !this.playedSinceAttach || v.paused || v.seeking || v.ended) return
     if (Date.now() - (this.seekedAt || 0) < 1000) return
     this.health.stallStart()
+    this.autoOriginalStall()
+  }
+
+  /** Original pris par Auto (load) qui cale : au deuxième décrochage en une
+   *  minute, la liste adaptative d'usher (Auto) reprend pour cette vidéo,
+   *  avec un avis. La préférence reste Auto. */
+  autoOriginalStall(now = Date.now()) {
+    if (!this.autoOriginal || !isSourceKey(this.quality) || !this.links?.Auto) return
+    this.autoStalls = (this.autoStalls || []).filter((at) => now - at < 60_000).concat(now)
+    if (this.autoStalls.length < 2) return
+    this.autoOriginal = false
+    this.autoStalls = []
+    toast(t('q_auto_original_slow'), 'info', 6000)
+    this.switchQualityQuietly('Auto')
   }
 
   /** Pendant la lecture (timeupdate) : une minute anormale écrit une ligne

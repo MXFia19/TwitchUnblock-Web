@@ -125,6 +125,7 @@ export const IT = {
   q_auto: 'Automatica (in base alla connessione)',
   q_source: 'Sorgente (originale)',
   q_audio: 'Solo audio',
+  q_auto_original_slow: 'Connessione troppo lenta per la qualità originale: ritorno ad Auto.',
   hq_setting: 'Qualità superiori (1440p e oltre)',
   hq_setting_sub: 'Nei canali che trasmettono con Enhanced Broadcasting, Twitch dà solo 1440p o più ad un account connesso: il live passa quindi per il tuo account, grazie all\'estensione. Senza abbonamento o Turbo, durante le pause pubblicitarie di Twitch, la riproduzione passa alla fonte abituale (1080p al massimo), senza annunci, e poi torna. Non in multi-live. Scodificato da questo browser: {c}. Applica al prossimo live.',
   hq_needs_ext: 'Qualità superiori (1440p o superiore): hai bisogno dell\'estensione TwitchUnblock Connect 0.2.0 o successiva, connessa a twitch.tv in questo browser.',

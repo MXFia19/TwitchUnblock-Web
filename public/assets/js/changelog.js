@@ -6,6 +6,26 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.11.30c',
+    items: {
+      it: [
+        'VOD: in Auto (l’impostazione predefinita), la riproduzione parte dall’originale in 1440p quando il browser può leggerlo, e torna da sola ad Auto se la connessione non regge.',
+      ],
+      fr: [
+        'VODs : en Auto (le réglage par défaut), la lecture part sur l’original en 1440p quand le navigateur le lit, et revient d’elle-même sur Auto si la connexion ne suit pas.',
+      ],
+      en: [
+        'VODs: in Auto (the default setting), playback starts on the 1440p original when your browser can play it, and goes back to Auto by itself if your connection can’t keep up.',
+      ],
+      es: [
+        'VODs: en Auto (el ajuste por defecto), la reproducción empieza en el original en 1440p cuando el navegador puede reproducirlo, y vuelve sola a Auto si la conexión no da abasto.',
+      ],
+      ru: [
+        'VOD: в режиме «Авто» (по умолчанию) воспроизведение начинается с оригинала в 1440p, если браузер может его воспроизвести, и само возвращается к «Авто», если соединение не справляется.',
+      ],
+    },
+  },
+  {
     version: '2026.11.30b',
     items: {
       it: [
