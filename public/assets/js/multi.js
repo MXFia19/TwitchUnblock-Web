@@ -58,6 +58,8 @@ export const has = (login) => list.some((x) => !x.vod && x.login === login)
 export const hasVod = (id) => list.some((x) => x.vod === String(id))
 /** Entrée qui a le son (son chat), la première à défaut. */
 export const audibleEntry = () => find(audible) ?? list[0] ?? null
+/** Vidéos de la mosaïque, dans l'ordre (onglets du chat). */
+export const entries = () => list.slice()
 export const isOpen = () => !$('#multi').hidden
 const sharePath = () => `/?multi=${list.map(keyOf).join(',')}`
 
@@ -345,6 +347,7 @@ function updateVod(entry, meta) {
   if (!list.includes(entry)) return
   save()
   renderBar()
+  hooks.onList?.()
   const tile = tiles.get(keyOf(entry))
   const name = tile && $('.mt-name', tile.el)
   if (name) {
@@ -396,6 +399,7 @@ function sync() {
   $('#multi-add-form').hidden = list.length >= MULTI_MAX
   setAudible(find(audible) ? audible : list[0] ? keyOf(list[0]) : null)
   if (tiles.size !== before) refitVodQualities()
+  hooks.onList?.()
 }
 
 /** Nombre de tuiles changé : les VODs déjà lancées prennent la qualité qui

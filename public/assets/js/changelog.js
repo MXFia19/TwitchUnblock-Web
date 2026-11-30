@@ -6,6 +6,31 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.11.30a',
+    items: {
+      it: [
+        'Player: tenere premuta l’immagine di un VOD (dito o mouse) lo riproduce a 2× finché la tieni, come tenere premuto Spazio.',
+        'Multi-live: la chat compare anche sul telefono (sotto il mosaico in verticale) e delle schede in cima alla chat mostrano quella di un altro video senza cambiare l’audio.',
+      ],
+      fr: [
+        'Lecteur : un appui long sur l’image d’une VOD (doigt ou souris) la lit en 2× tant qu’il dure, comme Espace tenu.',
+        'Multi-live : le chat s’affiche aussi sur téléphone (sous la mosaïque en hauteur), et des onglets en haut du chat montrent celui d’une autre vidéo sans changer le son.',
+      ],
+      en: [
+        'Player: press and hold the picture of a VOD (finger or mouse) to play it at 2× while you hold, like holding Space.',
+        'Multi-live: the chat now shows on phones too (below the mosaic when upright), and tabs at the top of the chat show another video’s chat without changing the sound.',
+      ],
+      es: [
+        'Reproductor: mantener pulsada la imagen de un VOD (dedo o ratón) lo reproduce a 2× mientras dure, como mantener Espacio.',
+        'Multi-live: el chat también aparece en el teléfono (debajo del mosaico en vertical), y unas pestañas arriba del chat muestran el de otro vídeo sin cambiar el sonido.',
+      ],
+      ru: [
+        'Плеер: долгое нажатие на изображение VOD (пальцем или мышью) воспроизводит его в 2×, пока вы держите, как удержание пробела.',
+        'Мульти-просмотр: чат теперь показывается и на телефоне (под мозаикой в вертикальном положении), а вкладки вверху чата показывают чат другого видео без смены звука.',
+      ],
+    },
+  },
+  {
     version: '2026.11.29f',
     items: {
       it: [

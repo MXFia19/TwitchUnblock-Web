@@ -4456,13 +4456,22 @@ function setupPlayer() {
 
 // ── Multi-live ───────────────────────────────────────────────────────────
 function setupMulti() {
+  $('#multi-chat-tabs')?.addEventListener('click', pickMultiChat)
   multi.init({
     // Un seul son à la fois : le lecteur se ferme.
     onOpen: () => { if (!$('#watch').hidden) closeWatch({ url: false }) },
     // Ouvrir en grand : le direct, ou la VOD à l'instant de sa tuile.
     onWatch: (entry, at) => (entry.vod ? openVod(entry.vod, undefined, { at }) : openLive(entry.login)),
     onUrl: (path, replace = false) => (path ? go(path, { watch: true, replace }) : go(pagePath(), { replace: true })),
-    onAudible: (entry) => showMultiChat(entry),
+    // Autre vidéo touchée : le chat la suit de nouveau (onglets).
+    onAudible: (entry) => { multiChatPick = null; showMultiChat(entry) },
+    // Vidéo ajoutée, retirée, ou chaîne d'une VOD connue : les onglets.
+    onList: () => {
+      if (multiChatPick && !multi.entries().some((e) => multi.keyOf(e) === multiChatPick)) {
+        multiChatPick = null
+        showMultiChat(multi.isOpen() ? multi.audibleEntry() : null)
+      } else renderMultiChatTabs()
+    },
     onClose: () => { flushSync({ force: true }); renderContinue() },
     resume: (id) => store.getProgress(id),
     onVodCount: (ok) => usage.count(ok ? 'vod' : 'vod_fail', store.prefs.shareUsage),
@@ -4498,24 +4507,30 @@ function setupMulti() {
 // d'une VOD est rejoué au rythme de sa tuile.
 let multiChat = null
 let multiChatKey = null
+/** Onglet choisi au-dessus du chat (clé d'une vidéo) ; null : la vidéo qui a le son. */
+let multiChatPick = null
 /** Infos des VODs des tuiles (chaîne du chat rejoué). */
 const multiVodMeta = new Map()
 /** Dernière position enregistrée de chaque VOD des tuiles. */
 const multiSaved = new Map()
-async function showMultiChat(entry) {
+async function showMultiChat(audibleEntry) {
   const box = $('#multi')
-  const on = Boolean(entry) && store.prefs.multiChat !== false
+  const on = Boolean(audibleEntry) && store.prefs.multiChat !== false
   box.classList.toggle('with-chat', on)
-  box.classList.toggle('chat-ready', Boolean(entry))
+  box.classList.toggle('chat-ready', Boolean(audibleEntry))
   $('.multi-chat-btn', box)?.classList.toggle('on', store.prefs.multiChat !== false)
   if (!on) {
     multiChat?.close()
     multiChatKey = null
+    renderMultiChatTabs()
     return
   }
+  // L'onglet choisi, sinon la vidéo qui a le son.
+  const entry = (multiChatPick && multi.entries().find((e) => multi.keyOf(e) === multiChatPick)) || audibleEntry
   // Par entrée et non par chaîne : le direct et une VOD d'une même chaîne
   // n'ont pas le même chat.
   const key = multi.keyOf(entry)
+  renderMultiChatTabs(key)
   if (key === multiChatKey) return
   multiChatKey = key
   multiChat ??= new ChatView($('#multi-chat'), {
@@ -4544,6 +4559,34 @@ async function showMultiChat(entry) {
   const info = await api.getChannelInfo(channel).catch(() => null)
   if (multiChatKey !== key) return
   multiChat.openLive({ channel, channelId: info?.id ?? null })
+}
+
+/** Onglets au-dessus du chat de la mosaïque, dès deux vidéos : une par
+ *  onglet, celle qui a le son marquée 🔊. Toucher un onglet montre son chat
+ *  sans changer le son (fb_mwwd2snq, comme l'app) ; toucher une tuile y
+ *  ramène le chat. */
+function renderMultiChatTabs(shownKey = multiChatKey) {
+  const bar = $('#multi-chat-tabs')
+  if (!bar) return
+  const list = multi.entries()
+  bar.hidden = list.length < 2
+  if (bar.hidden) { bar.replaceChildren(); return }
+  const audible = multi.audibleEntry()
+  const audibleKey = audible ? multi.keyOf(audible) : null
+  bar.innerHTML = list.map((e) => {
+    const key = multi.keyOf(e)
+    const mark = key === audibleKey ? '🔊 ' : e.vod ? '\u25B6\uFE0E ' : ''
+    const name = e.vod ? (e.name || e.channel || 'VOD') : (e.name || e.login)
+    return `<button type="button" class="multi-chat-tab${key === shownKey ? ' on' : ''}" data-key="${esc(key)}">${mark}${esc(name)}</button>`
+  }).join('')
+}
+
+function pickMultiChat(e) {
+  const b = e.target.closest('.multi-chat-tab')
+  if (!b) return
+  const audible = multi.audibleEntry()
+  multiChatPick = audible && multi.keyOf(audible) === b.dataset.key ? null : b.dataset.key
+  showMultiChat(audible)
 }
 
 function setMultiChat(on) {

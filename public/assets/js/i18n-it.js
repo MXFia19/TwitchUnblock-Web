@@ -324,7 +324,7 @@ export const IT = {
   cx_events_on: 'Punti, forzieri, pronostici e Drop in tempo reale',
   cx_events_off: 'Punti e Drop aggiornati ogni minuto, senza eventi in tempo reale',
   multi_chat: 'Chat in multi-live',
-  multi_chat_sub: 'Su schermi grandi, a fianco del mosaico compare la chat del video di cui ascolti l’audio. Per i VOD compare il replay della chat.',
+  multi_chat_sub: 'La chat del video di cui ascolti l’audio (per i VOD, il replay della chat), accanto al mosaico, o sotto su un telefono in verticale. Le sue schede mostrano la chat di un altro video.',
   multi_title: 'Multi-live',
   multi_add: 'Aggiungi al multi-live',
   multi_remove: 'Rimuovi dal multi-live',

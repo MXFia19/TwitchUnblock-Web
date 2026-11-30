@@ -21,6 +21,8 @@ import { isHqUrl } from './hq.js'
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
 /** Espace tenu au-delà, sur une VOD qui joue : 2× tant qu'il l'est. */
 const SPACE_HOLD_MS = 350
+/** Appui long sur l'image (doigt, souris) au-delà : 2× tant qu'il dure. */
+const POINTER_HOLD_MS = 450
 /** Onglet caché depuis, réglage « Économiser les données en arrière-plan » :
  *  la plus basse qualité vidéo (un aller-retour d'onglet ne change rien). */
 const BG_SAVER_MS = 10_000
@@ -1259,6 +1261,14 @@ export class Player {
     this.root.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse') this.showUI() })
     this.root.addEventListener('mouseleave', () => this.scheduleHide(600))
     this.root.addEventListener('click', (e) => this.onSurfaceClick(e))
+    // Appui long sur l'image d'une VOD qui joue : 2× le temps de l'appui,
+    // comme Espace tenu (onSurfaceDown). Relâché n'importe où : sur la page.
+    this.root.addEventListener('pointerdown', (e) => this.onSurfaceDown(e))
+    this.root.addEventListener('pointermove', (e) => this.onSurfaceMove(e))
+    window.addEventListener('pointerup', (e) => this.onSurfaceUp(e), true)
+    window.addEventListener('pointercancel', (e) => this.onSurfaceUp(e), true)
+    // Menu du navigateur à l'appui long (Android) : pas pendant cet appui.
+    this.root.addEventListener('contextmenu', (e) => { if (this.spaceHold?.pointer != null) e.preventDefault() })
     this.root.addEventListener('dblclick', (e) => {
       if (e.target.closest('.p-bottom, .p-menu, .p-big')) return
       if (matchMedia('(pointer: fine)').matches) this.toggleFullscreen()
@@ -1271,7 +1281,7 @@ export class Player {
     })
     // Espace maintenu sur une VOD (onKey) : relâché, ou fenêtre quittée
     // pendant l'appui (le relâchement n'arriverait jamais).
-    document.addEventListener('keyup', (e) => { if (e.key === ' ') this.endSpaceHold(true) })
+    document.addEventListener('keyup', (e) => { if (e.key === ' ' && this.spaceHold?.pointer == null) this.endSpaceHold(true) })
     window.addEventListener('blur', () => this.endSpaceHold(false))
     // Onglet caché ou revenu : qualité minimale, puis celle d'avant (onVisibility).
     document.addEventListener('visibilitychange', () => this.onVisibility())
@@ -2123,13 +2133,46 @@ export class Player {
   startSpaceHold() {
     const h = this.spaceHold
     if (!h || this.kind !== 'vod') return
+    // Appui au doigt sur une vidéo mise en pause entre-temps : rien.
+    if (h.pointer != null && this.video.paused) { this.spaceHold = null; return }
     h.active = true
     h.rate = this.video.playbackRate
     this.video.playbackRate = 2
     this.root.classList.add('speed-hold')
     this.updateQualityLabel()
     this.flash(speedText(2))
-    this.showUI()
+    // Au doigt : l'image reste dégagée (« 2× » en haut, styles.css).
+    if (h.pointer == null) this.showUI()
+  }
+
+  /** Appui long sur l'image (doigt, souris) d'une VOD qui joue : 2× tant
+   *  qu'il dure, comme Espace tenu (fb_mx2aancv, comme l'app). Pas sur les
+   *  commandes ni le menu ; un doigt qui bouge avant (défilement, glissé)
+   *  l'annule. Le clic qui le suit ne met pas en pause (onSurfaceClick). */
+  onSurfaceDown(e) {
+    if (!e.isPrimary || e.button !== 0 || this.spaceHold || this.kind !== 'vod' || this.video.paused) return
+    if (!this.el.menu.hidden) return
+    if (e.target.closest('.p-bottom, .p-menu, .p-big, .p-unmute, .p-mutednote, .p-top, button, input, a')) return
+    this.spaceHold = {
+      timer: setTimeout(() => this.startSpaceHold(), POINTER_HOLD_MS),
+      active: false, rate: 1, pointer: e.pointerId, x: e.clientX, y: e.clientY,
+    }
+  }
+
+  onSurfaceMove(e) {
+    const h = this.spaceHold
+    if (!h || h.active || h.pointer !== e.pointerId) return
+    if (Math.hypot(e.clientX - h.x, e.clientY - h.y) > 10) {
+      clearTimeout(h.timer)
+      this.spaceHold = null
+    }
+  }
+
+  onSurfaceUp(e) {
+    const h = this.spaceHold
+    if (!h || h.pointer == null || h.pointer !== e.pointerId) return
+    if (h.active) this.holdClickUntil = Date.now() + 400
+    this.endSpaceHold(false)
   }
 
   /** Espace relâché (`up`), ou fenêtre quittée pendant l'appui : la vitesse
@@ -3138,6 +3181,8 @@ export class Player {
   /** Toucher : un tap montre ou cache les commandes, un double-tap sur un
    *  côté avance ou recule de 10 s. Souris : un clic met en pause. */
   onSurfaceClick(e) {
+    // Fin d'un appui long (2×) : pas un clic.
+    if (Date.now() < (this.holdClickUntil ?? 0)) return
     if (e.target.closest('.p-bottom, .p-menu, .p-big, .p-unmute')) return
     if (!this.el.menu.hidden) { this.closeMenu(); return }
     const touch = !matchMedia('(pointer: fine)').matches
