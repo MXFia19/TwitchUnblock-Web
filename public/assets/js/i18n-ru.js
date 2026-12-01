@@ -16,6 +16,8 @@ export const RU = {
   top_fr: 'Франция',
   top_world: 'Весь мир',
   announcement_open: 'Открыть',
+  announcement_bug: 'Сообщить об ошибке',
+  announcement_idea: 'Предложить идею',
   whats_new: 'Что нового',
   nav_categories: 'Категории',
   cat_followed: 'Отслеживаемые',

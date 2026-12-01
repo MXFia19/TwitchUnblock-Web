@@ -2658,9 +2658,25 @@ export function startDiscordBridge({
       row(textInput('title', 'Title (optional)', 1, { max: 80, required: false, value: tpl?.title })),
       row(textInput('message', 'Message', 2, { max: 500, required: false, value: tpl?.message })),
       row(textInput('link', 'Link (optional, https://…)', 1, { max: 300, required: false, value: tpl?.link })),
+      // Boutons vers le formulaire de signalement de l'app et du site, comme
+      // dans /stats (5e et dernier champ permis par Discord).
+      row(textInput('action', 'Report buttons: bug, idea or both (optional)', 1, {
+        max: 10, required: false, placeholder: 'bug / idea / both', value: ANNOUNCE_ACTION_WORDS[tpl?.action],
+      })),
       row(textInput('hours', 'Show it for how many hours? (default 24)', 1, { max: 4, required: false })),
     ],
   })
+  // Champ « Report buttons » ↔ action du Worker (cleanAnnounceAction).
+  const ANNOUNCE_ACTION_WORDS = { bug: 'bug', idea: 'idea', feedback: 'both' }
+  /** Mot écrit → action ; null si vide, undefined si pas compris. */
+  function announceAction(v) {
+    const w = String(v || '').trim().toLowerCase()
+    if (!w) return null
+    if (/^bugs?$/.test(w)) return 'bug'
+    if (/^(ideas?|idées?|idees?|suggestions?)$/.test(w)) return 'idea'
+    if (/^(both|all|feedback|les deux|2)$/.test(w)) return 'feedback'
+    return undefined
+  }
 
   const pollModal = () => ({
     custom_id: 'poll',
@@ -4996,10 +5012,14 @@ export function startDiscordBridge({
     }
     if (kind === 'announce') {
       if (!isAdmin(user.id)) return adminOnly(i)
+      const buttons = announceAction(field(i, 'action'))
+      if (buttons === undefined) {
+        return respond(i, 4, { flags: 64, content: '❌ Nothing published: in “Report buttons”, write bug, idea or both (or leave it empty).' })
+      }
       return deferred(i, async () => {
         const r = await call({
           action: 'announce', title: field(i, 'title'), message: field(i, 'message'),
-          link: field(i, 'link'), hours: Number(field(i, 'hours')) || 24, by: byOf(user),
+          link: field(i, 'link'), ...(buttons ? { buttons } : {}), hours: Number(field(i, 'hours')) || 24, by: byOf(user),
         })
         return `Announcement live in the app and on the website until <t:${Math.floor(r.announcement.until / 1000)}:f>.`
       })

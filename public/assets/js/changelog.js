@@ -6,6 +6,26 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.01a',
+    items: {
+      it: [
+        'Annunci: ora possono mostrare i pulsanti «Segnala un problema» e «Proponi un’idea», che aprono direttamente il modulo di segnalazione.',
+      ],
+      fr: [
+        'Annonces : elles peuvent maintenant afficher les boutons « Signaler un bug » et « Proposer une idée », qui ouvrent directement le formulaire de signalement.',
+      ],
+      en: [
+        'Announcements: they can now show “Report a bug” and “Suggest an idea” buttons, which open the report form directly.',
+      ],
+      es: [
+        'Anuncios: ahora pueden mostrar los botones «Informar de un error» y «Proponer una idea», que abren directamente el formulario de reporte.',
+      ],
+      ru: [
+        'Объявления: теперь в них могут быть кнопки «Сообщить об ошибке» и «Предложить идею», которые сразу открывают форму отправки.',
+      ],
+    },
+  },
+  {
     version: '2026.11.30c',
     items: {
       it: [

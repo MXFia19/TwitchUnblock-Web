@@ -7536,6 +7536,9 @@ function renderTopLocal() {
 const ANN_DISMISSED = 'tu_ann_dismissed'
 // Réactions : une par appareil, la même toucher deux fois la retire.
 const ANN_REACTIONS = ['👍', '❤️', '🔥', '😂', '👎']
+// Boutons vers le formulaire de signalement (Worker, cleanAnnounceAction) :
+// « feedback » montre les deux.
+const ANN_FB_KINDS = { bug: ['bug'], idea: ['idea'], feedback: ['bug', 'idea'] }
 const ANN_REACTED = 'tu_ann_reacted'
 function annReactions() { try { return JSON.parse(localStorage.getItem(ANN_REACTED) || '{}') } catch { return {} } }
 function annReaction(id) { return annReactions()[id] ?? null }
@@ -7596,12 +7599,16 @@ function renderAnnouncement() {
   const a = annCurrent
   if (!a || !(a.until > Date.now()) || dismissed.includes(a.id)) { box.hidden = true; box.innerHTML = ''; return }
   const link = /^https:\/\//i.test(a.link || '') ? a.link : null
+  const kinds = ANN_FB_KINDS[a.action] || []
+  // Le premier bouton en avant, les autres (et le lien) à côté.
+  const fbButtons = kinds.map((k, n) => `<button class="btn ${n ? 'ghost' : 'primary'} sm" type="button" data-ann-fb="${k}">${icon(k === 'idea' ? 'lightbulb' : 'bug', 14)}<span>${esc(t(`announcement_${k}`))}</span></button>`).join('')
+  const linkButton = link ? `<a class="btn ${kinds.length ? 'ghost' : 'primary'} sm" href="${esc(link)}" target="_blank" rel="noopener">${esc(t('announcement_open'))} ${icon('external', 14)}</a>` : ''
   box.innerHTML = `<div class="announce" role="status">
     <span class="announce-ic">${icon('megaphone', 18)}</span>
     <div class="announce-body">
       ${a.title ? `<h3>${esc(a.title)}</h3>` : ''}
       ${a.message ? `<p>${esc(a.message)}</p>` : ''}
-      ${link ? `<a class="btn primary sm" href="${esc(link)}" target="_blank" rel="noopener">${esc(t('announcement_open'))} ${icon('external', 14)}</a>` : ''}
+      ${fbButtons || linkButton ? `<div class="announce-actions">${fbButtons}${linkButton}</div>` : ''}
       <div class="announce-reacts" role="group" aria-label="${esc(t('react'))}">${ANN_REACTIONS.map((e) => `<button type="button" data-react="${e}" class="${annReaction(a.id) === e ? 'on' : ''}" aria-pressed="${annReaction(a.id) === e}">${e}</button>`).join('')}</div>
     </div>
     <button class="icon-btn" type="button" data-ann-close title="${esc(t('close'))}">${icon('x', 18)}</button>
@@ -7610,6 +7617,11 @@ function renderAnnouncement() {
   box.querySelector('.announce-reacts').onclick = (e) => {
     const b = e.target.closest('[data-react]')
     if (b) reactToAnnouncement(a, b.dataset.react)
+  }
+  const actions = box.querySelector('.announce-actions')
+  if (actions) actions.onclick = (e) => {
+    const b = e.target.closest('[data-ann-fb]')
+    if (b) openFeedback(b.dataset.annFb)
   }
   box.querySelector('[data-ann-close]').onclick = () => {
     try { localStorage.setItem(ANN_DISMISSED, JSON.stringify([...dismissed, a.id].slice(-20))) } catch {}

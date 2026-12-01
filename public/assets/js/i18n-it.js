@@ -14,6 +14,8 @@ export const IT = {
   top_fr: 'Francia',
   top_world: 'Tutto il mondo',
   announcement_open: 'Apri',
+  announcement_bug: 'Segnala un problema',
+  announcement_idea: 'Proponi un’idea',
   whats_new: 'Novità',
   nav_categories: 'Categorie',
   cat_followed: 'Seguite',

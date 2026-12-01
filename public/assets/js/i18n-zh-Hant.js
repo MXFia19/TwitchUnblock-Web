@@ -17,6 +17,8 @@ export const ZH_HANT = {
   top_fr: '法國',
   top_world: '全球',
   announcement_open: '開啟',
+  announcement_bug: '回報問題',
+  announcement_idea: '提出建議',
   whats_new: '新功能',
   nav_categories: '分類',
   cat_followed: '已追隨',

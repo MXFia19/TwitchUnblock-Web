@@ -405,6 +405,10 @@ The Twitch accounts in `ADMIN_TWITCH_IDS` (the site owner's) get developer tools
 
 **Announcements** (developer tools on `/stats`): one at a time, for everyone, the iPhone app only, the website only, or **outdated iPhone apps** — those before a build number you give (1.6.0 = 352, see the releases on GitHub), read from the app's own request (`TwitchUnblock/<build> CFNetwork/…`, its default User-Agent, which even old versions send: no app update needed). A link to `https://twitchunblock-web.pages.dev/?update=ios` opens the website's **Update the iPhone app** window, which says what to do for each installer (AltStore, SideStore, Feather, LiveContainer, StikStore and TrollApps through altdirect; ESign, GBox, Scarlet, KSign with the source address or the IPA; TrollStore, Sideloadly with the IPA) — the app opens it too when it finds neither Feather, SideStore nor AltStore.
 
+**Report buttons**: an announcement can also show **Report a bug**, **Suggest an idea** or both (*Buttons* on `/stats`, *Report buttons* in `/announce` on Discord: `bug`, `idea` or `both`). They open the report form of the website, the iPhone app or the Android app on that kind — the same form as *Report a problem*, with its details attached. Older app versions show the text only. The announcement keeps the field as `action` (`bug`, `idea`, or `feedback` for both).
+
+**Announcement templates** fill the form in one click (on `/stats`, and with `/announce template:` on Discord): pick one, change it, then *Update template*; *Rename* and *Delete* are next to it, and *Save as template* keeps a new one (30 at most). Six come with the Worker: star the repo, join the Discord, and four that ask for bug reports and ideas (*🐞 Report a bug*, *💡 Suggest an idea*, *🆕 After an update*, *🙏 Bugs & ideas*), with their buttons. A template added to the Worker later joins a list you already saved, once: deleted on `/stats`, it doesn't come back (`announcement_templates_offered`).
+
 Raw numbers: `GET https://test2.kurzmathis4.workers.dev/api/stats`. They are computed at most once every 10 minutes for everyone (the page shows when): each computation reads every usage entry, and D1's free plan allows 5 million rows read a day. **Refresh** on `/stats` with the owner's account recomputes them at once (`?fresh=1` with the admin token).
 
 ---
@@ -876,7 +880,9 @@ per version):
   [admin log](#security) with the member's name.
 
 **Community**: `/announce` shows the developer banner in the app and on the
-website (`/announce-clear` removes it). `/app-announce post text: [duration]
+website (`/announce-clear` removes it); its form takes the title, message,
+link, [report buttons](#usage-count) (`bug`, `idea` or `both`) and duration,
+filled in by `template:`. `/app-announce post text: [duration]
 [link] [title]` does the same from the command line, with the same fields,
 limits and durations as `/stats` (title 80 characters, message 500, `https://`
 link, 1 minute to 30 days — `30m`, `6h`, `3d`…, 24 hours by default): it

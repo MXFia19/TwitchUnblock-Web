@@ -2475,38 +2475,63 @@ async function readAnnouncement(env) {
 }
 
 // Modèles d'annonce (/stats, et /announce du bot) : modifiables, gardés ici ;
-// ces deux-là tant qu'aucune liste n'a été enregistrée.
+// ceux-ci tant qu'aucune liste n'a été enregistrée. Un modèle ajouté ici
+// après coup rejoint une liste déjà enregistrée, une fois : celle-ci retient
+// les modèles par défaut déjà proposés (ANNOUNCE_TEMPLATES_OFFERED_KEY), et
+// un modèle supprimé dans /stats ne revient pas.
 const ANNOUNCE_TEMPLATES_KEY = 'announcement_templates';
+const ANNOUNCE_TEMPLATES_OFFERED_KEY = 'announcement_templates_offered';
+const ANNOUNCE_TEMPLATES_MAX = 30;
 const DEFAULT_ANNOUNCE_TEMPLATES = [
     { id: 'star', name: '⭐ Star the repo', title: 'Enjoying TwitchUnblock?', message: 'A ⭐ on GitHub helps more people find the project, and it only takes a second.', link: 'https://github.com/MXFia19/TwitchUnblock' },
     { id: 'discord', name: '💬 Join the Discord', title: 'Join the Discord', message: 'News, help, test builds and polls: come and say hi!', link: 'https://discord.gg/cEsMRdxsVq' },
+    // Signalements (01/12) : boutons vers le formulaire de l'app ou du site (action).
+    { id: 'bug', name: '🐞 Report a bug', title: 'Something not working?', message: 'A video that won’t load, a chat that freezes, something that looks wrong? Tell me in a few taps: your report includes the details I need to find the cause and fix it.', link: '', action: 'bug' },
+    { id: 'idea', name: '💡 Suggest an idea', title: 'Got an idea?', message: 'A feature you miss, or something that could work better? Send me your suggestion: I read every one, and plenty of them have already made it into the app.', link: '', action: 'idea' },
+    { id: 'update', name: '🆕 After an update', title: 'New version: anything broken?', message: 'If something stopped working since the last update, report it right from here and I’ll fix it as soon as I can.', link: '', action: 'bug' },
+    { id: 'feedback', name: '🙏 Bugs & ideas', title: 'Help me improve TwitchUnblock', message: 'I make TwitchUnblock on my own, so every report counts: a bug, an idea, anything. Send it from here and you’ll see my reply right there.', link: '', action: 'feedback' },
 ];
+// Modèles par défaut d'avant le 01/12 : une liste enregistrée avant les connaissait.
+const FIRST_ANNOUNCE_TEMPLATES = ['star', 'discord'];
 
-async function readAnnounceTemplates(env) {
-    try {
-        const list = await store(env).get(ANNOUNCE_TEMPLATES_KEY, 'json');
-        if (Array.isArray(list)) return list;
-    } catch (e) { /* illisible : ceux par défaut */ }
-    return DEFAULT_ANNOUNCE_TEMPLATES;
+/** Boutons d'une annonce vers le formulaire de signalement de l'app et du
+ *  site : 'bug', 'idea', ou 'feedback' (les deux) ; null sinon. Les versions
+ *  qui ne les connaissent pas n'affichent que le texte. */
+function cleanAnnounceAction(v) {
+    return ['bug', 'idea', 'feedback'].includes(v) ? v : null;
 }
 
-/** Liste envoyée par /stats : 20 modèles au plus, nettoyés ; un modèle sans
+async function readAnnounceTemplates(env) {
+    let list = null;
+    try { list = await store(env).get(ANNOUNCE_TEMPLATES_KEY, 'json'); } catch (e) { /* illisible : ceux par défaut */ }
+    if (!Array.isArray(list)) return DEFAULT_ANNOUNCE_TEMPLATES;
+    let offered = null;
+    try { offered = await store(env).get(ANNOUNCE_TEMPLATES_OFFERED_KEY, 'json'); } catch (e) { /* comme avant le 01/12 */ }
+    const seen = new Set(Array.isArray(offered) ? offered : FIRST_ANNOUNCE_TEMPLATES);
+    const have = new Set(list.map((x) => x?.id));
+    const added = DEFAULT_ANNOUNCE_TEMPLATES.filter((x) => !seen.has(x.id) && !have.has(x.id));
+    return added.length ? [...list, ...added].slice(0, ANNOUNCE_TEMPLATES_MAX) : list;
+}
+
+/** Liste envoyée par /stats : 30 modèles au plus, nettoyés ; un modèle sans
  *  nom, vide ou au lien non https est écarté. */
 function cleanAnnounceTemplates(list) {
     const out = [];
-    for (const [n, x] of list.slice(0, 20).entries()) {
+    for (const [n, x] of list.slice(0, ANNOUNCE_TEMPLATES_MAX).entries()) {
         const name = cleanText(x?.name, 40);
         const title = cleanText(x?.title, 80);
         const message = cleanText(x?.message, 500);
         const link = cleanText(x?.link, 300);
         if (!name || (!title && !message) || (link && !/^https:\/\/[^\s]+$/i.test(link))) continue;
         const id = /^[a-z0-9_-]{1,24}$/i.test(String(x?.id || '')) ? String(x.id) : `${Date.now().toString(36)}${n}`;
-        out.push({ id, name, title, message, link });
+        const action = cleanAnnounceAction(x?.action);
+        out.push({ id, name, title, message, link, ...(action ? { action } : {}) });
     }
     return out;
 }
 
-// GET /api/announcement — { announcement: null | { id, title, message, link, until } }
+// GET /api/announcement — { announcement: null | { id, title, message, link, action?, until } }
+// (action : boutons vers le formulaire de signalement, cleanAnnounceAction)
 async function handleAnnouncementGet(request, env) {
     if (!env.DB) return jsonResponse({ announcement: null });
     const announcement = announcementFor(await readAnnouncement(env), request);
@@ -2546,7 +2571,7 @@ function announcementFor(a, request) {
     return a;
 }
 
-// GET : annonce en cours. POST { title, message, link?, hours } : publier.
+// GET : annonce en cours. POST { title, message, link?, action?, hours } : publier.
 // POST { edit: true, …, keepUntil?, renotify? } : modifier l'annonce en cours
 // (même identifiant : qui l'a fermée ne la revoit pas, sauf `renotify`).
 // POST { clear: true } : retirer.
@@ -2563,10 +2588,13 @@ async function handleAdminAnnouncement(request, env) {
     if (request.method !== 'POST') return jsonError('Method Not Allowed', 405);
     let body;
     if (!(body = await readJsonObject(request))) return jsonError('JSON invalide', 400);
-    // Modèles modifiés dans /stats : la liste entière, remplacée.
+    // Modèles modifiés dans /stats : la liste entière, remplacée. Elle
+    // contenait les modèles par défaut pas encore proposés (readAnnounceTemplates) :
+    // tous sont vus désormais, un modèle supprimé ne revient pas.
     if (Array.isArray(body.templates)) {
         const templates = cleanAnnounceTemplates(body.templates);
         await store(env).put(ANNOUNCE_TEMPLATES_KEY, JSON.stringify(templates));
+        await store(env).put(ANNOUNCE_TEMPLATES_OFFERED_KEY, JSON.stringify(DEFAULT_ANNOUNCE_TEMPLATES.map((x) => x.id)));
         return jsonResponse({ ok: true, templates });
     }
     announcementCache = null;
@@ -2591,11 +2619,13 @@ async function handleAdminAnnouncement(request, env) {
         const hours = Math.min(24 * 30, Math.max(1 / 60, Number(body.hours) || 24));
         ttl = Math.round(hours * 3600);
     }
-    // Public : celui envoyé, sinon (modification sans lui) celui d'avant.
+    // Public et boutons : ceux envoyés, sinon (modification sans eux) ceux d'avant.
     const audience = Object.hasOwn(body, 'audience') ? cleanAudience(body.audience) : (prev?.audience ?? null);
+    const action = Object.hasOwn(body, 'action') ? cleanAnnounceAction(body.action) : cleanAnnounceAction(prev?.action);
     const announcement = {
         id: prev && body.renotify !== true ? prev.id : Date.now().toString(36),
         title, message, link: link || null,
+        ...(action ? { action } : {}),
         until: prev && body.keepUntil === true ? prev.until : Date.now() + ttl * 1000,
         createdAt: prev ? prev.createdAt : Date.now(),
         ...(prev ? { editedAt: Date.now() } : {}),
@@ -3868,7 +3898,9 @@ async function feedbackBotTool(env, body) {
             if (link && !/^https:\/\/[^\s]+$/i.test(link)) return jsonError('Link: https:// only', 400);
             const hours = Math.min(24 * 30, Math.max(1 / 60, Number(body.hours) || 24));
             const ttl = Math.round(hours * 3600);
-            const announcement = { id: Date.now().toString(36), title, message, link: link || null, until: Date.now() + ttl * 1000, createdAt: Date.now() };
+            // Boutons de signalement : `buttons` (`action` nomme déjà la demande du bot).
+            const action = cleanAnnounceAction(body.buttons);
+            const announcement = { id: Date.now().toString(36), title, message, link: link || null, ...(action ? { action } : {}), until: Date.now() + ttl * 1000, createdAt: Date.now() };
             await store(env).put(ANNOUNCEMENT_KEY, JSON.stringify(announcement), { expirationTtl: Math.max(60, ttl) });
             return jsonResponse({ ok: true, announcement });
         }
