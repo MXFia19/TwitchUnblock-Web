@@ -940,7 +940,9 @@ export async function getLive(login, { avoid = null } = {}) {
     if (bg) return bg
     order = order.length > 1 ? order.slice(1) : ['twitch']
   }
-  const custom = order.includes('custom') ? `&custom=${encodeURIComponent(customSourceBase(store.prefs.customSource))}` : ''
+  // Sources perso de l'ordre (« custom », « custom2 »…) : leur adresse, au
+  // paramètre du même nom (un Worker d'avant le 01/12 ne lit que « custom »).
+  const custom = order.filter(isCustomSource).map((id) => `&${id}=${encodeURIComponent(customSourceFor(id))}`).join('')
   return viaRelay(await workerJson(`/api/get-live?name=${encodeURIComponent(login)}&proxy=true&source=${order[0]}&order=${order.join(',')}${custom}`, { avoid, timeout: LIVE_TIMEOUT }))
 }
 
@@ -983,6 +985,19 @@ export function customSourceBase(v) {
   } catch { return null }
 }
 
+/** Plusieurs sources perso (carte du 30/11) : « custom » (prefs.customSource)
+ *  puis « custom2 » à « custom5 » (prefs.customSources, 4 au plus), comme
+ *  les apps. */
+export const CUSTOM_SOURCE_IDS = ['custom', 'custom2', 'custom3', 'custom4', 'custom5']
+export const isCustomSource = (id) => CUSTOM_SOURCE_IDS.includes(id)
+
+/** Adresse réglée et valable de la source perso `id`, ou null. */
+export function customSourceFor(id, prefs = store.prefs) {
+  const i = CUSTOM_SOURCE_IDS.indexOf(id)
+  if (i < 0) return null
+  return customSourceBase(i === 0 ? prefs.customSource : (Array.isArray(prefs.customSources) ? prefs.customSources[i - 1] : null))
+}
+
 /** Sources du direct, dans l'ordre automatique : Bulgarie (test : le relais
  *  TwitchUnblock d'un VPS à Sofia prend jeton et playlists depuis la
  *  Bulgarie, voir le Worker), puis Twitch officiel. */
@@ -1003,12 +1018,12 @@ const LIVE_SOURCE_BACKUP_OF = {}
 export function liveSourceOrder(prefs = store.prefs) {
   let saved = Array.isArray(prefs.liveSourceOrder) ? prefs.liveSourceOrder
     : LIVE_SOURCES.includes(prefs.liveSource) ? [prefs.liveSource] : []
-  if (saved.some((id) => RETIRED_SOURCES.has(id))) saved = saved.filter((id) => id === 'custom')
-  // Source perso, quand une adresse valable est réglée : en tête tant
-  // qu'on ne l'a pas rangée ailleurs.
-  const custom = Boolean(customSourceBase(prefs.customSource))
-  const order = saved.filter((id, i) => (LIVE_SOURCES.includes(id) || (custom && id === 'custom')) && saved.indexOf(id) === i)
-  if (custom && !order.includes('custom')) order.unshift('custom')
+  if (saved.some((id) => RETIRED_SOURCES.has(id))) saved = saved.filter(isCustomSource)
+  // Sources perso, quand une adresse valable est réglée : en tête tant
+  // qu'on ne les a pas rangées ailleurs (dans l'ordre des réglages).
+  const customs = CUSTOM_SOURCE_IDS.filter((id) => customSourceFor(id, prefs))
+  const order = saved.filter((id, i) => (LIVE_SOURCES.includes(id) || customs.includes(id)) && saved.indexOf(id) === i)
+  order.unshift(...customs.filter((id) => !order.includes(id)))
   for (const id of LIVE_SOURCES) {
     if (order.includes(id)) continue
     const i = order.indexOf(LIVE_SOURCE_BACKUP_OF[id])

@@ -612,14 +612,21 @@ async function handleGetLive(url, workerOrigin) {
     const steps = url.searchParams.get('only') === '1'
         ? (LIVE_SOURCE_IDS.includes(wanted) ? [wanted] : [])
         : liveSourceSteps(url.searchParams.get('order'), wanted);
-    // Source perso du site (adresse d'un serveur luminous-ttv) : à son rang
-    // dans l'ordre demandé, en tête s'il n'en dit rien.
-    const custom = customSourceBase(url.searchParams.get('custom'));
-    if (custom) {
-        const asked = String(url.searchParams.get('order') || '').split(',').map((s) => s.trim());
-        const at = asked.indexOf('custom');
-        const before = at < 0 ? 0 : new Set(asked.slice(0, at).filter((id) => LIVE_SOURCE_IDS.includes(id))).size;
-        steps.splice(Math.min(before, steps.length), 0, 'custom');
+    // Sources perso du site (adresses de serveurs luminous-ttv : « custom »,
+    // puis « custom2 » à « custom5 », carte du 30/11) : chacune à son rang
+    // dans l'ordre demandé ; celles dont il ne dit rien en tête, dans leur ordre.
+    const customs = {};
+    for (const id of CUSTOM_SOURCE_IDS) {
+        const base = customSourceBase(url.searchParams.get(id));
+        if (base) customs[id] = base;
+    }
+    const asked = String(url.searchParams.get('order') || '').split(',').map((s) => s.trim());
+    const placed = Object.keys(customs).map((id) => ({ id, at: asked.indexOf(id) }))
+        .sort((a, b) => (a.at - b.at) || CUSTOM_SOURCE_IDS.indexOf(a.id) - CUSTOM_SOURCE_IDS.indexOf(b.id));
+    let head = 0;
+    for (const { id, at } of placed) {
+        const before = at < 0 ? 0 : new Set(asked.slice(0, at).filter((x) => steps.includes(x))).size;
+        steps.splice(at < 0 ? head++ : Math.min(head + before, steps.length), 0, id);
     }
 
     let m3u8Content = "";
@@ -636,7 +643,7 @@ async function handleGetLive(url, workerOrigin) {
                 continue;
             }
             const got = id === 'twitch' ? await usherLiveMaster(login, seen)
-                : id === 'custom' ? await customLiveMaster(custom, login)
+                : Object.hasOwn(customs, id) ? await customLiveMaster(customs[id], login)
                 : null;
             if (!got) continue;
             m3u8Content = got.text;
@@ -657,7 +664,7 @@ async function handleGetLive(url, workerOrigin) {
     // liste maîtresse telle quelle, lue par le navigateur lui-même
     // (luminous-ttv envoie Access-Control-Allow-Origin: *) ; ses variantes,
     // chez Twitch, passent ensuite par le proxy (site : fixProxiedUrl).
-    if (source === 'custom') links.Auto = masterUrl;
+    if (Object.hasOwn(customs, source)) links.Auto = masterUrl;
     const variants = variantInfo(m3u8Content);
     
     // Récupération des infos du stream (Titre, Jeu, Avatar) pour un bel affichage
@@ -921,6 +928,10 @@ function liveSourceSteps(order, wanted) {
  *  répondre retenait toutes les suivantes, jusqu'à ~100 s. 5 s (8 s pour le
  *  relais de Sofia, bulgariaLive) : tout tient dans les 45 s du site. */
 const LIVE_SOURCE_TIMEOUT = 5000;
+
+/** Sources perso du site (prefs.customSource, puis prefs.customSources) :
+ *  paramètres de /api/get-live du même nom. */
+const CUSTOM_SOURCE_IDS = ['custom', 'custom2', 'custom3', 'custom4', 'custom5'];
 
 /** Source perso du site (prefs.customSource) : l'adresse d'un serveur
  *  luminous-ttv à la personne. Mêmes règles que le site (api.js,

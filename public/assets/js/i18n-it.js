@@ -507,6 +507,7 @@ export const IT = {
   src_custom: 'La mia sorgente',
   src_custom_sub: 'Indirizzo del tuo server luminous-ttv (https://…): occupa un posto nell\'ordine superiore, prima all\'inizio. Il Worker del sito ti chiede la lista delle qualità. Vago: senza fonte propria.',
   src_custom_bad: 'Indirizzo rifiutato: https://, un nome di dominio, senza porto o parametri.',
+  src_custom_add: 'Aggiungi una fonte',
   src_twitch: 'Twitch ufficiale (con pubblicità)',
   src_now: 'Fonte: {s}',
   live_source_order: 'Ordine delle sorgenti delle dirette',

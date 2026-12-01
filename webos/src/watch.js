@@ -22,7 +22,7 @@
 import * as api from '../../public/assets/js/api.js'
 import { Player, qualityText, sortQualities } from '../../public/assets/js/player.js'
 import { store } from '../../public/assets/js/store.js'
-import { lang, t } from '../../public/assets/js/i18n.js'
+import { lang, sourceName, t } from '../../public/assets/js/i18n.js'
 import { esc, formatClock, formatViewers, icon, toast, uptimeSince } from '../../public/assets/js/util.js'
 import { logError } from '../../public/assets/js/errlog.js'
 import { slowRelayLine } from '../../public/assets/js/slowrelay.js'
@@ -39,7 +39,7 @@ const HIDE_MS = 5000
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
 
 /** Nom d'une source du direct (« account » : le compte de la session web). */
-const sourceLabel = (id) => (id === 'account' ? tt('tv_src_account') : t(`src_${id}`))
+const sourceLabel = (id) => (id === 'account' ? tt('tv_src_account') : sourceName(id))
 
 /** Direct par le compte de la session web s'il y est sans pub : { links,
  *  variants, source: 'account' } ; sinon null. `w.accountAdFree` retient si

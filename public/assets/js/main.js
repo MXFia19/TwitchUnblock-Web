@@ -4,7 +4,7 @@
 
 import * as api from './api.js'
 import { DEFAULT_PREFS, qualityPrefOf, store } from './store.js'
-import { LANGS, applyStatic, deviceLang, initLang, setLang, t, lang } from './i18n.js'
+import { LANGS, applyStatic, deviceLang, initLang, setLang, sourceName, t, lang } from './i18n.js'
 import { Player, QUALITY_PREFS, blockHintKey, loadHls, pickQuality, qualityText, segmentProxyOn, validQualityPref, validSpeed } from './player.js'
 import { HqLive, browserCodecs, buildHq, codecLabel, hqAvailable, hqCanAsk, hqMissing } from './hq.js'
 import { ChatView, FAVORITE_EMOTES_MAX, HIDDEN_EMOTES_MAX, timeLabel, validEmoteCode } from './chat/view.js'
@@ -4744,7 +4744,7 @@ function setLiveSourceOrder(order, { reload } = {}) {
 function sourceOrderHtml() {
   const order = api.liveSourceOrder()
   return order.map((id, i) => `<li data-src="${id}">
-      <span class="src-rank">${i + 1}</span><span class="src-name">${esc(t(`src_${id}`))}</span>
+      <span class="src-rank">${i + 1}</span><span class="src-name">${esc(sourceName(id))}</span>
       <button class="icon-btn sm" type="button" data-action="src-up" title="${esc(t('src_up'))}" aria-label="${esc(t('src_up'))}" ${i === 0 ? 'disabled' : ''}>${icon('chevronUp', 18)}</button>
       <button class="icon-btn sm" type="button" data-action="src-down" title="${esc(t('src_down'))}" aria-label="${esc(t('src_down'))}" ${i === order.length - 1 ? 'disabled' : ''}>${icon('chevronDown', 18)}</button>
     </li>`).join('')
@@ -4777,6 +4777,34 @@ actions['src-up'] = (e) => moveLiveSource(e.target.closest('[data-src]')?.datase
 actions['src-down'] = (e) => moveLiveSource(e.target.closest('[data-src]')?.dataset.src, 1)
 actions['src-reset'] = () => setLiveSourceOrder([...api.LIVE_SOURCES])
 
+// Sources perso 1 à 5 (carte du 30/11) : les lignes jusqu'à la dernière
+// réglée, une de plus avec « Ajouter une source ». Comme les apps.
+let customRowsWanted = 1
+function customSourcesHtml(p) {
+  const values = api.CUSTOM_SOURCE_IDS.map((id) => api.customSourceFor(id, p) ?? '')
+  const last = values.reduce((n, v, i) => (v ? i + 1 : n), 0)
+  const shown = Math.min(values.length, Math.max(1, last, customRowsWanted))
+  let html = ''
+  for (let i = 0; i < shown; i++) {
+    html += `<label class="setting setting-col">
+        <span class="setting-text"><span>${esc(sourceName(api.CUSTOM_SOURCE_IDS[i]))}</span>${i === 0 ? `<small>${esc(t('src_custom_sub'))}</small>` : ''}</span>
+        <input class="text-input" id="set-src-custom${i ? `-${i + 1}` : ''}" type="url" inputmode="url" placeholder="https://…" spellcheck="false" autocomplete="off" value="${esc(values[i])}">
+      </label>`
+  }
+  if (shown < values.length && values[shown - 1]) {
+    html += `<button class="btn ghost sm" type="button" data-action="src-custom-add">${icon('plus', 15)}<span>${esc(t('src_custom_add'))}</span></button>`
+  }
+  return html
+}
+actions['src-custom-add'] = () => {
+  const p = store.prefs
+  const last = api.CUSTOM_SOURCE_IDS.reduce((n, id, i) => (api.customSourceFor(id, p) ? i + 1 : n), 0)
+  customRowsWanted = Math.min(api.CUSTOM_SOURCE_IDS.length, Math.max(1, last, customRowsWanted) + 1)
+  const box = $('#src-custom-list')
+  if (box) box.innerHTML = customSourcesHtml(p)
+  $(`#set-src-custom-${customRowsWanted}`)?.focus()
+}
+
 /** Le direct en cours repart par l'ordre des sources. Deux choix rapides
  *  dans le menu : seule la dernière demande compte — la réponse la plus
  *  lente revenait après l'autre et remettait l'ancienne source, le menu et
@@ -4801,7 +4829,7 @@ async function reloadLiveSource() {
   }
   player.swapLinks(links.links, w.variants)
   player.setLiveSource(links.source)
-  if (links.source) toast(t('src_now', { s: t(`src_${links.source}`) }), 'info')
+  if (links.source) toast(t('src_now', { s: sourceName(links.source) }), 'info')
 }
 
 /** Mode théâtre : la vidéo prend toute la hauteur, sans le bandeau d'infos. */
@@ -5089,7 +5117,8 @@ async function openLive(rawLogin) {
   // ligne »). Hors ligne ou introuvable, non.
   const liveOk = links && !links.error && links.links && Object.keys(links.links).length
   const sourcesDown = !liveOk && links?.error === 'missing' && Boolean(info?.stream)
-  if (liveOk) usage.count(`live_${links.source || 'unknown'}`, store.prefs.shareUsage)
+  // Sources perso suivantes (« custom2 »…) comptées sous « custom ».
+  if (liveOk) usage.count(`live_${api.isCustomSource(links.source) ? 'custom' : links.source || 'unknown'}`, store.prefs.shareUsage)
   else if (links?.error !== 'missing' || sourcesDown) usage.count('live_fail', store.prefs.shareUsage)
   if (!liveOk && (links?.error !== 'missing' || sourcesDown)) {
     logError('direct', `${login} : ${sourcesDown ? 'toutes les sources ont échoué' : links?.error || 'aucun lien'}`)
@@ -7008,10 +7037,7 @@ function openSettings(page = 'menu') {
         <ol class="src-order" id="src-order">${sourceOrderHtml()}</ol>
         <button class="btn ghost sm src-reset" type="button" data-action="src-reset">${esc(t('src_reset'))}</button>
       </div>
-      <label class="setting setting-col">
-        <span class="setting-text"><span>${esc(t('src_custom'))}</span><small>${esc(t('src_custom_sub'))}</small></span>
-        <input class="text-input" id="set-src-custom" type="url" inputmode="url" placeholder="https://…" spellcheck="false" autocomplete="off" value="${esc(api.customSourceBase(p.customSource) ?? '')}">
-      </label>
+      <div id="src-custom-list">${customSourcesHtml(p)}</div>
     </div>
     <div class="sheet-section" data-cat="push">
       <h3>${esc(t('push_title'))}</h3>
@@ -7262,17 +7288,29 @@ function openSettings(page = 'menu') {
       return
     }
     if (id === 'set-pinsort') { p.pinnedByViewers = e.target.checked; store.savePrefs(); paintFollowed(); return }
-    if (id === 'set-src-custom') {
-      // Source perso : en tête de l'ordre une fois réglée, retirée de l'ordre
-      // une fois effacée ; une adresse refusée ne change rien.
+    const customField = /^set-src-custom(?:-([2-5]))?$/.exec(id)
+    if (customField) {
+      // Source perso n : en tête de l'ordre une fois réglée, retirée de
+      // l'ordre une fois effacée ; une adresse refusée ne change rien.
+      const slot = Number(customField[1] || 1)
+      const sid = api.CUSTOM_SOURCE_IDS[slot - 1]
       const raw = e.target.value.trim()
       const base = raw ? api.customSourceBase(raw) : null
       if (raw && !base) { toast(t('src_custom_bad'), 'error'); return }
       e.target.value = base ?? ''
-      if (base === (api.customSourceBase(p.customSource) ?? null)) return
-      p.customSource = base
-      const rest = api.liveSourceOrder().filter((x) => x !== 'custom')
-      setLiveSourceOrder(base ? ['custom', ...rest] : rest)
+      if (base === (api.customSourceFor(sid, p) ?? null)) return
+      if (slot === 1) p.customSource = base
+      else {
+        const list = Array.isArray(p.customSources) ? p.customSources.slice(0, 4) : []
+        while (list.length < 4) list.push(null)
+        list[slot - 2] = base
+        p.customSources = list
+      }
+      const rest = api.liveSourceOrder().filter((x) => x !== sid)
+      setLiveSourceOrder(base ? [sid, ...rest] : rest)
+      // « Ajouter une source » paraît (ou part) avec la dernière ligne.
+      const box = $('#src-custom-list')
+      if (box) box.innerHTML = customSourcesHtml(p)
       return
     }
     if (id === 'set-toplang') {
@@ -7367,10 +7405,12 @@ const BACKUP_SETTINGS = {
   higherQualities: okBool,
   subAdFree: okBool,
   vodSpeed: (v) => (typeof v === 'number' ? validSpeed(v) : undefined),
-  liveSourceOrder: (v) => (Array.isArray(v) ? [...new Set(v.filter((id) => api.LIVE_SOURCES.includes(id) || id === 'custom'))] : undefined),
+  liveSourceOrder: (v) => (Array.isArray(v) ? [...new Set(v.filter((id) => api.LIVE_SOURCES.includes(id) || api.isCustomSource(id)))] : undefined),
   liveSource: (v) => (v === null || api.LIVE_SOURCES.includes(v) ? v : undefined),
   // Source perso : une adresse valable (api.customSourceBase), ou rien.
   customSource: (v) => (v === null ? null : api.customSourceBase(v) ?? undefined),
+  // Sources perso 2 à 5 (carte du 30/11) : une adresse refusée devient vide.
+  customSources: (v) => (Array.isArray(v) ? v.slice(0, 4).map((x) => (typeof x === 'string' ? api.customSourceBase(x) : null)) : undefined),
 }
 
 // Réglages par défaut d'une instance auto-hébergée : SITE_DEFAULTS (Docker),

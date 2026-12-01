@@ -10,7 +10,7 @@
 
 import * as api from '../../../public/assets/js/api.js'
 import { store } from '../../../public/assets/js/store.js'
-import { LANGS, t } from '../../../public/assets/js/i18n.js'
+import { LANGS, sourceName, t } from '../../../public/assets/js/i18n.js'
 import { QUALITY_PREFS, validQualityPref } from '../../../public/assets/js/player.js'
 import { esc, icon, toast } from '../../../public/assets/js/util.js'
 import { logout, onAuthChange, removeAccount, savedAccounts, switchAccount, user } from '../auth.js'
@@ -92,7 +92,7 @@ export function settingsScreen() {
       <section class="block setting" data-block>
         <h2 class="block-title">${esc(tt('tv_sources'))}</h2><p class="setting-sub">${esc(tt('tv_sources_sub'))}</p>
         <div class="sources">${order.map((id, i) => `<div class="source" data-row>
-          <span class="rank">${i + 1}</span><span class="src-name">${esc(t(`src_${id}`))}</span>
+          <span class="rank">${i + 1}</span><span class="src-name">${esc(sourceName(id))}</span>
           <button class="choice sm" type="button" data-src-up="${esc(id)}" ${i === 0 ? 'disabled' : ''}>${icon('chevronUp', 26)}<span>${esc(t('src_up'))}</span></button>
           <button class="choice sm" type="button" data-src-down="${esc(id)}" ${i === order.length - 1 ? 'disabled' : ''}>${icon('chevronDown', 26)}<span>${esc(t('src_down'))}</span></button>
         </div>`).join('')}</div>

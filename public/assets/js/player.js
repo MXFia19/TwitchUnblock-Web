@@ -8,7 +8,7 @@
 //  ET le chat, et la logique reprend celle du lecteur immersif de l'app.
 // ═══════════════════════════════════════════════════════════════════════════
 
-import { lang, t } from './i18n.js'
+import { lang, sourceName, t } from './i18n.js'
 import { API_URL, RELAY_BASE, WORKER_BASES, directUrl, paintStoryboard, fixProxiedUrl, linkMoved, liveSourceOrder, playbackBase, proxyBaseOf, relayHosts, relaysBlocked, vpsRelayOf } from './api.js'
 import { probeVodSilence, silenceTargets } from './silence.js'
 import { SlowRelayWatch, fragTiming } from './slowrelay.js'
@@ -3308,12 +3308,12 @@ export class Player {
       // pas toujours la première, quand un secours a pris le relais.
       const order = liveSourceOrder(this.o.prefs)
       const current = this.liveSource ?? order[0]
-      html += `<div class="p-menu-title">${esc(t('live_source'))}${this.liveSource ? ` · ${esc(t(`src_${this.liveSource}`))}` : ''}</div>`
+      html += `<div class="p-menu-title">${esc(t('live_source'))}${this.liveSource ? ` · ${esc(sourceName(this.liveSource))}` : ''}</div>`
       // Relais bloqués chez ce spectateur (api.js, relaysBlocked) : la source
       // Bulgarie ne peut pas se lancer, et la vidéo passe par un Worker.
       if (relaysBlocked()) html += `<div class="p-q-why">${icon('info', 15)}<div><p>${esc(t('relays_blocked_menu', { hosts: relayHosts().join(', ') }))}</p></div></div>`
       html += order.map((id) => `<button type="button" data-src="${id}" class="${id === current ? 'on' : ''}">
-        <span>${esc(t(`src_${id}`))}</span>${id === current ? icon('check', 16) : ''}</button>`).join('')
+        <span>${esc(sourceName(id))}</span>${id === current ? icon('check', 16) : ''}</button>`).join('')
     }
     if (this.kind === 'vod') {
       html += `<div class="p-menu-title">${esc(t('speed'))}</div><div class="p-speeds">`

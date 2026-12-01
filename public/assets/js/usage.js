@@ -21,7 +21,7 @@ import { API_URL, noteQuotaHint, quotaPaused } from './api.js'
 import { uid } from './util.js'
 import { connect, usageFields } from './connect.js'
 
-export const SITE_VERSION = '2026.12.01a'
+export const SITE_VERSION = '2026.12.01b'
 const ID_KEY = 'tu_install_id'
 const LAST_KEY = 'tu_last_ping'
 const EV_KEY = 'tu_usage_ev'
@@ -116,7 +116,8 @@ export function countAdBreak(enabled, { source, roll } = {}) {
   if (!enabled) return
   count('live_ad_break', true)
   try {
-    const src = String(source || '').toLowerCase()
+    // Sources perso suivantes (« custom2 »…) sous « custom ».
+    const src = String(source || '').toLowerCase().replace(/^custom[2-5]$/, 'custom')
     const key = [
       new Date().toISOString().slice(0, 13),
       src.startsWith('account') ? 'account' : AD_SOURCES.has(src) ? src : 'other',

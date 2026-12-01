@@ -6,6 +6,26 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.01b',
+    items: {
+      it: [
+        'Lettore: fino a cinque «La mia fonte» (Impostazioni → Lettore, «Aggiungi una fonte»), ognuna al suo posto nell’ordine delle fonti.',
+      ],
+      fr: [
+        'Lecteur : jusqu’à cinq « Ma source » (Réglages → Lecteur, « Ajouter une source »), chacune à sa place dans l’ordre des sources.',
+      ],
+      en: [
+        'Player: up to five “My source” entries (Settings → Player, “Add a source”), each at its own place in the source order.',
+      ],
+      es: [
+        'Reproductor: hasta cinco «Mi fuente» (Ajustes → Reproductor, «Añadir una fuente»), cada una en su lugar en el orden de las fuentes.',
+      ],
+      ru: [
+        'Плеер: до пяти «Мой источник» (Настройки → Плеер, «Добавить источник»), каждый на своём месте в порядке источников.',
+      ],
+    },
+  },
+  {
     version: '2026.12.01a',
     items: {
       it: [
