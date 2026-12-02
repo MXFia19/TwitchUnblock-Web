@@ -2821,8 +2821,9 @@ test("Mon proxy : injoignable ou identifiants refusés, rendu tout de suite pour
   const a = await down.op("proxy.master", { channel: CHANNEL, slot: 1 });
   assert.deepEqual(a.error, { code: "proxy", message: "unreachable" });
   assert.equal((await down.popupWith("proxyState")).status[1].state, "unreachable");
-  await ticks(30);
-  assert.equal(down.px.state.value, null, "script retiré : le proxy suivant peut servir");
+  // Réglages du proxy à la file (posé, puis retiré) : attendre la fin, sans
+  // compter les tours (la machine de la CI va à son rythme).
+  await until(() => down.px.state.value === null, "script retiré : le proxy suivant peut servir");
   const refused = proxyHarness({ auth407: true });
   const b = await refused.op("proxy.master", { channel: CHANNEL, slot: 1 });
   assert.deepEqual(b.error, { code: "proxy", message: "auth" });
@@ -2868,7 +2869,7 @@ test("Mon proxy : « Tester » dans la fenêtre, comme l'app (query { __typename
   assert.equal(st.state, "ok");
   const test = h.seen.find((s) => s.url === "https://gql.twitch.tv/gql");
   assert.ok(test.pac && test.pac.includes("PROXY 10.0.0.2:3128"));
-  assert.equal(h.px.state.value, null, "un test ne garde pas le proxy");
+  await until(() => h.px.state.value === null, "un test ne garde pas le proxy");
   assert.equal((await h.popupWith("proxyTest", { slot: 4 })).state, "not_configured");
   // Une page qui n'est pas celle de l'extension n'a pas de réponse.
   const other = await h.deliver({ tuPopup: 1, cmd: "proxyTest", slot: 1 }, h.siteSender());
