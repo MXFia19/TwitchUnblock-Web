@@ -1087,8 +1087,8 @@ read, and take the new look at their first button or edit. The bot keeps a
 copy of the list in the Worker, read from the owner's computer with
 [`tools/reports.mjs --todo`](#reading-reports-from-your-computer) (*In test
 build* shown, *Won't do* counted with the done ones as closed); cards can
-also be marked done, reopened or put *In test build* from there (`--done`,
-`--reopen`, `--test`): the Worker keeps each request in the bot's memory
+also be marked done, reopened, put *In test build* or *Won't do* from there
+(`--done`, `--reopen`, `--test`, `--wontdo`): the Worker keeps each request in the bot's memory
 (`todo_actions`), and every 2 minutes — and before each read of the channel —
 the bot updates those cards exactly like their **Done** / **Reopen** / **In
 test build** button (a card it can't find in the to-do channel is dropped and
@@ -1217,6 +1217,7 @@ node tools/reports.mjs --journal fb_…  # the detailed logs attached to a repor
 node tools/reports.mjs --files <id>    # the attachments of a to-do card's original message (id shown by --todo; "all": every open card), saved to report-photos/todo-<id>/
 node tools/reports.mjs --done fb_…,<id>  # marks done: reports (fb_…, status “Done”) and to-do cards (ids shown by --todo), mixed, comma-separated
 node tools/reports.mjs --reopen <id>   # to-do cards open again
+node tools/reports.mjs --wontdo <id>   # to-do cards set to "⛔ Won't do" (a duplicate, a refusal; for a report: --status fb_… --to refused)
 node tools/reports.mjs --status fb_… --to progress  # another status: seen | accepted | progress | done | refused
 ```
 
@@ -1303,7 +1304,10 @@ card.
   card — the latest wins —, the 100 latest), and the bot applies it within 2
   minutes exactly like the card's **Done** / **Reopen** / **In test build**
   button (`--test`; reports have no such status, use `--status … --to
-  progress`), then the `--todo` copy follows. The tool says what the copy knows of each card
+  progress`) / **Won't do** button (`--wontdo`, for a duplicate or a refusal;
+  a report: `--status … --to refused`), then the `--todo` copy follows. *In
+  test build* and *Won't do* requests carry no `done` field: a bot older
+  than them leaves them waiting instead of reopening the card. The tool says what the copy knows of each card
   (text, open or done) and how many requests are waiting — and warns when
   one has been waiting for more than 10 minutes (bot stopped or not up to
   date?). A card the bot can't find in the to-do channel is dropped, noted

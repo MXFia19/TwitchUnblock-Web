@@ -4828,24 +4828,26 @@ async function reportsPhoto(env, ctx, url, reply) {
 //       personne est prévenue à la sortie) et transmet l'état à qui a écrit
 //       depuis Discord, comme après /stats. Rend { ok, key, status,
 //       previous, unchanged, kind, suggestion, title, dups }.
-//   { action: 'todo', ids: ['<carte>', …], state: 'done' | 'open' | 'test' }
+//   { action: 'todo', ids: ['<carte>', …], state: 'done' | 'open' | 'test' | 'wontdo' }
 //   (l'outil d'avant envoyait seulement done: true | false)
 //     → le Worker ne parle pas à Discord : chaque demande { id, state, at }
 //       (plus `done` pour Done / Reopen, seul champ que lit le bot d'avant)
 //       va dans la mémoire du bot (`dcbot_todo_actions`, queueTodoActions),
 //       qui la relit toutes les 2 min et fait ce que font ses boutons Done
-//       / Reopen / In test build. Rend { ok, done, state, cards: [{ id,
+//       / Reopen / In test build / Won't do. Rend { ok, done, state, cards: [{ id,
 //       known, wasDone, type, text }] (d'après la copie de la liste,
 //       `mirrorAt`), pending, oldest }.
 // Ni réponse, ni suppression, ni fusion : aucun message n'est écrit aux
 // personnes (un nouvel état leur parvient comme après /stats, rien de plus).
 // Chaque changement est noté au journal d'audit (qui : REPORTS_KEY, d'où :
-// « key » ; « report.status », « todo.done », « todo.reopen » ou « todo.test »).
+// « key » ; « report.status », « todo.done », « todo.reopen », « todo.test »
+// ou « todo.wontdo »).
 const REPORTS_SET_STATUSES = ['done', 'refused', 'accepted', 'progress', 'seen'];
 const TODO_ACTIONS_KEY = `${BOT_STORE_PREFIX}todo_actions`;
 const TODO_ACTIONS_MAX = 100;     // demandes gardées pour le bot, les plus récentes
-// États qu'une demande peut donner à une carte (boutons Done, Reopen, In test build).
-const TODO_ACTION_STATES = ['done', 'open', 'test'];
+// États qu'une demande peut donner à une carte (boutons Done, Reopen, In
+// test build, Won't do).
+const TODO_ACTION_STATES = ['done', 'open', 'test', 'wontdo'];
 const TODO_CARD_RE = /^\d{5,25}$/;
 const REPORTS_TOOL = "the developer's tool";
 
@@ -4911,8 +4913,9 @@ async function reportsAction(request, env, ctx, reply) {
         if (!TODO_ACTION_STATES.includes(state)) return reply({ error: `state : ${TODO_ACTION_STATES.join(', ')}` }, 400);
         const at = Date.now();
         // `done` gardé pour Done / Reopen : le bot d'avant ne lit que lui, et
-        // laisse en file une demande « test » jusqu'à sa mise à jour.
-        const list = await queueTodoActions(env, ids.map((id) => (state === 'test'
+        // laisse en file une demande « test » ou « Won't do » jusqu'à sa mise
+        // à jour (avec `done: false`, il la rouvrirait).
+        const list = await queueTodoActions(env, ids.map((id) => (state === 'test' || state === 'wontdo'
             ? { id, state, at } : { id, done: state === 'done', state, at })));
         // Ce qu'en dit la copie de la liste (une lecture), pour l'affichage.
         let mirror = null;

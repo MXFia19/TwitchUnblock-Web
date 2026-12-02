@@ -1518,15 +1518,16 @@ export function fitTodoMirror({ at, channel, open, done, partial = false, max = 
 }
 
 // ── Cartes marquées depuis l'outil du développeur ──────────────────────────
-// tools/reports.mjs --done / --reopen / --test : le Worker (POST
+// tools/reports.mjs --done / --reopen / --test / --wontdo : le Worker (POST
 // /api/admin/reports, clé REPORTS_KEY) range chaque demande { id, state, at }
 // (plus `done` pour Done / Reopen) dans la mémoire du bot (`todo_actions` :
 // 100 au plus, une par carte). Le bot la relit toutes les 2 min et avant
 // chaque relecture du salon (applyTodoActions).
 const TODO_ACTIONS_KEY = 'todo_actions'
 const TODO_ACTIONS_EVERY = 2 * 60_000
-/** États qu'une demande peut donner (boutons Done, Reopen, In test build). */
-const TODO_ACTION_STATES = ['done', 'open', 'test']
+/** États qu'une demande peut donner (boutons Done, Reopen, In test build,
+ *  Won't do). */
+const TODO_ACTION_STATES = ['done', 'open', 'test', 'wontdo']
 
 /** Demandes lues dans `todo_actions` → { cards: [{ id, state }], entries } :
  *  pour chaque carte, l'état voulu par sa demande la plus récente (`state` ;
@@ -4786,9 +4787,13 @@ export function startDiscordBridge({
       }
       // Déjà dans cet état : rien. Done / Reopen : une carte « Won't do »
       // compte déjà comme fermée, une carte « In test build » comme ouverte.
-      if (state === 'test' ? card.status === 'test' : card.done === (state === 'done')) continue
-      // Ce que font les boutons Done / Reopen / In test build (onComponent,
-      // `todo`), sans interaction.
+      // « Won't do » : seulement si elle ne l'est pas déjà (une carte faite
+      // peut y passer, un doublon par exemple).
+      if (state === 'test' ? card.status === 'test'
+        : state === 'wontdo' ? card.status === 'wontdo'
+          : card.done === (state === 'done')) continue
+      // Ce que font les boutons Done / Reopen / In test build / Won't do
+      // (onComponent, `todo`), sans interaction.
       await rest('PATCH', `/channels/${channel}/messages/${id}`, todoUpdate(m, state, { me: st.me, guild: st.guild, channel }))
     }
     await call({ action: 'todo-actions-done', items: entries })
