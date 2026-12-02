@@ -2348,6 +2348,45 @@ function cleanErrors(list) {
     return lines.length ? lines.join('\n').slice(0, 2400) : null;
 }
 
+/** Valeurs secrètes qu'une ligne du journal pourrait encore porter malgré le
+ *  tri de l'appareil : paramètres d'adresse (jeton et signature d'usher,
+ *  `auth`, `password`…) et en-têtes d'autorisation, remplacés par « … ». */
+function scrubSecrets(line) {
+    return String(line)
+        .replace(/([?&;](?:token|sig|signature|auth|access_token|oauth_token|refresh_token|client_secret|password|pwd|apikey|api_key)=)[^&\s"']+/gi, '$1…')
+        .replace(/\b(OAuth|Bearer)\s+[A-Za-z0-9._~+\/-]{8,}=*/gi, '$1 …');
+}
+
+/** Journal détaillé joint à un retour ou à une réponse (réglage « Journal
+ *  détaillé » de l'app ou du site) : FEEDBACK_JOURNAL_LINES lignes au plus,
+ *  d'une ligne chacune, secrets retirés (scrubSecrets), FEEDBACK_JOURNAL_CHARS
+ *  caractères en tout (les plus récentes gardées). `{ text, lines }`, ou null. */
+function cleanJournal(list) {
+    if (!Array.isArray(list)) return null;
+    const lines = list.slice(-FEEDBACK_JOURNAL_LINES)
+        .map((l) => scrubSecrets(cleanText(String(l ?? '').replace(/[\r\n\t]+/g, ' '), FEEDBACK_JOURNAL_LINE)))
+        .filter(Boolean);
+    let size = 0, from = lines.length;
+    while (from > 0 && size + lines[from - 1].length + 1 <= FEEDBACK_JOURNAL_CHARS) size += lines[--from].length + 1;
+    const kept = lines.slice(from);
+    return kept.length ? { text: kept.join('\n'), lines: kept.length } : null;
+}
+
+/** Range le journal `j` (cleanJournal) du message `n` d'un retour : les
+ *  FEEDBACK_JOURNALS_KEPT derniers d'une discussion, sous une clé à part
+ *  (`fblog_<retour>`) que la liste des retours ne lit jamais. */
+async function saveFeedbackJournal(env, key, j, n) {
+    if (!j) return;
+    const name = `${FEEDBACK_JOURNAL_PREFIX}${key}`;
+    let list = [];
+    try {
+        const old = JSON.parse(await store(env).get(name) || '[]');
+        if (Array.isArray(old)) list = old;
+    } catch (e) { list = []; }
+    list.push({ n, at: Date.now(), l: j.lines, t: j.text });
+    await store(env).put(name, JSON.stringify(list.slice(-FEEDBACK_JOURNALS_KEPT)), { expirationTtl: FEEDBACK_JOURNAL_TTL });
+}
+
 /** Corps JSON d'une requête s'il s'agit d'un objet ; null sinon (JSON
  *  invalide, ou `null`, nombre, tableau… qui faisaient des erreurs 500). */
 async function readJsonObject(request) {
@@ -2651,10 +2690,12 @@ async function handleAdminAnnouncement(request, env) {
 //  Retours (bug, idée, autre) envoyés depuis le site et l'app, et la
 //  discussion qui suit avec la personne.
 //
-//  POST /api/feedback        { kind, message, contact?, name?, nameSource?, platform, version, info?, photos? }
+//  POST /api/feedback        { kind, message, contact?, name?, nameSource?, platform, version, info?, photos?, errors?, journal? }
 //                            → { ok, id, token }
 //  POST /api/feedback/thread { items: [{ id, token }] } → état et messages
-//  POST /api/feedback/reply  { id, token, message, photos? }
+//  POST /api/feedback/reply  { id, token, message, photos?, journal? }
+//  `journal` : lignes du journal détaillé (réglage coupé par défaut), 400
+//  au plus, rangées à part (`fblog_<retour>`, voir cleanJournal).
 //  GET  /api/feedback/photo?id=…&n=…&token=…   (ou jeton Twitch admin)
 //
 //  Pas de compte : à l'envoi, le Worker rend un jeton secret que l'appareil
@@ -2686,6 +2727,16 @@ const FEEDBACK_MAX_PHOTO_B64 = 700000;   // ~500 Ko d'image
 const FEEDBACK_MAX_MESSAGES = 100;
 const FEEDBACK_KEY_RE = /^fb_[a-z0-9]{6,12}_[0-9a-f]{8}$/;
 const FEEDBACK_TOKEN_RE = /^[0-9a-f]{48}$/;
+// Journal détaillé (réglage « Journal détaillé » de l'app ou du site), joint
+// à un retour ou à une réponse : rangé à part (`fblog_<retour>`), les trois
+// derniers d'une discussion, gardés 60 jours. Lu par tools/reports.mjs
+// seulement (jamais publié sur Discord, ni rendu à la personne).
+const FEEDBACK_JOURNAL_PREFIX = 'fblog_';
+const FEEDBACK_JOURNAL_LINES = 400;
+const FEEDBACK_JOURNAL_LINE = 400;          // caractères par ligne
+const FEEDBACK_JOURNAL_CHARS = 64 * 1024;   // en tout
+const FEEDBACK_JOURNALS_KEPT = 3;
+const FEEDBACK_JOURNAL_TTL = 60 * 86400;
 // Plafonds du jour gardés en D1 (compteurs du jour de la table kv, comme ceux
 // de ntfy) : les limites par adresse ne tiennent qu'en mémoire d'une
 // instance, et un /48 IPv6 compte 65 536 « personnes ». Sans plafond global,
@@ -3110,6 +3161,7 @@ async function handleFeedback(request, env, ctx) {
     const key = `${FEEDBACK_PREFIX}${now.toString(36)}_${crypto.randomUUID().slice(0, 8)}`;
     const token = (crypto.randomUUID() + crypto.randomUUID()).replace(/-/g, '').slice(0, 48);
     const ph = await saveFeedbackPhotos(env, key, photos, 0);
+    const journal = cleanJournal(body.journal);
     const entry = {
         k: FEEDBACK_KINDS.includes(body.kind) ? body.kind : 'other',
         m: message,
@@ -3121,10 +3173,12 @@ async function handleFeedback(request, env, ctx) {
         el: cleanErrors(body.errors),
         at: now,
         s: 'new', u: now, r: 'u', n: 1, ph: ph.length,
+        ...(journal ? { j: journal.lines } : {}),
         h: await sha256hex(token),
     };
-    const thread = [{ f: 'u', m: message, at: now, ...(ph.length ? { ph } : {}) }];
+    const thread = [{ f: 'u', m: message, at: now, ...(ph.length ? { ph } : {}), ...(journal ? { jl: journal.lines } : {}) }];
     await store(env).put(key, JSON.stringify(thread), { metadata: entry, expirationTtl: FEEDBACK_TTL });
+    await saveFeedbackJournal(env, key, journal, 0).catch((e) => logCaught('feedback/journal', e));
     const hook = notifyDiscord(env, ctx, entry, photos, { key });
     if (!ctx?.waitUntil) await hook;
     // photosDropped : captures non gardées (part ou plafond du jour), que le
@@ -3190,12 +3244,16 @@ async function handleFeedbackReply(request, env, ctx) {
         return jsonError('Retour introuvable', 404);
     }
     const ph = await saveFeedbackPhotos(env, id, photos, first);
+    const journal = cleanJournal(body.journal);
+    let at = -1;
     const out = await updateFeedbackThread(env, id, (th, m) => {
         if (m.bl) return { closed: true };
         if (th.length >= FEEDBACK_MAX_MESSAGES) return { full: true };
-        th.push({ f: 'u', m: message, at: now, ...(ph.length ? { ph } : {}) });
-        return { thread: th, metadata: { ...m, u: now, r: 'u', n: (m.n || 1) + 1 } };
+        at = th.length;
+        th.push({ f: 'u', m: message, at: now, ...(ph.length ? { ph } : {}), ...(journal ? { jl: journal.lines } : {}) });
+        return { thread: th, metadata: { ...m, u: now, r: 'u', n: (m.n || 1) + 1, ...(journal ? { j: journal.lines } : {}) } };
     });
+    if (out.thread && journal) await saveFeedbackJournal(env, id, journal, at).catch((e) => logCaught('feedback/journal', e));
     // Message pas écrit : ses photos, déjà rangées et comptées, ne restent pas.
     if (!out.thread) await dropFeedbackPhotos(env, id, ph, photos, who, net);
     if (out.gone) return jsonError('Retour introuvable', 404);
@@ -3203,7 +3261,7 @@ async function handleFeedbackReply(request, env, ctx) {
     if (out.full) return jsonError('Discussion trop longue', 409, { full: true });
     if (out.busy) return jsonError('Réessaie dans un instant', 503);
     const next = out.metadata;
-    const hook = notifyDiscord(env, ctx, { ...next, m: message }, photos,
+    const hook = notifyDiscord(env, ctx, { ...next, m: message, jl: journal?.lines || 0 }, photos,
         { key: id, inReplyTo: meta.m, waitLink: !next.dt && now - (meta.at || 0) < 120000 });
     if (!ctx?.waitUntil) await hook;
     return jsonResponse({ ok: true, item: publicFeedback(id, next, out.thread), ...(dropped ? { photosDropped: dropped } : {}) });
@@ -3267,6 +3325,9 @@ async function postFeedbackToDiscord(webhook, e, photos = [], { inReplyTo = null
     if (inReplyTo) fields.push({ name: 'In reply to', value: inReplyTo.slice(0, 300) });
     else if (e.i) fields.push({ name: 'Info', value: readableInfo(e.i).slice(0, 1000) });
     if (!inReplyTo && e.el) fields.push({ name: 'Recent errors', value: `\`\`\`\n${String(e.el).slice(0, 990)}\n\`\`\`` });
+    // Journal détaillé : seulement sa taille (le texte reste dans le Worker).
+    const journalLines = Number(inReplyTo ? e.jl : e.j) || 0;
+    if (journalLines) fields.push({ name: 'Detailed log', value: `${journalLines} lines attached (developer tool)` });
     const text = String(e.m || '').trim();
     const payload = {
         username: 'TwitchUnblock',
@@ -3651,6 +3712,7 @@ async function handleFeedbackBot(request, env, ctx = null) {
     if (body.action === 'delete') {
         await store(env).delete(key);
         await store(env).deletePrefix(`${FEEDBACK_PHOTO_PREFIX}${key}_`);
+        await store(env).delete(`${FEEDBACK_JOURNAL_PREFIX}${key}`);
         await store(env).deletePrefix(`${SUGGEST_VOTE_PREFIX}${key}_`);
         await store(env).delete(`${FEEDBACK_DISCORD_PREFIX}${thread}`);
         // Le post, le bot le supprime lui-même ; la carte publique d'une
@@ -4443,6 +4505,7 @@ async function handleAdminFeedback(request, env, ctx) {
             await store(env).delete(body.delete);
             if (metadata?.dt) await store(env).delete(`${FEEDBACK_DISCORD_PREFIX}${metadata.dt}`);
             await store(env).deletePrefix(`${FEEDBACK_PHOTO_PREFIX}${body.delete}_`);
+            await store(env).delete(`${FEEDBACK_JOURNAL_PREFIX}${body.delete}`);
             await store(env).deletePrefix(`${SUGGEST_VOTE_PREFIX}${body.delete}_`);   // votes d'une suggestion
             // Son post Discord part aussi (supprimé par le bot du relais), et
             // la carte publique d'une suggestion (nom, avatar, texte de l'auteur).
@@ -4455,7 +4518,7 @@ async function handleAdminFeedback(request, env, ctx) {
             // plafond de requêtes D1 d'un appel (erreur 500, effacement partiel).
             const all = await listAll(FEEDBACK_PREFIX);
             const links = await listAll(FEEDBACK_DISCORD_PREFIX);
-            for (const p of [FEEDBACK_PREFIX, FEEDBACK_PHOTO_PREFIX, FEEDBACK_DISCORD_PREFIX, SUGGEST_VOTE_PREFIX]) await store(env).deletePrefix(p);
+            for (const p of [FEEDBACK_PREFIX, FEEDBACK_PHOTO_PREFIX, FEEDBACK_JOURNAL_PREFIX, FEEDBACK_DISCORD_PREFIX, SUGGEST_VOTE_PREFIX]) await store(env).deletePrefix(p);
             await trashDiscordPosts(env, ctx, links.map((k) => k.name.slice(FEEDBACK_DISCORD_PREFIX.length)),
                 all.map((k) => suggestionCardTrash(k.name, k.metadata)).filter(Boolean));
             return jsonResponse({ ok: true, deleted: all.length });
@@ -4600,6 +4663,7 @@ function reportView(key, m, value, votes, full) {
         n, from: x?.f === 'a' ? 'developer' : 'user', at: isoDate(x?.at),
         ...(x?.s ? { status: String(x.s), statusLabel: FEEDBACK_STATUS_LABELS[x.s] || String(x.s) } : { text: cut(x?.m) }),
         ...(pics(x) ? { photos: pics(x), photoNumbers: picNumbers(x) } : {}),
+        ...(Number(x?.jl) > 0 ? { journalLines: Number(x.jl) } : {}),
     }));
     return {
         key, kind: FEEDBACK_KINDS.includes(m.k) ? m.k : 'other', suggestion: Boolean(m.sg),
@@ -4615,6 +4679,8 @@ function reportView(key, m, value, votes, full) {
         ...(m.sg ? { votes: Number(votes) || 0 } : {}),
         photos: thread.reduce((n, x) => n + pics(x), 0),
         info, errors: m.el ? String(m.el) : null,
+        // Lignes du dernier journal détaillé joint (texte : ?id=, `journals`).
+        journalLines: Number(m.j) || 0,
         threadLength: thread.length,
         thread: full ? entries : entries.slice(-REPORTS_LIST_REPLIES),
     };
@@ -4912,7 +4978,17 @@ async function handleAdminReports(request, env, ctx) {
         const m = parseMeta(row?.meta);
         await noteReportsRead(env, ctx, m ? id : `${id} — not found`);
         if (!m) return reply({ error: 'Retour introuvable' }, 404);
-        return reply({ generatedAt: isoDate(now), item: reportView(id, m, row.value, row.votes, true) });
+        // Journaux détaillés joints (les trois derniers), texte entier.
+        let journals = [];
+        if (m.j) {
+            try {
+                const list = JSON.parse(await store(env).get(`${FEEDBACK_JOURNAL_PREFIX}${id}`) || '[]');
+                journals = (Array.isArray(list) ? list : []).map((x) => ({
+                    n: Number.isInteger(x?.n) ? x.n : null, at: isoDate(x?.at), lines: Number(x?.l) || 0, text: String(x?.t ?? ''),
+                }));
+            } catch (e) { logCaught('reports/journal', e); }
+        }
+        return reply({ generatedAt: isoDate(now), item: { ...reportView(id, m, row.value, row.votes, true), journals } });
     }
 
     const param = (k) => String(url.searchParams.get(k) || '').trim().toLowerCase();

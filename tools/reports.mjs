@@ -22,6 +22,11 @@
 //                                          réponses dans report-photos/<fb_…>/ à la
 //                                          racine de ce dépôt (--out=<dossier> pour
 //                                          un autre) et affiche les fichiers écrits
+//   node tools/reports.mjs --journal fb_…  écrit les journaux détaillés joints au retour
+//                                          (réglage « Journal détaillé » des apps et du
+//                                          site, 400 lignes au plus chacun) dans
+//                                          report-photos/<fb_…>/journal-msgNN.txt
+//                                          (--out=<dossier> pour un autre)
 //   node tools/reports.mjs --files <id>    télécharge les pièces jointes du message
 //                                          d'origine d'une carte de la liste à faire
 //                                          (son identifiant, donné par --todo ; « all » :
@@ -66,6 +71,8 @@ const HELP = `Retours des utilisateurs de TwitchUnblock et liste à faire du bot
   node tools/reports.mjs --todo --all    … et les 50 derniers faits (--json : réponse brute)
   node tools/reports.mjs --photos <clé>  photos du retour (fb_…) et de ses réponses, écrites dans
                                          report-photos/<clé>/ de ce dépôt (ou --out=<dossier>)
+  node tools/reports.mjs --journal fb_…  journaux détaillés joints au retour, écrits dans
+                                         report-photos/<fb_…>/ (--out=<dossier> pour un autre)
   node tools/reports.mjs --files <id>    pièces jointes d'une carte de la liste à faire (identifiant
                                          donné par --todo, ou « all » pour toutes les cartes
                                          ouvertes), écrites dans report-photos/todo-<id>/ (ou --out)
@@ -114,11 +121,11 @@ function fail(text, code = 1) {
 // dans la ligne de commande ne s'afficherait pas.
 function parseArgs(argv) {
   const o = {
-    all: false, json: false, help: false, todo: false, since: '', kind: '', platform: '', id: '', limit: '', url: '', photos: '', files: '', out: '',
+    all: false, json: false, help: false, todo: false, since: '', kind: '', platform: '', id: '', limit: '', url: '', photos: '', journal: '', files: '', out: '',
     done: '', reopen: '', test: '', status: '', to: '',
   }
   const flags = ['all', 'json', 'help', 'todo']
-  const values = ['since', 'kind', 'platform', 'id', 'limit', 'url', 'photos', 'files', 'out', 'done', 'reopen', 'test', 'status', 'to']
+  const values = ['since', 'kind', 'platform', 'id', 'limit', 'url', 'photos', 'journal', 'files', 'out', 'done', 'reopen', 'test', 'status', 'to']
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (a === '-h') { o.help = true; continue }
@@ -347,6 +354,15 @@ function printDetail(r) {
     out()
     out(codeBlock(r.errors))
   }
+  const journals = Array.isArray(r.journals) ? r.journals : []
+  if (journals.length) {
+    out()
+    out(`## Journal détaillé (${nb(journals.length, 'joint', 'joints')})`)
+    out()
+    for (const j of journals) out(`- ${j.n ? `réponse ${j.n}` : 'retour'} — ${when(j.at)} : ${plural(Number(j.lines) || 0, 'ligne')}`)
+    out()
+    out(`À lire : node tools/reports.mjs --journal ${r.key} (fichiers texte, à chercher ou relire en entier).`)
+  }
   const replies = thread.filter((x) => x.n > 0)
   out()
   out(`## Discussion (${plural(replies.length, 'réponse')})`)
@@ -360,7 +376,7 @@ function printDetail(r) {
       out(`**${WHO[x.from] || x.from}** — ${when(x.at)} : état → ${statusLabel(x.status)}`)
       continue
     }
-    out(`**${WHO[x.from] || x.from}** — ${when(x.at)}${x.photos ? ` (${plural(x.photos, 'photo')})` : ''}`)
+    out(`**${WHO[x.from] || x.from}** — ${when(x.at)}${x.photos ? ` (${plural(x.photos, 'photo')})` : ''}${x.journalLines ? ` (journal détaillé : ${plural(x.journalLines, 'ligne')})` : ''}`)
     out()
     out(x.text ? quote(x.text) : '> (photo seule)')
   }
@@ -533,6 +549,36 @@ async function downloadPhotos(base, opt) {
   }
   out()
   out(PHOTO_NOTE)
+}
+
+// ── Journaux détaillés d'un retour (--journal) ───────────────────────────
+// Les trois derniers d'une discussion (?id=, `journals`), écrits en texte
+// sous des noms faits de la clé du retour (vérifiée) et du numéro du message :
+// rien de ce que l'utilisateur a écrit ne sert de nom de fichier.
+async function downloadJournals(base, opt) {
+  const id = opt.journal
+  const data = await callWorker(base, new URLSearchParams({ id }))
+  const item = data.item
+  if (!item || !Array.isArray(item.thread)) fail('Réponse inattendue du Worker (pas de retour).', 2)
+  if (!Array.isArray(item.journals)) {
+    fail('Le Worker ne rend pas encore les journaux détaillés : il doit être déployé depuis main avec cette version.', 2)
+  }
+  out(`# Journaux détaillés du retour ${id} (${new URL(base).host})`)
+  out()
+  if (!item.journals.length) {
+    out('Aucun journal détaillé joint à ce retour (réglage « Journal détaillé » coupé à l\'envoi).')
+    return
+  }
+  const dir = resolve(opt.out || join(PHOTOS_DIR, id))
+  mkdirSync(dir, { recursive: true })
+  for (const j of item.journals) {
+    const n = Number.isInteger(j.n) && j.n >= 0 && j.n <= 999 ? j.n : 0
+    const file = join(dir, `journal-msg${String(n).padStart(2, '0')}.txt`)
+    writeFileSync(file, `${String(j.text ?? '')}\n`, 'utf8')
+    out(`- ${file} — ${n ? `réponse ${n}` : 'retour'}, ${when(j.at)}, ${plural(Number(j.lines) || 0, 'ligne')}`)
+  }
+  out()
+  out(NOTE)
 }
 
 // ── Pièces jointes de la liste à faire (--files) ─────────────────────────
@@ -783,7 +829,7 @@ async function main() {
   if (opt.help) return out(HELP)
   if (typeof fetch !== 'function') fail('Node 18 ou plus est nécessaire (fetch intégré).')
   if (opt.done || opt.reopen || opt.test || opt.status || opt.to) {
-    if (opt.todo || opt.id || opt.kind || opt.platform || opt.since || opt.limit || opt.all || opt.json || opt.photos || opt.files || opt.out) {
+    if (opt.todo || opt.id || opt.kind || opt.platform || opt.since || opt.limit || opt.all || opt.json || opt.photos || opt.journal || opt.files || opt.out) {
       fail('--done, --reopen, --test et --status … --to … se combinent seulement entre eux et avec --url.')
     }
     // Tout est vérifié avant la moindre requête.
@@ -791,20 +837,23 @@ async function main() {
     secretKey = loadKey()
     return applyChanges(workerUrl(opt), plan)
   }
-  if (opt.photos || opt.files) {
-    if (opt.todo || opt.id || opt.kind || opt.platform || opt.since || opt.limit || opt.all || opt.json || (opt.photos && opt.files)) {
-      fail(`--${opt.photos ? 'photos' : 'files'} se combine seulement avec --out et --url.`)
+  if (opt.photos || opt.journal || opt.files) {
+    if (opt.todo || opt.id || opt.kind || opt.platform || opt.since || opt.limit || opt.all || opt.json
+      || [opt.photos, opt.journal, opt.files].filter(Boolean).length > 1) {
+      fail(`--${opt.photos ? 'photos' : opt.journal ? 'journal' : 'files'} se combine seulement avec --out et --url.`)
     }
     // La clé du retour, ou l'identifiant de la carte, sert au nom du
     // dossier : vérifiée avant tout.
     if (opt.photos && !FEEDBACK_KEY_RE.test(opt.photos)) fail('--photos attend la clé d\'un retour (fb_…, comme dans la liste).')
+    if (opt.journal && !FEEDBACK_KEY_RE.test(opt.journal)) fail('--journal attend la clé d\'un retour (fb_…, comme dans la liste).')
     if (opt.files && opt.files !== 'all' && !TODO_ID_RE.test(opt.files)) {
       fail('--files attend l\'identifiant d\'une carte de la liste à faire (des chiffres, donné par --todo), ou « all ».')
     }
-  } else if (opt.out) fail('--out ne sert qu\'avec --photos ou --files.')
+  } else if (opt.out) fail('--out ne sert qu\'avec --photos, --journal ou --files.')
   secretKey = loadKey()
   const base = workerUrl(opt)
   if (opt.photos) return downloadPhotos(base, opt)
+  if (opt.journal) return downloadJournals(base, opt)
   if (opt.files) return downloadTodoFiles(base, opt)
   const params = new URLSearchParams()
   if (opt.todo) {

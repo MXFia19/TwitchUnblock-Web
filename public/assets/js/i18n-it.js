@@ -653,6 +653,7 @@ export const IT = {
   errlog_copy_failed: 'Impossibile copiare: il browser l’ha rifiutato.',
   errlog_clear: 'Cancella',
   fb_errors_attached: 'Errori recenti allegati: {n}',
+  logs_detailed: "Registro dettagliato", logs_detailed_hint: "Registra molto di più (player, rete, chat) per capire un bug. Attivalo prima di riprodurre il bug: le sue ultime 400 righe partono con la tua segnalazione. Nessuna password né token.", logs_detail_chip: "Dettaglio", fb_journal_attached: "registro dettagliato allegato ({n} righe)", fb_journal_reply: "Registro dettagliato attivo: parte con la tua risposta",
   about: 'Informazioni',
   about_text: 'Nessun dato viene venduto. La cronologia rimane nel browser e, se accedi, in una copia associata al tuo account.',
   fb_add_photos: 'Aggiungi schermate',

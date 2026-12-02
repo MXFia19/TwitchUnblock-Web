@@ -14,6 +14,7 @@ import { probeVodSilence, silenceTargets } from './silence.js'
 import { SlowRelayWatch, fragTiming } from './slowrelay.js'
 import { $, esc, formatClock, icon, isIOS, toast } from './util.js'
 import { logError } from './errlog.js'
+import { describeRequest, isDetailed, step as journalStep, trace } from './journal.js'
 import { isHqUrl } from './hq.js'
 
 // Mêmes vitesses que dans l'app. Pas au-delà de 2× : Twitch ne publie pas
@@ -1143,6 +1144,23 @@ export class Player {
     this.el.vol.value = String(v.muted ? 0 : v.volume)
 
     // ── Vidéo ────────────────────────────────────────────────────────────
+    // Journal détaillé : ce que dit l'élément vidéo (attente, reprise, saut,
+    // vitesse, taille de l'image, erreurs), rien réglage coupé.
+    for (const name of ['waiting', 'playing', 'pause', 'seeking', 'seeked', 'stalled', 'ratechange', 'emptied', 'ended', 'resize', 'error']) {
+      v.addEventListener(name, () => {
+        if (!isDetailed()) return
+        const at = Number.isFinite(v.currentTime) ? v.currentTime.toFixed(1) : '?'
+        let ahead = 0
+        try {
+          for (let i = 0; i < v.buffered.length; i++) {
+            if (v.buffered.start(i) <= v.currentTime + 0.2 && v.buffered.end(i) > v.currentTime) ahead = v.buffered.end(i) - v.currentTime
+          }
+        } catch { /* tampon illisible */ }
+        const extra = name === 'resize' ? ` · ${v.videoWidth}×${v.videoHeight}` : name === 'ratechange' ? ` · ${v.playbackRate}×`
+          : name === 'error' ? ` · code ${v.error?.code ?? '?'}` : ''
+        trace('lecteur', `Vidéo : ${name}`, `${this.kind || '?'} · à ${at} s · tampon ${ahead.toFixed(1)} s${extra}`)
+      })
+    }
     v.addEventListener('play', () => this.syncPlay())
     v.addEventListener('pause', () => { this.stalledAt = 0; this.health?.stallEnd(); this.syncPlay(); this.showUI(); this.o.onPause?.() })
     v.addEventListener('waiting', () => {
@@ -1548,9 +1566,13 @@ export class Player {
       this.audioPlaying = null
       // iPhone (il n'a que ManagedMediaSource) : arrêts de Safari tenus en bride.
       if (usesManagedMediaSource(hls.config)) guardManagedMediaSource(Hls, hls, v, (name) => this.health?.add(name))
+      // Étapes notées (journal détaillé, et dernière étape d'une « Page
+      // bloquée »), comme les apps.
+      journalStep('lecteur', 'Chargement : nouvelle instance hls.js', `${this.kind} · ${hqSource ? 'flux du compte' : describeRequest(url)}${master ? ' · Auto' : ''}`)
       hls.loadSource(url)
       hls.attachMedia(v)
       if (this.kind === 'vod' && !hqSource) this.watchVod(token)
+      if (isDetailed()) this.traceHls(Hls, hls, token)
       hls.on(Hls.Events.MANIFEST_PARSED, () => {
         // « Auto » démarrait toujours en 480p30 ou en dessous (hls.js écarte
         // les niveaux à 60 i/s au premier choix) : départ au plus haut niveau
@@ -1972,6 +1994,44 @@ export class Player {
     this.health?.add('swap')
     this.updateQualityLabel()
     this.attach(links[this.quality], this.kind === 'vod' ? this.resumeAt() : 0, { keepPaused: this.pausedForReattach() })
+  }
+
+  /** Journal détaillé : ce que dit hls.js de cette instance (branché à sa
+   *  création, réglage actif) — qualités de la liste, playlists lues (durée
+   *  de chargement, segments), niveau joué, segments lents (plus longs à
+   *  charger que leur durée, une ligne par 10 s au plus), erreurs qu'il règle
+   *  lui-même. Serveur seul pour les adresses (describeRequest). */
+  traceHls(Hls, hls, token) {
+    const mine = () => token === this.attachToken
+    const level = (i) => {
+      const l = hls.levels?.[i]
+      return l ? `${l.height || '?'}p${l.frameRate ? Math.round(l.frameRate) : ''} · ${(l.bitrate / 1e6).toFixed(1)} Mb/s` : '?'
+    }
+    hls.on(Hls.Events.MANIFEST_PARSED, (_e, d) => {
+      if (mine()) trace('lecteur', 'Liste maîtresse lue', `${d?.levels?.length ?? 0} qualité(s) · ${(d?.levels || []).map((l) => `${l.height || '?'}p`).join(', ')}`)
+    })
+    hls.on(Hls.Events.LEVEL_LOADED, (_e, d) => {
+      if (!mine()) return
+      const st = d?.stats
+      const ms = st?.loading ? Math.round((st.loading.end || 0) - (st.loading.start || 0)) : null
+      trace('lecteur', 'Playlist lue', `${level(d?.level)} · ${d?.details?.fragments?.length ?? '?'} segments${d?.details?.live ? ' · direct' : ''}${ms != null ? ` · ${ms} ms` : ''}`)
+    })
+    hls.on(Hls.Events.LEVEL_SWITCHING, (_e, d) => {
+      if (mine()) trace('lecteur', 'Changement de qualité (hls.js)', level(d?.level))
+    })
+    let slowAt = 0
+    hls.on(Hls.Events.FRAG_LOADED, (_e, d) => {
+      if (!mine()) return
+      const st = d?.frag?.stats
+      const ms = st?.loading ? (st.loading.end || 0) - (st.loading.start || 0) : 0
+      const dur = (d?.frag?.duration || 0) * 1000
+      if (!dur || ms <= dur || Date.now() - slowAt < 10_000) return
+      slowAt = Date.now()
+      trace('lecteur', 'Segment lent', `${Math.round(ms)} ms pour ${(dur / 1000).toFixed(1)} s · ${describeRequest(d?.frag?.url || '')}`)
+    })
+    hls.on(Hls.Events.ERROR, (_e, data) => {
+      if (mine() && !data?.fatal) trace('lecteur', 'Erreur réglée par hls.js', `${data?.type} · ${data?.details}${data?.response?.code ? ` · HTTP ${data.response.code}` : ''}`)
+    })
   }
 
   /** Segment chargé (FRAG_LOADED) : pendant une VOD servie par le relais

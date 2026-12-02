@@ -93,6 +93,7 @@ Discord bot and self-hosting, in detail. The short version is the
 - **VODs and lives on Safari for Mac and iPad**: hls.js keeps the video buffer itself (`MediaSource`), no longer Safari's `ManagedMediaSource`. That one asks to stop loading 30 s ahead (`endstreaming`) and to resume under 10 s (`startstreaming`), and hls.js 1.5.17 then stopped everything — request in progress dropped, demuxer torn down and rebuilt, stall and gap watch off — every 20 seconds or so of a VOD: a long VOD ended up stuttering in Safari on a Mac. Safari 27 also stopped sending `startstreaming` after a jump ([WebKit bug 321919](https://bugs.webkit.org/show_bug.cgi?id=321919)), which left the VOD frozen; hls.js itself prefers `MediaSource` since 1.6.19. Lives followed, as a long live on iPad still crashed Safari every few minutes with `ManagedMediaSource`, bounded buffers or not. The iPhone only has `ManagedMediaSource`: there, like hls.js 1.6.19, a stop asked during a jump is ignored, a jump while loading is stopped starts it again, and a resume without a stop before it does nothing (1.5.17 restarted everything)
 - **hls.js 1.5.20**, the last of the 1.5 series (same API as the 1.5.17 it replaces), loaded from jsDelivr or cdnjs with its SRI hash (`HLS_INTEGRITY` in `player.js`, the same file on both). Since 1.5.18, a `ManagedMediaSource` stop only suspends segment loading instead of tearing everything down
 - **Playback health** in the site's error log (Settings → About, attached to bug reports): each video counts its stalls (playback waiting for data, outside start-up and jumps) and their length, dropped frames, what hls.js fixed on its own (stalls, gaps skipped, nudges, full buffer, segments retried), the player's repairs (in place, new instance, retries, another relay or Worker, missing segments) and `ManagedMediaSource` stops. A bad minute (2 stalls or 3 s waiting, 2% of frames dropped, a gap or full buffer, a repair) writes one line — position, period, those numbers, the buffer ahead and behind, the measured bandwidth against the quality's bitrate, engine and relay —, 5 minutes apart at least and 6 per video at most, plus one when the bug-report sheet opens. The player's line in a report (`player`) adds the totals. Nothing personal: no address, channel or ID
+- **Detailed log** (Settings → About → Error log, off by default; like the apps): while it's on, the site records much more in this browser (3,000 lines at most, kept apart so the errors never get pushed out, `journal.js`): each live opening and the source chosen, a new hls.js instance, the master playlist's qualities, each playlist read (quality, segments, load time), quality switches, slow segments (longer to load than their length, one line per 10 s at most), errors hls.js fixed itself, what the video element says (waiting, playing, seeks, rate, picture size, errors, with the buffer ahead), every request of the page (`fetch`: method, host and path without parameters — path parts over 40 characters hidden —, GraphQL operation, status, time), the chat's message rate, tab shown or hidden and long tasks (Chrome). The *Detail* switch shows these lines mixed with the errors; *Copy* takes what's shown. A bug report, or a reply in its conversation, then carries the last 400 lines, errors included (the form says so), with tokens, signatures and authorization headers removed in the browser and again by the Worker ([Reading reports from your computer](#reading-reports-from-your-computer)). Also new, whatever the setting: **Page frozen** — a half-second timer that the page's code blocked 3 s or more while the tab was visible writes “Page bloquée” to the error log, with the last step noted before it (live opening, source chosen, new hls.js instance…), like the apps' “Main thread blocked”
 - VODs resume where you left off
 - **Two tabs open**: settings and history written in one are read back in place by the other (`storage` event), which used to overwrite them whole with its old values on the next change — the volume was enough — and send the loss to the server and the iPhone
 - **Switching accounts in the same browser**: the previous account's synced settings (pins, hidden channels and categories, muted words and people, hidden emotes) are put aside under its name and come back at its next login, instead of being merged into the new account's and sent to it; only a browser never logged in still merges what was set without an account
@@ -295,6 +296,7 @@ public/              The website, served as-is by Cloudflare Pages (no build ste
       util.js        Escaping, formatting, icons
       connect.js     TwitchUnblock Connect: bridge to the browser extension
       hq.js          Higher qualities (1440p+) through the extension, ad-break fallback
+      journal.js     Detailed log (setting), page requests, “Page frozen” watch
       silence.js     VODs with no sound on Twitch (empty audio track): the probe
       slowrelay.js   Video relay too slow for a VOD: the detection (two segments in a row slower than their length), noted in the error log
       connect-update.js  Its “new version available” line
@@ -1211,6 +1213,7 @@ node tools/reports.mjs --json          # the Worker's answer as it is (JSON)
 node tools/reports.mjs --todo          # the Discord bot's to-do list: open items, newest first
 node tools/reports.mjs --todo --all    # … then the 50 latest done ones (--json: the answer as it is)
 node tools/reports.mjs --photos fb_…   # the screenshots of a report and of its replies, saved to report-photos/fb_…/ in this repository
+node tools/reports.mjs --journal fb_…  # the detailed logs attached to a report or its replies (the last three), saved as text to report-photos/fb_…/
 node tools/reports.mjs --files <id>    # the attachments of a to-do card's original message (id shown by --todo; "all": every open card), saved to report-photos/todo-<id>/
 node tools/reports.mjs --done fb_…,<id>  # marks done: reports (fb_…, status “Done”) and to-do cards (ids shown by --todo), mixed, comma-separated
 node tools/reports.mjs --reopen <id>   # to-do cards open again
@@ -1221,6 +1224,18 @@ Also `--limit=N` (200 at most) and `--url=<Worker>` (or `TU_WORKER_URL`;
 default `https://test2.kurzmathis4.workers.dev`). Node 18 or later, no
 dependency. The key is never printed, not even partly (errors included), and
 only travels over HTTPS (plain `http://` only to this computer, for tests).
+
+**Detailed logs** (`--journal fb_…`): with the *Detailed log* setting on (apps
+and website, off by default), a report or a reply carries the last 400 lines
+of that log (`journal`, one line each, 64 KB at most). The Worker removes
+tokens, signatures and authorization headers again, keeps the last three of a
+conversation under their own key (`fblog_<report>`, 60 days, never read by the
+list, never posted to Discord: the post only says how many lines came) and
+returns them with `?id=` only (`journals`: message number, date, lines,
+text). `--id` lists them; `--journal` writes each one as
+`report-photos/fb_…/journal-msgNN.txt`, to search or read whole.
+`node tools/journal-check.mjs` checks the Worker side and the wiring of the
+apps and the site.
 
 **Screenshots** (`--photos fb_…`): the tool reads the report's conversation
 (`id`), then asks for each picture by its number (`view=photo`) and saves it

@@ -582,6 +582,7 @@ export const ZH_HANT = {
   errlog_copy_failed: '無法複製：瀏覽器拒絕了。',
   errlog_clear: '清除',
   fb_errors_attached: '已附上 {n} 則最近的網站錯誤',
+  logs_detailed: "詳細日誌", logs_detailed_hint: "記錄更多資訊（播放器、網路、聊天室）以便了解錯誤。請在重現錯誤前開啟：最後 400 行會隨你的回報一起送出。不含密碼或權杖。", logs_detail_chip: "詳細", fb_journal_attached: "已附上詳細日誌（{n} 行）", fb_journal_reply: "詳細日誌已開啟：會隨你的回覆一起送出",
   about: '關於',
   about_text: '不會販售任何資料。你的觀看紀錄留在瀏覽器中；若你登入，則另存一份綁定帳號的備份。',
   fb_add_photos: '加入截圖',

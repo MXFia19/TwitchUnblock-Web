@@ -6,6 +6,26 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.02b',
+    items: {
+      it: [
+        'Registro dettagliato (Impostazioni → Informazioni → Registro degli errori, disattivato di serie): il sito registra molto di più (lettore, rete, chat, pagina bloccata) per capire un bug. Attivo, una segnalazione o una risposta porta con sé le sue ultime 400 righe, senza token né firme.',
+      ],
+      fr: [
+        'Journal détaillé (Réglages → À propos → Journal des erreurs, coupé par défaut) : le site note bien plus de choses (lecteur, réseau, chat, page figée) pour comprendre un bug. Actif, un signalement ou une réponse emporte ses 400 dernières lignes, sans jeton ni signature.',
+      ],
+      en: [
+        'Detailed log (Settings → About → Error log, off by default): the website records much more (player, network, chat, frozen page) to understand a bug. While it’s on, a bug report or a reply carries its last 400 lines, without tokens or signatures.',
+      ],
+      es: [
+        'Registro detallado (Ajustes → Acerca de → Registro de errores, desactivado por defecto): el sitio registra mucho más (reproductor, red, chat, página congelada) para entender un fallo. Activo, un informe o una respuesta lleva sus últimas 400 líneas, sin tokens ni firmas.',
+      ],
+      ru: [
+        'Подробный журнал (Настройки → О проекте → Журнал ошибок, по умолчанию выключен): сайт записывает гораздо больше (плеер, сеть, чат, зависшая страница), чтобы понять ошибку. Когда он включён, отчёт или ответ уносит его последние 400 строк, без токенов и подписей.',
+      ],
+    },
+  },
+  {
     version: '2026.12.02a',
     items: {
       it: [

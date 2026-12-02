@@ -41,6 +41,10 @@ export function logError(where, msg) {
 
 export const errorCount = () => read().length
 
+/** Erreurs telles que gardées ({ at, w, m, n }), les plus récentes d'abord :
+ *  mêlées aux lignes du journal détaillé (journal.js). */
+export const errorEntries = () => read()
+
 export function clearErrors() {
   try { localStorage.removeItem(KEY) } catch {}
 }

@@ -19,6 +19,7 @@ import { CHANGELOG } from './changelog.js'
 import { ACCOUNT_MIN_VERSION, EVENTS_KEEP_EVERY, PROXY_MIN_VERSION, canAccount, canIdentity, canProxy, compareVersions, connect, extBrowser, installUrlFor, proxySlots } from './connect.js'
 import { errorText as connectErrorText, freshDrop } from './chat/connect-live.js'
 import { captureGlobalErrors, clearErrors, errorCount, errorLines, logError } from './errlog.js'
+import * as journal from './journal.js'
 import { initConnectUpdate } from './connect-update.js'
 import { slowRelayLine } from './slowrelay.js'
 import {
@@ -191,6 +192,11 @@ async function boot() {
   setupCardPreviews()
   // Erreurs non rattrapées du site : dans le journal des erreurs.
   captureGlobalErrors()
+  // Journal détaillé (réglage, coupé par défaut), requêtes de la page, et
+  // « Page bloquée » (journal.js).
+  journal.setDetailed(store.prefs.detailedLog)
+  journal.installFetchTrace()
+  journal.startWatch()
   setupMulti()
   dl.init({ openSheet, closeSheet })
   renderContinue()
@@ -4841,6 +4847,7 @@ async function reloadLiveSource() {
   const w = state.watch
   if (w?.kind !== 'live') return
   const seq = ++liveReloads
+  journal.step('direct', 'Source relue', `${w.login} · essai ${seq}`)
   // Mon proxy en tête : par l'extension, la source habituelle relue pour ses
   // pauses pub.
   const ask = api.isProxySource(api.liveSourceOrder()[0]) ? askProxy(w.login) : null
@@ -5266,6 +5273,7 @@ function syncProxySources(st) {
 async function openLive(rawLogin) {
   const login = api.cleanLogin(rawLogin)
   if (!login) return
+  journal.step('direct', 'Ouverture', login)
   stopPlayback()
   state.watch = { kind: 'live', login, info: null, links: null }
   const token = state.watch
@@ -5352,6 +5360,7 @@ async function openLive(rawLogin) {
   if (state.watch !== token) { hq?.destroy(); return }
   token.hq = hq
   countLive(hq?.hqSource ?? null)
+  journal.step('direct', 'Source choisie', `${login} · ${hq ? hq.sourceId() : links.source || '?'} · ${Object.keys((hq ? hq.current() : links).links || {}).length} qualité(s)`)
   $('#watch-loading').hidden = true
   const play = hq ? hq.current() : { links: links.links, variants: token.variants }
   player.load({ links: play.links, variants: play.variants, kind: 'live' })
@@ -6564,14 +6573,30 @@ function photoPicker(box, input, attach, textarea) {
   return { photos, reset: () => { photos.length = 0; draw() } }
 }
 
-/** Journal des erreurs du site (errlog.js) : lu, copié, effacé. */
+/** Vue « Détail » de la fenêtre du journal : erreurs et lignes détaillées
+ *  mêlées (journal.js). */
+let errlogDetail = false
+
+/** Journal des erreurs du site (errlog.js) : lu, copié, effacé ; réglage
+ *  « Journal détaillé » (journal.js) et sa vue « Détail ». */
 function openErrorLog() {
-  const lines = errorLines()
+  const detailCount = journal.traceCount()
+  if (!detailCount) errlogDetail = false
+  // Les plus récentes d'abord, comme le journal des erreurs.
+  const lines = errlogDetail ? journal.journalLines().reverse() : errorLines()
   openSheet(`
     <div class="sheet-head"><h2>${esc(t('errlog_title'))}</h2>
       <button class="icon-btn" type="button" data-sheet-close>${icon('x', 20)}</button></div>
     <div class="sheet-section">
       <p class="muted small">${esc(t('errlog_sub'))}</p>
+      <label class="setting">
+        <span class="setting-text"><span>${esc(t('logs_detailed'))}</span><small>${esc(t('logs_detailed_hint'))}</small></span>
+        <input type="checkbox" class="switch" data-errlog-detailed ${store.prefs.detailedLog ? 'checked' : ''}>
+      </label>
+      ${detailCount ? `<label class="setting">
+        <span class="setting-text"><span>${esc(t('logs_detail_chip'))} (${detailCount})</span></span>
+        <input type="checkbox" class="switch" data-errlog-view ${errlogDetail ? 'checked' : ''}>
+      </label>` : ''}
       ${lines.length
         ? `<pre class="errlog">${esc(lines.join('\n'))}</pre>
            <div class="row-actions">
@@ -6581,11 +6606,23 @@ function openErrorLog() {
         : `<p class="muted">${esc(t('errlog_empty'))}</p>`}
     </div>`)
   const sheet = $('#sheet')
+  sheet.onchange = (e) => {
+    if (e.target.matches('[data-errlog-detailed]')) {
+      store.prefs.detailedLog = e.target.checked
+      store.savePrefs()
+      journal.setDetailed(e.target.checked, { announce: true })
+      return openErrorLog()
+    }
+    if (e.target.matches('[data-errlog-view]')) {
+      errlogDetail = e.target.checked
+      return openErrorLog()
+    }
+  }
   sheet.onclick = async (e) => {
     if (e.target.closest('[data-sheet-close]')) return closeSheet()
     const b = e.target.closest('[data-errlog]')
     if (!b) return
-    if (b.dataset.errlog === 'clear') { clearErrors(); return openErrorLog() }
+    if (b.dataset.errlog === 'clear') { clearErrors(); journal.clearTrace(); return openErrorLog() }
     const text = `TwitchUnblock ${usage.SITE_VERSION} · ${navigator.userAgent}\n${lines.join('\n')}`
     // Refusée : dit comme tel (« Journal copié » s'affichait en rouge).
     const done = await copyText(text)
@@ -6630,8 +6667,11 @@ function openFeedback(kind = 'bug', { prefill = '' } = {}) {
   if (state.watch) player?.flushHealth?.()
   const info = feedbackInfo()
   const errCount = Math.min(20, errorCount())
+  // Journal détaillé actif : ses 400 dernières lignes partent avec (dit ici).
+  const journalCount = journal.isDetailed() ? Math.min(400, journal.traceCount() + errorCount()) : 0
   const summary = [info.browser, info.os, `v${usage.SITE_VERSION}`, info.page, info.watching, info.player,
-    errCount ? t('fb_errors_attached', { n: errCount }) : null].filter(Boolean).join(' · ')
+    errCount ? t('fb_errors_attached', { n: errCount }) : null,
+    journalCount ? t('fb_journal_attached', { n: journalCount }) : null].filter(Boolean).join(' · ')
   let current = FEEDBACK_KINDS.includes(kind) ? kind : 'bug'
   const mine = myFeedback()
   // Connecté : case « Signer avec mon compte Twitch », cochée d'office et
@@ -6688,6 +6728,7 @@ function openFeedback(kind = 'bug', { prefill = '' } = {}) {
         kind: current, message, contact: $('#fb-contact').value.trim(), ...feedbackName(signLogin),
         platform: 'web', version: usage.SITE_VERSION, info, photos: picker.photos,
         errors: errorLines(20),
+        ...(journal.isDetailed() ? { journal: journal.journalForReport() } : {}),
       })
       if (r?.id && r?.token) {
         const now = Date.now()
@@ -6753,6 +6794,7 @@ function openFeedbackThread(id) {
     <div class="sheet-section">
       <div class="fb-chat" id="fb-chat">${chatHtml(rec)}</div>
       <form class="feedback-form fb-reply-form" id="fb-reply-form">
+        ${journal.isDetailed() ? `<p class="muted small">${esc(t('fb_journal_reply'))}</p>` : ''}
         <textarea class="text-input" id="fb-reply" rows="2" maxlength="2000" placeholder="${esc(t('fb_reply_ph'))}"></textarea>
         <div class="fb-photos" id="fb-reply-photos"></div>
         <div class="fb-reply-actions">
@@ -6823,7 +6865,10 @@ function openFeedbackThread(id) {
     const btn = $('#fb-reply-send')
     btn.disabled = true
     try {
-      const r = await api.replyFeedback({ id, token: rec.token, message, photos: picker.photos })
+      // Journal détaillé actif : joint à la réponse aussi (le développeur peut
+      // demander de l'activer et de refaire le bug).
+      const lines = journal.journalForReport()
+      const r = await api.replyFeedback({ id, token: rec.token, message, photos: picker.photos, ...(lines.length ? { journal: lines } : {}) })
       $('#fb-reply').value = ''
       picker.reset()
       if (r?.item) apply(r.item)

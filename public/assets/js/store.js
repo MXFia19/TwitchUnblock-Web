@@ -50,6 +50,10 @@ export const DEFAULT_PREFS = {
   // Onglet caché 10 s : la plus basse qualité vidéo, celle d'avant au retour
   // (Player.onVisibility). Coupé par défaut.
   bgDataSaver: false,
+  // « Journal détaillé » (journal.js) : bien plus de lignes, jointes aux
+  // signalements. Coupé par défaut ; propre à ce navigateur (ni sauvegarde,
+  // ni réglages par défaut d'une installation Docker).
+  detailedLog: false,
   showRecent: true,  // raccourcis vers les chaînes ouvertes récemment (onglet Streamer)
   // « Reprendre les VODs » : position retenue dans chaque VOD, rangée
   // « Reprendre » de l'accueil, barre violette des vignettes. Coupé : rien

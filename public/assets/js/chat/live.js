@@ -12,6 +12,7 @@ import { parseIRC, prefixNick, ircText, unescapeTag } from './irc.js'
 import { fromIRC, noticeMessages, systemMessage, selfMessage } from './message.js'
 import { loadChannelBadges, loadGlobalBadges } from './badges.js'
 import { joinBttvLive, leaveBttvLive, loadChannelEmotes, loadGlobalEmotes, loadOwnEmotes } from './emotes.js'
+import { isDetailed, trace } from '../journal.js'
 
 const IRC_URL = 'wss://irc-ws.chat.twitch.tv:443'
 /** Commande de chat : « /ban x », mais aussi « .ban x » — Twitch lit le point
@@ -408,7 +409,10 @@ export class LiveChat {
         break
       case 'PRIVMSG': {
         const msg = fromIRC(irc, false)
-        if (msg) this.emit('add', msg)
+        if (msg) {
+          this.noteTraffic()
+          this.emit('add', msg)
+        }
         break
       }
       case 'USERNOTICE': {
@@ -534,6 +538,20 @@ export class LiveChat {
       }
       if (older.length) this.emit('prepend', older)
     } catch { /* service tiers : le chat démarre simplement vide */ }
+  }
+
+  /** Journal détaillé : débit du chat, une ligne par minute au plus (un chat
+   *  très rapide peut ralentir la page ; le texte des messages n'y est jamais). */
+  noteTraffic() {
+    if (!isDetailed()) return
+    const now = Date.now()
+    if (!this.trafficSince) { this.trafficSince = now; this.trafficCount = 0 }
+    this.trafficCount++
+    const elapsed = now - this.trafficSince
+    if (elapsed < 60_000) return
+    trace('chat', 'Débit du chat', `#${this.o.channel} · ${Math.round(this.trafficCount * 60_000 / elapsed)} messages/min`)
+    this.trafficSince = now
+    this.trafficCount = 0
   }
 
   emit(type, payload) {
