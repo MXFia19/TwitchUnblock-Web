@@ -1,7 +1,9 @@
 <!doctype html>
 <!--
   Fenêtre de TwitchUnblock Connect : état de la session, jeton d'intégrité,
-  les trois réglages, un diagnostic et une courte note de sécurité.
+  les réglages, Mon proxy (0.6.0 : jusqu'à 5 proxys HTTP pour le site), un
+  diagnostic et une courte note de sécurité. Ouverte aussi dans un onglet
+  (popup.html?tab=1#proxies) par le bouton du site.
   Textes dans _locales (remplis par popup.js). Aucun jeton n'est affiché en
   clair : au plus ses 4 premiers caractères et sa longueur.
   Pas de script en ligne (interdit par la CSP des extensions MV3).
@@ -90,6 +92,29 @@
     .result.ok { color: var(--ok); }
     .result.err { color: var(--err); }
     footer { color: var(--muted); font-size: 11px; text-align: center; }
+    /* Fenêtre ouverte dans un onglet (proxy.settings du site) */
+    body.tab { width: auto; max-width: 520px; margin: 24px auto; }
+    /* Mon proxy (0.6.0) */
+    .proxy { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
+    .proxy-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .proxy-head .dot { margin-top: 0; }
+    .proxy input {
+      width: 100%;
+      padding: 6px 8px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--bg);
+      color: var(--fg);
+      font: inherit;
+    }
+    .proxy input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+    .proxy-creds, .proxy-actions { display: flex; gap: 6px; margin-top: 6px; }
+    .proxy-actions button { margin-top: 0; }
+    .proxy-status { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+    .proxy-status:empty { display: none; }
+    .proxy-status.ok { color: var(--ok); }
+    .proxy-status.err { color: var(--err); }
+    .proxy-status.warn { color: var(--warn); }
     [hidden] { display: none !important; }
   </style>
 </head>
@@ -133,6 +158,17 @@
       <input type="checkbox" id="set-openOnSite">
       <span><b data-i18n="setOpenOnSite"></b><small data-i18n="setOpenOnSiteHelp"></small></span>
     </label>
+  </section>
+
+  <section class="card" id="proxies">
+    <h2 data-i18n="proxiesTitle"></h2>
+    <p class="small muted" data-i18n="proxyIntro"></p>
+    <p class="small muted" id="proxy-browser-note"></p>
+    <p class="small muted" data-i18n="proxyStoredNote"></p>
+    <div id="proxy-list"></div>
+    <button type="button" class="secondary" id="proxy-grant" data-i18n="proxyGrant" hidden></button>
+    <button type="button" class="secondary" id="proxy-add" data-i18n="proxyAdd"></button>
+    <p class="small muted" id="proxy-perm-hint" data-i18n="proxyPermHint" hidden></p>
   </section>
 
   <section class="card">

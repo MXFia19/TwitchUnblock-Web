@@ -26,12 +26,15 @@ export const AMO_URL = 'https://addons.mozilla.org/firefox/addon/twitchunblock-c
  *  (extension/dev/check-site-version.mjs le vérifie en CI). Installée à la
  *  main depuis GitHub (Chrome, Edge, Brave), l'extension ne se met jamais à
  *  jour seule : plus ancienne, le site le dit (connect-update.js). */
-export const CONNECT_LATEST = '0.5.1'
+export const CONNECT_LATEST = '0.6.0'
 /** Première version qui suit une chaîne (follow.*) et dit si le compte est
  *  sans pub (hq.master `account`). */
 export const ACCOUNT_MIN_VERSION = '0.3.0'
 /** Première version qui lit et choisit le badge du chat (identity.*). */
 export const IDENTITY_MIN_VERSION = '0.5.0'
+/** Première version qui a Mon proxy (proxy.master, proxy.settings, `proxies`
+ *  de hello). */
+export const PROXY_MIN_VERSION = '0.6.0'
 /** Version comptée par /stats : trois nombres (« 0.1.0 »), comme le Worker. */
 export const USAGE_VERSION_RE = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/
 
@@ -86,18 +89,19 @@ export function usageFields(st, ua = globalThis.navigator?.userAgent ?? '') {
 /** Liste fermée du protocole : rien d'autre ne part. `hq.*` : extension
  *  0.2.0 et plus seulement (qualités supérieures, hq.js) ; `follow.*`,
  *  `clips.create`, `drops.inventory` et `events.keep` : 0.3.0 ;
- *  `identity.*` (badge du chat) : 0.5.0. */
+ *  `identity.*` (badge du chat) : 0.5.0 ; `proxy.*` (Mon proxy) : 0.6.0. */
 export const OPS = Object.freeze(['hello', 'status', 'points.get', 'points.claim', 'watch.beat',
   'predictions.get', 'predictions.bet', 'polls.get', 'polls.vote', 'raid.join',
   'drops.get', 'drops.claim', 'drops.pulse', 'rewards.get', 'rewards.redeem',
   'hq.master', 'hq.playlist', 'follow.get', 'follow.set', 'clips.create', 'drops.inventory', 'events.keep',
-  'identity.get', 'identity.channel', 'identity.setGlobal', 'identity.setChannel'])
+  'identity.get', 'identity.channel', 'identity.setGlobal', 'identity.setChannel', 'proxy.master', 'proxy.settings'])
 /** Peuvent devoir obtenir un jeton d'intégrité Twitch : 45 s au lieu de 15.
  *  `drops.pulse` et `hq.master` aussi : le jeton de lecture du compte peut en
- *  demander un. */
+ *  demander un ; `proxy.master` : deux requêtes par un proxy (12 s chacune au
+ *  plus chez l'extension). */
 const SLOW_OPS = new Set(['points.claim', 'watch.beat', 'predictions.bet', 'polls.vote',
   'raid.join', 'drops.claim', 'drops.pulse', 'rewards.redeem', 'hq.master', 'follow.set', 'clips.create',
-  'identity.setGlobal', 'identity.setChannel'])
+  'identity.setGlobal', 'identity.setChannel', 'proxy.master'])
 /** Dépenses et actions du compte : refusées ici quand le compte twitch.tv de
  *  l'extension n'est pas celui du site (accountMismatch). Les points gagnés
  *  en regardant, les coffres et les drops vont au compte de l'extension :
@@ -118,6 +122,14 @@ export function accountMismatch(st, siteLogin) {
  *  Drops, événements du compte) : 0.3.0, branchée, avec une session. */
 export const canAccount = (st) => st?.availability === 'on' && Boolean(st.session) &&
   compareVersions(st.version, ACCOUNT_MIN_VERSION) >= 0
+/** Mon proxy : numéros des proxys que l'extension (0.6.0, branchée) dit
+ *  utilisables, dans l'ordre ; [] sinon. Pas besoin de session twitch.tv. */
+export const proxySlots = (st) => (st?.availability === 'on' && compareVersions(st.version, PROXY_MIN_VERSION) >= 0 &&
+  Array.isArray(st.proxies) ? st.proxies : [])
+export const canProxy = (st) => proxySlots(st).length > 0
+/** Numéros de proxys relus (1 à 5, sans doublon, dans l'ordre). */
+export const cleanProxyList = (v) => (Array.isArray(v)
+  ? v.filter((n, i) => Number.isInteger(n) && n >= 1 && n <= 5 && v.indexOf(n) === i).sort((a, b) => a - b) : [])
 /** Identité dans le chat par l'extension : 0.5.0, branchée, avec une session. */
 export const canIdentity = (st) => st?.availability === 'on' && Boolean(st.session) &&
   compareVersions(st.version, IDENTITY_MIN_VERSION) >= 0
@@ -200,6 +212,8 @@ function normHello(d) {
     version: text(d.version, 40),
     enabled: d.enabled,
     browser: d.browser === 'chrome' || d.browser === 'firefox' ? d.browser : null,
+    // 0.6.0 : numéros des proxys utilisables ; [] avant.
+    proxies: d.enabled ? cleanProxyList(d.proxies) : [],
   }
 }
 
@@ -445,6 +459,12 @@ function normHqMaster(d) {
   return { variants, account }
 }
 
+/** Liste d'un direct par Mon proxy : mêmes variantes que hq.master, sans compte. */
+function normProxyMaster(d) {
+  const r = normHqMaster(d)
+  return r ? { variants: r.variants } : null
+}
+
 /** Suivi de la chaîne par le compte de l'extension. */
 function normFollow(d) {
   if (typeof d.following !== 'boolean') return null
@@ -546,6 +566,8 @@ const NORMALIZE = {
   'identity.channel': normIdentity,
   'identity.setGlobal': normIdentitySet,
   'identity.setChannel': normIdentitySet,
+  'proxy.master': normProxyMaster,
+  'proxy.settings': (d) => (d.opened === true ? { opened: true } : null),
 }
 
 /** Badge demandé : jeu et version, ou null. */
@@ -560,7 +582,7 @@ export function normalize(op, data) {
 /** Arguments d'une demande, vérifiés comme le fera l'arrière-plan (le
  *  login de la chaîne en minuscules) : null s'ils ne passent pas. */
 export function cleanArgs(op, a) {
-  if (op === 'hello' || op === 'status' || op === 'drops.inventory' || op === 'events.keep' || op === 'identity.get') return {}
+  if (op === 'hello' || op === 'status' || op === 'drops.inventory' || op === 'events.keep' || op === 'identity.get' || op === 'proxy.settings') return {}
   if (!isObj(a)) return null
   // Sans chaîne : un drop se réclame par son instance, une playlist du
   // compte se demande par l'identifiant de sa variante, le badge global
@@ -574,6 +596,8 @@ export function cleanArgs(op, a) {
     const badge = badgeArgs(a)
     return badge ? { channel, ...badge } : null
   }
+  // Mon proxy : numéro 1 à 5 (réglé dans l'extension).
+  if (op === 'proxy.master') return Number.isInteger(a.slot) && a.slot >= 1 && a.slot <= 5 ? { channel, slot: a.slot } : null
   if (op === 'hq.master') {
     // Liste fermée, sans doublon, H.264 compris ; envoyée dans l'ordre de HQ_CODECS.
     const list = Array.isArray(a.codecs) ? a.codecs : []
@@ -643,7 +667,7 @@ export function createConnect(win, timers = {}) {
    *  connexion au site coupée), on. session : undefined tant que `status`
    *  n'a pas répondu, null sans session Twitch dans ce navigateur. events :
    *  événements du compte reçus en direct (dernier `events.keep`). */
-  let st = Object.freeze({ availability: 'idle', version: null, browser: null, session: undefined, settings: null, events: false })
+  let st = Object.freeze({ availability: 'idle', version: null, browser: null, session: undefined, settings: null, events: false, proxies: [] })
   /** Pseudo du compte connecté sur le site (main.js), pour accountMismatch. */
   let siteLogin = null
 
@@ -660,7 +684,7 @@ export function createConnect(win, timers = {}) {
   function seen(op, data) {
     if (op === 'hello') {
       answered = true
-      set({ availability: data.enabled ? 'on' : 'off', version: data.version ?? st.version, browser: data.browser ?? st.browser })
+      set({ availability: data.enabled ? 'on' : 'off', version: data.version ?? st.version, browser: data.browser ?? st.browser, proxies: data.proxies ?? [] })
     } else if (op === 'status') {
       answered = true
       set({ availability: data.enabled ? 'on' : 'off', session: data.session, settings: data.settings })
@@ -675,7 +699,7 @@ export function createConnect(win, timers = {}) {
   /** Erreur rendue par l'extension : ce qu'elle dit de son état. */
   function failed(err, op) {
     answered = true
-    if (err.code === 'disabled') return set({ availability: 'off', events: false })
+    if (err.code === 'disabled') return set({ availability: 'off', events: false, proxies: [] })
     const patch = st.availability === 'on' ? {} : { availability: 'on' }
     if (err.code === 'no_session') patch.session = null
     if (err.code === 'no_session' || op === 'events.keep') patch.events = false
@@ -686,7 +710,7 @@ export function createConnect(win, timers = {}) {
   function onAnnounce(m) {
     if (m.protocol !== PROTOCOL || typeof m.enabled !== 'boolean') return
     answered = true
-    set({ availability: m.enabled ? 'on' : 'off', version: text(m.version, 40) ?? st.version, ...(m.enabled ? {} : { events: false }) })
+    set({ availability: m.enabled ? 'on' : 'off', version: text(m.version, 40) ?? st.version, proxies: m.enabled ? cleanProxyList(m.proxies) : [], ...(m.enabled ? {} : { events: false }) })
   }
 
   /** Événement du compte relayé par le content script : relu, puis aux abonnés. */

@@ -16,7 +16,7 @@ import * as multi from './multi.js'
 import * as dl from './download.js'
 import { initTv } from './tv.js'
 import { CHANGELOG } from './changelog.js'
-import { ACCOUNT_MIN_VERSION, EVENTS_KEEP_EVERY, canAccount, canIdentity, compareVersions, connect, extBrowser, installUrlFor } from './connect.js'
+import { ACCOUNT_MIN_VERSION, EVENTS_KEEP_EVERY, PROXY_MIN_VERSION, canAccount, canIdentity, canProxy, compareVersions, connect, extBrowser, installUrlFor, proxySlots } from './connect.js'
 import { errorText as connectErrorText, freshDrop } from './chat/connect-live.js'
 import { captureGlobalErrors, clearErrors, errorCount, errorLines, logError } from './errlog.js'
 import { initConnectUpdate } from './connect-update.js'
@@ -182,6 +182,8 @@ async function boot() {
   // Extension TwitchUnblock Connect : détectée tout de suite (messages à la
   // page elle-même, rien vers le Worker) ; les réglages suivent son état.
   connect.onChange(refreshConnectUi)
+  // Mon proxy (0.6.0) : les proxys qu'elle annonce deviennent des sources.
+  connect.onChange(syncProxySources)
   connect.start()
   // Points, coffres, paris et drops du compte en direct (extension 0.3.0).
   startAccountEvents()
@@ -4796,6 +4798,31 @@ function customSourcesHtml(p) {
   }
   return html
 }
+/** Mon proxy (extension 0.6.0) : les proxys se règlent dans la fenêtre de
+ *  l'extension, qui seule voit leurs adresses et identifiants ; ici, ce
+ *  qu'elle en dit et le bouton qui l'ouvre (proxy.settings, vrai clic). */
+function proxySourcesInner() {
+  const st = connect.state()
+  const on = st.availability === 'on'
+  const ready = on && compareVersions(st.version, PROXY_MIN_VERSION) >= 0
+  const count = proxySlots(st).length
+  const status = ready ? (count ? t('src_proxy_count', { n: count }) : t('src_proxy_none'))
+    : on ? t('src_proxy_old') : t('src_proxy_need_ext')
+  const button = ready
+    ? `<button class="btn ghost sm" type="button" data-action="src-proxy-setup">${icon('settings', 15)}<span>${esc(t('src_proxy_setup'))}</span></button>`
+    : `<button class="btn ghost sm" type="button" data-action="src-proxy-ext">${icon('points', 15)}<span>${esc(t('hq_why_open_connect'))}</span></button>`
+  return `<div class="setting setting-col">
+      <span class="setting-text"><span>${esc(t('src_proxy'))}</span><small>${esc(t('src_proxy_sub'))}</small></span>
+      <p class="muted small">${esc(status)}</p>
+      ${button}
+    </div>`
+}
+// Dans le clic même : l'extension exige un vrai clic pour ouvrir sa fenêtre.
+actions['src-proxy-setup'] = () => {
+  connect.request('proxy.settings', {}).catch((e) => toast(connectErrorText(e), 'error'))
+}
+actions['src-proxy-ext'] = () => openSettings('connect')
+
 actions['src-custom-add'] = () => {
   const p = store.prefs
   const last = api.CUSTOM_SOURCE_IDS.reduce((n, id, i) => (api.customSourceFor(id, p) ? i + 1 : n), 0)
@@ -4814,18 +4841,34 @@ async function reloadLiveSource() {
   const w = state.watch
   if (w?.kind !== 'live') return
   const seq = ++liveReloads
+  // Mon proxy en tête : par l'extension, la source habituelle relue pour ses
+  // pauses pub.
+  const ask = api.isProxySource(api.liveSourceOrder()[0]) ? askProxy(w.login) : null
   const links = await api.getLive(w.login).catch(() => null)
   if (state.watch !== w || seq !== liveReloads) return
-  if (!links?.links || !Object.keys(links.links).length) return toast(t('err_live'), 'error')
-  w.links = links.links
-  w.variants = links.variants ?? {}
-  w.source = links.source
+  const workerOk = Boolean(links?.links && Object.keys(links.links).length)
+  if (workerOk) {
+    w.links = links.links
+    w.variants = links.variants ?? {}
+    w.source = links.source
+  }
+  const viaProxy = ask ? await startProxy(w, ask, { force: true }) : null
+  if (state.watch !== w || seq !== liveReloads) { viaProxy?.destroy(); return }
+  if (!viaProxy && !workerOk) return toast(t('err_live'), 'error')
   // Source choisie à la main : elle l'emporte sur le flux du compte
   // (qualités supérieures), pour toute cette lecture.
   if (w.hq) {
     w.hq.destroy()
     w.hq = null
     player.forgetAdBreaks()
+  }
+  if (viaProxy) {
+    w.hq = viaProxy
+    const play = viaProxy.current()
+    player.swapLinks(play.links, play.variants)
+    player.setLiveSource(viaProxy.sourceId())
+    toast(t('src_now', { s: sourceName(viaProxy.hqSource) }), 'info')
+    return
   }
   player.swapLinks(links.links, w.variants)
   player.setLiveSource(links.source)
@@ -4933,7 +4976,7 @@ function connectSettled(ms) {
 /** Direct par le compte : seulement si sa liste dépasse 1080p dans des codecs
  *  que ce navigateur lit, et que son flux répond (pub cousue au bord : la
  *  source habituelle d'abord, hq.js). null : la source habituelle. */
-async function startHq(token, ask) {
+async function startHq(token, ask, { adFreeOnly = false } = {}) {
   const got = await ask.result
   // Gardée pour dire, dans le menu de qualité, pourquoi rien ne dépasse 1080p.
   token.hqGot = got
@@ -4942,8 +4985,9 @@ async function startHq(token, ask) {
   // le direct par lui, comme l'app ; sinon seulement au-dessus de 1080p
   // (réglage « Qualités supérieures »), avec la source sans pub pendant les
   // pauses. Qualités supérieures coupées : rien au-dessus de 1080p.
+  // `adFreeOnly` : seulement un compte sans pub (Mon proxy passe avant le reste).
   const adFree = store.prefs.subAdFree !== false && got.account?.adFree === true
-  if (!adFree && !store.prefs.higherQualities) return null
+  if (!adFree && (adFreeOnly || !store.prefs.higherQualities)) return null
   const opts = { any: adFree, maxHeight: store.prefs.higherQualities ? 0 : 1080 }
   const hq = buildHq(got.variants, got.codecs, opts)
   if (!hq) {
@@ -5087,6 +5131,138 @@ async function accountFallback(token) {
   }
 }
 
+// ── Mon proxy (extension 0.6.0) ───────────────────────────────────────────
+// Proxys HTTP réglés dans la fenêtre de l'extension (le site n'en voit que les
+// numéros) : jeton, liste et playlists du direct passent par eux
+// (proxy.master, hq.playlist), la vidéo reste lue en direct, comme « Mon
+// proxy » des apps. Lecteur principal seulement, comme les qualités
+// supérieures : le multi-live, les téléchargements et « Ouvrir dans… » gardent
+// les liens du Worker.
+/** Attente de Mon proxy au lancement d'un direct, tous proxys compris. */
+const PROXY_WAIT_MS = 8000
+
+/** `before` de askProxy : les proxys placés avant toute source du Worker. */
+const PROXY_HEAD = ':head'
+
+/** Proxys de l'ordre à essayer : tous, ceux placés avant la source `before`
+ *  (celle que le Worker a trouvée), ou ceux de tête (PROXY_HEAD).
+ *  `skipHead` : sans ceux de tête, déjà demandés. */
+function proxyIdsBefore(before, { skipHead = false } = {}) {
+  const order = api.liveSourceOrder()
+  const firstWorker = order.findIndex((id) => !api.isProxySource(id))
+  const limit = before === PROXY_HEAD ? firstWorker : before ? order.indexOf(before) : -1
+  return order.filter((id, i) => api.isProxySource(id) && (limit < 0 || i < limit) &&
+    !(skipHead && (firstWorker < 0 || i < firstWorker)))
+}
+
+/** Proxys essayés l'un après l'autre (proxy.master), PROXY_WAIT_MS au plus.
+ *  { deadline, result } : promesse de { id, variants } ou de { error }. */
+function askProxy(login, before, opts) {
+  const deadline = Date.now() + PROXY_WAIT_MS
+  const work = (async () => {
+    // Page ouverte sur la chaîne : l'extension est peut-être encore en détection.
+    if (!canProxy(await connectSettled(2500))) return { error: 'none' }
+    const ids = proxyIdsBefore(before, opts)
+    if (!ids.length) return { error: 'none' }
+    const tried = []
+    for (const id of ids) {
+      if (Date.now() >= deadline) break
+      try {
+        const res = await connect.request('proxy.master', { channel: login, slot: api.proxySlotOf(id) })
+        return { id, variants: res.variants }
+      } catch (e) {
+        tried.push(`${id} ${e?.code || 'erreur'}${e?.detail ? ` ${e.detail}` : ''}`)
+        // Hors ligne pour l'un : hors ligne pour tous.
+        if (e?.code === 'offline') break
+      }
+    }
+    return { error: tried.join(' · ') || 'timeout' }
+  })().catch((e) => ({ error: e?.code || 'error' }))
+  return { deadline, result: Promise.race([work, new Promise((resolve) => setTimeout(() => resolve({ error: 'timeout' }), PROXY_WAIT_MS))]) }
+}
+
+/** Proxys de tête, demandés pendant que le Worker cherche : placés avant
+ *  toutes ses sources, celui qui répond joue. Firefox : tout de suite (seules
+ *  les requêtes de l'extension passent par lui). Chrome : après la liste du
+ *  compte, et pas pour un compte sans pub, qui passe avant — le proxy y vaut
+ *  pour tout le navigateur, playlists du compte comprises. */
+function headProxyAsk(login, hqAsk) {
+  if (extBrowser(connect.state()) === 'firefox' || !hqAsk) return askProxy(login, PROXY_HEAD)
+  const deadline = Date.now() + HQ_WAIT_MS + PROXY_WAIT_MS
+  const result = hqAsk.result.then((got) => (store.prefs.subAdFree !== false && got?.account?.adFree === true
+    ? { error: 'none' } : askProxy(login, PROXY_HEAD).result))
+  return { deadline, result }
+}
+
+/** Mon proxy placé avant la source du Worker dans l'ordre (ou Worker sans direct). */
+function proxyBeatsWorker(id, workerSource) {
+  const order = api.liveSourceOrder()
+  const p = order.indexOf(id)
+  const w = workerSource ? order.indexOf(workerSource) : -1
+  return p >= 0 && (w < 0 || p < w)
+}
+
+/** Direct par Mon proxy : HqLive (hq.js) sur les variantes du proxy, avec la
+ *  source habituelle (liens du Worker) pendant une pause pub de Twitch sur
+ *  son flux, comme pour le compte. `force` : sans regarder l'ordre (aucune
+ *  source du Worker, changement de source à la main). null : la source
+ *  habituelle. */
+async function startProxy(token, ask, { force = false } = {}) {
+  const got = ask ? await ask.result : null
+  if (!got || state.watch !== token) return null
+  if (!got.variants) {
+    if (got.error && got.error !== 'none') logError('direct', `Mon proxy : ${got.error}`)
+    return null
+  }
+  if (!force && !proxyBeatsWorker(got.id, token.source)) return null
+  const [Hls, codecs] = await Promise.all([loadHls(), browserCodecs()])
+  if (!Hls?.isSupported() || state.watch !== token) return null
+  // Jeton sans compte : 1080p au plus chez Twitch ; tout est gardé.
+  const opts = { any: true, maxHeight: 0 }
+  const hq = buildHq(got.variants, codecs, opts)
+  if (!hq) return null
+  const slot = api.proxySlotOf(got.id)
+  const live = new HqLive({
+    hq,
+    source: got.id,
+    adFree: { links: token.links ?? {}, variants: token.variants ?? {}, source: token.source },
+    player,
+    playlist: (id) => connect.request('hq.playlist', { id }).then((d) => d.playlist),
+    notify: (text, key) => (key ? noticeOnce(key, text) : toast(text, 'info')),
+    renew: () => connect.request('proxy.master', { channel: token.login, slot }).then((r) => buildHq(r.variants, codecs, opts)),
+    t,
+    qualityText,
+    // Liens de la source habituelle trop anciens, au moment d'une pause pub.
+    refreshAdFree: () => api.getLive(token.login).then((l) => {
+      if (!l?.links || !Object.keys(l.links).length || state.watch !== token) return null
+      token.links = l.links
+      token.variants = l.variants ?? {}
+      token.source = l.source
+      return { links: l.links, variants: token.variants, source: l.source }
+    }),
+    onSettle: () => { if (token.hq === live) token.hq = null },
+    log: (m) => logError('lecteur', m),
+  })
+  if (!(await live.prepare({ timeoutMs: Math.max(1500, ask.deadline - Date.now()) }))) {
+    live.destroy()
+    logError('direct', `${sourceName(got.id)} : playlist injoignable, source habituelle`)
+    return null
+  }
+  console.info(`[TwitchUnblock] Direct par ${sourceName(got.id)}.`)
+  return live
+}
+
+/** Proxys annoncés par l'extension : sources de l'ordre (api.js), et la
+ *  rubrique des réglages qui en parle. */
+function syncProxySources(st) {
+  if (api.setExtProxies(proxySlots(st))) {
+    const list = $('#src-order')
+    if (list) list.innerHTML = sourceOrderHtml()
+  }
+  const box = $('#src-proxy-box')
+  if (box) box.innerHTML = proxySourcesInner()
+}
+
 async function openLive(rawLogin) {
   const login = api.cleanLogin(rawLogin)
   if (!login) return
@@ -5099,6 +5275,8 @@ async function openLive(rawLogin) {
   // Qualités supérieures (réglage) : la liste du compte, par l'extension, en
   // même temps que la source habituelle.
   const hqAsk = askHq(login)
+  // Mon proxy de tête : pendant que le Worker cherche (headProxyAsk).
+  const proxyAsk = headProxyAsk(login, hqAsk)
   // `links` : remplacé par le flux du compte en dernier recours (accountFallback).
   let [links, info] = await Promise.all([
     // « missing » : aucune source n'a de direct (404) ou nom refusé (400) ;
@@ -5117,9 +5295,13 @@ async function openLive(rawLogin) {
   // ligne »). Hors ligne ou introuvable, non.
   const liveOk = links && !links.error && links.links && Object.keys(links.links).length
   const sourcesDown = !liveOk && links?.error === 'missing' && Boolean(info?.stream)
-  // Sources perso suivantes (« custom2 »…) comptées sous « custom ».
-  if (liveOk) usage.count(`live_${api.isCustomSource(links.source) ? 'custom' : links.source || 'unknown'}`, store.prefs.shareUsage)
-  else if (links?.error !== 'missing' || sourcesDown) usage.count('live_fail', store.prefs.shareUsage)
+  // Comptée une fois la source choisie (Worker, Mon proxy ou compte). Sources
+  // perso suivantes (« custom2 »…) sous « custom », Mon proxy sous « proxy ».
+  const countLive = (played) => {
+    if (played && api.isProxySource(played)) usage.count('live_proxy', store.prefs.shareUsage)
+    else if (liveOk) usage.count(`live_${api.isCustomSource(links.source) ? 'custom' : links.source || 'unknown'}`, store.prefs.shareUsage)
+    else if (links?.error !== 'missing' || sourcesDown) usage.count('live_fail', store.prefs.shareUsage)
+  }
   if (!liveOk && (links?.error !== 'missing' || sourcesDown)) {
     logError('direct', `${login} : ${sourcesDown ? 'toutes les sources ont échoué' : links?.error || 'aucun lien'}`)
   }
@@ -5127,12 +5309,16 @@ async function openLive(rawLogin) {
   if (!liveOk) {
     const offline = links?.error === 'missing' && Boolean(info) && !sourcesDown
     // Aucune source (ou aucune réponse) alors que la chaîne peut être en
-    // direct : le flux du compte, par l'extension, en dernier recours.
-    if (!offline && (sourcesDown || links?.error === 'failed' || links?.error === 'network')) {
-      fallback = await accountFallback(token)
+    // direct : Mon proxy (extension 0.6.0), puis le flux du compte en dernier
+    // recours. Bloqué par pays : un proxy d'ailleurs peut y avoir accès.
+    if (!offline && (sourcesDown || links?.error === 'failed' || links?.error === 'network' || links?.error === 'geo')) {
+      fallback = await startProxy(token, proxyAsk, { force: true })
+      if (!fallback && state.watch === token) fallback = await startProxy(token, askProxy(login, null, { skipHead: true }), { force: true })
+      if (!fallback && links?.error !== 'geo' && state.watch === token) fallback = await accountFallback(token)
       if (state.watch !== token) { fallback?.destroy(); return }
     }
     if (!fallback) {
+      countLive(null)
       // Hors ligne : Twitch garde le chat de la chaîne ouvert, on le rejoint
       // (ses commandes de bots restent dans l'en-tête du chat).
       if (offline) chat.openOffline(login, info?.id ?? null)
@@ -5142,8 +5328,8 @@ async function openLive(rawLogin) {
         : offline ? t('offline') : t('err_live'))
     }
     // Rien de la source habituelle : « Ouvrir dans… » et le multi-live n'ont
-    // pas de liens, le lecteur lit le compte.
-    links = { links: {}, variants: {}, source: 'account' }
+    // pas de liens, le lecteur lit le proxy ou le compte.
+    links = { links: {}, variants: {}, source: fallback.hqSource }
   }
   token.links = links.links
   // Hauteur, cadence et débit de chaque qualité (Worker à jour seulement) :
@@ -5151,12 +5337,21 @@ async function openLive(rawLogin) {
   token.variants = links.variants ?? {}
   token.source = links.source
   token.info = info
-  // Le compte si sa liste dépasse 1080p et répond à temps ; sinon la source
-  // habituelle, comme sans le réglage. `token.links` reste la source
-  // habituelle : « Ouvrir dans… », le multi-live et les secours s'en servent.
-  const hq = fallback ?? (hqAsk ? await startHq(token, hqAsk) : null)
+  // Un compte sans pub d'abord (abonné, Turbo) ; puis Mon proxy s'il passe
+  // avant la source du Worker dans l'ordre ; puis le compte si sa liste
+  // dépasse 1080p et répond à temps ; sinon la source habituelle.
+  // `token.links` reste la source habituelle : « Ouvrir dans… », le
+  // multi-live et les secours s'en servent.
+  let hq = fallback
+  if (!hq && hqAsk) hq = await startHq(token, hqAsk, { adFreeOnly: true })
+  if (!hq && state.watch === token) hq = await startProxy(token, proxyAsk)
+  // Proxys rangés après une source du Worker : demandés seulement s'ils
+  // passent avant celle qu'il a trouvée.
+  if (!hq && state.watch === token) hq = await startProxy(token, askProxy(login, token.source, { skipHead: true }))
+  if (!hq && hqAsk && state.watch === token) hq = await startHq(token, hqAsk)
   if (state.watch !== token) { hq?.destroy(); return }
   token.hq = hq
+  countLive(hq?.hqSource ?? null)
   $('#watch-loading').hidden = true
   const play = hq ? hq.current() : { links: links.links, variants: token.variants }
   player.load({ links: play.links, variants: play.variants, kind: 'live' })
@@ -7038,6 +7233,7 @@ function openSettings(page = 'menu') {
         <button class="btn ghost sm src-reset" type="button" data-action="src-reset">${esc(t('src_reset'))}</button>
       </div>
       <div id="src-custom-list">${customSourcesHtml(p)}</div>
+      <div id="src-proxy-box">${proxySourcesInner()}</div>
     </div>
     <div class="sheet-section" data-cat="push">
       <h3>${esc(t('push_title'))}</h3>
@@ -7405,7 +7601,7 @@ const BACKUP_SETTINGS = {
   higherQualities: okBool,
   subAdFree: okBool,
   vodSpeed: (v) => (typeof v === 'number' ? validSpeed(v) : undefined),
-  liveSourceOrder: (v) => (Array.isArray(v) ? [...new Set(v.filter((id) => api.LIVE_SOURCES.includes(id) || api.isCustomSource(id)))] : undefined),
+  liveSourceOrder: (v) => (Array.isArray(v) ? [...new Set(v.filter((id) => api.LIVE_SOURCES.includes(id) || api.isCustomSource(id) || api.isProxySource(id)))] : undefined),
   liveSource: (v) => (v === null || api.LIVE_SOURCES.includes(v) ? v : undefined),
   // Source perso : une adresse valable (api.customSourceBase), ou rien.
   customSource: (v) => (v === null ? null : api.customSourceBase(v) ?? undefined),

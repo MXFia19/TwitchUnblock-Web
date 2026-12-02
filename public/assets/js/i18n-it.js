@@ -507,7 +507,7 @@ export const IT = {
   src_custom: 'La mia sorgente',
   src_custom_sub: 'Indirizzo del tuo server luminous-ttv (https://…): occupa un posto nell\'ordine superiore, prima all\'inizio. Il Worker del sito ti chiede la lista delle qualità. Vago: senza fonte propria.',
   src_custom_bad: 'Indirizzo rifiutato: https://, un nome di dominio, senza porto o parametri.',
-  src_custom_add: 'Aggiungi una fonte',
+  src_custom_add: 'Aggiungi una fonte', src_proxy: 'Il mio proxy', src_proxy_sub: 'I tuoi proxy HTTP, impostati nell’estensione TwitchUnblock Connect: il token e le playlist della diretta passano da loro, il video resta letto direttamente. Prendono posto nell’ordine qui sopra, per primi all’inizio.', src_proxy_count: 'Impostati nell’estensione: {n}', src_proxy_none: 'Nessun proxy impostato nell’estensione per ora.', src_proxy_setup: 'Imposta i miei proxy nell’estensione', src_proxy_need_ext: 'Serve l’estensione TwitchUnblock Connect (0.6.0 o successiva): un browser non sa passare da un proxy da solo.', src_proxy_old: 'Aggiorna l’estensione (0.6.0 o successiva) per usare i tuoi proxy.',
   src_twitch: 'Twitch ufficiale (con pubblicità)',
   src_now: 'Fonte: {s}',
   live_source_order: 'Ordine delle sorgenti delle dirette',

@@ -24,6 +24,13 @@
 // jeton, l'adresse usher et celles des playlists des variantes restent ici ;
 // la page reçoit des identifiants opaques, puis chaque playlist réécrite :
 // balises utiles à la lecture et adresses des segments du CDN de Twitch.
+//
+// Mon proxy (proxy.master, proxy.settings ; 0.6.0) : jusqu'à 5 proxys HTTP
+// réglés dans la fenêtre de l'extension, comme « Mon proxy » des apps
+// (LiveProxy.swift). Le jeton anonyme du direct, la liste d'usher et les
+// playlists passent par le proxy ; les segments restent lus par la page en
+// direct. Adresse, identifiant et mot de passe ne sortent jamais d'ici : le
+// site n'apprend que les numéros des proxys réglés.
 // ---------------------------------------------------------------------------
 
 const api = globalThis.browser || globalThis.chrome;
@@ -151,6 +158,12 @@ const LIMIT = {
   hqMasterBytes: 1000000,    // liste maîtresse lue sur 1 Mo au plus
   hqPlaylistBytes: 2000000,  // playlist d'une variante : 2 Mo au plus
   clipMs: 10000,             // clips.create : 1 par 10 s
+  proxyMasterMs: 10000,      // proxy.master : liste relue au plus toutes les 10 s par chaîne et par proxy
+  proxyIdleMs: 10000,        // proxy rendu 10 s après la dernière playlist lue par lui (le
+                             // lecteur en relit une toutes les 2 à 6 s ; bien avant l'arrêt
+                             // du service worker de Chrome, à 30 s sans événement)
+  proxyApplyMs: 300,         // Chrome : temps laissé au réseau pour prendre le nouveau script PAC
+  proxySettingsMs: 3000,     // proxy.settings : 1 par 3 s
   eventsKeepMs: 90000,       // événements du compte : connexion gardée 90 s après la dernière demande
   eventsRetryMaxMs: 60000,   // reconnexion : 2 s, puis le double à chaque échec, 1 min au plus
   eventsAuthRetryMs: 600000, // session refusée par Hermes : pas de nouvel essai avant 10 min
@@ -159,7 +172,7 @@ const LIMIT = {
 
 const ERROR_CODES = [
   "disabled", "no_session", "needs_activation", "spend_disabled", "bad_args", "unknown_op",
-  "rate_limited", "integrity", "twitch", "offline", "no_claim", "timeout", "internal"
+  "rate_limited", "integrity", "twitch", "offline", "no_claim", "timeout", "internal", "proxy"
 ];
 
 // openOnSite : pages de twitch.tv ouvertes sur le site (redirect.js), coupé d'office.
@@ -192,6 +205,18 @@ const VARIANT_HOST_SUFFIXES = ["playlist.ttvnw.net", "hls.ttvnw.net"];
 // Segments et fichiers d'initialisation d'un direct, que la page lit elle-même
 // (*.hls.ttvnw.net aujourd'hui, CloudFront de Twitch compris).
 const SEGMENT_HOST_SUFFIXES = ["ttvnw.net", "twitchcdn.net", "jtvnw.net", "twitchsvc.net"];
+// Mon proxy (0.6.0) : numéros des proxys réglables, leur clé dans
+// storage.local, et les adresses de Twitch qu'un proxy peut voir passer
+// (jeton, usher, playlists ; jamais les segments, sauf l'hôte exact d'une
+// playlist de variante, voir routedHost).
+const PROXY_SLOTS = [1, 2, 3, 4, 5];
+const PROXY_KEY = "proxies";
+const PROXY_URL_PATTERNS = [
+  "https://gql.twitch.tv/*",
+  "https://usher.ttvnw.net/*",
+  "https://*.playlist.ttvnw.net/*",
+  "https://*.hls.ttvnw.net/*"
+];
 // Date d'une playlist (PROGRAM-DATE-TIME, DATERANGE) et durée décimale.
 const M3U8_DATE_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?(Z|[+-]\d{2}:?\d{2})$/;
 const M3U8_DECIMAL_RE = /^\d{1,7}(\.\d{1,6})?$/;
@@ -224,11 +249,16 @@ const OP_ARGS = {
   "identity.get": {},
   "identity.channel": { channel: "channel" },
   "identity.setGlobal": { badgeSet: "badge", badgeVersion: "badge" },
-  "identity.setChannel": { channel: "channel", badgeSet: "badge", badgeVersion: "badge" }
+  "identity.setChannel": { channel: "channel", badgeSet: "badge", badgeVersion: "badge" },
+  "proxy.master": { channel: "channel", slot: "proxySlot" },
+  "proxy.settings": {}
 };
 const SPEND_OPS = ["predictions.bet", "polls.vote", "rewards.redeem"];
 // Action du compte sans dépense : un vrai clic aussi, pas le réglage des dépenses.
-const CLICK_OPS = ["follow.set", "clips.create", "identity.setGlobal", "identity.setChannel"];
+// proxy.settings (ouvre la fenêtre de l'extension dans un onglet) aussi.
+const CLICK_OPS = ["follow.set", "clips.create", "identity.setGlobal", "identity.setChannel", "proxy.settings"];
+// Sans session twitch.tv : les proxys ne se servent pas du compte.
+const NO_SESSION_OPS = ["proxy.master", "proxy.settings"];
 
 // Longueur en caractères (points de code), pas en unités UTF-16.
 function charCount(s) {
@@ -274,6 +304,7 @@ function checkArgs(op, raw) {
       // Instant (ms depuis 1970) : entier, entre 2017 et 2099.
       kind === "moment" ? typeof v === "number" && Number.isInteger(v) && v >= 1.5e12 && v <= 4.1e12 :
       kind === "badge" ? typeof v === "string" && BADGE_RE.test(v) :
+      kind === "proxySlot" ? typeof v === "number" && PROXY_SLOTS.includes(v) :
       false;
     if (!good) return { bad: k };
     // Liste recopiée dans l'ordre de HQ_CODECS (pas la référence reçue).
@@ -398,8 +429,10 @@ const mem = {
   raidJoins: {},                 // « empreinte du compte:id de raid » → { res, at } réponse donnée
   dropPulse: {},                 // chaîne → état de la pulsation des drops (adresse signée,
                                  // segments vus…) : ne sort jamais vers la page
-  hq: {}                         // identifiant donné à la page → { url, fp, channel, at } :
+  hq: {},                        // identifiant donné à la page → { url, fp, channel, at } :
                                  // adresse signée d'une variante, qui ne sort jamais d'ici
+                                 // (fp « proxy » et `slot` : variante lue par un proxy)
+  proxyStatus: {}                // numéro de proxy → { state, code, at } dernier résultat
 };
 const MEM_KEYS = Object.keys(mem);
 let loading = null;
@@ -419,7 +452,7 @@ function loadState() {
       if (!Array.isArray(mem.rl.global)) mem.rl.global = [];
       if (!Array.isArray(mem.rl.hq)) mem.rl.hq = [];
       if (!mem.rl.slots || typeof mem.rl.slots !== "object") mem.rl.slots = {};
-      for (const k of ["predSeen", "predBets", "pollVotes", "claimFails", "raidJoins", "dropPulse", "hq"]) {
+      for (const k of ["predSeen", "predBets", "pollVotes", "claimFails", "raidJoins", "dropPulse", "hq", "proxyStatus"]) {
         if (!mem[k] || typeof mem[k] !== "object" || Array.isArray(mem[k])) mem[k] = {};
       }
     })();
@@ -1728,7 +1761,8 @@ async function opDropsClaim(args, session) {
 // puis un neuf). null s'il est refusé ou anonyme (il ne ferait rien avancer).
 async function accountPlaybackToken(session, channel) {
   const body = { query: Q.playbackToken, variables: { l: channel } };
-  let json = await gql(body, session);
+  // Chrome pendant une lecture par un proxy : ses playlists y passent, son jeton aussi.
+  let json = await sameRouteAsPlaylists(() => gql(body, session));
   for (let tries = 0; tries < 2 && gqlErrors(json).some((m) => /integrity/i.test(m)); tries++) {
     let it;
     try {
@@ -1736,7 +1770,7 @@ async function accountPlaybackToken(session, channel) {
     } catch (e) {
       return null;
     }
-    json = await gql(body, session, { integrity: it });
+    json = await sameRouteAsPlaylists(() => gql(body, session, { integrity: it }));
   }
   const pat = json.data && json.data.streamPlaybackAccessToken;
   if (!pat || typeof pat.value !== "string" || typeof pat.signature !== "string") return null;
@@ -2230,9 +2264,11 @@ async function opHqPlaylist(args, session) {
   await loadState();
   const v = mem.hq[args.id];
   const now = Date.now();
+  // Variante d'un proxy (proxy.master) : relue par ce proxy, sans session.
+  const proxied = isProxyVariant(v);
   // Inconnue, trop ancienne, ou donnée pour un autre compte : le site
   // redemande hq.master, ou revient à la source habituelle.
-  if (!v || typeof v.url !== "string" || v.fp !== session.fp || typeof v.at !== "number" ||
+  if (!v || typeof v.url !== "string" || (!proxied && (!session || v.fp !== session.fp)) || typeof v.at !== "number" ||
       v.at > now || now - v.at >= LIMIT.hqKeepMs || !variantUrl(v.url)) {
     throw new TuError("bad_args", "expired");
   }
@@ -2241,7 +2277,8 @@ async function opHqPlaylist(args, session) {
   // seulement : gardé au prochain enregistrement de la liste.
   v.used = now;
   const playlist = await cachedRead("hqpl:" + args.id, LIMIT.hqPlaylistMs, async () => {
-    const { status, body } = await fetchWith(v.url, { method: "GET" }, (res) => res.text());
+    const read = () => fetchWith(v.url, { method: "GET" }, (res) => res.text());
+    const { status, body } = proxied ? await viaProxy(v.slot, { url: v.url }, read) : await read();
     if (status === 404) throw new TuError("offline");
     if (status !== 200 || typeof body !== "string") throw new TuError("twitch", "http_" + status);
     const text = cleanMediaPlaylist(body.slice(0, LIMIT.hqPlaylistBytes));
@@ -2249,6 +2286,564 @@ async function opHqPlaylist(args, session) {
     return text;
   });
   return { playlist };
+}
+
+// --- Mon proxy (0.6.0) -----------------------------------------------------------------------
+//
+// Comme « Mon proxy » des apps (LiveProxy.swift ; proxyLiveLinks de
+// TwitchAPI.swift) : jeton anonyme du direct (lecteur « embed », sans
+// Device-ID ni session), liste d'usher puis playlists des variantes, tout par
+// le proxy n. Twitch choisit ses pubs d'après l'adresse qui demande, et
+// vérifie que les playlists viennent de celle du jeton. Les segments restent
+// lus par la page, en direct.
+//
+// Routage, un seul proxy à la fois :
+//   - Chrome (Edge, Brave…) : script PAC pour tout le navigateur, réglé
+//     seulement pendant qu'une lecture passe par le proxy (rendu 10 s après
+//     sa dernière playlist) : usher, *.playlist.ttvnw.net et l'hôte exact
+//     des autres playlists du proxy, plus gql.twitch.tv le temps d'un jeton.
+//     Les mêmes adresses ouvertes ailleurs dans Chrome (twitch.tv) passent
+//     aussi par lui pendant ce temps : la fenêtre le dit.
+//   - Firefox : proxy.onRequest, seulement pour les requêtes de l'extension,
+//     adresse par adresse (usher demandé pour le proxy, ses playlists ;
+//     gql.twitch.tv le temps d'un jeton).
+// Identifiants : donnés quand le proxy répond 407 (webRequest.onAuthRequired),
+// une fois par requête ; absents ou refusés, la requête échoue (« auth »).
+
+// « hôte:port » d'un proxy, comme LiveProxy.normalized/split de l'app :
+// http:// et / de fin retirés, IPv6 entre crochets. null si refusé.
+function proxyEndpoint(raw) {
+  let v = typeof raw === "string" ? raw.trim() : "";
+  if (/^http:\/\//i.test(v)) v = v.slice(7);
+  while (v.endsWith("/")) v = v.slice(0, -1);
+  if (!v || v.length > 260) return null;
+  const colon = v.lastIndexOf(":");
+  if (colon < 1 || !/^\d{1,5}$/.test(v.slice(colon + 1))) return null;
+  const port = Number(v.slice(colon + 1));
+  if (port < 1 || port > 65535) return null;
+  let host = v.slice(0, colon).toLowerCase();
+  if (host.startsWith("[") && host.endsWith("]")) {
+    host = host.slice(1, -1);
+    if (!host.includes(":") || !/^[0-9a-f:.]+$/.test(host)) return null;
+  } else if (!/^[a-z0-9][a-z0-9._-]*$/.test(host)) {
+    return null;
+  }
+  return { host, port };
+}
+
+// Proxys réglés dans la fenêtre (storage.local « proxies ») : numéro →
+// { host, port, user, password }. Relus à chaque usage.
+async function readProxies() {
+  let stored = {};
+  try {
+    const got = await api.storage.local.get(PROXY_KEY);
+    if (got && got[PROXY_KEY] && typeof got[PROXY_KEY] === "object") stored = got[PROXY_KEY];
+  } catch (e) {
+    stored = {};
+  }
+  const out = {};
+  for (const slot of PROXY_SLOTS) {
+    const p = stored[String(slot)];
+    const ep = p && typeof p === "object" ? proxyEndpoint(p.address) : null;
+    if (!ep) continue;
+    out[slot] = {
+      host: ep.host,
+      port: ep.port,
+      user: typeof p.user === "string" ? p.user.slice(0, 256) : "",
+      password: typeof p.password === "string" ? p.password.slice(0, 256) : ""
+    };
+  }
+  return out;
+}
+
+// Firefox : « proxy » est facultative, demandée par la fenêtre au premier
+// proxy ajouté. Chrome ne la permet pas facultative : toujours là.
+async function proxyAllowed() {
+  try {
+    if (api.permissions && typeof api.permissions.contains === "function" &&
+        !(await api.permissions.contains({ permissions: ["proxy"] }))) return false;
+  } catch (e) {
+    return false;
+  }
+  const p = api.proxy;
+  return !!p && (BROWSER === "firefox" ? !!p.onRequest : !!p.settings);
+}
+
+// Numéros annoncés au site : proxys réglés, permission accordée.
+async function usableProxySlots() {
+  if (!(await proxyAllowed())) return [];
+  return Object.keys(await readProxies()).map(Number).sort((a, b) => a - b);
+}
+
+function isProxyVariant(v) {
+  return !!v && v.fp === "proxy" && PROXY_SLOTS.includes(v.slot);
+}
+
+// Proxy actif et ce qu'il voit passer.
+const route = {
+  slot: 0, host: "", port: 0, user: "", password: "",
+  urls: new Set(),     // Firefox : adresses exactes à lui faire passer
+  paths: new Set(),    // Firefox : origine + chemin des playlists (uniques), au cas où
+                       // le navigateur écrirait l'adresse autrement
+  hosts: new Set(),    // Chrome : hôtes de playlists hors *.playlist.ttvnw.net
+  gqlUses: 0,          // jetons demandés en ce moment : gql.twitch.tv par lui
+  inFlight: 0,
+  last: 0,             // dernière requête d'une lecture (pas d'un test)
+  timer: null,
+  applied: "",         // ce qui est réglé (script PAC, ou écoute sous Firefox)
+  authFails: 0         // identifiants absents ou refusés (compteur)
+};
+
+function hostOf(url) {
+  try {
+    return new URL(url).hostname.toLowerCase();
+  } catch (e) {
+    return "";
+  }
+}
+
+function pathKey(url) {
+  try {
+    const u = new URL(url);
+    return u.origin + u.pathname;
+  } catch (e) {
+    return "";
+  }
+}
+
+// Script PAC (Chrome) : seulement des noms d'hôtes vérifiés (proxyEndpoint,
+// playlists acceptées par variantUrl), rien du site.
+function pacScript(host, port, gqlOn, extra) {
+  const target = (host.includes(":") ? "[" + host + "]" : host) + ":" + port;
+  const exact = ["usher.ttvnw.net"].concat(gqlOn ? ["gql.twitch.tv"] : [],
+    [...(extra || [])].filter((h) => /^[a-z0-9.-]{1,253}$/.test(h)));
+  return "function FindProxyForURL(url, host) {\n" +
+    "  host = host.toLowerCase();\n" +
+    "  var exact = " + JSON.stringify(exact) + ";\n" +
+    "  if (exact.indexOf(host) >= 0 || dnsDomainIs(host, \".playlist.ttvnw.net\")) return \"PROXY " + target + "\";\n" +
+    "  return \"DIRECT\";\n" +
+    "}";
+}
+
+// ChromeSetting (chrome.proxy.settings) par promesse, rappel compris.
+function chromeProxySetting(method, arg) {
+  return new Promise((resolve, reject) => {
+    try {
+      const r = api.proxy.settings[method](arg, (v) => {
+        const err = api.runtime.lastError;
+        if (err) reject(err);
+        else resolve(v);
+      });
+      if (r && typeof r.then === "function") r.then(resolve, reject);
+    } catch (e) {
+      reject(e);
+    }
+  });
+}
+
+// Firefox : seulement les requêtes de l'extension, adresse par adresse.
+function onFirefoxProxyRequest(details) {
+  const direct = { type: "direct" };
+  if (!route.slot || !details || typeof details.url !== "string") return direct;
+  const from = String(details.originUrl || details.documentUrl || "");
+  if (!from.startsWith(EXTENSION_BASE)) return direct;
+  const gqlNow = route.gqlUses > 0 && hostOf(details.url) === "gql.twitch.tv";
+  if (!gqlNow && !route.urls.has(details.url) && !route.paths.has(pathKey(details.url))) return direct;
+  return { type: "http", host: route.host, port: route.port };
+}
+
+let firefoxListening = false;
+
+function syncFirefoxListener(on) {
+  const ev = api.proxy && api.proxy.onRequest;
+  if (!ev) return false;
+  if (on && !firefoxListening) {
+    ev.addListener(onFirefoxProxyRequest, { urls: PROXY_URL_PATTERNS });
+    firefoxListening = true;
+  } else if (!on && firefoxListening) {
+    ev.removeListener(onFirefoxProxyRequest);
+    firefoxListening = false;
+  }
+  return true;
+}
+
+// Réglages du routage, à la file : un script PAC posé puis retiré dans le
+// désordre laisserait un état faux.
+let applying = Promise.resolve();
+
+function applyRoute() {
+  const run = applying.then(applyRouteNow, applyRouteNow);
+  applying = run.catch(() => {});
+  return run;
+}
+
+async function applyRouteNow() {
+  const gqlOn = route.gqlUses > 0;
+  const want = route.slot ? [route.host, route.port, gqlOn ? "gql" : "", [...route.hosts].sort().join(",")].join("|") : "";
+  if (want === route.applied) return;
+  if (BROWSER === "firefox") {
+    if (!syncFirefoxListener(!!route.slot) && route.slot) throw new TuError("proxy", "permission");
+    route.applied = want;
+    return;
+  }
+  if (!api.proxy || !api.proxy.settings) throw new TuError("proxy", "permission");
+  if (!want) {
+    route.applied = "";
+    await chromeProxySetting("clear", { scope: "regular" }).catch(() => {});
+    return;
+  }
+  let level = "";
+  try {
+    const cur = await chromeProxySetting("get", {});
+    level = cur && cur.levelOfControl;
+  } catch (e) {
+    level = "";
+  }
+  // Proxy de Chrome tenu par une autre extension (VPN, TTV LOL PRO…) ou par
+  // une règle de l'administrateur : on ne le prend pas.
+  if (level !== "controllable_by_this_extension" && level !== "controlled_by_this_extension") {
+    throw new TuError("proxy", "conflict");
+  }
+  await chromeProxySetting("set", {
+    value: { mode: "pac_script", pacScript: { data: pacScript(route.host, route.port, gqlOn, route.hosts) } },
+    scope: "regular"
+  });
+  route.applied = want;
+  // Le réseau de Chrome prend le nouveau script un peu après.
+  await sleep(LIMIT.proxyApplyMs);
+}
+
+function armProxyIdle() {
+  clearTimeout(route.timer);
+  route.timer = setTimeout(releaseIdleProxy, LIMIT.proxyIdleMs + 100);
+}
+
+function releaseIdleProxy() {
+  route.timer = null;
+  if (!route.slot) return;
+  if (route.inFlight > 0 || Date.now() - route.last < LIMIT.proxyIdleMs) {
+    armProxyIdle();
+    return;
+  }
+  dropProxyRoute();
+}
+
+// Plus de proxy : script PAC retiré (Chrome), écoute arrêtée (Firefox).
+function dropProxyRoute() {
+  clearTimeout(route.timer);
+  route.timer = null;
+  route.slot = 0;
+  route.host = "";
+  route.port = 0;
+  route.user = "";
+  route.password = "";
+  route.urls.clear();
+  route.paths.clear();
+  route.hosts.clear();
+  route.gqlUses = 0;
+  route.last = 0;
+  return applyRoute().catch(() => {});
+}
+
+// Proxy n pris pour une requête. Refusé (« busy ») tant qu'un autre sert
+// une lecture : Chrome n'en règle qu'un pour tout le navigateur, et les
+// playlists d'un direct doivent rester sur l'adresse de son jeton.
+async function takeProxy(slot) {
+  if (!(await proxyAllowed())) throw new TuError("proxy", "permission");
+  const p = (await readProxies())[slot];
+  if (!p) throw new TuError("proxy", "not_configured");
+  const same = route.slot === slot && route.host === p.host && route.port === p.port;
+  if (route.slot && !same) {
+    if (route.inFlight > 0 || Date.now() - route.last < LIMIT.proxyIdleMs) throw new TuError("proxy", "busy");
+    await dropProxyRoute();
+  }
+  route.slot = slot;
+  route.host = p.host;
+  route.port = p.port;
+  route.user = p.user;
+  route.password = p.password;
+}
+
+// Plus rien en cours ni de lecture récente : proxy rendu tout de suite (un
+// proxy en échec ne bloque pas le suivant de l'ordre).
+function releaseProxyIfIdle() {
+  if (route.slot && route.inFlight === 0 && Date.now() - route.last >= LIMIT.proxyIdleMs) dropProxyRoute();
+}
+
+// Une requête par le proxy n. `url` : adresse qui doit passer par lui
+// (Firefox), dont l'hôte s'ajoute au script PAC s'il n'y est pas (Chrome) ;
+// `gql` : gql.twitch.tv aussi, le temps de la requête. `playback` (défaut) :
+// requête d'une lecture qui, réussie, garde le proxy 10 s de plus ; sinon
+// (test, étape de proxy.master) il est rendu dès que plus rien n'est en
+// cours. Erreur réseau → proxy injoignable, ou identifiants refusés s'il a
+// répondu 407 entre-temps.
+async function viaProxy(slot, opts, run) {
+  const o = opts || {};
+  const playback = o.playback !== false;
+  await takeProxy(slot);
+  route.inFlight++;
+  const authBefore = route.authFails;
+  let succeeded = false;
+  try {
+    if (o.url) {
+      let href = o.url;
+      try {
+        href = new URL(o.url).href;
+      } catch (e) {
+        href = o.url;
+      }
+      route.urls.add(href);
+      const key = pathKey(href);
+      if (key && hostOf(href) !== "usher.ttvnw.net") route.paths.add(key);
+      const host = hostOf(href);
+      if (host && host !== "usher.ttvnw.net" && !host.endsWith(".playlist.ttvnw.net")) route.hosts.add(host);
+      if (route.urls.size > 200) route.urls.clear();
+      if (route.paths.size > 200) route.paths.clear();
+    }
+    if (o.gql) route.gqlUses++;
+    try {
+      await applyRoute();
+      const out = await run();
+      succeeded = true;
+      return out;
+    } finally {
+      if (o.gql) route.gqlUses = Math.max(0, route.gqlUses - 1);
+    }
+  } catch (e) {
+    if (e instanceof TuError && ((e.code === "twitch" && e.detail === "network") || e.code === "timeout")) {
+      throw new TuError("proxy", route.authFails !== authBefore ? "auth" : "unreachable");
+    }
+    // Proxy de Chrome tenu ailleurs, permission retirée : rien à garder.
+    if (e instanceof TuError && e.code === "proxy" && (e.detail === "conflict" || e.detail === "permission")) {
+      route.last = 0;
+      if (route.inFlight <= 1) dropProxyRoute();
+      throw e;
+    }
+    if (e instanceof TuError) throw e;
+    throw new TuError("proxy", "unreachable");
+  } finally {
+    route.inFlight = Math.max(0, route.inFlight - 1);
+    if (playback && succeeded && route.slot) {
+      route.last = Date.now();
+      applyRoute().catch(() => {});
+      armProxyIdle();
+    } else if (route.slot) {
+      if (route.inFlight === 0 && Date.now() - route.last >= LIMIT.proxyIdleMs) dropProxyRoute();
+      else applyRoute().catch(() => {});
+    }
+  }
+}
+
+// Chrome, pendant une lecture par un proxy : *.playlist.ttvnw.net passe par
+// lui pour tout le navigateur, playlists du compte comprises (drops,
+// qualités supérieures) ; leur jeton aussi, pour que Twitch les voie venir
+// de la même adresse.
+async function sameRouteAsPlaylists(run) {
+  if (BROWSER !== "chrome" || !route.slot) return run();
+  route.gqlUses++;
+  try {
+    await applyRoute().catch(() => {});
+    return await run();
+  } finally {
+    route.gqlUses = Math.max(0, route.gqlUses - 1);
+    applyRoute().catch(() => {});
+  }
+}
+
+// Identifiants au proxy actif quand il répond 407, une fois par requête.
+const proxyAuthTried = new Set();
+
+function proxyAuthAnswer(details) {
+  if (!details || details.isProxy !== true || !route.slot) return {};
+  const ch = details.challenger || {};
+  const host = String(ch.host || "").toLowerCase().replace(/^\[|\]$/g, "");
+  if (host !== route.host || Number(ch.port) !== route.port) return {};
+  const key = String(details.requestId);
+  if (!route.user || proxyAuthTried.has(key)) {
+    route.authFails++;
+    return { cancel: true };
+  }
+  if (proxyAuthTried.size > 500) proxyAuthTried.clear();
+  proxyAuthTried.add(key);
+  return { authCredentials: { username: route.user, password: route.password } };
+}
+
+try {
+  const ev = api.webRequest && api.webRequest.onAuthRequired;
+  if (ev) {
+    if (BROWSER === "firefox") {
+      ev.addListener((details) => proxyAuthAnswer(details), { urls: PROXY_URL_PATTERNS }, ["blocking"]);
+    } else {
+      ev.addListener((details, callback) => callback(proxyAuthAnswer(details)), { urls: PROXY_URL_PATTERNS }, ["asyncBlocking"]);
+    }
+  }
+} catch (e) {
+  // navigateur sans fournisseur d'identifiants : un proxy sans identifiants marche quand même
+}
+
+// Dernier résultat de chaque proxy, pour la fenêtre (comme l'app).
+function recordProxy(slot, detail) {
+  const d = String(detail || "");
+  const m = /^refused_(\d{1,3})$/.exec(d);
+  const state = m ? "refused" : ["ok", "unreachable", "auth", "busy", "conflict", "permission", "not_configured"].includes(d) ? d : "unreachable";
+  mem.proxyStatus[slot] = { state, code: m ? Number(m[1]) : 0, at: Date.now() };
+  save("proxyStatus");
+}
+
+// Jeton d'un direct comme l'app (liveTokenQuery) : lecteur « embed », sans
+// Device-ID ni session. `channel` déjà vérifié (CHANNEL_RE).
+function proxyTokenBody(channel) {
+  return {
+    query: "query { streamPlaybackAccessToken(channelName: \"" + channel + "\", params: {platform: \"site\", " +
+      "playerBackend: \"mediaplayer\", playerType: \"embed\"}) { value signature } }"
+  };
+}
+
+function publicGqlInit(body) {
+  return {
+    method: "POST",
+    headers: { "Client-ID": CLIENT_ID, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    redirect: "error"
+  };
+}
+
+// Variantes du direct par le proxy n : jeton, puis liste d'usher. Le proxy
+// reste pris entre les deux ; rendu tout de suite si l'une échoue, gardé 10 s
+// (puis par les playlists) si la lecture commence.
+async function proxyLiveVariants(slot, channel) {
+  await takeProxy(slot);
+  route.inFlight++;
+  try {
+    const variants = await proxyLiveSteps(slot, channel);
+    route.last = Date.now();
+    armProxyIdle();
+    return variants;
+  } finally {
+    route.inFlight = Math.max(0, route.inFlight - 1);
+    releaseProxyIfIdle();
+  }
+}
+
+async function proxyLiveSteps(slot, channel) {
+  const tok = await viaProxy(slot, { gql: true, playback: false }, () => fetchJson(GQL_URL, publicGqlInit(proxyTokenBody(channel))));
+  const pat = tok.json && tok.json.data && tok.json.data.streamPlaybackAccessToken;
+  if (tok.status !== 200 || !pat || typeof pat.value !== "string" || typeof pat.signature !== "string") {
+    throw new TuError("proxy", "refused_" + (tok.status || 0));
+  }
+  // Lecture refusée depuis le pays du proxy (blocage par pays…).
+  try {
+    const v = JSON.parse(pat.value);
+    if (v && v.authorization && v.authorization.forbidden === true) throw new TuError("twitch", "forbidden");
+  } catch (e) {
+    if (e instanceof TuError) throw e;
+  }
+  const params = new URLSearchParams({
+    allow_source: "true",
+    allow_audio_only: "true",
+    allow_spectre: "true",
+    fast_bread: "true",
+    player_backend: "mediaplayer",
+    playlist_include_framerate: "true",
+    segment_preference: "4",
+    sig: pat.signature,
+    token: pat.value
+  });
+  const master = "https://usher.ttvnw.net/api/channel/hls/" + channel + ".m3u8?" + params.toString();
+  const { status, body } = await viaProxy(slot, { url: master, playback: false }, () => fetchWith(master, { method: "GET" }, (res) => res.text()));
+  if (status === 404) throw new TuError("offline");
+  if (status !== 200 || typeof body !== "string") throw new TuError("proxy", "refused_" + status);
+  const variants = parseHqMaster(body.slice(0, LIMIT.hqMasterBytes), master);
+  if (!variants.length) throw new TuError("twitch", "bad_response");
+  // Leurs playlists passeront par lui (Firefox : adresses ; Chrome : hôtes).
+  for (const v of variants) {
+    route.urls.add(v.url);
+    const key = pathKey(v.url);
+    if (key) route.paths.add(key);
+    const host = hostOf(v.url);
+    if (host && !host.endsWith(".playlist.ttvnw.net")) route.hosts.add(host);
+  }
+  return variants;
+}
+
+function opProxyMaster(args) {
+  const channel = args.channel;
+  const slot = args.slot;
+  return cachedRead("proxymaster:" + slot + ":" + channel, LIMIT.proxyMasterMs, async () => {
+    let variants;
+    try {
+      variants = await proxyLiveVariants(slot, channel);
+    } catch (e) {
+      if (e instanceof TuError && e.code === "proxy") recordProxy(slot, e.detail);
+      throw e;
+    }
+    recordProxy(slot, "ok");
+    await loadState();
+    const now = Date.now();
+    for (const k of Object.keys(mem.hq)) {
+      const v = mem.hq[k];
+      if (!v || typeof v.at !== "number" || v.at > now || now - v.at >= LIMIT.hqKeepMs) delete mem.hq[k];
+    }
+    const out = [];
+    for (const v of variants) {
+      const id = randomId(22);
+      mem.hq[id] = { url: v.url, fp: "proxy", slot, channel, at: now };
+      out.push({ id, name: v.name, source: v.source, width: v.width, height: v.height, fps: v.fps, bandwidth: v.bandwidth, codecs: v.codecs });
+    }
+    pruneMap(mem.hq, LIMIT.hqMax, (v) => v && (v.used || v.at));
+    save("hq");
+    return { variants: out };
+  });
+}
+
+// Fenêtre de l'extension ouverte dans un onglet, à ses proxys (vrai clic sur le site).
+async function opProxySettings() {
+  await api.tabs.create({ url: api.runtime.getURL("popup.html?tab=1#proxies") });
+  return { opened: true };
+}
+
+// « Tester » (fenêtre) : une petite demande publique à GQL par le proxy n
+// (`query { __typename }`, comme LiveProxy.check de l'app).
+async function testProxy(slot) {
+  if (!PROXY_SLOTS.includes(slot)) return null;
+  await loadState();
+  try {
+    const res = await viaProxy(slot, { gql: true, playback: false },
+      () => fetchJson(GQL_URL, publicGqlInit({ query: "query { __typename }" })));
+    const good = res.status === 200 && !!res.json && !!res.json.data && res.json.data.__typename === "Query";
+    recordProxy(slot, good ? "ok" : "refused_" + (res.status || 0));
+  } catch (e) {
+    recordProxy(slot, e instanceof TuError && e.code === "proxy" ? e.detail : "unreachable");
+  }
+  return mem.proxyStatus[slot] || null;
+}
+
+// Proxys changés dans la fenêtre : celui qui sert, retiré ou changé, est rendu.
+async function onProxiesChanged() {
+  if (!route.slot) return;
+  const p = (await readProxies())[route.slot];
+  if (!p || p.host !== route.host || p.port !== route.port) {
+    dropProxyRoute();
+    return;
+  }
+  route.user = p.user;
+  route.password = p.password;
+}
+
+// Chrome : un script PAC de l'extension encore là au réveil vient d'une vie
+// précédente (lecture finie, service worker arrêté, navigateur redémarré) :
+// retiré. Firefox : l'écoute n'existe qu'en mémoire.
+function clearStaleProxy() {
+  if (BROWSER !== "chrome" || !api.proxy || !api.proxy.settings) return;
+  const run = applying.then(async () => {
+    if (route.slot) return;
+    const cur = await chromeProxySetting("get", {}).catch(() => null);
+    if (cur && cur.levelOfControl === "controlled_by_this_extension" && !route.slot) {
+      await chromeProxySetting("clear", { scope: "regular" }).catch(() => {});
+      route.applied = "";
+    }
+  });
+  applying = run.catch(() => {});
 }
 
 // --- Récompenses de chaîne (ChannelPointsService.swift de l'app) -------------------------
@@ -2956,7 +3551,9 @@ const OPS = {
   "identity.get": opIdentityGet,
   "identity.channel": opIdentityChannel,
   "identity.setGlobal": opIdentitySetGlobal,
-  "identity.setChannel": opIdentitySetChannel
+  "identity.setChannel": opIdentitySetChannel,
+  "proxy.master": opProxyMaster,
+  "proxy.settings": opProxySettings
 };
 
 function asResponse(promise) {
@@ -2979,7 +3576,9 @@ async function handleSiteRequest(msg) {
   const settings = await getSettings();
 
   if (op === "hello") {
-    return ok({ protocol: PROTOCOL, version: VERSION, enabled: settings.siteEnabled, browser: BROWSER });
+    // 0.6.0 : numéros des proxys utilisables (rien d'autre : ni adresse, ni identifiants).
+    const proxies = settings.siteEnabled ? await usableProxySlots().catch(() => []) : [];
+    return ok({ protocol: PROTOCOL, version: VERSION, enabled: settings.siteEnabled, browser: BROWSER, proxies });
   }
   if (!settings.siteEnabled) {
     // Connexion coupée : le site n'apprend rien d'autre.
@@ -2997,6 +3596,7 @@ async function handleSiteRequest(msg) {
   if (op === "follow.set" && !takeSlot("follow", LIMIT.spendMs)) return fail("rate_limited");
   if (op === "clips.create" && !takeSlot("clip", LIMIT.clipMs)) return fail("rate_limited");
   if (op.startsWith("identity.set") && !takeSlot("identity", LIMIT.spendMs)) return fail("rate_limited");
+  if (op === "proxy.settings" && !takeSlot("proxySettings", LIMIT.proxySettingsMs)) return fail("rate_limited");
   if (op === "raid.join") {
     // Réponse gardée par compte : celle d'un autre compte (changé entre-temps)
     // ne vaut pas pour celui-ci.
@@ -3014,6 +3614,11 @@ async function handleSiteRequest(msg) {
 
   try {
     if (op === "status") return ok(await opStatus(settings));
+    // Proxys : sans la session twitch.tv (jeton anonyme), playlists des
+    // variantes d'un proxy comprises.
+    if (NO_SESSION_OPS.includes(op) || (op === "hq.playlist" && isProxyVariant(mem.hq[args.id]))) {
+      return await asResponse(OPS[op](args, null, settings));
+    }
     const session = await readSession();
     if (!session) {
       // Plus connecté à twitch.tv : plus d'événements du compte non plus.
@@ -3080,6 +3685,11 @@ async function handlePopup(msg) {
     if (!diagnosing) diagnosing = runDiagnose().finally(() => { diagnosing = null; });
     return diagnosing;
   }
+  // Mon proxy (0.6.0) : derniers résultats, proxy en service, test d'un proxy.
+  if (msg.cmd === "proxyState") {
+    return { status: mem.proxyStatus, active: route.slot && Date.now() - route.last < LIMIT.proxyIdleMs ? route.slot : 0, browser: BROWSER };
+  }
+  if (msg.cmd === "proxyTest" && typeof msg.slot === "number") return testProxy(msg.slot);
   return null;
 }
 
@@ -3135,9 +3745,10 @@ async function siteTabs() {
 // du site, qui suit tout de suite (sinon il relit l'état toutes les 5 min).
 async function announceToSite() {
   const settings = await getSettings();
+  const proxies = settings.siteEnabled ? await usableProxySlots().catch(() => []) : [];
   for (const t of await siteTabs()) {
     try {
-      const p = api.tabs.sendMessage(t.id, { tuConnect: 1, kind: "announce", enabled: settings.siteEnabled }, { frameId: 0 });
+      const p = api.tabs.sendMessage(t.id, { tuConnect: 1, kind: "announce", enabled: settings.siteEnabled, proxies }, { frameId: 0 });
       if (p && typeof p.catch === "function") p.catch(() => {});
     } catch (e) {
       // pas de content script dans cet onglet
@@ -3198,12 +3809,41 @@ api.runtime.onInstalled.addListener(() => {
 api.storage.onChanged.addListener((changes, area) => {
   if (area === "local" && changes && changes.settings) {
     announceToSite().catch(() => {});
-    // Connexion au site coupée : plus d'événements du compte.
+    // Connexion au site coupée : plus d'événements du compte, plus de proxy.
     const next = changes.settings.newValue;
-    if (next && next.siteEnabled === false) hermesClose();
+    if (next && next.siteEnabled === false) {
+      hermesClose();
+      if (route.slot) dropProxyRoute();
+    }
     syncRedirect(next).catch(() => {});
   }
+  // Proxys changés dans la fenêtre : le site apprend leurs numéros.
+  if (area === "local" && changes && changes[PROXY_KEY]) {
+    announceToSite().catch(() => {});
+    onProxiesChanged().catch(() => {});
+  }
 });
+
+// Firefox : permission « proxy » accordée ou retirée (about:addons).
+for (const ev of [api.permissions && api.permissions.onAdded, api.permissions && api.permissions.onRemoved]) {
+  try {
+    if (ev && typeof ev.addListener === "function") {
+      ev.addListener(() => {
+        announceToSite().catch(() => {});
+        proxyAllowed().then((yes) => { if (!yes && route.slot) dropProxyRoute(); }).catch(() => {});
+      });
+    }
+  } catch (e) {
+    // pas d'événement de permission ici
+  }
+}
+
+try {
+  if (api.runtime.onStartup) api.runtime.onStartup.addListener(clearStaleProxy);
+} catch (e) {
+  // rien
+}
+clearStaleProxy();
 
 getSettings().then(syncRedirect).catch(() => {});
 

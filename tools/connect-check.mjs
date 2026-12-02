@@ -5,8 +5,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  ABSENT_AFTER, ConnectError, HELLO_AT, MAX_BET, MAX_REWARD_INPUT, OPS, accountMismatch, canAccount, canIdentity, cleanArgs, connect, createConnect,
-  normAccountEvent, normalize, timeoutFor,
+  ABSENT_AFTER, ConnectError, HELLO_AT, MAX_BET, MAX_REWARD_INPUT, OPS, accountMismatch, canAccount, canIdentity, canProxy, cleanArgs, cleanProxyList,
+  connect, createConnect, normAccountEvent, normalize, proxySlots, timeoutFor,
 } from '../public/assets/js/connect.js'
 import { ConnectLive, errorText, freshDrop, isRepeatClick } from '../public/assets/js/chat/connect-live.js'
 import { t } from '../public/assets/js/i18n.js'
@@ -282,7 +282,7 @@ test('identifiants de demande uniques', () => {
 
 test('délais d’attente : 15 s, et 45 s pour ce qui peut demander un jeton d’intégrité', async () => {
   const slow = ['points.claim', 'watch.beat', 'predictions.bet', 'polls.vote', 'raid.join', 'drops.claim', 'drops.pulse', 'rewards.redeem', 'hq.master', 'follow.set', 'clips.create',
-    'identity.setGlobal', 'identity.setChannel']
+    'identity.setGlobal', 'identity.setChannel', 'proxy.master']
   for (const op of OPS) assert.equal(timeoutFor(op), slow.includes(op) ? 45_000 : 15_000, op)
   // Pulsation : le jeton de lecture du compte peut demander un jeton
   // d'intégrité (jusqu'à ~40 s) ; à 15 s, la réponse et ses drops réclamés
@@ -301,6 +301,7 @@ test('délais d’attente : 15 s, et 45 s pour ce qui peut demander un jeton d�
     'clips.create': { channel: 'a', at: 1_800_000_000_000 }, 'drops.inventory': {}, 'events.keep': {},
     'identity.get': {}, 'identity.channel': { channel: 'a' }, 'identity.setGlobal': { badgeSet: 'premium', badgeVersion: '1' },
     'identity.setChannel': { channel: 'a', badgeSet: 'bits', badgeVersion: '1000' },
+    'proxy.master': { channel: 'a', slot: 1 }, 'proxy.settings': {},
   }
   for (const op of OPS) {
     const { client, clock } = setup({ ext: null })
@@ -927,4 +928,45 @@ test('0.5.0 : identité dans le chat, badge global et badge de la chaîne', asyn
   assert.deepEqual(await s, { selected: 'premium/1' })
   assert.deepEqual(reqs('identity.setGlobal')[0].data.args, { badgeSet: 'premium', badgeVersion: '1' })
   client.destroy()
+})
+
+test('0.6.0 : Mon proxy — numéros annoncés, liste du proxy, fenêtre de l’extension', async () => {
+  // Numéros relus : 1 à 5, sans doublon, triés ; rien d’autre.
+  assert.deepEqual(cleanProxyList([3, 1, 3, 9, 0, 2.5, '1', 5]), [1, 3, 5])
+  assert.deepEqual(cleanProxyList('1,2'), [])
+  // Utilisables : extension 0.6.0, branchée ; pas besoin de session twitch.tv.
+  assert.deepEqual(proxySlots({ availability: 'on', version: '0.6.0', session: null, proxies: [1, 3] }), [1, 3])
+  assert.deepEqual(proxySlots({ availability: 'on', version: '0.5.1', proxies: [1] }), [])
+  assert.deepEqual(proxySlots({ availability: 'off', version: '0.6.0', proxies: [1] }), [])
+  assert.equal(canProxy({ availability: 'on', version: '0.6.0', proxies: [] }), false)
+  assert.equal(canProxy({ availability: 'on', version: '0.6.1', proxies: [2] }), true)
+  // hello et annonce : les numéros entrent dans l’état ; connexion coupée : aucun.
+  const ext = { ...GOOD, hello: () => ({ protocol: 1, version: '0.6.0', enabled: true, browser: 'firefox', proxies: [2, 1, 7] }) }
+  const { client, clock, deliver, reqs } = setup({ ext })
+  client.start()
+  await clock.advance(50)
+  assert.deepEqual(client.state().proxies, [1, 2])
+  deliver({ tuConnect: 1, dir: 'hello', protocol: 1, version: '0.6.0', enabled: true, proxies: [4] })
+  assert.deepEqual(client.state().proxies, [4])
+  deliver({ tuConnect: 1, dir: 'hello', protocol: 1, version: '0.6.0', enabled: false, proxies: [4] })
+  assert.deepEqual(client.state().proxies, [])
+  client.destroy()
+  // Arguments : un numéro de 1 à 5, la chaîne en minuscules ; rien d’autre ne part.
+  assert.deepEqual(cleanArgs('proxy.master', { channel: 'Streamer', slot: 2, url: 'x' }), { channel: 'streamer', slot: 2 })
+  for (const slot of [0, 6, '1', 1.5, undefined]) assert.equal(cleanArgs('proxy.master', { channel: 'a', slot }), null, String(slot))
+  assert.deepEqual(cleanArgs('proxy.settings', { anything: 1 }), {})
+  // Réponses relues : les variantes de hq.master, sans compte ; fenêtre ouverte.
+  const variants = [{ id: 'A'.repeat(22), name: '1080p60', source: true, width: 1920, height: 1080, fps: 60, bandwidth: 6_000_000, codecs: 'avc1.64002A,mp4a.40.2' }]
+  assert.deepEqual(normalize('proxy.master', { variants, account: { adFree: true } }), { variants })
+  assert.equal(normalize('proxy.master', { variants: [] }), null)
+  assert.deepEqual(normalize('proxy.settings', { opened: true }), { opened: true })
+  assert.equal(normalize('proxy.settings', {}), null)
+  // proxy.settings part tout de suite, dans le clic.
+  const b = setup({ ext: { ...GOOD, 'proxy.settings': () => ({ opened: true }) } })
+  const p = b.client.request('proxy.settings')
+  assert.equal(b.reqs('proxy.settings').length, 1, 'envoyée sans attendre')
+  await b.clock.advance(10)
+  assert.deepEqual(await p, { opened: true })
+  b.client.destroy()
+  assert.ok(reqs('proxy.master').length === 0)
 })

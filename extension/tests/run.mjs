@@ -311,6 +311,11 @@ function twitchFetch(tw) {
         if (tw.hqMasterStatus !== 200) return response(tw.hqMasterStatus, "");
         return response(200, tw.hqMaster);
       }
+      // Liste d'usher demandée par un proxy (Mon proxy, sans supported_codecs).
+      if (tw.proxyMaster) {
+        if (tw.proxyMasterStatus && tw.proxyMasterStatus !== 200) return response(tw.proxyMasterStatus, "");
+        return response(200, tw.proxyMaster);
+      }
       return response(200, [
         "#EXTM3U",
         "#EXT-X-STREAM-INF:BANDWIDTH=6000000,RESOLUTION=1920x1080",
@@ -480,6 +485,20 @@ function rawMutation(tw, op, headers) {
 function rawQuery(tw, body, headers) {
   operationNamed(body);
   const q = body.query;
+  // Mon proxy (0.6.0) : jeton anonyme comme l'app (lecteur « embed », sans
+  // Device-ID ni session), et le test du proxy.
+  if (q.includes('playerType: "embed"')) {
+    assert.equal(headers.Authorization, undefined, "jeton du proxy : sans la session");
+    assert.equal(headers["X-Device-Id"], undefined, "jeton du proxy : sans Device-ID");
+    assert.equal(headers["Client-Integrity"], undefined);
+    assert.equal(q, 'query { streamPlaybackAccessToken(channelName: "' + CHANNEL + '", params: {platform: "site", playerBackend: "mediaplayer", playerType: "embed"}) { value signature } }');
+    tw.proxyTokens = (tw.proxyTokens || 0) + 1;
+    return { data: { streamPlaybackAccessToken: { value: tw.patValue, signature: tw.patSignature } } };
+  }
+  if (q === "query { __typename }") {
+    assert.equal(headers.Authorization, undefined);
+    return { data: { __typename: "Query" } };
+  }
   // Sans variable de chaîne : inventaire, tableau de bord, drop en cours, rachat.
   if (q.includes("dropCampaignsInProgress")) {
     assert.equal(headers.Authorization, "OAuth " + AUTH_TOKEN, "inventaire lu avec la session");
@@ -633,10 +652,12 @@ function loadBackground(opts = {}) {
   const onUpdated = makeEvent();
   const onRemoved = makeEvent();
 
+  // Firefox (Mon proxy) : adresses moz-extension://, d'où BROWSER « firefox ».
+  const base = opts.firefox ? "moz-extension://test-uuid-0001/" : EXT_BASE;
   const chrome = {
     runtime: {
       id: EXT_ID,
-      getURL: (p) => EXT_BASE + p,
+      getURL: (p) => base + p,
       getManifest: () => clone(opts.manifest || MANIFEST),
       onMessage,
       onInstalled: makeEvent()
@@ -737,6 +758,9 @@ function loadBackground(opts = {}) {
     }
   };
 
+  // API de plus (Mon proxy : proxy, permissions, webRequest), simulées par l'essai.
+  if (opts.extraApi) Object.assign(chrome, opts.extraApi(chrome));
+
   class FakeDate extends Date {
     constructor(...a) { if (a.length) super(...a); else super(clock.now); }
     static now() { return clock.now; }
@@ -747,7 +771,7 @@ function loadBackground(opts = {}) {
   }
   const ctx = vm.createContext({
     chrome,
-    fetch: twitchFetch(tw),
+    fetch: opts.fetchWrap ? opts.fetchWrap(twitchFetch(tw)) : twitchFetch(tw),
     crypto: globalThis.crypto,
     TextEncoder,
     btoa,
@@ -786,7 +810,9 @@ function loadBackground(opts = {}) {
     deliver,
     op: (op, args, extra = {}) => deliver({ tuConnect: 1, kind: "op", id: "r" + (++n), op, args, activation: false, ...extra }, siteSender()),
     spend: (op, args) => deliver({ tuConnect: 1, kind: "op", id: "r" + (++n), op, args, activation: true }, siteSender()),
-    popup: (cmd) => deliver({ tuPopup: 1, cmd }, { id: EXT_ID, url: EXT_BASE + "popup.html" }),
+    popup: (cmd) => deliver({ tuPopup: 1, cmd }, { id: EXT_ID, url: base + "popup.html" }),
+    popupWith: (cmd, extra) => deliver({ tuPopup: 1, cmd, ...extra }, { id: EXT_ID, url: base + "popup.html" }),
+    base,
     siteSender,
     gqlCount: (pred) => tw.log.filter((r) => r.url === "https://gql.twitch.tv/gql" && pred(JSON.parse(r.init.body))).length
   };
@@ -929,7 +955,7 @@ function liveTab() {
 test("hello depuis le site : protocole, version, navigateur", async () => {
   const h = loadBackground();
   const res = await h.op("hello", {});
-  assert.deepEqual(res, { ok: true, data: { protocol: 1, version: MANIFEST.version, enabled: true, browser: "chrome" } });
+  assert.deepEqual(res, { ok: true, data: { protocol: 1, version: MANIFEST.version, enabled: true, browser: "chrome", proxies: [] } });
   const res2 = await h.deliver({ tuConnect: 1, kind: "op", id: "x", op: "hello", args: {} }, h.siteSender({ url: PREVIEW + "/", origin: PREVIEW }));
   assert.equal(code(res2), "ok", "aperçu de la branche de test accepté");
 });
@@ -2312,7 +2338,7 @@ test("content script : annonce hello au chargement", async () => {
   const page = loadContent({ sendMessage: (m) => bg.deliver(m, bg.siteSender()) });
   await ticks(20);
   const hello = page.posted.find((p) => p.data.dir === "hello");
-  assert.deepEqual(hello, { data: { tuConnect: 1, dir: "hello", protocol: 1, version: MANIFEST.version, enabled: true }, targetOrigin: SITE });
+  assert.deepEqual(hello, { data: { tuConnect: 1, dir: "hello", protocol: 1, version: MANIFEST.version, enabled: true, proxies: [] }, targetOrigin: SITE });
 });
 
 test("content script : filtres sur la source, l'origine et tuConnect", async () => {
@@ -2476,7 +2502,7 @@ test("réglage changé : nouvelle annonce ; installation ou mise à jour : conte
   h.chrome.storage.onChanged.listeners[0]({ settings: { newValue: h.local.settings } }, "local");
   h.chrome.storage.onChanged.listeners[0]({ deviceId: { newValue: "x" } }, "local");
   await ticks(5);
-  assert.deepEqual(h.tabLog.messages, [{ tabId: 21, msg: { tuConnect: 1, kind: "announce", enabled: false }, options: { frameId: 0 } }],
+  assert.deepEqual(h.tabLog.messages, [{ tabId: 21, msg: { tuConnect: 1, kind: "announce", enabled: false, proxies: [] }, options: { frameId: 0 } }],
     "onglets du site seulement, hors navigation privée, et seulement pour les réglages");
   h.chrome.runtime.onInstalled.listeners[0]({ reason: "update" });
   await ticks(5);
@@ -2489,7 +2515,7 @@ test("réglage changé : nouvelle annonce ; installation ou mise à jour : conte
   page.runtimeMessage({ tuConnect: 1, kind: "announce", enabled: true }, { id: "autre" });
   page.runtimeMessage({ tuConnect: 1, kind: "announce", enabled: "oui" }, { id: EXT_ID });
   assert.deepEqual(page.posted.filter((p) => p.data.dir === "hello").map((p) => p.data),
-    [{ tuConnect: 1, dir: "hello", protocol: 1, version: MANIFEST.version, enabled: false }]);
+    [{ tuConnect: 1, dir: "hello", protocol: 1, version: MANIFEST.version, enabled: false, proxies: [] }]);
 });
 
 test("« Ouvrir twitch.tv sur TwitchUnblock » : redirect.js enregistré seulement réglage allumé", async () => {
@@ -2557,10 +2583,12 @@ test("manifeste : origines, permissions et arrière-plan attendus", () => {
   // rien de plus.
   // 0.5.0 (identité dans le chat) : rien de plus.
   // 0.5.1 (clic gardé si la demande est refusée, popup) : rien de plus.
-  assert.equal(MANIFEST.version, "0.5.1");
+  assert.equal(MANIFEST.version, "0.6.0");
   // 0.3.0 : plus de « tabs » — les accès d'hôte suffisent pour chercher les
   // onglets du site et de twitch.tv par leur adresse.
-  assert.deepEqual([...MANIFEST.permissions].sort(), ["cookies", "scripting", "storage"]);
+  // 0.6.0 (Mon proxy) : « proxy », et webRequest + webRequestAuthProvider pour
+  // donner ses identifiants au proxy (onAuthRequired) ; rien de bloquant d’autre.
+  assert.deepEqual([...MANIFEST.permissions].sort(), ["cookies", "proxy", "scripting", "storage", "webRequest", "webRequestAuthProvider"]);
   // Paquet publié (releases, AMO) : le site seulement, ni l'aperçu ni ses accès.
   const pub = publishedManifest(MANIFEST);
   assert.equal(PREVIEW_ORIGIN, PREVIEW);
@@ -2579,6 +2607,9 @@ test("manifeste : origines, permissions et arrière-plan attendus", () => {
   assert.equal(firefox.browser_specific_settings.gecko.id, "twitchunblock-connect@mxfia19.github.io");
   assert.deepEqual(firefox.content_scripts, MANIFEST.content_scripts);
   assert.deepEqual(firefox.host_permissions, MANIFEST.host_permissions);
+  // Firefox : « proxy » facultative (demandée au premier proxy ajouté), le reste tel quel.
+  assert.deepEqual(firefox.optional_permissions, ["proxy"]);
+  assert.deepEqual([...firefox.permissions].sort(), ["cookies", "scripting", "storage", "webRequest", "webRequestAuthProvider"]);
   assert.deepEqual(MANIFEST.host_permissions, [
     "https://*.twitch.tv/*", "https://static.twitchcdn.net/*", "https://usher.ttvnw.net/*", "https://*.hls.ttvnw.net/*",
     "https://*.playlist.ttvnw.net/*", SITE + "/*", PREVIEW + "/*"
@@ -2596,6 +2627,252 @@ test("manifeste : origines, permissions et arrière-plan attendus", () => {
     assert.deepEqual(Object.keys(other).sort(), Object.keys(en).sort(), "mêmes clés en " + lang);
     for (const k of Object.keys(en)) assert.deepEqual(other[k].placeholders, en[k].placeholders, lang + "." + k);
   }
+});
+
+// --- Mon proxy (proxy.master, proxy.settings ; 0.6.0) --------------------------------------------------------
+
+const PROXY_PASS = "p1secretpass";
+const PROXY_CFG = {
+  "1": { address: "proxy.example.net:8080", user: "u1", password: PROXY_PASS },
+  "2": { address: "http://10.0.0.2:3128/", user: "", password: "" }
+};
+
+// chrome.proxy.settings simulé : ce qui est réglé, et par qui.
+function makeChromeProxy(level = "controllable_by_this_extension") {
+  const state = { level, value: null, log: [] };
+  const settings = {
+    get(details, cb) {
+      const mine = state.value && state.level === "controllable_by_this_extension";
+      cb({ levelOfControl: mine ? "controlled_by_this_extension" : state.level, value: clone(state.value) });
+    },
+    set(details, cb) {
+      assert.equal(details.scope, "regular");
+      state.log.push("set");
+      state.value = clone(details.value);
+      cb();
+    },
+    clear(details, cb) {
+      state.log.push("clear");
+      state.value = null;
+      cb();
+    }
+  };
+  return { state, settings };
+}
+
+// Arrière-plan avec des proxys réglés (Chrome par défaut ; `firefox` :
+// proxy.onRequest). `seen` : chaque requête, avec le script PAC réglé à ce
+// moment-là (Chrome).
+function proxyHarness(opts = {}) {
+  const px = makeChromeProxy(opts.level);
+  const onRequest = makeEvent();
+  const onAuthRequired = makeEvent();
+  const seen = [];
+  const h = loadBackground({
+    firefox: !!opts.firefox,
+    cookies: opts.cookies,
+    local: { proxies: clone(opts.proxies || PROXY_CFG), ...(opts.local || {}) },
+    extraApi: () => ({
+      proxy: opts.firefox ? { onRequest } : { settings: px.settings },
+      permissions: { contains: async () => opts.allowed !== false, onAdded: makeEvent(), onRemoved: makeEvent() },
+      webRequest: { onAuthRequired }
+    }),
+    fetchWrap: (inner) => async (url, init) => {
+      seen.push({ url, pac: px.state.value ? px.state.value.pacScript.data : null });
+      // `down` : le proxy ne répond pas ; `auth407` : il refuse les identifiants
+      // (identifiants donnés, redemandés, requête annulée).
+      if (opts.down && url === "https://gql.twitch.tv/gql") throw new TypeError("Failed to fetch");
+      if (opts.auth407 && url === "https://gql.twitch.tv/gql") {
+        const challenge = { requestId: "407", isProxy: true, challenger: { host: "proxy.example.net", port: 8080 } };
+        for (let i = 0; i < 2; i++) await new Promise((resolve) => onAuthRequired.listeners[0](challenge, resolve));
+        throw new TypeError("Failed to fetch");
+      }
+      return inner(url, init);
+    }
+  });
+  h.tw.proxyMaster = h.tw.hqMaster;
+  return { ...h, px, seen, onRequest, onAuthRequired };
+}
+
+// Évalue le script PAC réglé : ce que Chrome ferait d'une adresse.
+function pacFor(h, url) {
+  const host = new URL(url).hostname;
+  const find = new Function("dnsDomainIs", h.px.state.value.pacScript.data + "\nreturn FindProxyForURL;")((x, d) => x.endsWith(d));
+  return find(url, host);
+}
+
+test("Mon proxy : hello ne dit que les numéros des proxys utilisables", async () => {
+  const h = proxyHarness({ proxies: { ...PROXY_CFG, "4": { address: "pas une adresse" }, "9": { address: "x.example:1" } } });
+  const res = await h.op("hello", {});
+  assert.deepEqual(res.data.proxies, [1, 2], "adresse refusée et numéro inconnu ignorés");
+  assert.ok(!JSON.stringify(res).includes("example.net") && !JSON.stringify(res).includes(PROXY_PASS));
+  const denied = proxyHarness({ allowed: false });
+  assert.deepEqual((await denied.op("hello", {})).data.proxies, [], "permission « proxy » refusée (Firefox) : aucun");
+  const off = proxyHarness({ local: { settings: { siteEnabled: false, autoClaim: true, allowSpend: true } } });
+  assert.deepEqual((await off.op("hello", {})).data.proxies, [], "connexion au site coupée : aucun");
+  // Proxys changés dans la fenêtre : nouvelle annonce aux onglets du site.
+  const t = proxyHarness({ tabs: [] });
+  t.tabs.set(31, { id: 31, url: SITE + "/live/" + CHANNEL, status: "complete", incognito: false, discarded: false });
+  t.chrome.storage.onChanged.listeners[0]({ proxies: { newValue: PROXY_CFG } }, "local");
+  await ticks(10);
+  assert.deepEqual(t.tabLog.messages.map((m) => m.msg), [{ tuConnect: 1, kind: "announce", enabled: true, proxies: [1, 2] }]);
+});
+
+test("Mon proxy : bornes de proxy.master (numéro 1 à 5, réglé)", async () => {
+  const h = proxyHarness();
+  for (const slot of [0, 6, "1", 1.5, null]) {
+    assert.equal(code(await h.op("proxy.master", { channel: CHANNEL, slot })), "bad_args", "numéro " + slot);
+  }
+  assert.equal(code(await h.op("proxy.master", { channel: CHANNEL, slot: 1, url: "https://usher.ttvnw.net/" })), "bad_args");
+  const res = await h.op("proxy.master", { channel: CHANNEL, slot: 3 });
+  assert.deepEqual(res.error, { code: "proxy", message: "not_configured" });
+  assert.equal(h.seen.length, 0, "aucune requête");
+});
+
+test("Mon proxy (Chrome) : jeton anonyme puis usher par le proxy, playlists sans session", async () => {
+  const h = proxyHarness({ cookies: { "auth-token": "" } });
+  const res = await h.op("proxy.master", { channel: CHANNEL, slot: 1 });
+  assert.equal(code(res), "ok");
+  assert.deepEqual(Object.keys(res.data), ["variants"], "pas de compte : rien sur les pubs");
+  assert.deepEqual(res.data.variants.map((v) => v.name), ["1440p60", "1080p60", "audio_only"]);
+  assert.equal(h.tw.proxyTokens, 1);
+  // Jeton : gql.twitch.tv par le proxy le temps de la requête.
+  const token = h.seen.find((s) => s.url === "https://gql.twitch.tv/gql");
+  assert.ok(token.pac && token.pac.includes('"gql.twitch.tv"') && token.pac.includes("PROXY proxy.example.net:8080"));
+  // usher : par le proxy, sans supported_codecs (jeton anonyme : 1080p au plus chez Twitch), GQL rendu.
+  const usher = h.seen.find((s) => s.url.startsWith("https://usher.ttvnw.net/"));
+  assert.ok(usher.pac && !usher.pac.includes('"gql.twitch.tv"'));
+  assert.equal(new URL(usher.url).searchParams.has("supported_codecs"), false);
+  assert.equal(new URL(usher.url).searchParams.get("fast_bread"), "true");
+  // Playlist d'une variante : par le proxy, sans session twitch.tv.
+  const pl = await h.op("hq.playlist", { id: res.data.variants[0].id });
+  assert.equal(code(pl), "ok");
+  assert.equal(pl.data.playlist, HQ_PLAYLIST_CLEAN);
+  const read = h.seen.filter((s) => s.url.startsWith(HQ_HOST)).at(-1);
+  assert.ok(read.pac && read.pac.includes("PROXY proxy.example.net:8080"));
+  // Le script ne fait passer par lui que les adresses du direct, jamais les segments.
+  assert.equal(pacFor(h, "https://euw31.playlist.ttvnw.net/v1/playlist/x.m3u8"), "PROXY proxy.example.net:8080");
+  assert.equal(pacFor(h, "https://usher.ttvnw.net/api/channel/hls/x.m3u8"), "PROXY proxy.example.net:8080");
+  assert.equal(pacFor(h, "https://video-weaver.fra05.hls.ttvnw.net/v1/x.m3u8"), "DIRECT", "hôte d'aucune playlist du proxy");
+  assert.equal(pacFor(h, "https://video-edge-aa11.fra05.abs.hls.ttvnw.net/v1/segment/x.ts"), "DIRECT", "segments en direct");
+  assert.equal(pacFor(h, "https://gql.twitch.tv/gql"), "DIRECT", "GQL seulement le temps d'un jeton");
+  assert.equal(pacFor(h, "https://www.twitch.tv/"), "DIRECT");
+  // Variantes du proxy : à part, sans empreinte de compte.
+  const kept = h.session.hq[res.data.variants[0].id];
+  assert.equal(kept.fp, "proxy");
+  assert.equal(kept.slot, 1);
+  // Fenêtre : résultat et proxy en service.
+  const st = await h.popupWith("proxyState");
+  assert.equal(st.status[1].state, "ok");
+  assert.equal(st.active, 1);
+  assertNoLeaks(h, "proxy.master");
+  assert.ok(!JSON.stringify(h.responses).includes(PROXY_PASS) && !JSON.stringify(h.responses).includes("example.net"));
+});
+
+test("Mon proxy (Chrome) : playlist sur un autre hôte (video-weaver) ajoutée au script", async () => {
+  const h = proxyHarness();
+  h.tw.proxyMaster = ["#EXTM3U",
+    '#EXT-X-STREAM-INF:BANDWIDTH=6000000,RESOLUTION=1920x1080,CODECS="avc1.64002A,mp4a.40.2",FRAME-RATE=60.000',
+    HQ_WEAVER + "index.m3u8", ""].join("\n");
+  const res = await h.op("proxy.master", { channel: CHANNEL, slot: 1 });
+  assert.equal(code(res), "ok");
+  assert.equal(code(await h.op("hq.playlist", { id: res.data.variants[0].id })), "ok");
+  const read = h.seen.filter((s) => s.url === HQ_WEAVER + "index.m3u8").at(-1);
+  assert.ok(read.pac && read.pac.includes('"video-weaver.fra05.hls.ttvnw.net"'), "hôte exact dans le script avant la lecture");
+  assert.equal(pacFor(h, "https://video-weaver.fra05.hls.ttvnw.net/v1/x.m3u8"), "PROXY proxy.example.net:8080");
+  assert.equal(pacFor(h, "https://video-edge-aa11.fra05.abs.hls.ttvnw.net/v1/segment/x.ts"), "DIRECT");
+});
+
+test("Mon proxy : un seul à la fois ; rendu après 10 s sans playlist", async () => {
+  const h = proxyHarness();
+  assert.equal(code(await h.op("proxy.master", { channel: CHANNEL, slot: 1 })), "ok");
+  const busy = await h.op("proxy.master", { channel: CHANNEL, slot: 2 });
+  assert.deepEqual(busy.error, { code: "proxy", message: "busy" }, "le 1 sert encore une lecture");
+  h.clock.now += 11000;
+  assert.equal(code(await h.op("proxy.master", { channel: CHANNEL, slot: 2 })), "ok", "10 s sans playlist : le 2 peut servir");
+  assert.ok(h.px.state.value.pacScript.data.includes("PROXY 10.0.0.2:3128"));
+  assert.ok(h.px.state.log.includes("clear"), "script du 1 retiré avant celui du 2");
+});
+
+test("Mon proxy : proxy de Chrome tenu par une autre extension, permission absente", async () => {
+  const h = proxyHarness({ level: "controlled_by_other_extensions" });
+  const res = await h.op("proxy.master", { channel: CHANNEL, slot: 1 });
+  assert.deepEqual(res.error, { code: "proxy", message: "conflict" });
+  assert.equal(h.seen.length, 0, "rien ne part sans le proxy");
+  assert.equal(h.px.state.value, null);
+  const f = proxyHarness({ allowed: false });
+  assert.deepEqual((await f.op("proxy.master", { channel: CHANNEL, slot: 1 })).error, { code: "proxy", message: "permission" });
+});
+
+test("Mon proxy : identifiants donnés une fois par requête au seul proxy actif", async () => {
+  const h = proxyHarness();
+  assert.equal(code(await h.op("proxy.master", { channel: CHANNEL, slot: 1 })), "ok");
+  const listener = h.onAuthRequired.listeners[0];
+  const ask = (d) => new Promise((resolve) => listener(d, (v) => resolve(clone(v))));
+  const challenge = { requestId: "41", isProxy: true, challenger: { host: "proxy.example.net", port: 8080 } };
+  assert.deepEqual(await ask(challenge), { authCredentials: { username: "u1", password: PROXY_PASS } });
+  assert.deepEqual(await ask(challenge), { cancel: true }, "refusés : pas de boucle");
+  assert.deepEqual(await ask({ ...challenge, requestId: "42", challenger: { host: "evil.example", port: 8080 } }), {}, "autre proxy");
+  assert.deepEqual(await ask({ ...challenge, requestId: "43", isProxy: false }), {}, "pas un proxy");
+});
+
+test("Mon proxy : injoignable ou identifiants refusés, rendu tout de suite pour le suivant", async () => {
+  const down = proxyHarness({ down: true });
+  const a = await down.op("proxy.master", { channel: CHANNEL, slot: 1 });
+  assert.deepEqual(a.error, { code: "proxy", message: "unreachable" });
+  assert.equal((await down.popupWith("proxyState")).status[1].state, "unreachable");
+  await ticks(30);
+  assert.equal(down.px.state.value, null, "script retiré : le proxy suivant peut servir");
+  const refused = proxyHarness({ auth407: true });
+  const b = await refused.op("proxy.master", { channel: CHANNEL, slot: 1 });
+  assert.deepEqual(b.error, { code: "proxy", message: "auth" });
+  assert.equal((await refused.popupWith("proxyState")).status[1].state, "auth");
+  // usher qui refuse par ce proxy : son code, et le proxy rendu aussi.
+  const no = proxyHarness();
+  no.tw.proxyMasterStatus = 403;
+  assert.deepEqual((await no.op("proxy.master", { channel: CHANNEL, slot: 1 })).error, { code: "proxy", message: "refused_403" });
+  assert.equal(code(await no.op("proxy.master", { channel: CHANNEL, slot: 2 })), "proxy", "le 2 n'est pas « busy »");
+  assert.notDeepEqual((await no.op("proxy.master", { channel: CHANNEL, slot: 2 })).error, { code: "proxy", message: "busy" });
+  // Hors ligne : offline, comme hq.master.
+  const off = proxyHarness();
+  off.tw.proxyMasterStatus = 404;
+  assert.equal(code(await off.op("proxy.master", { channel: CHANNEL, slot: 1 })), "offline");
+});
+
+test("Mon proxy (Firefox) : seulement les requêtes de l'extension, adresse par adresse", async () => {
+  const h = proxyHarness({ firefox: true });
+  assert.equal(code(await h.op("proxy.master", { channel: CHANNEL, slot: 2 })), "ok");
+  assert.equal(h.onRequest.listeners.length, 1, "écoute posée pendant la lecture");
+  const decide = (d) => clone(h.onRequest.listeners[0](d));
+  const fromExt = { originUrl: h.base + "_generated_background_page.html" };
+  const variant = HQ_HOST + "HQ1440secret.m3u8";
+  assert.deepEqual(decide({ url: variant, ...fromExt }), { type: "http", host: "10.0.0.2", port: 3128 });
+  assert.deepEqual(decide({ url: variant, originUrl: SITE + "/live/" + CHANNEL }), { type: "direct" }, "la page : en direct");
+  assert.deepEqual(decide({ url: "https://euw31.playlist.ttvnw.net/v1/playlist/AUTREcompte.m3u8", ...fromExt }), { type: "direct" },
+    "playlist d'un autre flux (compte, drops) : en direct");
+  assert.deepEqual(decide({ url: "https://gql.twitch.tv/gql", ...fromExt }), { type: "direct" }, "GQL hors d'un jeton : en direct");
+  assert.deepEqual(decide({ url: "https://video-edge-aa11.fra05.abs.hls.ttvnw.net/v1/segment/x.ts", ...fromExt }), { type: "direct" });
+});
+
+test("Mon proxy : proxy.settings ouvre la fenêtre de l'extension, vrai clic exigé", async () => {
+  const h = proxyHarness();
+  assert.equal(code(await h.op("proxy.settings", {})), "needs_activation");
+  assert.equal(code(await h.spend("proxy.settings", {})), "ok");
+  assert.deepEqual(h.tabLog.created.map((t) => t.url), [EXT_BASE + "popup.html?tab=1#proxies"]);
+  assert.equal(code(await h.spend("proxy.settings", {})), "rate_limited", "1 par 3 s");
+});
+
+test("Mon proxy : « Tester » dans la fenêtre, comme l'app (query { __typename })", async () => {
+  const h = proxyHarness();
+  const st = await h.popupWith("proxyTest", { slot: 2 });
+  assert.equal(st.state, "ok");
+  const test = h.seen.find((s) => s.url === "https://gql.twitch.tv/gql");
+  assert.ok(test.pac && test.pac.includes("PROXY 10.0.0.2:3128"));
+  assert.equal(h.px.state.value, null, "un test ne garde pas le proxy");
+  assert.equal((await h.popupWith("proxyTest", { slot: 4 })).state, "not_configured");
+  // Une page qui n'est pas celle de l'extension n'a pas de réponse.
+  const other = await h.deliver({ tuPopup: 1, cmd: "proxyTest", slot: 1 }, h.siteSender());
+  assert.equal(other, undefined);
 });
 
 // --- Lancement -----------------------------------------------------------------------------------------------

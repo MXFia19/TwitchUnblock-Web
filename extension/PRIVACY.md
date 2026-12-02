@@ -1,6 +1,6 @@
 # TwitchUnblock Connect — Privacy policy
 
-_Last updated: 2026-11-21_
+_Last updated: 2026-12-02_
 
 TwitchUnblock Connect is a browser extension that lets the TwitchUnblock website
 (<https://twitchunblock-web.pages.dev>) use the Twitch session of this browser for a closed list
@@ -40,6 +40,14 @@ install the extension:
   results and drops progress. The website only gets numbers and identifiers from them.
 - **Live playlists.** When you turn on higher qualities (1440p and above) on the website, the
   extension asks Twitch for that live's playlists with your account.
+- **My proxy (optional).** If you add proxies of your own in the extension's window, the
+  extension asks Twitch for a live's anonymous playback token and playlists **through that
+  proxy** when the website plays a live with it. These requests are encrypted end to end
+  with Twitch (HTTPS through the proxy): the proxy sees the Twitch addresses contacted, not
+  their content. The proxy's username and password are sent only to that proxy, when it
+  asks for them. Under Chrome, the same Twitch live addresses opened elsewhere in the
+  browser go through the proxy while a live plays with it; under Firefox, only the
+  extension's own requests do.
 
 This data goes to Twitch only, is used only for these features, and is handled by Twitch
 under its own privacy notice: <https://www.twitch.tv/p/legal/privacy-notice/>.
@@ -60,13 +68,17 @@ on the website's statistics page (<https://twitchunblock-web.pages.dev/stats>).
 ## Data stored on your device
 
 - The extension's settings (`storage.local`): your choices only, no secret.
+- The proxies you add (`storage.local`, in this browser only): their addresses, usernames
+  and passwords. They are never given to the TwitchUnblock website (it only learns which
+  proxy numbers are set) nor sent anywhere but to the proxy itself. Removing a proxy in the
+  window, or uninstalling the extension, erases them.
 - Temporary session data (`storage.session`, kept in the browser's memory and erased when the
   browser closes): the integrity token, signed playlist addresses and random identifiers used
   for drops and higher qualities (valid for 6 hours at most).
 
 ## What the extension never does
 
-- Send data to the developer or to any third party other than Twitch.
+- Send data to the developer or to any third party other than Twitch (and, with My proxy, the proxy you chose).
 - Collect analytics, show advertising, track you or sell data.
 - Run remote code.
 - Access websites other than Twitch and the TwitchUnblock website.
@@ -75,6 +87,7 @@ on the website's statistics page (<https://twitchunblock-web.pages.dev/stats>).
 
 - In the extension's window, you can turn off the connection to the TwitchUnblock website
   altogether, automatic claims (chests and drops), and bets, votes and rewards.
+  Proxies are only used if you add some there.
 - In Firefox, the data types above are shown before installing; if you don't agree, cancel
   the installation.
 - You can uninstall the extension at any time from your browser's add-ons page; this removes

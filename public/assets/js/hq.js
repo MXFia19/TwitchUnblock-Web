@@ -255,6 +255,8 @@ export class HqLive {
    * @param {() => Promise<ReturnType<typeof buildHq>>} [o.renew]  nouvelle
    *   liste du compte (hq.master), quand l'extension ne connaît plus ses
    *   identifiants (6 h passées, autre session, élagués)
+   * @param {string} [o.source]  source affichée pour ce flux : « account »
+   *   (défaut), ou « proxy »… (Mon proxy, même mécanique par l'extension)
    */
   constructor(o) {
     this.o = o
@@ -262,6 +264,7 @@ export class HqLive {
     this.clearT = o.clearTimeout ?? ((id) => clearTimeout(id))
     this.clock = o.now ?? (() => Date.now())
     this.hq = o.hq
+    this.hqSource = o.source || 'account'
     this.adFree = null
     this.setAdFree(o.adFree)
     this.onAdFree = false
@@ -289,7 +292,7 @@ export class HqLive {
 
   /** Ce que le lecteur doit lire maintenant, et la source à afficher. */
   current() { return this.onAdFree || this.settled ? this.adFree : this.hq }
-  sourceId() { return this.onAdFree || this.settled ? this.adFree.source : 'account' }
+  sourceId() { return this.onAdFree || this.settled ? this.adFree.source : this.hqSource }
   /** Le flux du compte joue-t-il ? */
   get onHq() { return !this.onAdFree && !this.settled && !this.destroyed }
 
@@ -540,7 +543,7 @@ export class HqLive {
     const p = this.o.player
     if (!keepAds) p.forgetAdBreaks?.()
     p.swapLinks(set.links, set.variants)
-    p.setLiveSource?.(set === this.hq ? 'account' : set.source)
+    p.setLiveSource?.(set === this.hq ? this.hqSource : set.source)
   }
 
   /** Qualité jouée, pour les avis : « 1440p » pour un original de hauteur

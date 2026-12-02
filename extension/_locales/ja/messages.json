@@ -198,7 +198,7 @@
     "message": "セキュリティ"
   },
   "securityText": {
-    "message": "Twitch のセッションとトークンが拡張機能の外に出ることはありません。サイトが要求できるのは決められた操作だけで、予想・投票・特典交換には実際のクリックが必要です。Twitch 以外には何も送信しません。1440p では、サイトが受け取るのは書き換えた配信のプレイリスト（動画の断片のアドレス）だけで、再生トークンは渡しません。"
+    "message": "Twitch のセッションとトークンが拡張機能の外に出ることはありません。サイトが要求できるのは決められた操作だけで、予想・投票・特典交換には実際のクリックが必要です。Twitch 以外には何も送信しません。1440p では、サイトが受け取るのは書き換えた配信のプレイリスト（動画の断片のアドレス）だけで、再生トークンは渡しません。 「マイプロキシ」を使うと、配信のトークンとプレイリストはあなたのプロキシを経由します（Twitch との間はエンドツーエンドで暗号化）。"
   },
   "versionLabel": {
     "message": "バージョン $VERSION$",
@@ -207,5 +207,90 @@
         "content": "$1"
       }
     }
+  },
+  "proxiesTitle": {
+    "message": "マイプロキシ"
+  },
+  "proxyIntro": {
+    "message": "TwitchUnblock サイト用：配信のトークンとプレイリストはあなたの HTTP プロキシを経由し、映像はこれまでどおり直接読み込まれます。最大 5 個まで、サイトのソース順（設定 → プレーヤー）で試します。「ユーザー名:パスワード@ホスト:ポート」を貼り付けると 3 つの欄が埋まります。"
+  },
+  "proxyChromeNote": {
+    "message": "Chrome：配信がプロキシを経由している間は、ブラウザ全体（twitch.tv を含む）で Twitch の配信アドレスがそのプロキシを経由します。"
+  },
+  "proxyFirefoxNote": {
+    "message": "Firefox：プロキシを経由するのは拡張機能のリクエストだけです。"
+  },
+  "proxyStoredNote": {
+    "message": "アドレス、ユーザー名、パスワードはこのブラウザの拡張機能内にとどまり、サイトが知るのはプロキシの番号だけです。"
+  },
+  "proxyName": {
+    "message": "マイプロキシ"
+  },
+  "proxyNameN": {
+    "message": "マイプロキシ $N$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "proxyAdd": {
+    "message": "プロキシを追加"
+  },
+  "proxyGrant": {
+    "message": "Firefox にプロキシの使用を許可"
+  },
+  "proxyPermHint": {
+    "message": "この許可がないと、Firefox は拡張機能にプロキシを使わせません。あとから about:addons で許可できます。"
+  },
+  "proxyAddress": {
+    "message": "ホスト:ポート"
+  },
+  "proxyUser": {
+    "message": "ユーザー名（任意）"
+  },
+  "proxyPassword": {
+    "message": "パスワード"
+  },
+  "proxyTest": {
+    "message": "テスト"
+  },
+  "proxyRemove": {
+    "message": "削除"
+  },
+  "proxyTesting": {
+    "message": "テスト中…"
+  },
+  "proxyBadAddress": {
+    "message": "無効なアドレス：ホスト:ポート（http:// は任意）。"
+  },
+  "proxyOk": {
+    "message": "このプロキシ経由で Twitch が応答しました"
+  },
+  "proxyUnreachable": {
+    "message": "プロキシから応答がありません（アドレス、ポート、ネットワーク）"
+  },
+  "proxyAuth": {
+    "message": "認証情報がないか、プロキシに拒否されました（407）"
+  },
+  "proxyRefused": {
+    "message": "このプロキシ経由では Twitch が拒否しました（$CODE$）",
+    "placeholders": {
+      "code": {
+        "content": "$1"
+      }
+    }
+  },
+  "proxyBusy": {
+    "message": "別のプロキシが使用中です。数秒後にもう一度お試しください"
+  },
+  "proxyConflict": {
+    "message": "別の拡張機能（VPN、TTV LOL PRO など）または Chrome のポリシーがすでにプロキシを管理しています"
+  },
+  "proxyPermission": {
+    "message": "Firefox が拡張機能のプロキシ使用を許可していません"
+  },
+  "proxyInUse": {
+    "message": "使用中"
   }
 }

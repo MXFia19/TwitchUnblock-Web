@@ -198,7 +198,7 @@
     "message": "Seguridad"
   },
   "securityText": {
-    "message": "Tu sesión de Twitch y tus tokens nunca salen de la extensión. El sitio solo puede pedir una lista cerrada de acciones; las apuestas, los votos y las recompensas exigen un clic real. Solo se envía información a Twitch. Para el 1440p, el sitio solo recibe las playlists del directo, reescritas: las direcciones de los fragmentos de vídeo, nunca tu token de reproducción."
+    "message": "Tu sesión de Twitch y tus tokens nunca salen de la extensión. El sitio solo puede pedir una lista cerrada de acciones; las apuestas, los votos y las recompensas exigen un clic real. Solo se envía información a Twitch. Para el 1440p, el sitio solo recibe las playlists del directo, reescritas: las direcciones de los fragmentos de vídeo, nunca tu token de reproducción. Con «Mi proxy», el token y las playlists del directo pasan por tu proxy, cifrados de extremo a extremo con Twitch."
   },
   "versionLabel": {
     "message": "Versión $VERSION$",
@@ -207,5 +207,90 @@
         "content": "$1"
       }
     }
+  },
+  "proxiesTitle": {
+    "message": "Mis proxies"
+  },
+  "proxyIntro": {
+    "message": "Para el sitio TwitchUnblock: el token y las playlists del directo pasan por tu proxy HTTP; el vídeo se sigue leyendo directamente. Hasta 5, probados en el orden de fuentes del sitio (Ajustes → Reproductor). Pega «usuario:contraseña@host:puerto» para rellenar los tres campos."
+  },
+  "proxyChromeNote": {
+    "message": "Chrome: mientras un directo pasa por un proxy, las direcciones de los directos de Twitch pasan por él en todo el navegador (twitch.tv incluido)."
+  },
+  "proxyFirefoxNote": {
+    "message": "Firefox: solo las solicitudes de la extensión pasan por el proxy."
+  },
+  "proxyStoredNote": {
+    "message": "La dirección, el usuario y la contraseña se quedan en la extensión, en este navegador: el sitio solo conoce el número del proxy."
+  },
+  "proxyName": {
+    "message": "Mi proxy"
+  },
+  "proxyNameN": {
+    "message": "Mi proxy $N$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "proxyAdd": {
+    "message": "Añadir un proxy"
+  },
+  "proxyGrant": {
+    "message": "Permitir que Firefox use el proxy"
+  },
+  "proxyPermHint": {
+    "message": "Sin este permiso, Firefox no deja que la extensión use un proxy. Puedes concederlo más tarde en about:addons."
+  },
+  "proxyAddress": {
+    "message": "host:puerto"
+  },
+  "proxyUser": {
+    "message": "Usuario (opcional)"
+  },
+  "proxyPassword": {
+    "message": "Contraseña"
+  },
+  "proxyTest": {
+    "message": "Probar"
+  },
+  "proxyRemove": {
+    "message": "Quitar"
+  },
+  "proxyTesting": {
+    "message": "Probando…"
+  },
+  "proxyBadAddress": {
+    "message": "Dirección rechazada: host:puerto (http:// opcional)."
+  },
+  "proxyOk": {
+    "message": "Twitch responde a través de este proxy"
+  },
+  "proxyUnreachable": {
+    "message": "El proxy no responde (dirección, puerto, red)"
+  },
+  "proxyAuth": {
+    "message": "Credenciales ausentes o rechazadas por el proxy (407)"
+  },
+  "proxyRefused": {
+    "message": "Twitch rechaza a través de este proxy ($CODE$)",
+    "placeholders": {
+      "code": {
+        "content": "$1"
+      }
+    }
+  },
+  "proxyBusy": {
+    "message": "Otro proxy está en uso ahora mismo: inténtalo de nuevo en unos segundos"
+  },
+  "proxyConflict": {
+    "message": "Otra extensión (VPN, TTV LOL PRO…) o una política de Chrome ya controla su proxy"
+  },
+  "proxyPermission": {
+    "message": "Firefox no ha permitido a la extensión usar un proxy"
+  },
+  "proxyInUse": {
+    "message": "en uso"
   }
 }

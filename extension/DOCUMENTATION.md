@@ -100,6 +100,16 @@ published one.
     `?tu=0` in its address — like the tab the extension opens for its integrity token
     (0.4.1). `redirect.js` is only registered while the option is on
     (`scripting.registerContentScripts`), with no new permission.
+- **My proxy** (0.6.0): up to 5 HTTP proxies of your own for the TwitchUnblock site, like
+  “My proxy” in the apps: address (`host:port`, `http://` optional), username and
+  password (both optional). Pasting `user:password@host:port` or
+  `host:port:user:password` fills the three fields. *Test* sends a small public request to
+  Twitch through the proxy (`query { __typename }`, like the app) and says what happened
+  (Twitch answers, no answer, 407, refused with its code, another proxy in use, Chrome's
+  proxy held by another extension). Saved as you type (`proxies` in local storage,
+  password included: it never leaves the extension). Under Firefox, the first proxy added
+  asks for the optional `proxy` permission. The site opens this window in a tab, at this
+  section, with its button (`proxy.settings`, a real click).
 - **Diagnostic**: checks the session again and gets a new integrity token. Tokens only
   show masked (first 4 characters and length).
 
@@ -146,16 +156,32 @@ published one.
   segments on Twitch's CDN). It's the one thing more that goes to the page: without it,
   no 1440p (see PROTOCOL.md, “Security principles”). No `declarativeNetRequest`: the
   page gets no right to read Twitch by itself.
+- My proxy (0.6.0): the proxies' addresses, usernames and passwords stay in the extension
+  (`storage.local`, this browser's profile); the site only learns their numbers (1 to 5,
+  in `hello`). Through a proxy go the live's anonymous playback token (`gql.twitch.tv`,
+  for the time of that request), usher's list and the variants' playlists, encrypted end
+  to end with Twitch (HTTPS through `CONNECT`); never the video segments, which the page
+  reads directly. Chrome (Edge, Brave…) has one proxy setting for the whole browser: a
+  PAC script is set only while a live plays through a proxy, and taken off 10 s after its
+  last playlist (or at the next start of the background). During that time, the same
+  Twitch addresses opened elsewhere in Chrome (twitch.tv) go through the proxy too, and so
+  does the account's own playback token (drops, 1440p), so that Twitch sees its playlists
+  come from the same address. If another extension (VPN, TTV LOL PRO…) or a policy holds
+  Chrome's proxy, the extension leaves it alone (`proxy` `conflict`). Firefox routes
+  request by request (`proxy.onRequest`): only the extension's own requests to those
+  addresses. One proxy at a time (`busy` otherwise); a proxy that fails is let go at
+  once, so the next one in the site's order can serve. The proxy gets its credentials
+  when it answers 407 (`webRequest.onAuthRequired`), once per request.
 - Rate limits in the background (60 requests a minute in all, reads cached for 3 s;
   `hq.playlist` on a separate budget of 240 a minute, etc.: see PROTOCOL.md).
-- Nothing is sent anywhere but Twitch: no server of ours, no statistics. Firefox (140 and
+- Nothing is sent anywhere but Twitch (with My proxy, through your own proxy, 0.6.0): no server of ours, no statistics. Firefox (140 and
   later) shows it at install with its built-in data consent: the Firefox version declares
   `authenticationInfo` (the Twitch session sent to Twitch with each request) and
   `websiteActivity` (the actions taken through the site and the watch presence, sent to
   Twitch), as Mozilla counts anything handled outside the browser — Twitch included. Full
   policy: [PRIVACY.md](PRIVACY.md); license: [MIT](LICENSE).
 - Permissions: `cookies` (read the session), `scripting` (get the integrity token in a
-  twitch.tv page), `storage` (settings and session state). No `tabs` since 0.3.0: the
+  twitch.tv page), `storage` (settings and session state), `proxy` (0.6.0, My proxy: optional under Firefox, asked when the first proxy is added; Chrome doesn't allow it as optional), `webRequest` and `webRequestAuthProvider` (0.6.0: only to give a proxy its credentials when it asks, `onAuthRequired`; nothing else is read or blocked). No `tabs` since 0.3.0: the
   host accesses below are enough to find the twitch.tv and site tabs by their address.
   Hosts:
   `*.twitch.tv`, `static.twitchcdn.net` (twitch.tv's settings file, which holds the
@@ -275,6 +301,23 @@ site's, `null`, or `chrome-extension://…`). A `declarativeNetRequest` rule rew
 Origin for the page would have worked, but needed one more permission and gave the page
 the playlists' addresses (valid for the whole viewing session); here it only has the
 segments' addresses (a few seconds of video each), which their CDN serves to any origin.
+
+### My proxy
+
+`proxy.master` is `proxyLiveLinks` of the app (`TwitchAPI.swift`): the live's token asked
+like Streamlink (`playerType: "embed"`, no Device-ID, no session) through the proxy, then
+usher (no `supported_codecs`: an anonymous token stops at 1080p). The variants are kept
+like those of `hq.master` (`fp: "proxy"`, `slot`), so `hq.playlist` reads them through
+the same proxy, without a session. Routing (`route` in `background.js`): Chrome gets a
+PAC script (`pacScript`: usher, `*.playlist.ttvnw.net`, the exact host of the proxy's
+other playlists, `gql.twitch.tv` while `gqlUses` > 0) through `chrome.proxy.settings`
+(`scope: "regular"`, then 300 ms for Chrome's network to take it), cleared 10 s after the
+last playlist, when a request fails with nothing else going on, and at the next start of
+the background (`clearStaleProxy`). Firefox gets a `proxy.onRequest` listener, added only
+while a proxy serves, which answers `http` only for the extension's own requests to the
+registered addresses (`route.urls`, `route.paths`). Statuses (`ok`, `unreachable`,
+`auth`, `refused` + code, `busy`, `conflict`, `permission`) are kept in
+`storage.session` for the window.
 
 ### Background lifetime
 

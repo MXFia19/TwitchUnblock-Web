@@ -928,8 +928,9 @@ export async function getVodMeta(id) {
 const LIVE_TIMEOUT = 45_000
 export async function getLive(login, { avoid = null } = {}) {
   // Ordre des sources (réglages) : le Worker les essaie l'une après l'autre.
-  // `source` (la première) pour un Worker d'avant l'ordre.
-  let order = liveSourceOrder()
+  // `source` (la première) pour un Worker d'avant l'ordre. Mon proxy passe
+  // par l'extension (main.js, askProxy) : jamais demandé au Worker.
+  let order = liveSourceOrder().filter((id) => !isProxySource(id))
   // Bulgarie en tête : le relais de Sofia directement, comme l'app iPhone
   // (un Worker pas encore à jour ne la connaît pas, et ça lui épargne une
   // requête). Sans réponse, le Worker fait la suite de l'ordre, sans elle.
@@ -998,6 +999,25 @@ export function customSourceFor(id, prefs = store.prefs) {
   return customSourceBase(i === 0 ? prefs.customSource : (Array.isArray(prefs.customSources) ? prefs.customSources[i - 1] : null))
 }
 
+/** Mon proxy (extension TwitchUnblock Connect 0.6.0) : « proxy » puis
+ *  « proxy2 » à « proxy5 », les proxys réglés dans la fenêtre de l'extension,
+ *  comme les apps. Le site n'en connaît que les numéros (`proxies` de son
+ *  annonce, main.js → setExtProxies). */
+export const PROXY_SOURCE_IDS = ['proxy', 'proxy2', 'proxy3', 'proxy4', 'proxy5']
+export const isProxySource = (id) => PROXY_SOURCE_IDS.includes(id)
+/** Numéro (1 à 5) d'une source « proxy… », null pour une autre. */
+export const proxySlotOf = (id) => (isProxySource(id) ? PROXY_SOURCE_IDS.indexOf(id) + 1 : null)
+let extProxies = []
+/** Proxys que l'extension dit utilisables (numéros). true s'ils ont changé. */
+export function setExtProxies(slots) {
+  const ids = (Array.isArray(slots) ? slots : []).map((n) => PROXY_SOURCE_IDS[n - 1]).filter(Boolean)
+  if (ids.join() === extProxies.join()) return false
+  extProxies = ids
+  return true
+}
+/** Sources « proxy… » utilisables en ce moment (dans l'ordre des numéros). */
+export const extProxyIds = () => [...extProxies]
+
 /** Sources du direct, dans l'ordre automatique : Bulgarie (test : le relais
  *  TwitchUnblock d'un VPS à Sofia prend jeton et playlists depuis la
  *  Bulgarie, voir le Worker), puis Twitch officiel. */
@@ -1018,12 +1038,15 @@ const LIVE_SOURCE_BACKUP_OF = {}
 export function liveSourceOrder(prefs = store.prefs) {
   let saved = Array.isArray(prefs.liveSourceOrder) ? prefs.liveSourceOrder
     : LIVE_SOURCES.includes(prefs.liveSource) ? [prefs.liveSource] : []
-  if (saved.some((id) => RETIRED_SOURCES.has(id))) saved = saved.filter(isCustomSource)
+  if (saved.some((id) => RETIRED_SOURCES.has(id))) saved = saved.filter((id) => isCustomSource(id) || isProxySource(id))
   // Sources perso, quand une adresse valable est réglée : en tête tant
-  // qu'on ne les a pas rangées ailleurs (dans l'ordre des réglages).
+  // qu'on ne les a pas rangées ailleurs (dans l'ordre des réglages). Mon
+  // proxy (extension) avant Ma source, comme l'app iPhone.
   const customs = CUSTOM_SOURCE_IDS.filter((id) => customSourceFor(id, prefs))
-  const order = saved.filter((id, i) => (LIVE_SOURCES.includes(id) || customs.includes(id)) && saved.indexOf(id) === i)
+  const proxies = extProxyIds()
+  const order = saved.filter((id, i) => (LIVE_SOURCES.includes(id) || customs.includes(id) || proxies.includes(id)) && saved.indexOf(id) === i)
   order.unshift(...customs.filter((id) => !order.includes(id)))
+  order.unshift(...proxies.filter((id) => !order.includes(id)))
   for (const id of LIVE_SOURCES) {
     if (order.includes(id)) continue
     const i = order.indexOf(LIVE_SOURCE_BACKUP_OF[id])

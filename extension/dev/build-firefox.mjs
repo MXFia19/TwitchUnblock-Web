@@ -34,8 +34,15 @@ const OUT = resolve(SRC, "..", "extension-firefox");
  *  dessous, il faudrait un écran de consentement propre à l'extension. */
 export function firefoxManifest(m) {
   const { service_worker: worker, ...background } = m.background || {};
+  // « proxy » (Mon proxy, 0.6.0) : facultative sous Firefox, demandée par la
+  // fenêtre au premier proxy ajouté — pas d'accord à redemander à tous à la
+  // mise à jour. Chrome refuse « proxy » en permission facultative : elle
+  // reste dans `permissions` de son manifeste.
+  const optional = ["proxy"].filter((p) => (m.permissions || []).includes(p));
   return {
     ...m,
+    permissions: (m.permissions || []).filter((p) => !optional.includes(p)),
+    ...(optional.length ? { optional_permissions: [...new Set([...(m.optional_permissions || []), ...optional])] } : {}),
     background: { ...background, scripts: [worker || "background.js"] },
     browser_specific_settings: {
       gecko: {

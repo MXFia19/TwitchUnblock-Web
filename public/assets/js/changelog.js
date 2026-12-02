@@ -6,6 +6,26 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.02a',
+    items: {
+      it: [
+        'Il mio proxy: con l’estensione TwitchUnblock Connect 0.6.0, la diretta può passare dai tuoi proxy HTTP (fino a cinque, impostati nella finestra dell’estensione), come nelle app. Prendono posto nell’ordine delle fonti (Impostazioni → Lettore).',
+      ],
+      fr: [
+        'Mon proxy : avec l’extension TwitchUnblock Connect 0.6.0, le direct peut passer par tes proxys HTTP (jusqu’à cinq, réglés dans la fenêtre de l’extension), comme dans les apps. Ils prennent place dans l’ordre des sources (Réglages → Lecteur).',
+      ],
+      en: [
+        'My proxy: with the TwitchUnblock Connect extension 0.6.0, lives can go through your own HTTP proxies (up to five, set in the extension’s window), like in the apps. They take a place in the source order (Settings → Player).',
+      ],
+      es: [
+        'Mi proxy: con la extensión TwitchUnblock Connect 0.6.0, el directo puede pasar por tus proxies HTTP (hasta cinco, configurados en la ventana de la extensión), como en las apps. Ocupan un lugar en el orden de las fuentes (Ajustes → Reproductor).',
+      ],
+      ru: [
+        'Мой прокси: с расширением TwitchUnblock Connect 0.6.0 трансляция может идти через ваши HTTP-прокси (до пяти, настраиваются в окне расширения), как в приложениях. Они занимают место в порядке источников (Настройки → Плеер).',
+      ],
+    },
+  },
+  {
     version: '2026.12.01b',
     items: {
       it: [

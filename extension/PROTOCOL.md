@@ -14,6 +14,9 @@ extension to the page), tells in `hq.master` whether Twitch serves ads to the ac
 (`needsLink`, `linkUrl`); the site only relies on them with 0.3.0 or later. Extension
 0.5.0 adds the chat identity (`identity.get`, `identity.channel`, `identity.setGlobal`,
 `identity.setChannel`); the site only asks for it with 0.5.0 or later.
+Extension 0.6.0 adds My proxy: `proxy.master` and `proxy.settings`, the numbers of the
+usable proxies in `hello` and in the announcement (`proxies`), and the error code
+`proxy`; the site only asks for them with 0.6.0 or later.
 
 ## Security principles
 
@@ -37,6 +40,13 @@ extension to the page), tells in `hq.master` whether Twitch serves ads to the ac
   ad tracking and signed addresses; triggers, playback session, IP address of the master
   playlist; unknown tags) stays in the extension. No `declarativeNetRequest`: the page
   gets no right to read Twitch by itself.
+- My proxy (0.6.0): the proxies set in the extension's window (address, username,
+  password; `storage.local`) never leave the background: the site only learns their
+  numbers (`proxies` of `hello`). Through a proxy go the live's anonymous playback token,
+  usher's list and the variants' playlists (HTTPS through `CONNECT`, encrypted end to end
+  with Twitch), never the segments. The page gets the same thing as for higher
+  qualities: opaque variant ids, then each playlist rewritten (`hq.playlist`). The site
+  can't set, read or change a proxy: settings stay in the extension's window.
 - The site can only ask for a CLOSED LIST of operations (below). No free GQL request,
   no generic relay.
 - The content script is only injected on the allowed origins, top frame only
@@ -87,7 +97,9 @@ message where `event.source !== window`, `event.origin !== location.origin`, or
   or `{ tuConnect: 1, dir: "res", id, ok: false, error: { code: "<code>", message: "<short text, optional>" } }`
 - Announcement (extension → page), sent by the content script when it loads, and again
   when a setting changes in the extension's window:
-  `{ tuConnect: 1, dir: "hello", protocol: 1, version: "<extension version>", enabled: <bool> }`
+  `{ tuConnect: 1, dir: "hello", protocol: 1, version: "<extension version>", enabled: <bool>, proxies: [ <1 to 5> ] }`
+  (`proxies`, 0.6.0: numbers of the usable proxies — set, and allowed under Firefox — in
+  order; empty when the connection to the site is off)
 - Event (extension → page, 0.3.0), while the site keeps asking for them (`events.keep`):
   `{ tuConnect: 1, dir: "event", event: { type, … } }`. The background sends it to the
   site's tabs (`tabs.sendMessage`, top frame only); the content script only relays one
@@ -109,7 +121,8 @@ longer answers.
 
 `channel` = the channel's Twitch login, `^[a-z0-9_]{1,25}$` (the site lowercases it).
 
-1. `hello` `{}` → `{ protocol: 1, version, enabled, browser: "chrome" | "firefox" }`
+1. `hello` `{}` → `{ protocol: 1, version, enabled, browser: "chrome" | "firefox", proxies: [ <1 to 5> ] }`
+   (`proxies` since 0.6.0)
 2. `status` `{}` → `{ enabled, session: { login, userId } | null, settings: { autoClaim, allowSpend } }`
 3. `points.get` `{ channel }` →
    `{ channelId, balance, claimAvailable, pointsName: string | null, pointsIconUrl: string | null, watchStreak: number | null }`
@@ -285,6 +298,32 @@ longer answers.
    Same for one channel: `selectChannelBadge(input: { channelID, badgeSetID, badgeSetVersion }) { user { id } }`,
    `channelID` read again as in op 24.
 
+27. `proxy.master` `{ channel, slot }` (0.6.0) → `{ variants: [ <same shape as hq.master> ] }`
+   The live's list through the proxy `slot` (integer, 1 to 5, set in the extension's
+   window), like `proxyLiveLinks` of the iOS app (`TwitchAPI.swift`): anonymous playback
+   token asked like Streamlink (`streamPlaybackAccessToken`, `platform: "site"`,
+   `playerType: "embed"`, no Device-ID, no session, sent in clear), then usher without
+   `supported_codecs` (Twitch stops an anonymous token at 1080p), both through the proxy.
+   No twitch.tv session needed. The variants are kept like those of `hq.master`, with
+   their proxy: `hq.playlist` reads them through it, without a session either. Errors:
+   `proxy` with `not_configured`, `permission` (Firefox: `proxy` permission not
+   granted), `busy` (another proxy serves a live: one at a time), `conflict` (Chrome's
+   proxy held by another extension or a policy), `unreachable` (no answer: address, port,
+   network, timeout), `auth` (credentials missing or refused, 407), `refused_<status>`
+   (Twitch's token or usher refused through it); `offline` (usher 404); `twitch`
+   `forbidden` (playback refused from the proxy's country) or `bad_response`.
+   Routing: Chrome — a PAC script for the whole browser (`chrome.proxy.settings`), set
+   only while a live plays through the proxy and taken off 10 s after its last playlist:
+   usher, `*.playlist.ttvnw.net`, the exact host of the proxy's other playlists, and
+   `gql.twitch.tv` for the time of a token request (the account's own token too, drops and
+   1440p, since its playlists go through the proxy as well during that time); Firefox —
+   `proxy.onRequest`, only the extension's own requests to these addresses. The proxy's
+   credentials are given when it answers 407 (`webRequest.onAuthRequired`), once per
+   request.
+28. `proxy.settings` `{}` (0.6.0, real click) → `{ opened: true }`
+   Opens the extension's window in a tab, at its proxies (`popup.html?tab=1#proxies`):
+   the site's button to set them up. 1 per 3 s.
+
 Events (`dir: "event"`, closed list; unknown Twitch fields → `null`):
 
 - `{ type: "points", channelId, balance, gain: number | null, reason: string | null }`
@@ -306,6 +345,8 @@ logged in to twitch.tv in this browser), `needs_activation` (spend without a rea
 click), `spend_disabled`, `bad_args`, `unknown_op`, `rate_limited`, `integrity`
 (integrity token can't be obtained), `twitch` (`message` = Twitch's error code),
 `offline` (channel not live), `no_claim`, `timeout`, `internal`.
+`proxy` (0.6.0: My proxy; `message`: `not_configured`, `permission`, `busy`, `conflict`,
+`unreachable`, `auth`, `refused_<status>`).
 
 `message` of `bad_args` (stable values, which the site can translate):
 
@@ -339,7 +380,7 @@ Reads (`*.get`, `status`): at most one Twitch request per 3 s per channel (other
 cached answer); `points.claim`: 1 per 10 s; `watch.beat`: 1 per 50 s per channel;
 `raid.join`: 1 per 30 s per channel; `drops.claim`: 1 per 5 s; `drops.pulse`: 1 per
 8 s per channel; spends: 1 per 3 s; `follow.set`: 1 per 3 s; `identity.setGlobal` and
-`identity.setChannel`: 1 per 3 s together; `clips.create`: 1 per 10 s; `hq.master`: one list asked from Twitch per 10 s,
+`identity.setChannel`: 1 per 3 s together; `clips.create`: 1 per 10 s; `proxy.master` (0.6.0): one list per 10 s, per channel and per proxy (otherwise the same answer); `proxy.settings`: 1 per 3 s; `hq.master`: one list asked from Twitch per 10 s,
 per channel and per choice of codecs (otherwise the same answer, same ids); all
 together: 60 requests a minute, beyond that `rate_limited`.
 
@@ -358,6 +399,9 @@ oldest, which could be the ones the player is reading). On `expired`, the site a
   the chests and drops announced by Hermes, 0.3.0)
 - “Bets, votes and rewards from the site” (on by default, always subject to the real
   click; key `allowSpend`)
+- “My proxy” (0.6.0): up to 5 HTTP proxies (key `proxies`: number → `{ address, user,
+  password }`). The one secret in local storage: the proxy's password, which only goes to
+  that proxy. Under Firefox, adding the first one asks for the optional `proxy` permission.
 
 Spends subject to the real click: `predictions.bet`, `polls.vote`, `rewards.redeem`.
 Timeouts on the site's side (see Transport): 45 s also for `raid.join`, `drops.claim`,
@@ -376,3 +420,15 @@ goes above 1080p. The player then reads the playlists through `hq.playlist` and 
 segments directly. During a Twitch ad break on the account's stream (account without a
 sub or Turbo), it switches to the usual source without ads, then comes back (like the
 app). Never for multi-live, downloads or “Open in…”.
+
+## My proxy on the site's side (0.6.0)
+
+The proxies announced by `hello` become sources of the site's order (Settings → Player:
+“My proxy”, “My proxy 2”…, first to begin with), like “My proxy” in the apps. Main player
+only (never multi-live, downloads or “Open in…”). The site asks `proxy.master` for the
+proxies in their order, at the same time as the usual sources under Firefox, after the
+account's list under Chrome (one proxy setting for the whole browser), and plays the first
+one that answers if it comes before the source the Worker found in the order (or if none
+answered); the Worker's links stay for a Twitch ad break on the proxy's stream (as for the
+account's stream) and for “Open in…”. An account without ads (subscriber, Turbo) still
+goes first.

@@ -198,7 +198,7 @@
     "message": "Sécurité"
   },
   "securityText": {
-    "message": "Ta session Twitch et tes jetons ne sortent jamais de l'extension. Le site ne peut demander qu'une liste fermée d'actions ; paris, votes et récompenses exigent un vrai clic. Rien n'est envoyé ailleurs que chez Twitch. Pour le 1440p, le site ne reçoit que les playlists du direct, réécrites : les adresses des morceaux de vidéo, jamais ton jeton de lecture."
+    "message": "Ta session Twitch et tes jetons ne sortent jamais de l'extension. Le site ne peut demander qu'une liste fermée d'actions ; paris, votes et récompenses exigent un vrai clic. Rien n'est envoyé ailleurs que chez Twitch. Pour le 1440p, le site ne reçoit que les playlists du direct, réécrites : les adresses des morceaux de vidéo, jamais ton jeton de lecture. Avec « Mon proxy », le jeton et les playlists du direct passent par ton proxy, chiffrés de bout en bout avec Twitch."
   },
   "versionLabel": {
     "message": "Version $VERSION$",
@@ -207,5 +207,90 @@
         "content": "$1"
       }
     }
+  },
+  "proxiesTitle": {
+    "message": "Mes proxys"
+  },
+  "proxyIntro": {
+    "message": "Pour le site TwitchUnblock : le jeton et les playlists du direct passent par ton proxy HTTP, la vidéo reste lue en direct. Jusqu’à 5, essayés dans l’ordre des sources du site (Réglages → Lecteur). Colle « identifiant:mot de passe@hôte:port » pour remplir les trois champs."
+  },
+  "proxyChromeNote": {
+    "message": "Chrome : pendant qu’un direct passe par un proxy, les adresses du direct de Twitch passent par lui pour tout le navigateur (twitch.tv compris)."
+  },
+  "proxyFirefoxNote": {
+    "message": "Firefox : seules les requêtes de l’extension passent par le proxy."
+  },
+  "proxyStoredNote": {
+    "message": "Adresse, identifiant et mot de passe restent dans l’extension, dans ce navigateur : le site n’apprend que le numéro du proxy."
+  },
+  "proxyName": {
+    "message": "Mon proxy"
+  },
+  "proxyNameN": {
+    "message": "Mon proxy $N$",
+    "placeholders": {
+      "n": {
+        "content": "$1"
+      }
+    }
+  },
+  "proxyAdd": {
+    "message": "Ajouter un proxy"
+  },
+  "proxyGrant": {
+    "message": "Autoriser Firefox à passer par le proxy"
+  },
+  "proxyPermHint": {
+    "message": "Sans cette autorisation, Firefox ne laisse pas l’extension passer par un proxy. Tu peux l’accorder plus tard dans about:addons."
+  },
+  "proxyAddress": {
+    "message": "hôte:port"
+  },
+  "proxyUser": {
+    "message": "Identifiant (facultatif)"
+  },
+  "proxyPassword": {
+    "message": "Mot de passe"
+  },
+  "proxyTest": {
+    "message": "Tester"
+  },
+  "proxyRemove": {
+    "message": "Retirer"
+  },
+  "proxyTesting": {
+    "message": "Test…"
+  },
+  "proxyBadAddress": {
+    "message": "Adresse refusée : hôte:port (http:// facultatif)."
+  },
+  "proxyOk": {
+    "message": "Twitch répond par ce proxy"
+  },
+  "proxyUnreachable": {
+    "message": "Pas de réponse du proxy (adresse, port, réseau)"
+  },
+  "proxyAuth": {
+    "message": "Identifiants absents ou refusés par le proxy (407)"
+  },
+  "proxyRefused": {
+    "message": "Twitch refuse par ce proxy ($CODE$)",
+    "placeholders": {
+      "code": {
+        "content": "$1"
+      }
+    }
+  },
+  "proxyBusy": {
+    "message": "Un autre proxy sert en ce moment : réessaie dans quelques secondes"
+  },
+  "proxyConflict": {
+    "message": "Une autre extension (VPN, TTV LOL PRO…) ou une règle de Chrome tient déjà son proxy"
+  },
+  "proxyPermission": {
+    "message": "Firefox n’a pas permis à l’extension de passer par un proxy"
+  },
+  "proxyInUse": {
+    "message": "en service"
   }
 }

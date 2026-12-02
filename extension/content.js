@@ -39,7 +39,7 @@
 
   const ERROR_CODES = [
     "disabled", "no_session", "needs_activation", "spend_disabled", "bad_args", "unknown_op",
-    "rate_limited", "integrity", "twitch", "offline", "no_claim", "timeout", "internal"
+    "rate_limited", "integrity", "twitch", "offline", "no_claim", "timeout", "internal", "proxy"
   ];
 
   // --- Validation des demandes (même code que background.js) ----------------
@@ -51,6 +51,7 @@
   const HQ_ID_RE = /^[A-Za-z0-9]{22}$/;
   const BADGE_RE = /^[A-Za-z0-9_-]{1,64}$/;
   const HQ_CODECS = ["av1", "h265", "h264"];
+  const PROXY_SLOTS = [1, 2, 3, 4, 5];
 
   const OP_ARGS = {
     "hello": {},
@@ -78,11 +79,14 @@
     "identity.get": {},
     "identity.channel": { channel: "channel" },
     "identity.setGlobal": { badgeSet: "badge", badgeVersion: "badge" },
-    "identity.setChannel": { channel: "channel", badgeSet: "badge", badgeVersion: "badge" }
+    "identity.setChannel": { channel: "channel", badgeSet: "badge", badgeVersion: "badge" },
+    "proxy.master": { channel: "channel", slot: "proxySlot" },
+    "proxy.settings": {}
   };
   const SPEND_OPS = ["predictions.bet", "polls.vote", "rewards.redeem"];
-  // Action du compte sans dépense : un vrai clic aussi.
-  const CLICK_OPS = ["follow.set", "clips.create", "identity.setGlobal", "identity.setChannel"];
+  // Action du compte sans dépense, ou fenêtre de l'extension ouverte dans
+  // un onglet (proxy.settings) : un vrai clic aussi.
+  const CLICK_OPS = ["follow.set", "clips.create", "identity.setGlobal", "identity.setChannel", "proxy.settings"];
 
   // Vrai clic de l'utilisateur sur la page (isTrusted, en capture ; Entrée ou
   // Espace sur un bouton en donnent un aussi) : un seul par dépense ou action
@@ -141,6 +145,7 @@
         kind === "hqId" ? typeof v === "string" && HQ_ID_RE.test(v) :
         kind === "moment" ? typeof v === "number" && Number.isInteger(v) && v >= 1.5e12 && v <= 4.1e12 :
         kind === "badge" ? typeof v === "string" && BADGE_RE.test(v) :
+        kind === "proxySlot" ? typeof v === "number" && PROXY_SLOTS.includes(v) :
         false;
       if (!good) return { bad: k };
       // Liste recopiée dans l'ordre de HQ_CODECS (pas la référence reçue).
@@ -241,13 +246,18 @@
 
   // --- Annonce ------------------------------------------------------------------
 
-  function announce(enabled, version) {
+  // `proxies` (0.6.0) : numéros des proxys utilisables, rien d'autre.
+  function announce(enabled, version, proxies) {
+    const list = Array.isArray(proxies)
+      ? proxies.filter((n, i) => PROXY_SLOTS.includes(n) && proxies.indexOf(n) === i)
+      : [];
     post({
       tuConnect: 1,
       dir: "hello",
       protocol: PROTOCOL,
       version: String(version || api.runtime.getManifest().version),
-      enabled: enabled === true
+      enabled: enabled === true,
+      proxies: enabled === true ? list : []
     });
   }
 
@@ -255,7 +265,7 @@
   toBackground({ tuConnect: 1, kind: "op", id: "announce", op: "hello", args: {}, activation: false })
     .then((res) => {
       if (!res || res.ok !== true || !res.data) return;
-      announce(res.data.enabled, res.data.version);
+      announce(res.data.enabled, res.data.version, res.data.proxies);
     }, () => {});
 
   // --- Événements du compte (Hermes, arrière-plan) ---------------------------------
@@ -304,7 +314,7 @@
         return;
       }
       if (msg.kind !== "announce" || typeof msg.enabled !== "boolean") return;
-      announce(msg.enabled);
+      announce(msg.enabled, undefined, msg.proxies);
     });
   }
 })();

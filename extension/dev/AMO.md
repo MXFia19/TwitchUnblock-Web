@@ -99,43 +99,44 @@ with its own source code zip. Upload it from the add-on's page in the Developer 
 
 > What it does: a bridge between https://twitchunblock-web.pages.dev (my website, a Twitch
 > viewer) and the user's Twitch session in this browser. The website talks to a content
-> script (top frame only, on the website's origin). The background checks the sender,
-> origin, frame and arguments, and only performs a closed list of operations
-> (PROTOCOL.md: points, predictions, polls, raids, drops, rewards, 1440p playlists, follow,
-> clips, account events). No generic request relay, no externally_connectable, no
-> web_accessible_resources, no remote code, no analytics.
+> script (top frame, website origin only); the background checks sender, origin, frame and
+> arguments, and only performs a closed list of operations (PROTOCOL.md). No generic
+> relay, no externally_connectable, no web_accessible_resources, no remote code, no
+> analytics.
 >
-> Account events: while a website tab asks for them, the background keeps one WebSocket to
-> wss://hermes.twitch.tv (Twitch's own, as on twitch.tv), subscribed only to the account's
-> points, predictions and drops topics; the page gets reduced events (numbers and ids).
-> Closed 90 s after the last request.
+> Account events: while a website tab asks, one WebSocket to wss://hermes.twitch.tv
+> (Twitch's own), subscribed only to the account's points, predictions and drops topics;
+> the page gets numbers and ids. Closed 90 s after the last request.
 >
-> Data: requests go only to Twitch, with the user's existing session (the auth-token
-> cookie, read on each use, never copied, never given to the page). Nothing is sent to the
-> developer. Declared data collection: authenticationInfo and websiteActivity, both only
-> sent to Twitch. Privacy policy: PRIVACY.md.
+> Data: requests go only to Twitch, with the existing session (auth-token cookie, read on
+> each use, never copied or given to the page). Nothing goes to the developer. Declared
+> data collection: authenticationInfo and websiteActivity, only sent to Twitch. Privacy
+> policy: PRIVACY.md.
 >
 > Permissions:
 > - cookies: read the Twitch session;
 > - storage: settings (local) and session state (storage.session);
-> - scripting: Twitch requires a Client-Integrity token for mutations; a www.twitch.tv tab
->   (an open one, or an inactive, muted tab opened and closed for it) makes Twitch's own
->   POST https://gql.twitch.tv/integrity via scripting.executeScript (world MAIN, a function
->   bundled in background.js). Tabs are found through the host permissions: no "tabs".
->   Only with "Open twitch.tv on TwitchUnblock" on (off by default), registerContentScripts
->   adds redirect.js: channel/VOD/clip/category pages go to twitchunblock-web.pages.dev;
-> - hosts: *.twitch.tv; static.twitchcdn.net (settings file with the watch statistics
->   address); usher.ttvnw.net and *.playlist.ttvnw.net (live playlists: drops, 1440p);
->   *.hls.ttvnw.net (HEAD on segments, drops); the website's origin (content script).
+> - scripting: mutations need a Client-Integrity token; a www.twitch.tv tab (an open one,
+>   or an inactive, muted one opened and closed for it) makes Twitch's own POST
+>   https://gql.twitch.tv/integrity via executeScript (world MAIN, a function bundled in
+>   background.js). No "tabs". With "Open twitch.tv on TwitchUnblock" on (off by default),
+>   registerContentScripts adds redirect.js (channel/VOD/clip pages go to the website);
+> - proxy (optional, 0.6.0): "My proxy", HTTP proxies the user adds in the popup. Only
+>   while the website plays a live through one, the live's anonymous token, usher and
+>   playlist requests go through it (proxy.onRequest: the extension's own requests only);
+> - webRequest + webRequestAuthProvider: onAuthRequired gives that proxy its credentials
+>   (isProxy, same host and port), once per request. Nothing else is intercepted;
+> - hosts: *.twitch.tv; static.twitchcdn.net (watch statistics address); usher.ttvnw.net,
+>   *.playlist.ttvnw.net (live playlists: drops, 1440p, proxies); *.hls.ttvnw.net (HEAD on
+>   segments, drops); the website's origin (content script).
 >
 > Spending points (bets, votes, rewards), following, clips and the chat badge need a real
-> click on the website (navigator.userActivation is checked); spending also needs the
-> website's confirmation and can be turned off in the extension's window.
+> click on the website (navigator.userActivation); spending also needs the website's
+> confirmation and can be turned off in the popup.
 >
 > How to test: log in on https://www.twitch.tv in Firefox, then open
-> https://twitchunblock-web.pages.dev and a live channel: the channel points button shows the
-> balance read by the extension. Settings → Player → "Higher qualities" uses the playlists.
-> Any free Twitch account works; the extension only uses this browser's session.
+> https://twitchunblock-web.pages.dev and a live channel: the channel points button shows
+> the balance read by the extension. Any free Twitch account works.
 >
 > Source code: the Firefox package is built from the Chrome folder by
 > extension/dev/build-firefox.mjs (only manifest.json is rewritten, other files copied
@@ -161,6 +162,20 @@ version's release notes and the notes for reviewers.
 
 One per version, under a `### <version>` heading, as a quote. The CI sends the one that
 matches `manifest.json` (paragraphs joined, in English).
+
+### 0.6.0
+
+> My proxy, like in the TwitchUnblock apps: add up to 5 HTTP proxies of your own in the
+> extension's window (address, optional username and password; Test button), and the
+> TwitchUnblock website can play a live through them: the live's token and playlists go
+> through your proxy, the video itself stays direct. Under Firefox, the first proxy you add
+> asks for the "proxy" permission (optional: nothing to accept if you don't use it). Your
+> proxies stay in the extension: the website only learns their numbers. Under Chrome, the
+> proxy setting is browser-wide, so while a live plays through a proxy, the same Twitch
+> live addresses opened elsewhere in Chrome go through it too; Firefox only sends the
+> extension's own requests through it. New permissions: "proxy" (optional under Firefox),
+> "webRequest" and "webRequestAuthProvider" (only to give your proxy its username and
+> password when it asks).
 
 ### 0.5.1
 

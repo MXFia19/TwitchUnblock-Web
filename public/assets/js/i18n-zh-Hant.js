@@ -436,7 +436,7 @@ export const ZH_HANT = {
   live_source: '直播來源',
   live_source_sub: '保加利亞（測試）：位於索菲亞的 TwitchUnblock 中繼從保加利亞取得直播，Twitch 在那裡可能較少投放廣告；頻道進廣告時仍可能顯示「廣告時間進行中」。會先試所選來源；若沒有回應，就由另一個來源接手。',
   src_auto: '自動',
-  src_bg: '保加利亞（測試）', src_custom: '我的來源', src_custom_sub: '你自己的 luminous-ttv 伺服器位址（https://…）：會加入上方的順序，一開始排在第一。網站的 Worker 會向它要畫質清單。留空：不使用自己的來源。', src_custom_add: '新增來源', src_custom_bad: '位址被拒：需為 https://、網域名稱，不含連接埠或參數。',
+  src_bg: '保加利亞（測試）', src_custom: '我的來源', src_custom_sub: '你自己的 luminous-ttv 伺服器位址（https://…）：會加入上方的順序，一開始排在第一。網站的 Worker 會向它要畫質清單。留空：不使用自己的來源。', src_custom_add: '新增來源', src_proxy: '我的代理', src_proxy_sub: '在 TwitchUnblock Connect 擴充功能中設定的 HTTP 代理：直播的權杖與播放清單經由它們傳送，影片仍直接讀取。它們會出現在上方的順序中，一開始排在最前面。', src_proxy_count: '擴充功能中已設定：{n}', src_proxy_none: '擴充功能中尚未設定任何代理。', src_proxy_setup: '在擴充功能中設定我的代理', src_proxy_need_ext: '需要 TwitchUnblock Connect 擴充功能（0.6.0 以上）：瀏覽器本身無法經由代理連線。', src_proxy_old: '請更新擴充功能（0.6.0 以上）以使用你的代理。', src_custom_bad: '位址被拒：需為 https://、網域名稱，不含連接埠或參數。',
   src_twitch: 'Twitch 官方（含廣告）',
   src_now: '來源：{s}',
   live_source_order: '直播來源順序',
