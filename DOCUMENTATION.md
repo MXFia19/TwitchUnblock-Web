@@ -657,11 +657,25 @@ answers for any name under yours, like `relay.yourname.duckdns.org`).
      (`sudo systemctl reload caddy`):
      ```
      myrelay.duckdns.org {
+         encode {
+             zstd
+             gzip
+             match {
+                 header Content-Type application/vnd.apple.mpegurl*
+                 header Content-Type application/x-mpegurl*
+                 header Content-Type application/json*
+             }
+         }
          reverse_proxy 127.0.0.1:8788 {
              flush_interval -1
          }
      }
      ```
+     `encode` compresses playlists for the devices that ask (nearly all of
+     them): a live media playlist goes from ~16 KB to ~8 KB, about half of
+     what a relay sends. Video segments are never compressed (they already
+     are, and players read them by byte ranges). The bundled
+     [`relay/Caddyfile`](relay/Caddyfile) does the same.
    - **That web server is itself a Docker container** (a Caddy from another
      project, say): put the relay on that container's network with a
      `docker-compose.override.yml` next to `docker-compose.yml`, then forward

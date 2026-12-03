@@ -1,6 +1,21 @@
 # HTTPS du relais vidéo : certificat Let's Encrypt obtenu et renouvelé seul
 # pour RELAY_DOMAIN (fichier .env à côté de docker-compose.yml).
 {$RELAY_DOMAIN} {
+	# Playlists et réponses JSON compressées pour les appareils qui le
+	# demandent (presque tous) : une playlist de direct passe de ~16 Ko à
+	# ~8 Ko, soit la moitié de ce que le relais envoie. Jamais les segments
+	# vidéo, déjà compressés et lus par plages d'octets.
+	encode {
+		zstd
+		gzip
+		match {
+			header Content-Type application/vnd.apple.mpegurl*
+			header Content-Type application/x-mpegurl*
+			header Content-Type audio/mpegurl*
+			header Content-Type application/json*
+			header Content-Type text/*
+		}
+	}
 	reverse_proxy relay:8788 {
 		# Vidéo : chaque morceau part dès qu'il arrive, sans tampon.
 		flush_interval -1
