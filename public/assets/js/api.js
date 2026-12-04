@@ -1201,9 +1201,19 @@ export const pushTest = (subscription, lang) => pushPost('/api/push/test', { sub
 
 /** Retour (bug, idée) : rangé par le Worker principal (base D1), qui le
  *  transmet aussi sur Discord. Rend `{ id, token }` : le jeton permet de
- *  suivre la discussion. Lève avec `status` en cas de refus. */
+ *  suivre la discussion. Lève avec `status` en cas de refus.
+ *  Signé avec le compte Twitch : le jeton du compte part avec, le Worker
+ *  vérifie le login et rattache le retour au compte (feedbackMine). */
 export async function sendFeedback(body) {
-  return feedbackPost('/api/feedback', body)
+  return feedbackPost('/api/feedback', body, body?.nameSource === 'twitch' ? authHeader() : {})
+}
+
+/** Retours signés avec ce compte Twitch, d'ici ou d'un autre appareil :
+ *  `{ items: [{ id, token, at, kind, status, thread… }] }` (jeton d'accès
+ *  propre au compte). Lève avec `status` (401 sans compte, 404 tant que le
+ *  Worker n'a pas la route). */
+export async function feedbackMine() {
+  return feedbackPost('/api/feedback/mine', {}, authHeader())
 }
 
 /** État et messages des retours envoyés depuis ce navigateur. */
@@ -1221,10 +1231,10 @@ export function feedbackPhotoUrl(id, n, token) {
   return `${API_URL}/api/feedback/photo?id=${encodeURIComponent(id)}&n=${Number(n)}&token=${encodeURIComponent(token)}`
 }
 
-async function feedbackPost(path, body) {
+async function feedbackPost(path, body, headers = {}) {
   const res = await fetch(`${API_URL}${path}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...headers },
     body: JSON.stringify(body),
     cache: 'no-store',
   })

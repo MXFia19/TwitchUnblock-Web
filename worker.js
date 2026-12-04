@@ -214,6 +214,7 @@ export default {
                 case '/api/feedback/thread': return await handleFeedbackThread(request, env);
                 case '/api/feedback/reply': return await handleFeedbackReply(request, env, ctx);
                 case '/api/feedback/photo': return await handleFeedbackPhoto(url, request, env);
+                case '/api/feedback/mine': return await handleFeedbackMine(request, env);
                 case '/api/feedback/discord': return await audited(request, env, ctx, (r) => handleFeedbackBot(r, env, ctx));
                 case '/api/admin/feedback': return await audited(request, env, ctx, (r) => handleAdminFeedback(r, env, ctx));
                 // Retours lus par la clé REPORTS_KEY (tools/reports.mjs), qui
@@ -2697,10 +2698,20 @@ async function handleAdminAnnouncement(request, env) {
 //  `journal` : lignes du journal détaillé (réglage coupé par défaut), 400
 //  au plus, rangées à part (`fblog_<retour>`, voir cleanJournal).
 //  GET  /api/feedback/photo?id=…&n=…&token=…   (ou jeton Twitch admin)
+//  POST /api/feedback/mine   (Authorization: Bearer <jeton Twitch>)
+//                            → { items: [{ …état et messages, token, at }] }
 //
 //  Pas de compte : à l'envoi, le Worker rend un jeton secret que l'appareil
 //  garde ; lui seul permet de relire la discussion et d'y répondre. Seule son
 //  empreinte (SHA-256) est stockée.
+//
+//  Retour signé avec le compte Twitch : l'appareil joint aussi son jeton
+//  Twitch, que le Worker vérifie ; l'identifiant du compte est gardé (`tu`).
+//  Désinstaller l'app ou changer d'appareil ne perd alors plus le suivi :
+//  /api/feedback/mine rend, sur présentation d'un jeton de ce compte, ses
+//  retours (signés et vérifiés, ou, pour ceux d'avant, signés de son login)
+//  avec un jeton d'accès propre au retour (feedbackAccountToken). Un retour
+//  non signé, ou signé d'un pseudo, n'est jamais rattaché à un compte.
 //
 //  Rangés dans D1 : la clé `fb_<date>_<hasard>` porte le résumé dans ses
 //  métadonnées (la liste admin se lit en une requête) et la discussion dans sa
@@ -2713,8 +2724,8 @@ async function handleAdminAnnouncement(request, env) {
 //  docker/discord-bot.mjs), on y répond et on y change l'état directement
 //  (/api/feedback/discord). Pas d'adresse IP stockée : ce que la personne
 //  écrit, le nom qu'elle choisit de joindre (son compte Twitch, case cochée
-//  d'office et décochable, sinon un pseudo facultatif) et les infos
-//  techniques affichées avant l'envoi.
+//  d'office et décochable, avec alors l'identifiant du compte ; sinon un
+//  pseudo facultatif) et les infos techniques affichées avant l'envoi.
 // ═══════════════════════════════════════════════════════════════════════════
 const FEEDBACK_PREFIX = 'fb_';
 const FEEDBACK_PHOTO_PREFIX = 'fbimg_';
@@ -2755,6 +2766,20 @@ const FEEDBACK_DB_MAX = 400 * 1024 * 1024;   // octets de base
 const feedbackHits = new Map();
 const replyHits = new Map();
 const threadHits = new Map();
+const mineHits = new Map();
+// Clé des jetons d'accès « par compte » (feedbackAccountToken) : 32 octets
+// tirés au premier besoin, gardés dans D1 (hors du préfixe des retours),
+// jamais rendus. La changer rendrait « effacés » (et retirés des appareils)
+// tous les retours retrouvés par un compte : elle n'est jamais renouvelée.
+const FEEDBACK_ACCOUNT_KEY = 'fbmeta_acctkey';
+let feedbackAccountHmac = null;   // CryptoKey de l'instance
+// Mise en service du rattachement au compte (ms), notée au premier besoin.
+// Un retour signé « compte Twitch » d'avant (le Worker ne pouvait pas le
+// vérifier) reste rattaché par son login ; après elle, seul le rattachement
+// vérifié (`tu`) compte : n'importe qui pouvait signer du login d'un autre,
+// et ses messages seraient arrivés dans « Mes signalements » de cette personne.
+const FEEDBACK_LINK_SINCE_KEY = 'fbmeta_linksince';
+let feedbackLinkSince = 0;
 // Résultat du dernier envoi vers Discord (réussi ou non, et pourquoi — jamais
 // l'adresse du webhook), affiché dans /stats. Clé hors du préfixe des retours.
 const FEEDBACK_HOOK_KEY = 'fbmeta_webhook';
@@ -3099,12 +3124,54 @@ function feedbackThread(value, meta) {
     return [{ f: 'u', m: meta?.m || '', at: meta?.at || 0 }];
 }
 
-/** Retour d'un appareil : clé et jeton valides, sinon null. */
+/** Retour d'un appareil : clé et jeton valides, sinon null. Le jeton est
+ *  celui rendu à l'envoi ou, pour un retour rattaché à un compte Twitch,
+ *  celui que /api/feedback/mine rend au propriétaire du compte. */
 async function ownedFeedback(env, id, token) {
     if (!FEEDBACK_KEY_RE.test(String(id || '')) || !FEEDBACK_TOKEN_RE.test(String(token || ''))) return null;
     const { value, metadata } = await store(env).getWithMetadata(id);
-    if (!metadata?.h || metadata.h !== await sha256hex(token)) return null;
+    if (!metadata?.h) return null;
+    if (metadata.h !== await sha256hex(token)
+        && !(feedbackLinked(metadata) && await sameSecret(token, await feedbackAccountToken(env, id)))) return null;
     return { meta: metadata, thread: feedbackThread(value, metadata) };
+}
+
+/** Retour rattaché à un compte Twitch : signé avec lui et vérifié à l'envoi
+ *  (`tu`), ou, pour ceux d'avant la vérification, signé d'un login (`ns`). */
+const feedbackLinked = (meta) => Boolean(meta?.tu) || meta?.ns === 't';
+
+/** Jeton d'accès d'un retour rattaché à un compte : HMAC de sa clé, toujours
+ *  le même (rien à écrire, pareil sur chaque appareil du compte), rendu
+ *  seulement par /api/feedback/mine après vérification du compte. */
+async function feedbackAccountToken(env, id) {
+    if (!feedbackAccountHmac) {
+        await ensureSchema(env);
+        // Première fois : tirée ici ; deux instances en même temps gardent la
+        // même (la première écrite, l'autre ne remplace rien).
+        const fresh = [...crypto.getRandomValues(new Uint8Array(32))].map((b) => b.toString(16).padStart(2, '0')).join('');
+        await env.DB.prepare(`INSERT INTO kv (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO NOTHING`)
+            .bind(FEEDBACK_ACCOUNT_KEY, fresh).run();
+        const row = await env.DB.prepare(`SELECT value FROM kv WHERE key = ?1`).bind(FEEDBACK_ACCOUNT_KEY).first();
+        if (!/^[0-9a-f]{64}$/.test(row?.value || '')) throw new Error('Clé des jetons de compte illisible');
+        const raw = new Uint8Array(row.value.match(/../g).map((h) => parseInt(h, 16)));
+        feedbackAccountHmac = await crypto.subtle.importKey('raw', raw, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    }
+    const sig = await crypto.subtle.sign('HMAC', feedbackAccountHmac, new TextEncoder().encode(`fb-account|${id}`));
+    return [...new Uint8Array(sig).slice(0, 24)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** Date de mise en service du rattachement (FEEDBACK_LINK_SINCE_KEY) : la
+ *  première notée par une instance, gardée ensuite en mémoire. */
+async function feedbackLinkStart(env) {
+    if (feedbackLinkSince) return feedbackLinkSince;
+    await ensureSchema(env);
+    await env.DB.prepare(`INSERT INTO kv (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO NOTHING`)
+        .bind(FEEDBACK_LINK_SINCE_KEY, String(Date.now())).run();
+    const row = await env.DB.prepare(`SELECT value FROM kv WHERE key = ?1`).bind(FEEDBACK_LINK_SINCE_KEY).first();
+    const since = Number(row?.value);
+    if (!Number.isSafeInteger(since) || since <= 0) throw new Error('Date du rattachement illisible');
+    feedbackLinkSince = since;
+    return since;
 }
 
 /** Ce que l'appareil voit d'un retour : état et messages, sans les infos techniques. */
@@ -3156,6 +3223,9 @@ async function handleFeedback(request, env, ctx) {
     if (info && typeof info === 'object') { try { info = JSON.stringify(info); } catch (e) { info = ''; } }
     const asked = cleanPhotos(body.photos);
     const photos = await photoAllowance(env, asked, clientKey(request), clientKey48(request));
+    // Notée avant la date du retour : un retour signé du nouveau code n'est
+    // jamais pris pour un ancien (rattaché par son seul login).
+    if (body.nameSource === 'twitch') await feedbackLinkStart(env).catch((e) => logCaught('feedback/link', e));
 
     const now = Date.now();
     const key = `${FEEDBACK_PREFIX}${now.toString(36)}_${crypto.randomUUID().slice(0, 8)}`;
@@ -3176,6 +3246,14 @@ async function handleFeedback(request, env, ctx) {
         ...(journal ? { j: journal.lines } : {}),
         h: await sha256hex(token),
     };
+    // Signé avec le compte Twitch : le jeton joint (Authorization) le prouve,
+    // et l'identifiant du compte est gardé pour /api/feedback/mine. Jeton
+    // absent (versions d'avant), expiré ou d'un autre compte : rien de plus
+    // (le login signé reste, comme avant).
+    if (entry.ns === 't') {
+        const who = await tokenIdentity(request).catch(() => null);
+        if (who && who.login === entry.nm.toLowerCase()) entry.tu = who.userId;
+    }
     const thread = [{ f: 'u', m: message, at: now, ...(ph.length ? { ph } : {}), ...(journal ? { jl: journal.lines } : {}) }];
     await store(env).put(key, JSON.stringify(thread), { metadata: entry, expirationTtl: FEEDBACK_TTL });
     await saveFeedbackJournal(env, key, journal, 0).catch((e) => logCaught('feedback/journal', e));
@@ -3202,6 +3280,48 @@ async function handleFeedbackThread(request, env) {
         const id = String(it?.id || '');
         const found = await ownedFeedback(env, id, it?.token);
         items.push(found ? publicFeedback(id, found.meta, found.thread) : { id, gone: true });
+    }
+    return new Response(JSON.stringify({ items }), { headers: { ...RESPONSE_HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+}
+
+// POST /api/feedback/mine — les retours rattachés au compte Twitch du jeton
+// présenté (Authorization: Bearer …), 30 au plus, les plus récents : signés
+// avec ce compte et vérifiés à l'envoi (`tu`), ou, pour ceux d'avant la
+// vérification, signés de son login. Chacun avec son jeton d'accès
+// (feedbackAccountToken) et ce que voit la personne : « Mes signalements »
+// revient après une réinstallation, ou sur un autre appareil du compte.
+async function handleFeedbackMine(request, env) {
+    if (request.method !== 'POST') return jsonError('Method Not Allowed', 405);
+    if (!env.DB) return jsonError("Base D1 'DB' non liée au Worker.", 500);
+    // Lu à la connexion et à l'ouverture de « Mes signalements » (pas plus
+    // d'une fois par 10 min sans geste) : 30 par heure et par adresse.
+    if (overLimit(mineHits, clientKey(request), 30)) return jsonError('Trop de requêtes', 429);
+    const who = await tokenIdentity(request).catch(() => null);
+    if (!who) return jsonError('Jeton Twitch manquant ou expiré', 401);
+    const since = await feedbackLinkStart(env);
+    // Deux requêtes, chacune par son index (FEEDBACK_ACCOUNT_INDEXES) : un OR
+    // les aurait perdus. La plage de la clé primaire (préfixe des retours)
+    // reste, au cas où ils manqueraient. Par login : seulement les retours
+    // d'avant la vérification (`since`).
+    const range = `key >= ?1 AND key < ?2 AND substr(key, 1, 3) = ?1 AND ${alive(Date.now())}`;
+    const [byAccount, byLogin] = await env.DB.batch([
+        env.DB.prepare(`SELECT key, value, meta FROM kv WHERE json_extract(meta, '$.tu') = ?3 AND ${range}
+                        ORDER BY key DESC LIMIT 30`)
+            .bind(FEEDBACK_PREFIX, prefixEnd(FEEDBACK_PREFIX), who.userId),
+        env.DB.prepare(`SELECT key, value, meta FROM kv WHERE json_extract(meta, '$.ns') = 't'
+                          AND lower(json_extract(meta, '$.nm')) = ?3 AND json_extract(meta, '$.tu') IS NULL
+                          AND json_extract(meta, '$.at') < ?4 AND ${range}
+                        ORDER BY key DESC LIMIT 30`)
+            .bind(FEEDBACK_PREFIX, prefixEnd(FEEDBACK_PREFIX), who.login, since),
+    ]);
+    const results = [...(byAccount?.results || []), ...(byLogin?.results || [])]
+        .sort((a, b) => (a.key < b.key ? 1 : a.key > b.key ? -1 : 0)).slice(0, 30);
+    const items = [];
+    for (const row of results) {
+        const meta = parseMeta(row.meta);
+        if (!meta?.h || !FEEDBACK_KEY_RE.test(row.key)) continue;
+        items.push({ ...publicFeedback(row.key, meta, feedbackThread(row.value, meta)),
+                     token: await feedbackAccountToken(env, row.key), at: meta.at || 0 });
     }
     return new Response(JSON.stringify({ items }), { headers: { ...RESPONSE_HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 }
@@ -4667,8 +4787,10 @@ function reportView(key, m, value, votes, full) {
     }));
     return {
         key, kind: FEEDBACK_KINDS.includes(m.k) ? m.k : 'other', suggestion: Boolean(m.sg),
-        // Nom joint par la personne (jamais son contact).
+        // Nom joint par la personne (jamais son contact). `nameVerified` :
+        // compte Twitch prouvé par son jeton à l'envoi (jamais l'identifiant).
         name: m.nm ? String(m.nm) : null, nameSource: m.nm ? (m.ns === 't' ? 'twitch' : 'pseudo') : null,
+        ...(m.tu ? { nameVerified: true } : {}),
         platform: cleanText(m.p, 20) || 'web', version: cleanText(m.v, 60) || '?',
         build: typeof info?.build === 'string' ? info.build : null,
         createdAt: isoDate(m.at), updatedAt: isoDate(m.u || m.at),
@@ -5464,9 +5586,23 @@ function ensureSchema(env) {
         // colonne `kind` de la file) en pâtiraient, pas toute la base
         // (synchro, sondage, retours…). Retentée par la prochaine instance.
         await migrateSchema(env).catch((e) => logCaught('schema/migrate', e));
+        // À part aussi : refusés, seul /api/feedback/mine lirait plus de lignes.
+        await env.DB.batch(FEEDBACK_ACCOUNT_INDEXES.map((q) => env.DB.prepare(q)))
+            .catch((e) => logCaught('schema/feedback-index', e));
     })().catch((e) => { schemaReady = null; throw e; });
     return schemaReady;
 }
+
+// Retours rattachés à un compte (/api/feedback/mine) : deux index partiels,
+// seulement sur les retours vérifiés (`tu`) ou signés « compte Twitch »
+// (`ns`), pour ne pas lire tous les retours à chaque appel (lignes lues D1).
+// Sans eux (refusés), les requêtes restent justes, bornées aux retours.
+const FEEDBACK_ACCOUNT_INDEXES = [
+    `CREATE INDEX IF NOT EXISTS kv_fb_account ON kv (json_extract(meta, '$.tu'))
+        WHERE json_extract(meta, '$.tu') IS NOT NULL`,
+    `CREATE INDEX IF NOT EXISTS kv_fb_login ON kv (lower(json_extract(meta, '$.nm')))
+        WHERE json_extract(meta, '$.ns') = 't'`,
+];
 
 // Voie d'une notification en file d'après son abonné (lignes mises en file
 // avant la colonne `kind`, ou par une ancienne version pendant un

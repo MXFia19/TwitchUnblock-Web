@@ -6,6 +6,26 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.04a',
+    items: {
+      it: [
+        'Segnalazioni collegate all’account Twitch: una segnalazione firmata con il tuo account torna in «Le mie segnalazioni» quando accedi altrove (un altro browser, l’app, dopo aver svuotato il browser), con la conversazione e le risposte.',
+      ],
+      fr: [
+        'Signalements liés au compte Twitch : un signalement signé avec ton compte revient dans « Mes signalements » quand tu te connectes ailleurs (autre navigateur, appli, après avoir vidé le navigateur), avec sa discussion et ses réponses.',
+      ],
+      en: [
+        'Reports linked to your Twitch account: a report signed with your account comes back in “My reports” when you sign in elsewhere (another browser, the app, after clearing the browser), with its conversation and replies.',
+      ],
+      es: [
+        'Reportes vinculados a tu cuenta de Twitch: un reporte firmado con tu cuenta vuelve a «Mis reportes» cuando te conectas en otro lugar (otro navegador, la app, tras borrar el navegador), con su conversación y sus respuestas.',
+      ],
+      ru: [
+        'Обращения привязаны к аккаунту Twitch: обращение, подписанное твоим аккаунтом, возвращается в «Мои обращения», когда входишь в другом месте (другой браузер, приложение, после очистки браузера), вместе с перепиской и ответами.',
+      ],
+    },
+  },
+  {
     version: '2026.12.02b',
     items: {
       it: [

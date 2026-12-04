@@ -491,6 +491,8 @@ async function adoptToken(token, { silent = false } = {}) {
     await pullSync()
     // Réglages du compte : relus au même moment, sans retenir l'ouverture.
     syncPrefs({ pull: true })
+    // Retours signés avec ce compte (autre appareil, navigateur vidé).
+    recoverFeedback()
   }
   if (!silent) usage.pingNow(() => store.prefs.shareUsage)
   state.loaded.followed = 0
@@ -6468,8 +6470,11 @@ async function refreshFeedbackInbox(force = false, notify = true) {
   try {
     const { items } = await api.feedbackThreads(followed.map(({ id, token }) => ({ id, token })))
     const byId = new Map((items ?? []).map((i) => [i.id, i]))
-    const before = new Map(list.map((r) => [r.id, r.updatedAt || 0]))
-    const next = list.filter((r) => !byId.get(r.id)?.gone).map((r) => {
+    // Liste relue après la requête : un retour envoyé ou retrouvé avec le
+    // compte (recoverFeedback) pendant ce temps n'est pas effacé.
+    const current = myFeedback()
+    const before = new Map(current.map((r) => [r.id, r.updatedAt || 0]))
+    const next = current.filter((r) => !byId.get(r.id)?.gone).map((r) => {
       const it = byId.get(r.id)
       return it ? { ...r, status: it.status, updatedAt: it.updatedAt, lastFrom: it.lastFrom, thread: it.thread,
                     closed: Boolean(it.closed), full: Boolean(it.full) } : r
@@ -6480,6 +6485,46 @@ async function refreshFeedbackInbox(force = false, notify = true) {
     if (notify && fresh.length) notifyFeedback(fresh[0])
     return next
   } catch { return list }
+}
+
+/** Retours signés avec le compte Twitch connecté, envoyés d'un autre
+ *  appareil ou avant une réinstallation : ajoutés à la liste d'ici avec leur
+ *  jeton de compte (Worker, /api/feedback/mine). Au plus toutes les 10 min
+ *  par compte sans `force`. Route absente (Worker pas encore à jour) : plus
+ *  redemandée avant le rechargement de la page. */
+const FB_MINE_KEY = 'tu_fb_mine_at'
+let fbMineMissing = false
+async function recoverFeedback({ force = false } = {}) {
+  const userId = session.userId
+  if (!session.token || !userId || session.unverified || fbMineMissing) return myFeedback()
+  let last = ''
+  try { last = localStorage.getItem(FB_MINE_KEY) || '' } catch {}
+  const [lastUser, lastAt] = last.split('|')
+  if (!force && lastUser === userId && Date.now() - Number(lastAt || 0) < 10 * 60 * 1000) return myFeedback()
+  try { localStorage.setItem(FB_MINE_KEY, `${userId}|${Date.now()}`) } catch {}
+  let items
+  try {
+    ({ items } = await api.feedbackMine())
+  } catch (err) {
+    if (err?.status === 404) fbMineMissing = true
+    return myFeedback()
+  }
+  // Compte changé pendant la requête : rien n'est ajouté.
+  if (session.userId !== userId || !Array.isArray(items)) return myFeedback()
+  const list = myFeedback()
+  const known = new Set(list.map((r) => r.id))
+  const added = items.filter((it) => it?.id && it?.token && !known.has(it.id)).map((it) => {
+    const first = (it.thread ?? []).find((m) => m.f !== 'a' && m.m)
+    const at = Number(it.at) || Number(it.thread?.[0]?.at) || Number(it.updatedAt) || Date.now()
+    // Marqués lus : la liste revient, sans une pastille par ancien retour.
+    return { id: it.id, token: it.token, at, kind: it.kind || 'other', text: (first?.m || '').slice(0, 200),
+             status: it.status, updatedAt: it.updatedAt || at, lastFrom: it.lastFrom, seen: it.updatedAt || at,
+             thread: it.thread, closed: Boolean(it.closed), full: Boolean(it.full) }
+  })
+  if (!added.length) return list
+  const next = [...list, ...added].sort((a, b) => (b.at || 0) - (a.at || 0))
+  saveMyFeedback(next)
+  return next
 }
 
 /** Bandeau « réponse à ton signalement » : le message du développeur (ou le
@@ -6764,7 +6809,9 @@ function openMyFeedback() {
     <div class="sheet-head"><button class="icon-btn" type="button" data-fb-back>${icon('chevronLeft', 20)}</button><h2>${esc(t('fb_mine'))}</h2><button class="icon-btn" type="button" data-sheet-close>${icon('x', 20)}</button></div>
     <div class="sheet-section" id="fb-mine-list">${listHtml(myFeedback())}</div>`)
   // Déjà sous les yeux : pas de bandeau pour une réponse arrivée à l'instant.
-  refreshFeedbackInbox(true, false).then((list) => { const box = $('#fb-mine-list'); if (box) box.innerHTML = listHtml(list) })
+  // Les retours signés ailleurs avec le compte arrivent d'abord.
+  recoverFeedback().then(() => refreshFeedbackInbox(true, false))
+    .then((list) => { const box = $('#fb-mine-list'); if (box) box.innerHTML = listHtml(list) })
   $('#sheet').onclick = (e) => {
     if (e.target.closest('[data-sheet-close]')) return closeSheet()
     if (e.target.closest('[data-fb-back]')) return openFeedback()
