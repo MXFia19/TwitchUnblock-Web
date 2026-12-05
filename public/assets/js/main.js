@@ -196,6 +196,13 @@ async function boot() {
   // « Page bloquée » (journal.js).
   journal.setDetailed(store.prefs.detailedLog)
   journal.installFetchTrace()
+  // Ce qui se lit, noté avec la page (« Page arrêtée à l'écran », journal.js).
+  journal.setWatchContext(() => {
+    const w = state.watch
+    const box = $('#watch')
+    if (!w || !player || !box || box.hidden) return null
+    return `${w.kind || '?'} ${w.login || w.id || ''}${box.classList.contains('minimized') ? ' réduit' : ''} · ${player.debugInfo?.() || '?'}`
+  })
   journal.startWatch()
   setupMulti()
   dl.init({ openSheet, closeSheet })

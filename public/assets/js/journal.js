@@ -13,7 +13,8 @@
 //  « Page bloquée » (startWatch) vaut réglage coupé aussi : le code du site a
 //  gelé l'onglet 3 s ou plus, onglet visible ; la ligne va au journal des
 //  erreurs avec la dernière étape notée avant le gel (step / trace), comme
-//  « Fil principal bloqué » des apps.
+//  « Fil principal bloqué » des apps. De même pour « Page arrêtée à
+//  l'écran » (watchAlive), notée au lancement suivant.
 // ════════════════════════════════════════════════════════════════════════════
 import { errorEntries, logError } from './errlog.js'
 
@@ -200,6 +201,7 @@ export function startWatch() {
     const before = lastStep ? `${lastStep.what} (${Math.max(0, (blockedAt - lastStep.at) / 1000).toFixed(1)} s avant)` : null
     logError('page', `Page bloquée ${(gap / 1000).toFixed(1)} s${before ? ` · dernière étape : ${before}` : ''}`)
   }, 500)
+  watchAlive()
   try {
     if (PerformanceObserver.supportedEntryTypes?.includes('longtask')) {
       new PerformanceObserver((list) => {
@@ -210,4 +212,125 @@ export function startWatch() {
       }).observe({ type: 'longtask', buffered: false })
     }
   } catch { /* navigateur sans PerformanceObserver : la minuterie reste */ }
+}
+
+// ── Page arrêtée à l'écran ──────────────────────────────────────────────
+// « L'écran devient noir et se fige ; seul remède, fermer et relancer »
+// (fb_mx63975u, site ajouté à l'écran d'accueil d'un iPhone) : la page a
+// planté ou s'est figée pour de bon, et plus rien ne tournait pour le noter
+// (« Page bloquée » attend la fin du gel). Page visible et active, un
+// battement toutes les 5 s dans ce navigateur (ALIVE_KEY) : l'heure, ce qui
+// se lit (setWatchContext) et la dernière étape. Page cachée, inactive
+// (sélecteur d'apps, autre fenêtre) ou quittée normalement : il le dit. Au
+// lancement suivant, un battement resté « active » veut dire que la page
+// s'est arrêtée à l'écran : une ligne au journal des erreurs. Une app tuée
+// en arrière-plan (passée par « cachée ») n'est pas notée. Un battement de
+// moins de 10 s peut venir d'une autre page du site encore ouverte (autre
+// onglet, autre fenêtre) : revu 6 s plus tard, avant le premier de celle-ci.
+const ALIVE_KEY = 'tu_alive'
+const ALIVE_MS = 5000
+const DAY_MS = 86_400_000
+let watchContext = null
+
+/** Ce qui se lit, pour le battement (main.js) : fonction qui rend un texte
+ *  court, ou null quand rien ne se lit. */
+export function setWatchContext(fn) {
+  watchContext = typeof fn === 'function' ? fn : null
+}
+
+function readAlive() {
+  try {
+    const rec = JSON.parse(localStorage.getItem(ALIVE_KEY) || 'null')
+    return rec && typeof rec.t === 'number' ? rec : null
+  } catch { return null }
+}
+
+/** Arrêtée à l'écran : dernier battement « active », sans sortie normale,
+ *  de moins de 7 jours. */
+export function stoppedOnScreen(rec, now = Date.now()) {
+  return Boolean(rec && rec.a === 1 && !rec.c && now - rec.t >= 0 && now - rec.t < 7 * DAY_MS)
+}
+
+const clock = (ms) => {
+  const d = new Date(ms)
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+}
+const span = (ms) => {
+  const m = Math.max(0, Math.round(ms / 60_000))
+  return m >= 60 ? `${Math.floor(m / 60)} h ${pad(m % 60)}` : `${m} min`
+}
+
+/** Ligne « Page arrêtée à l'écran » du journal des erreurs, notée au
+ *  lancement `now` : 300 caractères au plus (logError), ce qui se lisait
+ *  dans la place qui reste. */
+export function stopLine(rec, now = Date.now()) {
+  const ago = Math.max(0, now - rec.t)
+  const head = [
+    'Page arrêtée à l’écran (plantée ou figée)',
+    rec.sa ? 'app de l’écran d’accueil' : null,
+    `dernier signe ${ago < 60_000 ? `${Math.round(ago / 1000)} s` : span(ago)} avant la relance`,
+    rec.s ? `ouverte depuis ${span(rec.t - rec.s)}` : null,
+    rec.r && rec.t - rec.r < 60_000 ? `revenue au premier plan ${Math.round((rec.t - rec.r) / 1000)} s avant` : null,
+    rec.st ? `dernière étape : ${String(rec.st).slice(0, 60)}${rec.sat ? ` (${Math.max(0, Math.round((rec.t - rec.sat) / 1000))} s avant)` : ''}` : null,
+  ].filter(Boolean).join(' · ')
+  const room = 300 - head.length - 3
+  if (!rec.x || room < 20) return head
+  const x = String(rec.x)
+  return `${head} · ${x.length > room ? `${x.slice(0, room - 1).replace(/[\s·]+$/, '')}…` : x}`
+}
+
+function watchAlive() {
+  try { if (!globalThis.localStorage) return } catch { return }
+  const id = Math.random().toString(36).slice(2, 10)
+  const started = Date.now()
+  const standalone = Boolean(globalThis.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone)
+  let hidden = document.visibilityState !== 'visible'
+  let blurred = false
+  let resumedAt = 0
+  let holding = false
+  const beat = (clean = false) => {
+    if (holding) return
+    const now = Date.now()
+    const rec = { id, t: now, s: started }
+    if (clean) rec.c = 1
+    else if (!hidden && !blurred) {
+      rec.a = 1
+      if (standalone) rec.sa = 1
+      if (resumedAt) rec.r = resumedAt
+      let x = null
+      try { x = watchContext?.() } catch { /* contexte illisible : sans lui */ }
+      if (x) rec.x = String(x).slice(0, 200)
+      if (lastStep) { rec.st = lastStep.what; rec.sat = lastStep.at }
+    }
+    try { localStorage.setItem(ALIVE_KEY, JSON.stringify(rec)) } catch { /* stockage plein ou bloqué */ }
+  }
+  const prev = readAlive()
+  if (stoppedOnScreen(prev)) {
+    if (Date.now() - prev.t < 2 * ALIVE_MS) {
+      holding = true
+      setTimeout(() => {
+        const again = readAlive()
+        if (again && again.id === prev.id && again.t === prev.t) logError('page', stopLine(prev))
+        holding = false
+        beat()
+      }, ALIVE_MS + 1000)
+    } else logError('page', stopLine(prev))
+  }
+  beat()
+  setInterval(() => { if (!hidden && !blurred) beat() }, ALIVE_MS)
+  document.addEventListener('visibilitychange', () => {
+    hidden = document.visibilityState !== 'visible'
+    if (!hidden) resumedAt = Date.now()
+    beat()
+  })
+  window.addEventListener('blur', (e) => { if (e.target === window) { blurred = true; beat() } })
+  window.addEventListener('focus', (e) => { if (e.target === window) { blurred = false; beat() } })
+  window.addEventListener('pagehide', () => beat(true))
+  window.addEventListener('pageshow', (e) => {
+    if (!e.persisted) return
+    hidden = document.visibilityState !== 'visible'
+    blurred = false
+    resumedAt = Date.now()
+    beat()
+  })
 }

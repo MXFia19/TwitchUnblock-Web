@@ -6,6 +6,26 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.05b',
+    items: {
+      it: [
+        'Schermo nero e pagina bloccata da chiudere (soprattutto con il sito aggiunto alla schermata Home): all’apertura successiva viene annotato nel registro degli errori, con ciò che era in riproduzione. Se ti capita, una segnalazione dal sito mi dirà dove si blocca.',
+      ],
+      fr: [
+        'Écran noir et page figée qu’il faut fermer (surtout avec le site ajouté à l’écran d’accueil) : l’ouverture suivante le note dans le journal des erreurs, avec ce qui se lisait. Si ça t’arrive, un signalement depuis le site me dira où ça coince.',
+      ],
+      en: [
+        'Black screen and frozen page you have to close (mostly with the site added to the home screen): the next launch notes it in the error log, with what was playing. If it happens to you, a bug report from the site will tell me where it gets stuck.',
+      ],
+      es: [
+        'Pantalla negra y página congelada que hay que cerrar (sobre todo con el sitio añadido a la pantalla de inicio): la siguiente apertura lo anota en el registro de errores, con lo que se estaba reproduciendo. Si te pasa, un reporte desde el sitio me dirá dónde se atasca.',
+      ],
+      ru: [
+        'Чёрный экран и зависшая страница, которую приходится закрывать (чаще всего, когда сайт добавлен на экран «Домой»): при следующем запуске это записывается в журнал ошибок вместе с тем, что воспроизводилось. Если такое случится, отчёт об ошибке с сайта покажет мне, где именно всё застревает.',
+      ],
+    },
+  },
+  {
     version: '2026.12.05a',
     items: {
       it: [
