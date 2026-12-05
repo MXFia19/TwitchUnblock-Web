@@ -323,6 +323,7 @@ tools/points-check.mjs   Checks of the TV's channel points: minute-watched (and 
 tools/slow-relay-check.mjs  Checks of the relay fallbacks: slow-relay detection (logged, no switch), Sofia when the main relay fails, back to the main relay when it returns, the Worker as the safety net
 tools/retours-2111-check.mjs  Checks of the 21 November changes: relays blocked on the device, Bulgaria segments through the relay, delay added by the channel, the LG TV's accounts and web session check, hidden tags and the texts in every language
 tools/quota-reserve-check.mjs  Checks of the daily quota reserve: the Worker's thresholds and answers (in-memory D1), the bot sending the day's count, the website's pause and the LG TV's channel points
+tools/assistant-check.mjs  Checks of the Discord bot's assistant: the Worker's Workers AI actions and daily cap (in-memory D1, fake model), and the bot answering by itself — or staying quiet — on a fake gateway with a small inline doc
 .github/workflows/   Docker image (docker.yml), extension packages and release (extension.yml), LG TV app (webos.yml), daily database backup (d1-backup.yml)
 vercel.json          Website configuration on Vercel (former host, see Deployment)
 ```
@@ -448,7 +449,7 @@ The site was on Vercel (https://twitchunblock.vercel.app) until 21 November 2026
 ```bash
 npx wrangler deploy
 ```
-The `DB` D1 database (history backups, synced settings, usage count, announcements, feedback) is declared in `wrangler.toml`; the Worker creates its table on first use.
+The `DB` D1 database (history backups, synced settings, usage count, announcements, feedback) is declared in `wrangler.toml`; the Worker creates its table on first use. So is the `AI` binding (Workers AI, for the Discord bot's [assistant](#discord-bot-feedback-alerts-releases)): nothing to create, it uses the account's free daily allowance.
 
 Optional settings, in the Cloudflare dashboard under *Workers & Pages → your Worker → Settings → **Variables and Secrets*** — the block near the top of Settings, **not** the one inside the *Build* section (build variables are never visible to the running Worker):
 
@@ -459,6 +460,7 @@ Optional settings, in the Cloudflare dashboard under *Workers & Pages → your W
 | `REPORTS_KEY` | Secret | Optional. Key (32+ characters: `openssl rand -hex 32`) for [reading reports from your computer](#reading-reports-from-your-computer) with `tools/reports.mjs` — and marking them done: a report's status, the bot's to-do cards; nothing else. Without it, `/api/admin/reports` doesn't exist (404). |
 | `ALERT_WEBHOOK` | Secret | Optional. Webhook of a private Discord channel: every 5 minutes the Worker checks the [video relay](#video-relay-on-your-own-server-vps) (`NTFY_RELAY`) and the Discord bot, and posts there when one goes down or comes back. |
 | `QUOTA_RESERVE`, `QUOTA_PLAYBACK_RESERVE`, `QUOTA_DAILY_LIMIT` | Text | Optional. The [daily quota reserve](#daily-quota-reserve): share kept from 80% (`20` by default) and from 95% (`5`), and the daily limit (`100000`). `0` turns a step off. |
+| `AI_DAILY_NEURONS` | Text | Optional. Daily cap of the Discord bot's [assistant](#discord-bot-feedback-alerts-releases) on Workers AI, in "neurons": `9000` by default, just under the 10,000 a day Cloudflare gives each account for free. Raise it only on a paid plan (beyond the free ones, $0.011 per 1,000 neurons). |
 | `ADMIN_TWITCH_IDS` | Text | Twitch user ID(s) of the site owner, comma-separated, for the developer tools on `/stats`. Optional: without it, the Worker uses `OFFICIAL_ADMIN_TWITCH_IDS` from `wrangler.toml` (the official Worker's owner; a different name, so a dashboard variable or secret never clashes with it on deploy). For your own Worker, set this or change `OFFICIAL_ADMIN_TWITCH_IDS`. With neither, nobody gets the tools. |
 | `SITE_ORIGINS` | Text | Website address(es) whose usage pings are counted, comma-separated. |
 | `TWITCH_CLIENT_ID` | Text | Optional. Client ID of your own website's Twitch app (its `twitchClientId`). The developer tools only accept Twitch tokens issued to the official website and apps; set this so tokens from your own site's login work too. |
@@ -875,8 +877,10 @@ per version):
 - `/status` (developer only): main and fallback Workers, database size, ntfy
   messages sent today against ntfy.sh's 250 and any pause, notification queue,
   the scheduled task's last run, relay and Worker versions, how long the bot
-  has been connected, and the Cloudflare quotas when set (with the reserve,
-  once it has started) — in one message,
+  has been connected, the assistant (its channels, answers of the day,
+  Workers AI neurons used against the cap, when the docs were read), and the
+  Cloudflare quotas when set (with the reserve, once it has started) — in one
+  message,
   ending with the 5 D1 queries that read the most rows today (UTC): the start of
   each query, rows read and calls (D1 query insights, same token; if Cloudflare
   refuses, one short line says so).
@@ -1070,6 +1074,42 @@ still unanswered after 30 minutes gets a reply from the bot mentioning
 Helper or the developer writes, or when someone else replies to it or
 mentions its author. Kept in memory only: a restart forgets the questions
 waiting.
+
+**Assistant** (`/setup use: Assistant: answer questions here by myself` in a
+channel, up to 10; *Assistant test* answers admins too, for a private channel
+to try it; *Stop the assistant in this channel*): the bot answers questions
+about TwitchUnblock by itself, without a command, from the documentation —
+the iPhone app's README and DOCUMENTATION, the Android README, this
+repository's README and DOCUMENTATION, read from GitHub every 6 hours (the
+build, signing, configuration and deployment sections left out). In those
+channels and their threads, it replies to a member's message that looks like
+a question or a problem (a `?`, a question word, *bug*, *crash*, *doesn't
+work*… in English, French, Spanish, Portuguese, German, Italian and Russian)
+when a passage of the docs is close enough; otherwise it stays quiet:
+chatting, a reply to someone else, a message that mentions others, a role or
+everyone, the developer and admins (except in a test channel), and whenever
+the docs don't answer. Anywhere else on the server — not in the reports
+forum, the alerts, to-do, announcements, test builds or suggestions channels
+— it answers when mentioned (`@bot how do I…`) or when someone replies to one
+of its answers (a follow-up: it gets the earlier question and answer too);
+mentioned, it says when the docs don't cover the question and suggests
+`/bug` or `/idea`. Answers come in the message's language, under 1,200
+characters, mention no one and end with a small line: *Automatic answer from
+the docs — it can be wrong. Still stuck? /bug*. Limits: 200 answers a day,
+15 per person, one every 30 seconds per person (a ⏳ reaction on a mention
+past a limit). How: the passages closest to the question (multilingual
+embeddings, `@cf/baai/bge-m3`) go with it to `@cf/google/gemma-4-26b-a4b-it`
+on Cloudflare **Workers AI**, through the Worker (`ai-embed`, `ai-answer` and
+`ai-usage` on the bot's route; the `AI` binding of `wrangler.toml`). Free:
+10,000 "neurons" a day per Cloudflare account, about 30 per answer and 80 to
+read all the docs; the Worker stops at `AI_DAILY_NEURONS` (9,000 by default)
+until midnight UTC, and in the meantime whoever mentions the bot is told once
+when it's back. The last 300 questions and answers stay in the bot's memory
+for follow-ups (a restart forgets them); nothing is written to the database
+and its log holds no message text. `/status` shows its channels, answers of
+the day and neurons used. Only on the bot's own server. A Worker without the
+binding (Docker, fallback) answers "AI not configured", and `/setup` says
+so.
 
 **Bot status**: a purple "streaming" badge — Discord only shows it with a
 twitch.tv link, the one of the biggest live of the moment (the Watch button

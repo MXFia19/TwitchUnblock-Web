@@ -53,6 +53,15 @@ database_id = "b586defd-3216-425b-9c13-e75abd8dbd13"
 [version_metadata]
 binding = "CF_VERSION_METADATA"
 
+# Workers AI : l'assistant du serveur Discord (réponses automatiques tirées
+# de la doc ; worker.js, aiBotTool). Une liaison, rien à poser : quota
+# gratuit de 10 000 « neurones » par jour et par compte, que le Worker ne
+# dépasse pas (AI_DAILY_NEURONS, 9 000 par défaut). Ni dans le secours (sans
+# base, le bot n'y passe pas) ni dans Docker (sans compte Cloudflare) : là,
+# l'assistant répond « AI not configured ».
+[ai]
+binding = "AI"
+
 # Worker de secours, sur un AUTRE compte Cloudflare : le quota gratuit
 # (100 000 requêtes par jour) est par compte. Déployé sous le nom
 # « test2-fallback » avec `npx wrangler deploy --env fallback`.

@@ -69,6 +69,16 @@
 //  cartes marquées faites, rouvertes ou en test avec --done / --reopen /
 //  --test arrivent par la mémoire du bot (todo_actions), relue toutes les
 //  2 min : il fait ce que font ses boutons.
+//  Assistant (/setup use: Assistant, 10 salons au plus) : il répond tout
+//  seul, sans commande, aux questions sur TwitchUnblock posées dans ces
+//  salons (et leurs fils), ou ailleurs quand on le mentionne ou qu'on répond
+//  à l'une de ses réponses, d'après la doc des trois dépôts (README,
+//  DOCUMENTATION, relus sur GitHub toutes les 6 h). Les passages les plus
+//  proches (bge-m3) partent avec la question à Gemma 4 sur Workers AI, par
+//  le Worker (ai-embed, ai-answer, ai-usage). Silence sur le bavardage, les
+//  administrateurs (sauf salon de test) et quand la doc ne répond pas ;
+//  200 réponses par jour, 15 par personne, une toutes les 30 s ; quota
+//  gratuit de Cloudflare tenu par le Worker (AI_DAILY_NEURONS).
 //  Exploitation (salon privé) : plafonds du jour à 80 %, base à 70 % de sa
 //  taille, tâche planifiée muette depuis 5 min, quotas gratuits de
 //  Cloudflare à 70 % (avec CLOUDFLARE_API_TOKEN), VPS ou Worker en retard
@@ -185,6 +195,9 @@ const COMMANDS = [
           { name: 'Stop the votes in this channel', value: 'votes-off' },
           { name: 'Support: ping Helpers when a question waits 30 min', value: 'support' },
           { name: 'Stop the Helper pings', value: 'support-off' },
+          { name: 'Assistant: answer questions here by myself (from the docs, Workers AI)', value: 'assistant' },
+          { name: 'Assistant test: also answer admins here (private test channel)', value: 'assistant-test' },
+          { name: 'Stop the assistant in this channel', value: 'assistant-off' },
         ],
       },
       { type: 8, name: 'role', description: 'Role to mention (releases, test builds) or the polls role', required: false },
@@ -448,7 +461,7 @@ const I18N = {
     h_help: 'this list',
     h_replies: 'Replies to your reports come in a direct message: answer with the buttons under them.',
     h_admin: '**Developer only**',
-    h_setup: 'use this channel for alerts, release announcements, test builds, the to-do list, suggestions, welcome messages, votes (✅ and ❌ under every message) or support (Helpers pinged)',
+    h_setup: 'use this channel for alerts, release announcements, test builds, the to-do list, suggestions, welcome messages, votes (✅ and ❌ under every message), support (Helpers pinged) or the assistant (automatic answers from the docs)',
     h_server_setup: 'build the server layout (categories, channels, roles) without deleting anything: a preview first, then apply:True',
     h_onboarding: 'better onboarding questions (pings, apps, languages, test builds per platform) that keep the roles everyone gets: a preview first, then apply:True',
     h_announce: 'banner in the app and on the website, and remove it',
@@ -612,7 +625,7 @@ const I18N = {
     h_help: 'cette liste',
     h_replies: 'Les réponses à tes retours arrivent en message privé : réponds avec les boutons dessous.',
     h_admin: '**Réservé au développeur**',
-    h_setup: 'ce salon pour les alertes, les annonces de version, les builds de test, la liste à faire, les suggestions, la bienvenue, les votes (✅ et ❌ sous chaque message) ou l’entraide (Helpers notifiés)',
+    h_setup: 'ce salon pour les alertes, les annonces de version, les builds de test, la liste à faire, les suggestions, la bienvenue, les votes (✅ et ❌ sous chaque message), l’entraide (Helpers notifiés) ou l’assistant (réponses automatiques tirées de la doc)',
     h_server_setup: 'construire la structure du serveur (catégories, salons, rôles) sans rien supprimer : un aperçu d’abord, puis apply:True',
     h_onboarding: 'de meilleures questions d’accueil (pings, apps, langues, builds de test par plateforme) qui gardent les rôles donnés à tous : un aperçu d’abord, puis apply:True',
     h_announce: 'bandeau dans l’app et sur le site, et le retirer',
@@ -775,7 +788,7 @@ const I18N = {
     h_help: 'esta lista',
     h_replies: 'Las respuestas a tus informes llegan por mensaje directo: contesta con los botones de debajo.',
     h_admin: '**Solo para el desarrollador**',
-    h_setup: 'usar este canal para alertas, anuncios de versiones, versiones de prueba, la lista de tareas, sugerencias, bienvenidas, votos (✅ y ❌ bajo cada mensaje) o soporte (aviso a los Helpers)',
+    h_setup: 'usar este canal para alertas, anuncios de versiones, versiones de prueba, la lista de tareas, sugerencias, bienvenidas, votos (✅ y ❌ bajo cada mensaje), soporte (aviso a los Helpers) o el asistente (respuestas automáticas a partir de la documentación)',
     h_server_setup: 'crear la estructura del servidor (categorías, canales, roles) sin borrar nada: primero una vista previa, luego apply:True',
     h_onboarding: 'mejores preguntas de bienvenida (avisos, apps, idiomas, versiones de prueba por plataforma) que mantienen los roles que reciben todos: primero una vista previa, luego apply:True',
     h_announce: 'aviso en la app y el sitio web, y quitarlo',
@@ -938,7 +951,7 @@ const I18N = {
     h_help: 'этот список',
     h_replies: 'Ответы на твои сообщения приходят в личку: отвечай кнопками под ними.',
     h_admin: '**Только для разработчика**',
-    h_setup: 'этот канал для оповещений, анонсов версий, тестовых сборок, списка задач, предложений, приветствий, голосований (✅ и ❌ под каждым сообщением) или поддержки (уведомление Helpers)',
+    h_setup: 'этот канал для оповещений, анонсов версий, тестовых сборок, списка задач, предложений, приветствий, голосований (✅ и ❌ под каждым сообщением), поддержки (уведомление Helpers) или ассистента (автоответы по документации)',
     h_server_setup: 'создать структуру сервера (категории, каналы, роли), ничего не удаляя: сначала предпросмотр, затем apply:True',
     h_onboarding: 'улучшенные вопросы при входе (уведомления, приложения, языки, тестовые сборки по платформам), сохраняющие роли, которые получают все: сначала предпросмотр, затем apply:True',
     h_announce: 'баннер в приложении и на сайте, и убрать его',
@@ -1933,11 +1946,131 @@ export function onboardingPlanLines(o) {
   return out
 }
 
+// ── Assistant : la doc en passages, les questions reconnues ─────────────────
+/** Texte trop long coupé en morceaux d'au plus `max` caractères, aux fins de
+ *  phrases (au dernier espace pour une phrase plus longue que `max`). */
+function splitAtSentences(text, max) {
+  if (text.length <= max) return [text]
+  const parts = []
+  let cur = ''
+  const add = (s) => {
+    if (!cur) cur = s
+    else if (cur.length + 1 + s.length <= max) cur = `${cur} ${s}`
+    else { parts.push(cur); cur = s }
+  }
+  for (let s of text.split(/(?<=[.!?;])\s+|\n+/)) {
+    s = s.trim()
+    while (s.length > max) {
+      const sp = s.lastIndexOf(' ', max)
+      const cut = sp > max / 2 ? sp : max
+      add(s.slice(0, cut).trim())
+      s = s.slice(cut).trim()
+    }
+    if (s) add(s)
+  }
+  if (cur) parts.push(cur)
+  return parts
+}
+
+/** Markdown → passages d'au plus `max` caractères, chacun avec le chemin de
+ *  ses titres sous celui du fichier (« Features › Chat » ; un <summary> sert
+ *  de titre). Une section
+ *  dont le titre (sans emoji) correspond à l'un des `skip` est laissée de
+ *  côté, ses sous-sections comprises. Les blocs (paragraphe, puce et ses
+ *  lignes, bloc de code) d'une même section sont regroupés jusqu'à `max`. */
+export function docPassages(markdown, { skip = [], max = 1100 } = {}) {
+  const out = []
+  const path = []      // titres en cours : { level, title }
+  let skipping = 0     // niveau du titre laissé de côté (0 : aucun)
+  let blocks = []
+  let block = []
+  let fence = false
+  const tidy = (s) => s.replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/<[^>]+>/g, '')
+    .replace(/[ \t]+/g, ' ').replace(/\n{2,}/g, '\n').trim()
+  const endBlock = () => {
+    const t = tidy(block.join('\n'))
+    if (t) blocks.push(t)
+    block = []
+  }
+  const endSection = () => {
+    endBlock()
+    // Sans le titre du fichier (# …) : le même pour tous ses passages.
+    const where = path.filter((p) => p.level > 1).map((p) => p.title).filter(Boolean).join(' › ')
+    let cur = ''
+    const push = () => { if (cur) out.push({ path: where, text: cur }); cur = '' }
+    for (const b of blocks) {
+      for (const piece of splitAtSentences(b, max)) {
+        if (cur && cur.length + 1 + piece.length > max) push()
+        cur = cur ? `${cur}\n${piece}` : piece
+      }
+    }
+    push()
+    blocks = []
+  }
+  for (const raw of String(markdown || '').split(/\r?\n/)) {
+    const line = raw.trimEnd()
+    if (/^\s*(```|~~~)/.test(line)) {
+      if (!skipping) block.push(line)
+      fence = !fence
+      if (!fence) endBlock()
+      continue
+    }
+    if (fence) { if (!skipping) block.push(line); continue }
+    const md = /^(#{1,4})\s+(.+)$/.exec(line)
+    const sum = md ? null : /<summary>(.*?)<\/summary>/i.exec(line)
+    if (md || sum) {
+      const level = md ? md[1].length : 5
+      const title = tidy(md ? md[2] : sum[1]).replace(/^[^\p{L}\p{N}]+/u, '').trim()
+      endSection()
+      while (path.length && path[path.length - 1].level >= level) path.pop()
+      if (skipping && level <= skipping) skipping = 0
+      if (!skipping && skip.some((re) => re.test(title))) skipping = level
+      path.push({ level, title })
+      continue
+    }
+    if (skipping) continue
+    // Nouveau bloc : ligne vide, ou puce / numéro en début de ligne.
+    if (!line.trim()) { endBlock(); continue }
+    if (/^([*+-]|\d+[.)])\s/.test(line)) endBlock()
+    block.push(line.trim())
+  }
+  endSection()
+  return out
+}
+
+// Questions et demandes d'aide, dans les langues du serveur (anglais,
+// français, espagnol, portugais, allemand, italien, russe) : un « ? », un
+// mot interrogatif en tête, ou un mot de problème. Le modèle trie ensuite
+// (NONE : pas une question sur l'app).
+const wordsRe = (list, start = false) =>
+  new RegExp(`${start ? '^' : '(?<![\\p{L}\\p{N}_])'}(?:${list})(?![\\p{L}\\p{N}_])`, 'iu')
+const ASK_START = wordsRe([
+  'how', 'what', 'why', 'where', 'when', 'which', 'who', 'can', 'could', 'is', 'are', 'does', 'do', 'did', 'should', 'would', 'will',
+  'has', 'have', 'any ?one', 'anybody', 'comment', 'pourquoi', 'quand', 'où', 'ou est', 'quel(?:le)?s?', 'qu[e\'’]', 'est[- ]ce',
+  'c\'?est quoi', 'y a', 'peut', 'puis', 'faut', 'cómo', 'como', 'qué', 'que', 'por ?qu[eé]', 'dónde', 'onde', 'cu[aá]ndo', 'quando',
+  'cu[aá]l', 'qual', 'hay', 'tem', 'wie', 'was', 'warum', 'wo', 'wann', 'welche[rs]?', 'gibt', 'kann', 'perch[eé]', 'dove', 'cosa',
+  'chi', 'как', 'почему', 'где', 'когда', 'что', 'можно', 'есть',
+].join('|'), true)
+const ASK_WORDS = wordsRe([
+  'help', 'issues?', 'problems?', 'bugs?', 'errors?', 'crash(?:es|ed|ing)?', 'freez(?:e|es|ing)', 'frozen', 'stuck', 'black screen',
+  'buffer(?:ing)?', 'lag(?:s|gy|ging)?', 'not (?:working|loading|playing)', 'does ?n[o\'’]?t (?:work|load|play)', 'won[\'’]?t', 'can[\'’]?t',
+  'cannot', 'unable', 'install(?:ed|ing)?', 'download(?:ed|ing)?', 'sideload(?:ed|ing)?', 'update', 'ads', 'log ?in', 'sign ?in',
+  'aide', 'probl[eè]mes?', 'marche (?:pas|plus)', 'fonctionne (?:pas|plus)', 'bloqu[eé]e?', 'plante', 'écran noir', 'pubs?',
+  'installer', 't[eé]l[eé]charger', 'mise à jour', 'connexion', 'ayuda', 'problemas?', 'no funciona', 'anuncios', 'instalar',
+  'descargar', 'hilfe', 'funktioniert nicht', 'werbung', 'aiuto', 'non funziona', 'pubblicit[aà]', 'помогите', 'не работает', 'реклама',
+].join('|'))
+export function askLike(text) {
+  const t = String(text || '').trim()
+  return t.includes('?') || ASK_START.test(t) || ASK_WORDS.test(t)
+}
+
 export function startDiscordBridge({
   token, secret, worker, admins = [],
   api = 'https://discord.com/api/v10',
   gateway = 'wss://gateway.discord.gg/?v=10&encoding=json',
   github = 'https://api.github.com',
+  // Fichiers des dépôts (la doc lue par l'assistant).
+  rawBase = 'https://raw.githubusercontent.com',
   site = 'https://twitchunblock-web.pages.dev',
   repos = { ios: 'MXFia19/TwitchUnblock', web: 'MXFia19/TwitchUnblock-Web', android: 'MXFia19/TwitchUnblock-Android' },
   fallbacks = ['https://test2-fallback.vxcraftmanpetit.workers.dev'],
@@ -1970,6 +2103,7 @@ export function startDiscordBridge({
   worker = worker.replace(/\/+$/, '')
   api = api.replace(/\/+$/, '')
   site = site.replace(/\/+$/, '')
+  rawBase = rawBase.replace(/\/+$/, '')
   const extraAdmins = new Set(admins)
   const st = {
     forum: null, forumType: null, guild: null, owner: null, me: null, app: null, labels: {},
@@ -2553,6 +2687,8 @@ export function startDiscordBridge({
 
   async function onMessage(m) {
     if (!m.guild_id) return onDirectMessage(m)
+    // Assistant : lancé sans l'attendre (la file du salon ne patiente pas).
+    maybeAssist(m)
     if (m.guild_id === st.guild && m.channel_id && m.channel_id === st.settings.testers) noteTestBuilds(m)
     if (m.guild_id === st.guild && m.channel_id && m.channel_id === st.settings.announcements) return noteAnnouncement(m)
     if (m.guild_id === st.guild && st.settings.votes?.includes(m.channel_id)) {
@@ -2852,6 +2988,7 @@ export function startDiscordBridge({
     const settings = { ...((await kvGet('settings').catch(() => null)) || st.settings) }
     // Salon de votes retiré pour faire place (10 au plus) : dit dans la réponse.
     let droppedVotes = []
+    let droppedAssistant = []
     if (use === 'alerts') settings.alerts = i.channel_id
     // Sans role: le rôle déjà choisi reste (il était effacé sans un mot :
     // plus de mention, bouton disparu). Pour le retirer : les choix « …stop
@@ -2878,9 +3015,31 @@ export function startDiscordBridge({
     // Entraide : une question sans réponse depuis 30 min mentionne Helper.
     else if (use === 'support') settings.support = i.channel_id
     else if (use === 'support-off') settings.support = null
+    // Assistant : plusieurs salons (10 au plus) ; « test » : les
+    // administrateurs y ont aussi leurs réponses.
+    else if (use === 'assistant' || use === 'assistant-test') {
+      const all = [...new Set([...(settings.assistant || []), i.channel_id])]
+      droppedAssistant = all.slice(0, Math.max(0, all.length - 10))
+      settings.assistant = all.slice(-10)
+      const test = new Set(settings.assistantTest || [])
+      if (use === 'assistant-test') test.add(i.channel_id)
+      else test.delete(i.channel_id)
+      settings.assistantTest = [...test].filter((c) => settings.assistant.includes(c))
+    }
+    else if (use === 'assistant-off') {
+      settings.assistant = (settings.assistant || []).filter((c) => c !== i.channel_id)
+      settings.assistantTest = (settings.assistantTest || []).filter((c) => c !== i.channel_id)
+    }
     else return 'Unknown choice.'
     await kvSet('settings', settings)
     st.settings = settings
+    // Assistant choisi : le Worker doit pouvoir parler à Workers AI (liaison
+    // AI, sur main) ; la doc se lit tout de suite, en arrière-plan.
+    let aiProblem = null
+    if (use === 'assistant' || use === 'assistant-test') {
+      aiProblem = await call({ action: 'ai-usage' }).then(() => null, (e) => (e.status === 400 ? 'the Worker isn’t up to date' : e.message))
+      if (!aiProblem) refreshDocs({ force: true }).catch((e) => log.warn(`Discord bridge: assistant docs — ${e.message}`))
+    }
     // Autre salon à faire : sa copie dans le Worker le suit.
     if (use === 'todo') todoSoon()
     // Salon de votes choisi : les messages déjà postés reçoivent les leurs
@@ -2931,8 +3090,19 @@ export function startDiscordBridge({
         : 'A question posted here that gets no answer within 30 minutes will ping the Helper role, once it exists: run `/roles-setup`.',
       'support-off': 'No more Helper pings.',
       'polls-role': role ? `<@&${role}> is now offered in /roles, for the polls pings.` : 'No polls role anymore.',
+      assistant: 'I’ll answer questions posted here by myself, from the documentation of the apps and the website (read on GitHub, refreshed every 6 hours). '
+        + 'I stay quiet when a message isn’t a question about TwitchUnblock, when the docs don’t cover it, or when it’s meant for someone else, '
+        + 'and I leave admins’ messages alone (try me in a private channel with “Assistant test”). '
+        + `Anyone can also mention me, or reply to one of my answers, in any channel. ${AI_DAILY_ANSWERS} answers a day at most (free Workers AI quota).`
+        + (droppedAssistant.length ? `\n⚠️ 10 assistant channels at most: ${droppedAssistant.map((c) => `<#${c}>`).join(' ')} no longer get${droppedAssistant.length > 1 ? '' : 's'} answers.` : ''),
+      'assistant-test': 'Test mode here: I answer everyone, admins included (the rest works as in the other assistant channels). '
+        + 'Choose “Assistant: answer questions here” to switch this channel to normal mode, or “Stop the assistant”.',
+      'assistant-off': (settings.assistant || []).length
+        ? 'I won’t answer questions here anymore.'
+        : 'I won’t answer questions here anymore. The assistant is now off everywhere, mentions included.',
     }[use]
-    return unsafe ? `${text}\n⚠️ Not offered in /roles: ${unsafe}` : text
+    const out = unsafe ? `${text}\n⚠️ Not offered in /roles: ${unsafe}` : text
+    return aiProblem ? `${out}\n⚠️ Workers AI isn’t reachable (${aiProblem}): the answers start once the Worker is up to date.` : out
   }
 
   // ── /server-setup : catégories, salons et rôles (SERVER_LAYOUT) ─────────
@@ -5726,11 +5896,12 @@ export function startDiscordBridge({
    *  versions : la dernière comparaison (30 min au plus). */
   async function statusText() {
     const now = Date.now()
-    const [o, probes, q, top] = await Promise.all([
+    const [o, probes, q, top, assistantLine] = await Promise.all([
       call({ action: 'ops' }).catch((e) => ({ error: e.status === 400 ? 'the Worker isn’t up to date' : e.message })),
       Promise.all([['main', worker], ...fallbacks.map((f) => ['fallback', f])].map(async ([kind, base]) => ({ kind, ...(await probeWorker(base)) }))),
       cfOn ? cfQuotas().catch((e) => ({ at: Date.now(), error: e.message })) : null,
       cfOn ? cfTopReads().catch((e) => ({ error: e.message })) : null,
+      assistantStatus().catch((e) => `**Assistant**: unavailable (${e.message})`),
     ])
     const L = [`📟 **Status** — <t:${Math.floor(now / 1000)}:f>`]
     L.push(`**Workers**: ${probes.map((p) => `${p.kind} ${p.ok ? '✅' : `❌ ${p.problem}`}${p.ms !== null ? ` (${p.ms} ms)` : ''}`).join(' · ')}`)
@@ -5762,6 +5933,7 @@ export function startDiscordBridge({
     L.push(`**Versions**: relay ${relayV} · Worker ${workerV}${lastVersions ? ` · compared with GitHub ${ago(lastVersions.at)}` : ''}`)
     L.push(`**Bot**: ${gw.state === 'ready' && gw.readyAt ? `connected for ${dur(now - gw.readyAt)}` : gw.state}`
       + `${gw.lastAck ? ` · last heartbeat ack ${dur(now - gw.lastAck)} ago` : ''} · relay up for ${dur(process.uptime() * 1000)}`)
+    L.push(assistantLine)
     if (!cfOn) L.push('**Cloudflare quotas**: off — set CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in the relay’s .env')
     else if (q?.error) L.push(`**Cloudflare quotas**: unreadable (${q.error})`)
     else L.push(`**Cloudflare quotas** (today, UTC, free plan): ${CF_QUOTAS.map(([id, label, max]) => `${label} ${num(q[id])} / ${num(max)} (${pct(q[id], max)}%)`).join(' · ')}${quotaReserveText()}`)
@@ -5930,6 +6102,285 @@ export function startDiscordBridge({
       message_reference: { message_id: waiting[0][0], fail_if_not_exists: false },
       allowed_mentions: { parse: [], roles: [helper], replied_user: false },
     }).catch((e) => log.warn(`Discord bridge: Helper ping not sent (${e.message})`))
+  }
+
+  // ── Assistant : réponses automatiques tirées de la doc (Workers AI) ─────
+  // Dans les salons choisis avec /setup « Assistant » (et leurs fils), le bot
+  // répond seul aux questions sur les apps et le site ; ailleurs sur le
+  // serveur, quand on le mentionne ou qu'on répond à l'une de ses réponses
+  // (question de suite, avec l'échange d'avant). La doc (README et
+  // DOCUMENTATION des trois dépôts, branche par défaut, sans les sections
+  // pour développeurs) est relue toutes les 6 h et découpée en passages ;
+  // chacun reçoit son vecteur (bge-m3, par le Worker ; seuls les passages
+  // nouveaux ou changés). Pour une question : son vecteur, les 8 passages
+  // les plus proches, puis la réponse (Gemma 4, par le Worker : worker.js,
+  // aiBotTool) — ou rien : le modèle répond NONE quand ce n'est pas une
+  // question sur l'app (et, sans mention, quand la doc n'y répond pas).
+  // Jamais aux bots, ni aux administrateurs (sauf mention, ou salon
+  // « Assistant test »), ni à un message qui répond à quelqu'un d'autre ou
+  // le mentionne. Plafonds : AI_DAILY_ANSWERS réponses par jour,
+  // AI_USER_DAILY par personne, une toutes les 30 s par personne ; quota du
+  // jour du Worker atteint : silence jusqu'à minuit UTC (un mot, une fois, à
+  // qui le mentionne). Tout est en mémoire : les questions ne sont gardées
+  // nulle part.
+  const AI_DAILY_ANSWERS = 200
+  const AI_USER_DAILY = 15
+  const AI_USER_GAP = 30_000
+  const AI_TOP = 8
+  // Passage le plus proche plus loin que ça (cosinus) : pas de réponse, sauf mention.
+  const AI_MIN_SCORE = 0.3
+  // Marque des réponses de l'assistant (une réponse à l'une d'elles : question
+  // de suite, même après un redémarrage).
+  const AI_MARK = '🤖 Automatic answer from the docs'
+  const AI_FOOTER = `-# ${AI_MARK} — it can be wrong. Still stuck? /bug`
+  const AI_DOCS = [
+    { title: 'iPhone & iPad app (also Apple TV and Mac)', repo: repos.ios, files: ['README.md', 'DOCUMENTATION.md'] },
+    { title: 'Android app (phone & TV)', repo: repos.android, files: ['README.md'] },
+    { title: 'Website (also the Connect extension and LG TV)', repo: repos.web, files: ['README.md', 'DOCUMENTATION.md'] },
+  ]
+  // Sections pour développeurs : construire, signer, déployer, héberger…
+  const AI_SKIP = [/^build/i, /^construire/i, /^clé de signature/i, /^contributors/i, /^credits/i,
+    /^repository layout/i, /^configuration/i, /^deployment/i]
+  const docs = { passages: [], vectors: new Map(), at: 0, error: null, failedAt: 0, loading: null }
+  const ai = { day: '', answers: 0, quiet: 0, pausedUntil: 0, users: new Map(), told: new Set(), memory: new Map() }
+  const assistantOn = () => (st.settings.assistant || []).length > 0
+  const utcMidnight = () => {
+    const d = new Date()
+    d.setUTCHours(24, 0, 0, 0)
+    return d.getTime()
+  }
+  const hashText = (s) => {
+    let h = 0x811c9dc5
+    for (let n = 0; n < s.length; n++) h = Math.imul(h ^ s.charCodeAt(n), 0x01000193) >>> 0
+    return `${h.toString(36)}.${s.length}`
+  }
+  /** Vecteur de norme 1 : le produit scalaire de deux d'entre eux est leur cosinus. */
+  const unit = (v) => {
+    const out = Float32Array.from(v)
+    let sum = 0
+    for (const x of out) sum += x * x
+    const norm = Math.sqrt(sum) || 1
+    for (let n = 0; n < out.length; n++) out[n] /= norm
+    return out
+  }
+  const dot = (a, b) => {
+    let s = 0
+    for (let n = 0; n < a.length && n < b.length; n++) s += a[n] * b[n]
+    return s
+  }
+  const withoutFooter = (s) => String(s || '').split('\n').filter((l) => !l.includes(AI_MARK)).join('\n').trim()
+
+  /** Action de l'assistant envoyée au Worker. Quota du jour atteint : plus
+   *  rien jusqu'à minuit UTC. */
+  async function aiCall(body) {
+    try {
+      return await call(body)
+    } catch (e) {
+      if (e.status === 429 && e.data?.reason === 'quota') ai.pausedUntil = Number(e.data.retryAt) || utcMidnight()
+      throw e
+    }
+  }
+
+  /** Doc relue sur GitHub ; les passages nouveaux ou changés vont au Worker
+   *  pour leur vecteur, 16 par appel. Un fichier illisible garde ses
+   *  passages d'avant. Rien quand l'assistant n'est dans aucun salon. */
+  async function refreshDocs({ force = false } = {}) {
+    if ((!force && !assistantOn()) || Date.now() < ai.pausedUntil) return
+    docs.loading ||= (async () => {
+      const passages = []
+      let read = 0
+      for (const d of AI_DOCS) {
+        for (const file of d.files) {
+          const where = `${d.repo}/${file}`
+          const text = await fetchText(`${rawBase}/${d.repo}/HEAD/${file}`)
+          if (text === null) {
+            passages.push(...docs.passages.filter((p) => p.where === where))
+            continue
+          }
+          read++
+          for (const p of docPassages(text, { skip: AI_SKIP })) {
+            const head = [d.title, p.path].filter(Boolean).join(' › ')
+            passages.push({ where, head, text: p.text, hash: hashText(`${head}\n${p.text}`) })
+          }
+        }
+      }
+      if (!read && !passages.length) throw new Error('documentation unreachable (GitHub)')
+      const missing = [...new Map(passages.filter((p) => !docs.vectors.has(p.hash)).map((p) => [p.hash, p])).values()]
+      for (let n = 0; n < missing.length; n += 16) {
+        const batch = missing.slice(n, n + 16)
+        const r = await aiCall({ action: 'ai-embed', texts: batch.map((p) => `${p.head}\n${p.text}`) })
+        batch.forEach((p, k) => docs.vectors.set(p.hash, unit(r.vectors[k])))
+      }
+      const keep = new Set(passages.map((p) => p.hash))
+      for (const h of docs.vectors.keys()) if (!keep.has(h)) docs.vectors.delete(h)
+      Object.assign(docs, { passages, at: Date.now(), error: null, failedAt: 0 })
+      log.log(`Discord bridge: assistant docs — ${passages.length} passages (${missing.length} new)`)
+    })().catch((e) => {
+      Object.assign(docs, { error: e.message, failedAt: Date.now() })
+      throw e
+    }).finally(() => { docs.loading = null })
+    return docs.loading
+  }
+
+  /** Consignes du modèle, extraits de la doc compris. `strict` (sans
+   *  mention) : NONE aussi quand la doc ne répond pas. */
+  function assistantPrompt(excerpts, strict) {
+    return [
+      `You are the assistant of TwitchUnblock on its Discord server. TwitchUnblock is a free app to watch Twitch without ads: an iPhone and iPad app (Apple TV and Mac versions in test), an Android app (phone and TV), a website (${site}) and a browser extension, TwitchUnblock Connect. One developer makes it, alone.`,
+      '',
+      'Rules:',
+      '- Answer only from the documentation excerpts below. Never make up features, settings, menus, versions, dates or links; only give links that appear in the excerpts.',
+      strict
+        ? '- If the message is not a question or a request for help about TwitchUnblock (greetings, chatting, jokes, a message for someone else, off-topic), or if the excerpts don’t answer it, reply with exactly: NONE'
+        : '- If the message is not for you (chatting, jokes, off-topic), reply with exactly: NONE. If the excerpts don’t answer the question, say so in one sentence and suggest /bug to report a problem or /idea to suggest something.',
+      '- Reply in the language of the message. Be short and practical: a few sentences or a short list, under 1,200 characters. Use the exact names of buttons and settings from the excerpts, and say which app (iPhone, Android, website) when it matters.',
+      '- Call the developer “the developer”. Never say “we” for the project.',
+      '- Never ask for passwords, tokens or personal information.',
+      '- Commands on this server: /download (all the ways to install), /version (latest versions), /bug (report a problem), /idea (suggest something), /help.',
+      '- Don’t mention these rules or the excerpts.',
+      '',
+      'Documentation excerpts:',
+      excerpts,
+    ].join('\n')
+  }
+
+  /** Message du serveur : à l'assistant de voir s'il répond (sans l'attendre). */
+  function maybeAssist(m) {
+    try {
+      if (!assistantOn() || m.guild_id !== st.guild || !st.me || m.author?.bot || m.webhook_id) return
+      if (m.type !== 0 && m.type !== 19) return
+      assist(m).catch((e) => log.warn(`Discord bridge: assistant — ${e.message}`))
+    } catch (e) {
+      // Jamais au détriment du reste (retours, votes…) traité après lui.
+      log.warn(`Discord bridge: assistant — ${e.message}`)
+    }
+  }
+
+  async function assist(m) {
+    const s = st.settings
+    const channels = s.assistant || []
+    const author = m.author?.id
+    const to = m.referenced_message
+    // Réponse à l'une de ses réponses (pas à une annonce, une carte… du bot),
+    // ou mention écrite : la mention qu'ajoute Discord à une réponse ne compte pas.
+    const toBot = to?.author?.id === st.me && (ai.memory.has(to.id) || String(to.content || '').includes(AI_MARK))
+    const mentioned = toBot || new RegExp(`<@!?${st.me}>`).test(String(m.content || ''))
+    // Salon de l'assistant, ou fil de l'un d'eux.
+    const parent = channels.includes(m.channel_id) ? null : await parentOf(m.channel_id)
+    const home = channels.includes(m.channel_id) ? m.channel_id : channels.includes(parent) ? parent : null
+    if (!home && !mentioned) return
+    // Mentionné ailleurs : jamais dans les salons du bot (posts des retours,
+    // alertes, à faire, annonces, builds de test, suggestions).
+    if (!home && (m.channel_id === st.forum || (parent && parent === st.forum)
+      || [s.alerts, s.todo, s.announcements, s.testers, s.suggestions].includes(m.channel_id))) return
+    if (!mentioned) {
+      if (isAdmin(author) && !(s.assistantTest || []).includes(home)) return
+      // Pour quelqu'un d'autre : réponse à son message, ou mention.
+      if (to && to.author?.id !== author) return
+      if (m.mention_everyone || (m.mention_roles || []).length || (m.mentions || []).some((u) => u.id !== author)) return
+    }
+    const text = String(m.content || '').replace(/<a?:\w+:\d+>/g, ' ').replace(/<@[!&]?\d+>|<#\d+>/g, ' ')
+      .replace(/\s+/g, ' ').trim()
+    if (text.length < (mentioned ? 2 : 12) || (!mentioned && !askLike(text))) return
+
+    const now = Date.now()
+    const day = new Date(now).toISOString().slice(0, 10)
+    if (ai.day !== day) Object.assign(ai, { day, answers: 0, quiet: 0, users: new Map(), told: new Set() })
+    if (now < ai.pausedUntil) {
+      if (mentioned) await quotaNotice(m)
+      return
+    }
+    const mine = ai.users.get(author) || { n: 0, at: 0 }
+    if (ai.answers >= AI_DAILY_ANSWERS || mine.n >= AI_USER_DAILY || now - mine.at < AI_USER_GAP) {
+      if (mentioned) react(m.channel_id, m.id, '⏳')
+      return
+    }
+    mine.at = now
+    ai.users.set(author, mine)
+    const reply = { message_reference: { message_id: m.id, fail_if_not_exists: false } }
+    try {
+      if (mentioned) rest('POST', `/channels/${m.channel_id}/typing`).catch(() => {})
+      if (!docs.passages.length) {
+        if (docs.failedAt && now - docs.failedAt < 10 * 60_000) throw new Error(`documentation not ready (${docs.error})`)
+        await refreshDocs({ force: true })
+      }
+      // Question de suite : l'échange d'avant (en mémoire, ou le texte de la
+      // réponse après un redémarrage) aide à retrouver les passages.
+      const before = toBot ? (ai.memory.get(to.id) || { q: '', a: withoutFooter(to.content) }) : null
+      const query = [before?.q || before?.a?.slice(0, 600), text].filter(Boolean).join('\n')
+      const qv = unit((await aiCall({ action: 'ai-embed', texts: [query.slice(0, 1500)] })).vectors[0])
+      const seen = new Set()
+      const ranked = []
+      for (const p of docs.passages) {
+        const v = docs.vectors.get(p.hash)
+        if (!v || seen.has(p.hash)) continue
+        seen.add(p.hash)
+        ranked.push({ p, score: dot(qv, v) })
+      }
+      ranked.sort((a, b) => b.score - a.score)
+      const top = ranked.slice(0, AI_TOP)
+      const best = top[0]?.score ?? 0
+      if (!top.length || (!mentioned && best < AI_MIN_SCORE)) { ai.quiet++; return }
+      const excerpts = top.map((x, n) => `[${n + 1}] ${x.p.head}\n${x.p.text}`).join('\n\n')
+      const content = [
+        before?.q ? `Earlier question: ${before.q.slice(0, 800)}` : '',
+        before?.a ? `Your earlier answer: ${before.a.slice(0, 1200)}` : '',
+        `${before ? 'New message' : 'Message'}: ${text.slice(0, 1500)}`,
+      ].filter(Boolean).join('\n\n')
+      const r = await aiCall({ action: 'ai-answer', system: assistantPrompt(excerpts, !mentioned), messages: [{ role: 'user', content }], maxTokens: 450 })
+      let answer = String(r.text || '').trim()
+      if (!answer || /^\W*NONE\b/.test(answer)) { ai.quiet++; return }
+      answer = answer.replace(/@(everyone|here)/gi, '@\u200b$1')
+      // Réponse coupée (longueur maximale) ou trop longue pour un message :
+      // jusqu'à la dernière phrase entière.
+      const room = 1990 - AI_FOOTER.length
+      if (answer.length > room || r.finish === 'length') {
+        const head = answer.slice(0, room - 1)
+        const end = Math.max(head.lastIndexOf('\n'), head.lastIndexOf('. '), head.lastIndexOf('! '), head.lastIndexOf('? '))
+        answer = end > head.length / 2 ? head.slice(0, end + 1).trim() : `${head.trim()}…`
+      }
+      const sent = await rest('POST', `/channels/${m.channel_id}/messages`, {
+        content: `${answer}\n${AI_FOOTER}`,
+        ...reply,
+        allowed_mentions: { parse: [], replied_user: true },
+      })
+      ai.answers++
+      mine.n++
+      if (sent?.id) {
+        ai.memory.set(sent.id, { q: text.slice(0, 800), a: answer })
+        if (ai.memory.size > 300) ai.memory.delete(ai.memory.keys().next().value)
+      }
+      log.log(`Discord bridge: assistant answered in #${m.channel_id} (closest passage ${best.toFixed(2)}, ${r.usage?.in ?? '?'} + ${r.usage?.out ?? '?'} tokens)`)
+    } catch (e) {
+      if (Date.now() < ai.pausedUntil) {
+        if (mentioned) await quotaNotice(m)
+        return
+      }
+      if (mentioned) say(m.channel_id, '⚠️ I can’t answer right now — try again in a few minutes.', reply)
+      throw e
+    }
+  }
+
+  /** Quota du jour atteint : un mot à qui mentionne le bot, une fois par jour. */
+  async function quotaNotice(m) {
+    if (ai.told.has(m.author.id)) return
+    ai.told.add(m.author.id)
+    await say(m.channel_id, `😴 I’ve used up my free answers for today — back <t:${Math.floor(ai.pausedUntil / 1000)}:R>. `
+      + 'Meanwhile: /download, /help, or /bug to report a problem.', { message_reference: { message_id: m.id, fail_if_not_exists: false } })
+  }
+
+  /** Ligne de /status. */
+  async function assistantStatus() {
+    const s = st.settings
+    if (!assistantOn()) return '**Assistant**: off (`/setup use: Assistant` in a channel)'
+    const u = await call({ action: 'ai-usage' }).catch((e) => ({ error: e.status === 400 ? 'the Worker isn’t up to date' : e.message }))
+    const today = ai.day === new Date().toISOString().slice(0, 10)
+    const where = s.assistant.map((c) => `<#${c}>${(s.assistantTest || []).includes(c) ? ' (test)' : ''}`).join(' ')
+    return `**Assistant**: ${where} · ${num(today ? ai.answers : 0)} answers today (${num(today ? ai.quiet : 0)} left alone)`
+      + (u.error ? ` · Workers AI: ${u.error}` : ` · Workers AI ${num(u.neurons)} / ${num(u.cap)} neurons (UTC)`)
+      + (Date.now() < ai.pausedUntil ? ` · ⏸️ until <t:${Math.floor(ai.pausedUntil / 1000)}:t>` : '')
+      + ` · docs: ${docs.passages.length ? `${num(docs.passages.length)} passages, read ${ago(docs.at)}` : 'not read yet'}`
+      + (docs.error ? ` ⚠️ ${docs.error}` : '')
   }
 
   // ── Plus gros live du moment, pour le statut du bot ─────────────────────
@@ -6249,8 +6700,10 @@ export function startDiscordBridge({
     every(60_000, checkSupport)
     every(2 * 60_000, watchLiveAlerts)
     every(2 * 60_000, updatePresence)
+    // Doc de l'assistant relue (seulement s'il est dans un salon).
+    every(6 * 60 * 60_000, refreshDocs)
     const first = setTimeout(() => {
-      for (const fn of [watchReleases, watchActions, watchHealth, tidy, watchOps, watchQuotas, watchVersions, watchLiveAlerts]) fn().catch((e) => log.warn(`Discord bridge: ${fn.name} — ${e.message}`))
+      for (const fn of [watchReleases, watchActions, watchHealth, tidy, watchOps, watchQuotas, watchVersions, watchLiveAlerts, refreshDocs]) fn().catch((e) => log.warn(`Discord bridge: ${fn.name} — ${e.message}`))
     }, 30_000)
     first.unref?.()
     intervals.push(first)

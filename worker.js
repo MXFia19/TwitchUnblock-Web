@@ -3727,6 +3727,8 @@ async function followDups(env, dups, status) {
 //   ses votes).
 //   Exploitation (opsBotTool, en fin de fichier) : ops (état du serveur),
 //   forget (effacer les données d'une personne), audit (note au journal).
+//   Assistant (aiBotTool, juste avant) : ai-embed, ai-answer, ai-usage
+//   (Workers AI, réponses automatiques aux questions sur Discord).
 //   Messages d'erreur en anglais : le bot les
 //   affiche.
 async function handleFeedbackBot(request, env, ctx = null) {
@@ -3752,6 +3754,8 @@ async function handleFeedbackBot(request, env, ctx = null) {
     }
 
     if (body.action === 'backfill') return jsonResponse(await backfillDiscord(env));
+    const ai = await aiBotTool(env, body);
+    if (ai) return ai;
     const ops = await opsBotTool(env, ctx, body);
     if (ops) return ops;
     const general = await feedbackBotTool(env, body);
@@ -6857,6 +6861,127 @@ async function opsSnapshot(env) {
         queue: lanes,
         caps,
     };
+}
+
+// ── Assistant du serveur Discord (Workers AI) ──────────────────────────────
+// Le bot (docker/discord-bot.mjs, « Assistant ») répond tout seul aux
+// questions posées dans les salons choisis avec /setup, à partir de la doc
+// des apps et du site qu'il lit sur GitHub. Il garde l'index de cette doc en
+// mémoire et ne demande ici que deux choses, aux modèles fixés ici (le bot ne
+// choisit ni le modèle ni la longueur) :
+//   { action: 'ai-embed', texts: [1 à 16 textes] }        → { vectors, neurons }
+//     (bge-m3, multilingue : une question en français retrouve un passage
+//     écrit en anglais)
+//   { action: 'ai-answer', system, messages, maxTokens? } → { text, finish, usage, neurons }
+//     (Gemma 4 26B, sans raisonnement : des jetons payés, jamais montrés)
+//   { action: 'ai-usage' }                                → { day, neurons, cap }
+// Liaison `AI` (wrangler.toml) ; sans elle (Docker, Worker de secours) :
+// 404 « AI not configured ». Quota gratuit de Workers AI : 10 000 neurones
+// par jour et par compte, remis à zéro à 0 h UTC. Le Worker s'arrête avant,
+// à AI_DAILY_NEURONS (9 000 par défaut ; compte approché d'après les jetons),
+// et répond alors 429 { reason: 'quota', retryAt } jusqu'à minuit UTC — de
+// même quand Cloudflare refuse (quota gratuit épuisé, erreur 4006).
+const AI_CHAT_MODEL = '@cf/google/gemma-4-26b-a4b-it';
+const AI_EMBED_MODEL = '@cf/baai/bge-m3';
+// Neurones par million de jetons (0,011 $ les 1 000 neurones) : Gemma 4 à
+// 0,10 $ / 0,30 $ le million de jetons lus / écrits, bge-m3 à 0,0118 $.
+const AI_NEURONS = { in: 9091, out: 27273, embed: 1073 };
+const AI_DAILY_DEFAULT = 9000;
+const AI_USAGE_PREFIX = 'ai_usage_';
+const AI_ACTIONS = new Set(['ai-embed', 'ai-answer', 'ai-usage']);
+const AI_QUOTA_RE = /\b4006\b|daily free allocation/i;
+const AI_BUSY_RE = /\b3040\b|capacity|overloaded|rate.?limit|too many requests/i;
+
+function nextUtcMidnight(now = Date.now()) {
+    const d = new Date(now);
+    d.setUTCHours(24, 0, 0, 0);
+    return d.getTime();
+}
+
+/** Assistant du bot : une réponse si l'action est l'une des siennes, sinon null. */
+async function aiBotTool(env, body) {
+    if (!AI_ACTIONS.has(body.action)) return null;
+    if (typeof env.AI?.run !== 'function') return jsonError('AI not configured (no Workers AI binding on this Worker)', 404);
+    const day = new Date().toISOString().slice(0, 10);
+    const key = `${AI_USAGE_PREFIX}${day}`;
+    const cap = Math.max(0, Number(env.AI_DAILY_NEURONS) || AI_DAILY_DEFAULT);
+    const used = Number(await store(env).get(key)) || 0;
+    if (body.action === 'ai-usage') return jsonResponse({ day, neurons: Math.round(used), cap });
+    const quota = () => jsonError('Daily AI quota reached', 429, { reason: 'quota', retryAt: nextUtcMidnight() });
+    if (used >= cap) return quota();
+    // Compte du jour, approché (deux appels en même temps peuvent n'en
+    // compter qu'un), gardé trois jours.
+    const charge = (n) => store(env).put(key, String(Math.round((used + n) * 100) / 100), { expirationTtl: 3 * 86400 })
+        .catch((e) => logCaught('ai-usage', e));
+    const failed = async (e) => {
+        const msg = String(e?.message || e || '').slice(0, 300);
+        // Quota gratuit de Cloudflare épuisé : plus d'appel jusqu'à minuit UTC.
+        if (AI_QUOTA_RE.test(msg)) { await charge(Math.max(0, cap - used)); return quota(); }
+        if (AI_BUSY_RE.test(msg)) return jsonError('AI busy, try again later', 503, { reason: 'busy' });
+        logCaught('ai', e);
+        return jsonError(`AI error: ${msg || 'unknown'}`, 502);
+    };
+
+    if (body.action === 'ai-embed') {
+        const texts = Array.isArray(body.texts) ? body.texts.map((t) => String(t ?? '').trim().slice(0, 2000)) : [];
+        if (!texts.length || texts.length > 16 || texts.some((t) => !t)) return jsonError('1 to 16 non-empty texts', 400);
+        const rows = (r) => {
+            const list = Array.isArray(r?.data) ? r.data : Array.isArray(r?.response) ? r.response : null;
+            const vecs = list?.map((v) => (Array.isArray(v) ? v : Array.isArray(v?.embedding) ? v.embedding : null));
+            return vecs?.length === texts.length && vecs.every((v) => v?.length && v.every(Number.isFinite)) ? vecs : null;
+        };
+        // Forme de l'exemple de la doc de Cloudflare ({ text }), puis celle de
+        // son schéma ({ contexts }, textes trop longs raccourcis).
+        let r = null;
+        let vectors = null;
+        let err = null;
+        for (const input of [{ text: texts }, { contexts: texts.map((text) => ({ text })), truncate_inputs: true }]) {
+            try {
+                r = await env.AI.run(AI_EMBED_MODEL, input);
+                vectors = rows(r);
+                err = null;
+            } catch (e) {
+                err = e;
+                if (AI_QUOTA_RE.test(String(e?.message)) || AI_BUSY_RE.test(String(e?.message))) break;
+            }
+            if (vectors) break;
+        }
+        if (!vectors && err) return failed(err);
+        if (!vectors) return jsonError(`Unexpected embeddings answer (${Object.keys(r || {}).join(', ') || typeof r})`, 502);
+        // Pas de compte de jetons dans la réponse : estimé (3 caractères par jeton).
+        const neurons = texts.reduce((n, t) => n + Math.ceil(t.length / 3), 0) * AI_NEURONS.embed / 1e6;
+        await charge(neurons);
+        // Quatre décimales (vecteurs de norme 1) : trois fois moins à envoyer.
+        return jsonResponse({ vectors: vectors.map((v) => v.map((x) => Math.round(x * 1e4) / 1e4)), neurons });
+    }
+
+    // ai-answer : consignes et extraits de la doc (system), puis la
+    // conversation (6 messages au plus, la question en dernier).
+    const system = String(body.system || '').slice(0, 24000);
+    const messages = (Array.isArray(body.messages) ? body.messages : []).slice(-6)
+        .map((m) => ({ role: m?.role === 'assistant' ? 'assistant' : 'user', content: String(m?.content ?? '').slice(0, 4000) }))
+        .filter((m) => m.content.trim());
+    if (!system.trim() || !messages.length || messages[messages.length - 1].role !== 'user') return jsonError('Bad messages', 400);
+    const maxTokens = Math.min(800, Math.max(64, Math.round(Number(body.maxTokens) || 500)));
+    let r;
+    try {
+        r = await env.AI.run(AI_CHAT_MODEL, {
+            messages: [{ role: 'system', content: system }, ...messages],
+            max_tokens: maxTokens,
+            temperature: 0.2,
+            chat_template_kwargs: { enable_thinking: false },
+        });
+    } catch (e) { return failed(e); }
+    const choice = r?.choices?.[0];
+    const content = choice?.message?.content;
+    const text = String(typeof content === 'string' ? content : typeof r?.response === 'string' ? r.response : '').trim();
+    const sent = system.length + messages.reduce((n, m) => n + m.content.length, 0);
+    const tokIn = Number(r?.usage?.prompt_tokens) || Math.ceil(sent / 3);
+    const tokOut = Number(r?.usage?.completion_tokens) || Math.ceil(text.length / 3);
+    const neurons = (tokIn * AI_NEURONS.in + tokOut * AI_NEURONS.out) / 1e6;
+    await charge(neurons);
+    if (!text) return jsonError(`Empty AI answer (${choice?.finish_reason || Object.keys(r || {}).join(', ') || typeof r})`, 502);
+    return jsonResponse({ text, finish: choice?.finish_reason || null, usage: { in: tokIn, out: tokOut }, neurons: Math.round(neurons * 10) / 10 });
 }
 
 /** Outils d'exploitation du bot (/api/feedback/discord, secret partagé) :

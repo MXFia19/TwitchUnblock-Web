@@ -78,7 +78,7 @@ Settings and Twitch login are covered in [DOCUMENTATION.md](DOCUMENTATION.md#sel
 | [Configuration](DOCUMENTATION.md#configuration) | Worker, relay and Twitch app addresses (`api.js`) |
 | [Deployment](DOCUMENTATION.md#deployment) | Cloudflare Pages and Worker, fallback Worker, daily quota reserve, database backup |
 | [Video relay](DOCUMENTATION.md#video-relay-on-your-own-server-vps) | The video relay on your own server (VPS) |
-| [Discord bot](DOCUMENTATION.md#discord-bot-feedback-alerts-releases) | Feedback, alerts, releases, to-do list |
+| [Discord bot](DOCUMENTATION.md#discord-bot-feedback-alerts-releases) | Feedback, alerts, releases, to-do list, an assistant that answers questions from the docs |
 | [Reading reports](DOCUMENTATION.md#reading-reports-from-your-computer) | Bug reports and ideas from your computer |
 | [Usage count](DOCUMENTATION.md#usage-count) | What is counted, and how |
 | [Repository layout](DOCUMENTATION.md#repository-layout) | Where everything is |
