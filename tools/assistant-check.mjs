@@ -219,6 +219,8 @@ test('Bot : l’assistant répond tout seul, quand il le faut', async () => {
   const bridge = startDiscordBridge({
     token: 'bot-token', secret: SECRET, worker: WORKER, admins: ['ADMIN'], timers: false, log, fallbacks: [],
     api: 'https://discord.example/api', gateway: 'wss://gateway.example', github: 'https://github.example', rawBase: 'https://raw.example',
+    // Échelle du faux modèle (sac de mots), plus basse que celle de bge-m3.
+    aiMinScore: 0.3,
   })
   let seq = 1
   const answers = () => env.AI.calls.filter((c) => c.model.includes('gemma'))
@@ -246,9 +248,10 @@ test('Bot : l’assistant répond tout seul, quand il le faut', async () => {
     assert.match(embedded, /Settings › Playback › Quality/, 'la doc est indexée')
     assert.doesNotMatch(embedded, /XCODEONLY|GRADLEONLY|DEPLOYONLY/, 'sans les sections pour développeurs')
     const system = answers().at(-1).input.messages[0].content
-    assert.match(system, /Documentation excerpts:/)
+    assert.match(system, /Documentation:/)
+    assert.doesNotMatch(system, /excerpt/i, 'jamais « extraits » : le modèle reprendrait le mot')
     assert.match(system, /Quality[*]* — change the stream quality/, 'le bon passage est donné au modèle')
-    assert.match(system, /or if the excerpts don’t answer it, reply with exactly: NONE/, 'sans mention : silence si la doc ne répond pas')
+    assert.match(system, /or if the documentation below doesn’t answer it, reply with exactly: NONE/, 'sans mention : silence si la doc ne répond pas')
 
     assert.equal((await message({ id: 'Q2', channel_id: 'C1', author: { id: 'U2' }, content: 'lol nice stream today guys' })).length, 0, 'bavardage')
     assert.equal((await message({ id: 'Q3', channel_id: 'C1', author: { id: 'ADMIN' }, content: 'How do I install the Android app?' })).length, 0, 'administrateur')
