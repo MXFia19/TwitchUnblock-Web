@@ -113,6 +113,8 @@
   <div class="app">
     <!-- ── Barre du haut ─────────────────────────────────────────────── -->
     <header class="topbar">
+      <!-- Colonne des chaînes suivies fermée (grand écran) : la rouvrir. -->
+      <button class="icon-btn rail-open" type="button" data-action="rail-open" data-i18n-title="rail_open" data-icon="panelLeftOpen"></button>
       <a class="brand" href="/" data-tab="discover" aria-label="TwitchUnblock">
         <span class="brand-mark" data-icon="twitch" data-size="20"></span>
         <span class="brand-name">Twitch<b>Unblock</b></span>
@@ -126,6 +128,8 @@
       <div class="topbar-actions">
         <!-- Discord : à un clic, sans le chercher en bas de page. -->
         <a class="icon-btn discord-btn" href="https://discord.gg/cEsMRdxsVq" target="_blank" rel="noopener" data-i18n-title="discord_join" data-icon="discord"></a>
+        <!-- Ko-fi : me soutenir, à côté de Discord. -->
+        <a class="icon-btn kofi-btn" href="https://ko-fi.com/mxfia19" target="_blank" rel="noopener" data-i18n-title="kofi_support" data-icon="coffee"></a>
         <!-- Bug ou idée : en vue sur toutes les pages, avec son texte sur grand écran. -->
         <button class="feedback-btn" type="button" data-action="feedback" data-i18n-title="feedback"><span data-icon="bug" data-size="17"></span><span class="feedback-btn-label" data-i18n="feedback_short"></span></button>
         <button class="icon-btn" type="button" data-action="settings" data-i18n-title="settings" data-icon="settings"></button>
@@ -267,9 +271,20 @@
     </nav>
   </div>
 
+  <!-- ── Colonne des chaînes suivies (écran de 1200 px ou plus) ─────── -->
+  <aside class="follow-rail" id="follow-rail" aria-labelledby="rail-title">
+    <div class="rail-head">
+      <span class="rail-title" id="rail-title" data-i18n="rail_title"></span>
+      <button class="icon-btn sm" type="button" data-action="rail-close" data-i18n-title="rail_close" data-icon="panelLeftClose" data-size="18"></button>
+    </div>
+    <div class="rail-list" id="follow-rail-list"></div>
+    <a class="rail-kofi" href="https://ko-fi.com/mxfia19" target="_blank" rel="noopener"><span data-icon="coffee" data-size="16"></span><span data-i18n="kofi_support"></span></a>
+  </aside>
+
   <!-- ── Lecteur (surimpression plein écran, réductible) ─────────────── -->
   <div class="watch" id="watch" hidden>
     <header class="watch-head">
+      <button class="icon-btn rail-open" type="button" data-action="rail-open" data-i18n-title="rail_open" data-icon="panelLeftOpen" data-size="20"></button>
       <button class="icon-btn" type="button" data-action="watch-minimize" data-i18n-title="minimize" data-icon="chevronDown" data-size="22"></button>
       <img class="avatar sm" id="watch-avatar" alt="" hidden>
       <div class="watch-id">

@@ -6,6 +6,31 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.05c',
+    items: {
+      it: [
+        'Colonna dei canali seguiti: su uno schermo largo (1200 px o più), i canali che segui in diretta compaiono in una colonna a sinistra, come su Twitch — immagine, nome, categoria e spettatori —, nella Home e durante una live. Il pulsante in cima la chiude, quello in alto a sinistra la riapre (scelta tenuta su questo dispositivo).',
+        'Ko-fi: se vuoi sostenermi, il mio Ko-fi è ora accanto a Discord in alto, in Impostazioni → Informazioni e in fondo alla colonna dei canali seguiti.',
+      ],
+      fr: [
+        'Colonne des chaînes suivies : sur un grand écran (1200 px ou plus), les chaînes que tu suis en direct s’affichent dans une colonne à gauche, comme sur Twitch — image, nom, catégorie et spectateurs —, sur l’accueil et pendant un live. Le bouton en haut de la colonne la ferme, celui en haut à gauche la rouvre (choix gardé sur cet appareil).',
+        'Ko-fi : si tu veux me soutenir, mon Ko-fi est maintenant à côté de Discord en haut, dans Réglages → À propos et en bas de la colonne des suivies.',
+      ],
+      en: [
+        'Followed channels column: on a wide screen (1200 px or more), the channels you follow that are live show in a column on the left, like on Twitch — picture, name, category and viewers — on Home and while watching a live. The button at the top of the column closes it, the one at the top left brings it back (kept on this device).',
+        'Ko-fi: if you want to support me, my Ko-fi is now next to Discord at the top, in Settings → About and at the bottom of the followed channels column.',
+      ],
+      es: [
+        'Columna de canales seguidos: en una pantalla ancha (1200 px o más), los canales que sigues en directo aparecen en una columna a la izquierda, como en Twitch — imagen, nombre, categoría y espectadores —, en Inicio y durante un directo. El botón de arriba de la columna la cierra, el de arriba a la izquierda la vuelve a abrir (elección guardada en este dispositivo).',
+        'Ko-fi: si quieres apoyarme, mi Ko-fi está ahora junto a Discord arriba, en Ajustes → Acerca de y al final de la columna de canales seguidos.',
+      ],
+      ru: [
+        'Колонка отслеживаемых каналов: на широком экране (от 1200 px) каналы, которые ты отслеживаешь и которые сейчас в эфире, показываются в колонке слева, как на Twitch, — аватар, название, категория и зрители — на главной и во время просмотра трансляции. Кнопка вверху колонки закрывает её, кнопка в левом верхнем углу открывает снова (выбор сохраняется на этом устройстве).',
+        'Ko-fi: если хочешь меня поддержать, мой Ko-fi теперь рядом с Discord вверху, в «Настройки → О проекте» и внизу колонки отслеживаемых каналов.',
+      ],
+    },
+  },
+  {
     version: '2026.12.05b',
     items: {
       it: [

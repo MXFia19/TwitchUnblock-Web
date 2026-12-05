@@ -425,6 +425,7 @@ export const EXTERNAL_LINKS_VIA_PROXY = true
 export const GITHUB_URL = 'https://github.com/MXFia19/TwitchUnblock-Web'
 export const APP_GITHUB_URL = 'https://github.com/MXFia19/TwitchUnblock'
 export const DISCORD_URL = 'https://discord.gg/cEsMRdxsVq'
+export const KOFI_URL = 'https://ko-fi.com/mxfia19'
 export const HELIX_CLIENT_ID = CFG.twitchClientId || 'uyvqdqrz614y5wx5l4kev6c4ln7u9a'
 export const GQL_CLIENT_ID = 'kimne78kx3ncx6brgo4mv6wki5h1ko'
 /** Client-ID public de l'app Android de Twitch (la technique d'Xtra). Twitch

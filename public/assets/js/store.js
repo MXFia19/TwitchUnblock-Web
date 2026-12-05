@@ -27,6 +27,7 @@ export const DEFAULT_PREFS = {
   lang: null,
   topLang: null,
   homeList: false,   // accueil en liste (façon Twitch) plutôt qu'en grille
+  followRail: true, // colonne des chaînes suivies à gauche (écran de 1200 px ou plus) ; false : fermée
   localFollows: [],  // chaînes suivies sans compte Twitch (sur cet appareil)
   pinned: [],        // streamers épinglés en tête des suivis (logins en minuscules)     // langue du top des lives ; null = celle de l'appareil
   pinnedByViewers: true, // leurs directs triés entre eux par spectateurs (sinon : ordre d'épinglage)

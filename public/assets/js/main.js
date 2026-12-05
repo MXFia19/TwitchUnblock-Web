@@ -190,6 +190,7 @@ async function boot() {
   startAccountEvents()
   setupPlayer()
   setupCardPreviews()
+  applyRail()
   // Erreurs non rattrapées du site : dans le journal des erreurs.
   captureGlobalErrors()
   // Journal détaillé (réglage, coupé par défaut), requêtes de la page, et
@@ -507,7 +508,7 @@ async function adoptToken(token, { silent = false } = {}) {
   // squelette (ni par l'erreur, Twitch toujours injoignable) à chaque retour
   // sur l'onglet, et le chat ne se reconnecte pas pour rien.
   const changed = `${session.token}|${session.login}|${session.canChat}` !== before
-  if (state.tab === 'discover') loadFollowed({ silent: !changed })
+  if (state.tab === 'discover' || railShown()) loadFollowed({ silent: !changed })
   if (changed) chat?.sessionChanged()
 }
 
@@ -523,8 +524,9 @@ function dropToken({ silent = false } = {}) {
   // masquage, et ne reçoivent plus de notifications.
   if (state.accountFollows?.length) { state.accountFollows = []; refreshHidden(); syncPush() }
   state.followedView = null
+  paintRail()
   state.loaded.followed = 0
-  if (state.tab === 'discover') loadFollowed()
+  if (state.tab === 'discover' || railShown()) loadFollowed()
   chat?.sessionChanged()
 }
 
@@ -590,6 +592,7 @@ function logout() {
   // suivie sur l'appareil, où rien ne la renvoyait.
   state.accountFollows = []
   state.followedView = null
+  paintRail()
   refreshHidden()
   syncPush()
   state.loaded.followed = 0
@@ -903,6 +906,7 @@ window.addEventListener('pagehide', () => { flushSync({ force: true }); flushPre
 //   higherQualities  1440p et plus (l'extension de ce navigateur, ses codecs) ;
 //   shareUsage   comptage anonyme : consentement donné sur chaque appareil ;
 //   homeList     accueil en liste ou en grille (taille de l'écran) ;
+//   followRail   colonne des chaînes suivies, ouverte ou fermée (grand écran) ;
 //   et ce que l'app n'a pas sous le même nom : notifications, thème,
 //   volume, taille du chat, sources du direct, Worker personnel, chat du
 //   multi-live, mode théâtre, tri des épinglées par spectateurs…
@@ -1559,6 +1563,9 @@ const actions = {
   },
   logout,
   settings: () => openSettings(),
+  // Colonne des chaînes suivies (grand écran) : fermée, rouverte.
+  'rail-close': () => setRail(false),
+  'rail-open': () => setRail(true),
   'refresh-discover': () => { revalidateSession(); loadFollowed(); loadTop(state.topLang) },
   revalidate: () => revalidateSession(),
   // Page d'une chaîne ou ses temps forts en échec (réseau) : on relance.
@@ -2363,6 +2370,56 @@ function applyLayout() {
   }
 }
 
+// ── Colonne des chaînes suivies (grand écran) ─────────────────────────────
+// Demandé sur la to-do (carte du 04/12) : les chaînes suivies en direct dans
+// une colonne à gauche, comme sur Twitch — avatar, nom, catégorie et
+// spectateurs —, sur l'accueil et pendant un live. Écran de 1200 px ou plus
+// (CSS) ; fermée d'un bouton, rouverte depuis la barre du haut ou celle du
+// lecteur (followRail, sur cet appareil). Même liste et même ordre que les
+// suivies de l'accueil (followedLiveSorted), relue chaque minute tant
+// qu'elle est affichée, même hors de l'accueil (startLiveTicker).
+const railWide = matchMedia('(min-width: 1200px)')
+const railOn = () => store.prefs.followRail !== false
+/** Colonne à l'écran en ce moment : grand écran, pas fermée. */
+const railShown = () => railOn() && railWide.matches
+
+function applyRail() {
+  const root = document.documentElement
+  root.classList.toggle('rail-on', railOn())
+  root.classList.toggle('rail-off', !railOn())
+  paintRail()
+}
+
+function setRail(on) {
+  store.prefs.followRail = on
+  store.savePrefs()
+  applyRail()
+  // Rouverte hors de l'accueil : sa liste a pu vieillir.
+  if (on && railShown() && Date.now() - state.loaded.followed > 60_000) loadFollowed({ silent: true })
+}
+
+/** Lignes de la colonne : chaîne regardée en surbrillance, titre du live
+ *  au survol. Sans liste : rien de suivi (sans compte), ou chargement. */
+function paintRail() {
+  const box = $('#follow-rail-list')
+  if (!box || !railOn()) return
+  const v = state.followedView
+  if (!v) {
+    const none = !session.token && !store.token && !localFollows().length
+    box.innerHTML = `<p class="rail-empty">${esc(t(none ? 'offline_none' : 'loading'))}</p>`
+    return
+  }
+  const live = followedLiveSorted(v)
+  const current = state.watch?.kind === 'live' ? String(state.watch.login || '').toLowerCase() : ''
+  box.innerHTML = live.length ? live.map((s) => `
+    <a class="rail-row${s.login.toLowerCase() === current ? ' on' : ''}" href="/${esc(s.login)}" data-live="${esc(s.login)}" title="${esc(s.title || s.name)}">
+      ${s.avatar ? `<img class="avatar" src="${esc(s.avatar)}" alt="" loading="lazy">` : `<span class="avatar placeholder">${esc((s.name || '?')[0])}</span>`}
+      <span class="rail-text"><span class="rail-name">${esc(s.name)}</span>${s.game ? `<span class="rail-game">${esc(s.game)}</span>` : ''}</span>
+      <span class="rail-viewers">${esc(formatViewers(s.viewers))}</span>
+    </a>`).join('')
+    : `<p class="rail-empty">${esc(t('no_live_followed'))}</p>`
+}
+
 async function loadFollowed({ silent = false } = {}) {
   const grid = $('#followed-grid')
   const head = $('#followed-block')
@@ -2381,7 +2438,7 @@ async function loadFollowed({ silent = false } = {}) {
         <p>${esc(t(compact ? 'login_optional' : 'login_prompt_local'))}</p>
         <button class="btn primary${compact ? ' sm' : ''}" type="button" data-action="login">${icon('twitch', 18)}<span>${esc(t('login'))}</span></button>
       </div>`
-    if (!local.length) { grid.innerHTML = noAccountMode() ? emptyState(t('offline_none'), 'heart') : loginCard(false); renderOffline([]); return }
+    if (!local.length) { state.followedView = null; paintRail(); grid.innerHTML = noAccountMode() ? emptyState(t('offline_none'), 'heart') : loginCard(false); renderOffline([]); return }
     // Sans compte : les chaînes suivies sur cet appareil, par la requête publique.
     if (!silent) { grid.innerHTML = skeleton(Math.min(4, local.length)); offlinePending() }
     try {
@@ -2513,18 +2570,25 @@ function togglePin(login) {
  *  épinglées d'abord, puis par audience. Les directs épinglés sont triés
  *  entre eux par spectateurs aussi (réglage « Épinglées triées par
  *  spectateurs », sur cet appareil) ; coupé, dans l'ordre d'épinglage. */
-function paintFollowed() {
-  const v = state.followedView
-  const grid = $('#followed-grid')
-  if (!v || !grid) return
+/** Lives des chaînes suivies dans l'ordre de l'accueil : épinglées d'abord,
+ *  puis par spectateurs (colonne des suivies comprise). */
+function followedLiveSorted(v) {
   const byViewers = store.prefs.pinnedByViewers !== false
-  const live = v.live.slice().sort((a, b) => {
+  return v.live.slice().sort((a, b) => {
     const pin = pinOrder(a.login, b.login)
     if (pin === null) return b.viewers - a.viewers
     // Deux épinglées : à égalité de spectateurs, l'ordre d'épinglage.
     if (byViewers && isPinned(a.login) && isPinned(b.login)) return (b.viewers - a.viewers) || pin
     return pin
   })
+}
+
+function paintFollowed() {
+  const v = state.followedView
+  const grid = $('#followed-grid')
+  paintRail()
+  if (!v || !grid) return
+  const live = followedLiveSorted(v)
   grid.innerHTML = (live.length ? live.map((s) => streamCard(s, { pinnable: true })).join('') : noLiveFollowed(v.offline?.length ?? 0)) + (v.after ?? '')
   if (v.offline) renderOffline(v.offline, live.length > 0)
 }
@@ -3220,21 +3284,29 @@ function topExtended() {
 function startLiveTicker() {
   setInterval(() => {
     if (document.hidden) return
-    // Lecteur ouvert en grand : il couvre la page, rien à mettre à jour
-    // dessous — chaque seconde, toute la page était parcourue et ses cartes
-    // réécrites pendant des heures de direct. Réduit ou fermé : ça reprend.
-    if (!$('#watch').hidden && !$('#watch').classList.contains('minimized')) return
-    for (const el of document.querySelectorAll('[data-started]')) {
-      el.textContent = uptimeSince(el.dataset.started)
-    }
-    if (state.tab !== 'discover') return
     const now = Date.now()
-    if (now - state.loaded.top > 60_000 && !topExtended()) loadTop(state.topLang, { silent: true })
     // Sans compte aussi, pour les chaînes suivies sur l'appareil : elles
     // n'étaient jamais relues (nouveaux lives, spectateurs). « Sans compte »
     // = aucun jeton rangé : pendant sa validation à l'ouverture (jusqu'à
     // 8 s), session.token est encore vide.
-    if ((session.userId || (!store.token && localFollows().length)) && now - state.loaded.followed > 60_000) loadFollowed({ silent: true })
+    const followedDue = (session.userId || (!store.token && localFollows().length)) && now - state.loaded.followed > 60_000
+    // Lecteur ouvert en grand : il couvre la page, rien à mettre à jour
+    // dessous — chaque seconde, toute la page était parcourue et ses cartes
+    // réécrites pendant des heures de direct. Réduit ou fermé : ça reprend.
+    // Seule la colonne des chaînes suivies, restée à l'écran, est relue.
+    if (!$('#watch').hidden && !$('#watch').classList.contains('minimized')) {
+      if (followedDue && railShown()) loadFollowed({ silent: true })
+      return
+    }
+    for (const el of document.querySelectorAll('[data-started]')) {
+      el.textContent = uptimeSince(el.dataset.started)
+    }
+    if (state.tab !== 'discover') {
+      if (followedDue && railShown()) loadFollowed({ silent: true })
+      return
+    }
+    if (now - state.loaded.top > 60_000 && !topExtended()) loadTop(state.topLang, { silent: true })
+    if (followedDue) loadFollowed({ silent: true })
   }, 1000)
 }
 
@@ -4930,6 +5002,7 @@ function showWatch(kind, title) {
   $('#watch-loading').hidden = false
   setWatchTitle(title || '')
   setWatchChannel(kind === 'live' ? state.watch?.login : null)
+  paintRail()
   $('#watch-sub').innerHTML = ''
   $('#watch-avatar').hidden = true
   $('#mini-title').textContent = title || ''
@@ -5622,7 +5695,7 @@ function setFollow(w, want) {
     toast(t(r.following ? 'follow_done' : 'unfollow_done', { c: w.info?.displayName || w.login }), 'success')
     // Le même compte que le site (garde-fou) : ses suivis sont relus.
     state.loaded.followed = 0
-    if (state.tab === 'discover') loadFollowed({ silent: true })
+    if (state.tab === 'discover' || railShown()) loadFollowed({ silent: true })
   }, (e) => {
     if (state.watch === w) toast(connectErrorText(e), 'error')
   }).finally(() => {
@@ -6403,6 +6476,7 @@ function closeWatch({ url = true } = {}) {
   stopPlayback()
   flushSync({ force: true })
   state.watch = null
+  paintRail()
   document.title = 'TwitchUnblock'
   if ('mediaSession' in navigator) navigator.mediaSession.metadata = null
   watch.classList.remove('open')
@@ -7445,6 +7519,7 @@ function openSettings(page = 'menu') {
         <a class="sheet-row" href="${api.GITHUB_URL}" target="_blank" rel="noopener">${icon('github', 18)}<span>${esc(t('source_site'))}</span>${icon('external', 16)}</a>
         <a class="sheet-row" href="${api.APP_GITHUB_URL}" target="_blank" rel="noopener">${icon('github', 18)}<span>${esc(t('source_app'))}</span>${icon('external', 16)}</a>
         <a class="sheet-row" href="${api.DISCORD_URL}" target="_blank" rel="noopener">${icon('discord', 18)}<span>${esc(t('discord_join'))}</span>${icon('external', 16)}</a>
+        <a class="sheet-row" href="${api.KOFI_URL}" target="_blank" rel="noopener">${icon('coffee', 18)}<span>${esc(t('kofi_support'))}</span>${icon('external', 16)}</a>
         <button class="sheet-row" type="button" data-action="feedback">${icon('bug', 18)}<span>${esc(t('feedback'))}</span></button>
         <button class="sheet-row" type="button" data-action="errlog">${icon('terminal', 18)}<span>${esc(t('errlog_title'))}${errorCount() ? ` (${errorCount()})` : ''}</span></button>
         <button class="sheet-row" type="button" data-action="whats-new">${icon('sparkles', 18)}<span>${esc(t('changelog'))}</span></button>
@@ -7690,6 +7765,7 @@ const BACKUP_SETTINGS = {
   topLang: (v) => (v === null || TOP_LANGS.includes(v) ? v : undefined),
   catLang: (v) => (v === null || TOP_LANGS.includes(v) ? v : undefined),
   homeList: okBool,
+  followRail: okBool,
   homeTab: (v) => (HOME_TABS.includes(v) ? v : undefined),
   showRecent: okBool,
   vodProgress: okBool,
@@ -8176,7 +8252,7 @@ function refreshTexts() {
   renderRecentChannels()
   state.loaded.followed = 0
   state.loaded.top = 0
-  if (state.tab === 'discover') { loadFollowed(); loadTop(state.topLang) }
+  if (state.tab === 'discover') { loadFollowed(); loadTop(state.topLang) } else if (railShown()) loadFollowed()
   if (state.channel) renderChannel($('#vod-filter')?.value?.trim().toLowerCase() ?? '')
   chat.applyPrefs()
 }

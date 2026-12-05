@@ -106,6 +106,7 @@ export const IT = {
   loading: 'Caricamento…',
   err_loading: 'Impossibile caricare.',
   no_live_followed: 'Nessuno dei canali che segui è in diretta.',
+  rail_title: 'Canali seguiti', rail_close: 'Chiudi la colonna', rail_open: 'Mostra i canali seguiti', kofi_support: 'Sostienimi su Ko-fi',
   no_live: 'Nessuna diretta al momento.',
   login_required_top: 'Accedi per vedere le dirette più seguite.',
   session_expired: 'Sessione scaduta. Accedi di nuovo.',
