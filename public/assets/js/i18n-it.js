@@ -45,6 +45,30 @@ export const IT = {
   bot_commands_failed: 'Nessuna risposta da {b}: riaprire la lista per riprovare.',
   bot_commands_copy_hint: 'Clicca su un comando per copiarlo.',
   chat_offline_hint: 'Il canale è disconnesso: il suo chat è ancora aperto.',
+
+  bg_audio: 'Solo audio invece della qualità più bassa',
+
+  bg_audio_sub: 'Scheda nascosta: viene caricato solo l’audio, molto migliore di quello della qualità più bassa e con ancora meno dati. L’immagine torna appena rientri.',
+
+  chat_alt: 'Sfondo alternato delle righe',
+
+  chat_alt_sub: 'Una riga su due su uno sfondo colorato, per seguire il chat più facilmente.',
+
+  chat_alt_off: 'No',
+
+  chat_alt_auto: 'Grigio',
+
+  chat_alt_purple: 'Viola',
+
+  chat_alt_blue: 'Blu',
+
+  chat_alt_green: 'Verde',
+
+  chat_alt_orange: 'Arancione',
+
+  chat_alt_red: 'Rosso',
+
+  offline_chat_sub: 'Apri il chat del canale: Twitch lo tiene aperto anche offline.',
   react: 'Reagisci',
   react_failed: 'Non è stata risolta, prova dopo.',
   poll_title: 'Sondaggio',

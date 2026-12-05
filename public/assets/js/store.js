@@ -31,6 +31,9 @@ export const DEFAULT_PREFS = {
   pinned: [],        // streamers épinglés en tête des suivis (logins en minuscules)     // langue du top des lives ; null = celle de l'appareil
   pinnedByViewers: true, // leurs directs triés entre eux par spectateurs (sinon : ordre d'épinglage)
   timestamps: false,
+  // Fond alterné des lignes du chat (comme 7TV/BTTV) : null = coupé, sinon
+  // une teinte de CHAT_ALT_COLORS (chat/view.js).
+  chatAltBg: null,
   fsChat: 'right-full', // chat sur l'image en plein écran : côté (left/right) et hauteur (full/top/bottom)
   fsChatWidth: 0, // largeur de ce chat en % de l'écran (poignée) ; 0 : par défaut, min(340px, 34vw)
   fsChatHeight: 0, // sa hauteur dans un coin (top/bottom), en % de l'écran (poignée) ; 0 : par défaut, la moitié
@@ -50,6 +53,9 @@ export const DEFAULT_PREFS = {
   // Onglet caché 10 s : la plus basse qualité vidéo, celle d'avant au retour
   // (Player.onVisibility). Coupé par défaut.
   bgDataSaver: false,
+  // … et en son seul plutôt qu'à la plus basse qualité (carte de chippooo :
+  // le son du 160p est mauvais). Coupé par défaut.
+  bgAudioOnly: false,
   // « Journal détaillé » (journal.js) : bien plus de lignes, jointes aux
   // signalements. Coupé par défaut ; propre à ce navigateur (ni sauvegarde,
   // ni réglages par défaut d'une installation Docker).

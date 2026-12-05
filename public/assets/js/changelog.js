@@ -6,6 +6,36 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.05a',
+    items: {
+      it: [
+        'Risparmio dati in background: nuova impostazione «Solo audio invece della qualità più bassa». Con la scheda nascosta viene caricato solo l’audio, molto migliore di quello della qualità più bassa e con ancora meno dati; l’immagine torna appena rientri.',
+        'Chat di un canale offline: un pulsante «Chat» sulla sua pagina apre la sua chat, che Twitch tiene aperta tra una diretta e l’altra (come nelle app).',
+        'Sfondo alternato delle righe della chat (Impostazioni → Chat, disattivato di serie): una riga su due su uno sfondo colorato, grigio o a colori, per seguire la chat più facilmente. Sincronizzato con le app.',
+      ],
+      fr: [
+        'Économiser les données en arrière-plan : nouveau réglage « Son seul plutôt que la plus basse qualité ». Onglet caché, seul le son est chargé, bien meilleur que celui de la plus basse qualité et avec encore moins de données ; l’image revient dès que tu reviens.',
+        'Chat d’une chaîne hors ligne : un bouton « Chat » sur sa page ouvre son chat, que Twitch garde ouvert entre deux lives (comme dans les applis).',
+        'Fond alterné des lignes du chat (Réglages → Chat, coupé par défaut) : une ligne sur deux sur un fond teinté, gris ou en couleur, pour suivre le chat plus facilement. Synchronisé avec les applis.',
+      ],
+      en: [
+        'Save data in the background: new “Audio only instead of the lowest quality” setting. With the tab hidden, only the sound is loaded, much better than the lowest quality’s and with even less data; the picture comes back as soon as you return.',
+        'Chat of an offline channel: a “Chat” button on its page opens its chat, which Twitch keeps open between streams (like in the apps).',
+        'Alternating chat line background (Settings → Chat, off by default): every other line on a tinted background, gray or in color, to follow the chat more easily. Synced with the apps.',
+      ],
+      es: [
+        'Ahorrar datos en segundo plano: nuevo ajuste «Solo audio en lugar de la calidad más baja». Con la pestaña oculta solo se carga el sonido, mucho mejor que el de la calidad más baja y con aún menos datos; la imagen vuelve en cuanto regresas.',
+        'Chat de un canal desconectado: un botón «Chat» en su página abre su chat, que Twitch mantiene abierto entre directos (como en las apps).',
+        'Fondo alterno de las líneas del chat (Ajustes → Chat, desactivado de serie): una línea de cada dos sobre un fondo tintado, gris o de color, para seguir el chat más fácilmente. Sincronizado con las apps.',
+      ],
+      ru: [
+        'Экономия данных в фоне: новая настройка «Только звук вместо самого низкого качества». Когда вкладка скрыта, загружается только звук — он гораздо лучше, чем в самом низком качестве, а данных уходит ещё меньше; изображение вернётся, как только вы вернётесь.',
+        'Чат канала не в сети: кнопка «Чат» на его странице открывает чат, который Twitch держит открытым между трансляциями (как в приложениях).',
+        'Чередующийся фон строк чата (Настройки → Чат, по умолчанию выключен): каждая вторая строка на цветном фоне, сером или цветном, чтобы легче следить за чатом. Синхронизируется с приложениями.',
+      ],
+    },
+  },
+  {
     version: '2026.12.04a',
     items: {
       it: [

@@ -2139,17 +2139,21 @@ export class Player {
   }
 
   /** Rien en pause, en son seul (moins que la plus basse vidéo), ni en
-   *  image dans l'image, où la vidéo se voit encore. */
+   *  image dans l'image, où la vidéo se voit encore. Réglage « Son seul »
+   *  (bgAudioOnly) : la variante audio_only plutôt que la plus basse vidéo,
+   *  dont le son est bien moins bon (carte de chippooo) ; la plus basse
+   *  vidéo si la source n'a pas de son seul. */
   lowerForBackground() {
     if (!document.hidden || !this.links || !this.quality || this.video.paused) return
     if (isAudioKey(this.quality) || document.pictureInPictureElement === this.video
         || this.video.webkitPresentationMode === 'picture-in-picture') return
-    const keys = sortQualities(Object.keys(this.links), this.variants)
-      .filter((k) => !isAutoKey(k) && !isAudioKey(k) && !this.unplayable?.has(k))
-    const lowest = keys[keys.length - 1]
-    if (!lowest || lowest === this.quality) return
+    const usable = Object.keys(this.links).filter((k) => !isAutoKey(k) && !this.unplayable?.has(k))
+    const audio = this.o.prefs.bgAudioOnly ? usable.find(isAudioKey) : null
+    const keys = sortQualities(usable.filter((k) => !isAudioKey(k)), this.variants)
+    const target = audio ?? keys[keys.length - 1]
+    if (!target || target === this.quality) return
     this.bgQuality = this.quality
-    this.switchQualityQuietly(lowest)
+    this.switchQualityQuietly(target)
   }
 
   /** Autre qualité sans en faire la préférée (setQuality la retient). */

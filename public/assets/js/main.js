@@ -7,7 +7,7 @@ import { DEFAULT_PREFS, qualityPrefOf, store } from './store.js'
 import { LANGS, applyStatic, deviceLang, initLang, setLang, sourceName, t, lang } from './i18n.js'
 import { Player, QUALITY_PREFS, blockHintKey, loadHls, pickQuality, qualityText, segmentProxyOn, validQualityPref, validSpeed } from './player.js'
 import { HqLive, browserCodecs, buildHq, codecLabel, hqAvailable, hqCanAsk, hqMissing } from './hq.js'
-import { ChatView, FAVORITE_EMOTES_MAX, HIDDEN_EMOTES_MAX, timeLabel, validEmoteCode } from './chat/view.js'
+import { CHAT_ALT_COLORS, ChatView, FAVORITE_EMOTES_MAX, HIDDEN_EMOTES_MAX, timeLabel, validEmoteCode } from './chat/view.js'
 import { linkifyHtml } from './chat/message.js'
 import { copyBotCommand, showBotCommands } from './chat/botcmds.js'
 import { Hermes } from './chat/hermes.js'
@@ -910,13 +910,13 @@ window.addEventListener('pagehide', () => { flushSync({ force: true }); flushPre
 // depuis le dernier échange : fusion pour les masqués et les épinglés (avec
 // la liste du dernier échange, un retrait fait d'un côté tient), la date la
 // plus récente pour les réglages.
-const PREFS_COMMON = ['topLang', 'showRecent', 'timestamps', 'timeFormat', 'keepDeleted', 'loadHistory', 'hideBots', 'hideCommands', 'mutedWords', 'blockedUsers', 'highlightWords', 'vodSpeed', 'hiddenEmotes', 'favoriteEmotes', 'hideGiftSubs', 'hiddenTags']
+const PREFS_COMMON = ['topLang', 'showRecent', 'timestamps', 'timeFormat', 'keepDeleted', 'loadHistory', 'hideBots', 'hideCommands', 'mutedWords', 'blockedUsers', 'highlightWords', 'vodSpeed', 'hiddenEmotes', 'favoriteEmotes', 'hideGiftSubs', 'hiddenTags', 'chatAltBg']
 // Clés ajoutées à `common` après coup (toujours en fin de liste) : une
 // empreinte gardée d'avant leur arrivée, calculée sans elles, n'est pas un
 // changement fait ici (notePrefsChanges). Sinon, au premier passage de la
 // nouvelle version, la section d'ici, datée du moment, écrasait celle du
 // serveur — jusqu'aux emotes masquées venues de l'app iPhone.
-const PREFS_COMMON_ADDED = ['hiddenEmotes', 'favoriteEmotes', 'hideGiftSubs', 'hiddenTags']
+const PREFS_COMMON_ADDED = ['hiddenEmotes', 'favoriteEmotes', 'hideGiftSubs', 'hiddenTags', 'chatAltBg']
 const PREFS_SECTIONS = ['common', 'pinned', 'hidden']
 const PREFS_STATE_KEY = 'tu_prefs_sync'
 const PREFS_DELAY = 4000
@@ -1562,7 +1562,17 @@ const actions = {
   'retry-highlights': () => loadChannelHighlights(),
   'retry-clips': () => loadChannelClips(),
   'retry-playlists': () => loadChannelPlaylists(),
-  // Page d'une chaîne hors ligne : ses commandes de bots, sans chat ouvert.
+  // Page d'une chaîne hors ligne : son chat (Twitch le garde ouvert hors
+  // direct), pour discuter avant le live (fb_mx9tm8le). Le lecteur s'ouvre
+  // sur la chaîne, dit « Hors ligne » et rejoint son chat (ChatView.openOffline),
+  // affiché même s'il était replié. Comme le bouton Chat de l'app.
+  'offline-chat': (e) => {
+    const login = e.target.closest('[data-login]')?.dataset.login
+    if (!login) return
+    if (!store.prefs.chatOpen) toggleChat(true)
+    openLive(login)
+  },
+  // … et ses commandes de bots.
   'bot-commands': (e) => {
     const login = e.target.closest('[data-login]')?.dataset.login
     if (login) openBotCommandsSheet(login)
@@ -4231,6 +4241,7 @@ function renderChannel(keyword = '') {
         ${info?.broadcastSettings?.title ? `<p class="hero-title muted">${esc(info.broadcastSettings.title)}</p>` : ''}
         <button type="button" class="hero-next" id="channel-next" data-ctab="schedule" hidden></button>
         <div class="hero-btns">
+          <button class="btn ghost sm" type="button" data-action="offline-chat" data-login="${esc(login)}" title="${esc(t('offline_chat_sub'))}">${icon('chat', 16)}<span>${esc(t('chat'))}</span></button>
           <button class="btn ghost sm" type="button" data-action="bot-commands" data-login="${esc(login)}">${icon('terminal', 16)}<span>${esc(t('bot_commands'))}</span></button>
         </div>
       </div>`
@@ -7319,6 +7330,10 @@ function openSettings(page = 'menu') {
       ${toggle('set-clickpause', t('click_pause'), p.clickPause !== false, t('click_pause_sub'))}
       ${toggle('set-lowlatency', t('low_latency'), p.lowLatency !== false, t('low_latency_sub'))}
       ${toggle('set-bgsaver', t('bg_saver'), Boolean(p.bgDataSaver), t('bg_saver_sub'))}
+      <label class="setting" id="set-bgaudio-row"${p.bgDataSaver ? '' : ' hidden'}>
+        <span class="setting-text"><span>${esc(t('bg_audio'))}</span><small>${esc(t('bg_audio_sub'))}</small></span>
+        <input type="checkbox" class="switch" id="set-bgaudio" ${p.bgAudioOnly ? 'checked' : ''}>
+      </label>
       <div class="setting setting-col">
         <span class="setting-text"><span>${esc(t('live_source_order'))}</span><small>${esc(t('live_source_order_sub'))}</small></span>
         <ol class="src-order" id="src-order">${sourceOrderHtml()}</ol>
@@ -7350,6 +7365,10 @@ function openSettings(page = 'menu') {
         <span class="size-ctl"><input type="range" id="set-size" min="12" max="20" step="1" value="${p.chatSize}"><output>${p.chatSize}</output></span>
       </label>
       ${toggle('set-ts', t('timestamps'), p.timestamps)}
+      <label class="setting setting-col">
+        <span class="setting-text"><span>${esc(t('chat_alt'))}</span><small>${esc(t('chat_alt_sub'))}</small></span>
+        <select class="text-input" id="set-chatalt">${['', ...CHAT_ALT_COLORS].map((v) => `<option value="${v}"${(p.chatAltBg || '') === v ? ' selected' : ''}>${esc(t(v ? 'chat_alt_' + v : 'chat_alt_off'))}</option>`).join('')}</select>
+      </label>
       <label class="setting setting-col">
         <span class="setting-text"><span>${esc(t('time_format'))}</span><small>${esc(t('time_format_sub'))}</small></span>
         <select class="text-input" id="set-timefmt">${[['auto', t('time_auto')], ['12', '12 h'], ['24', '24 h']].map(([v, l]) => `<option value="${v}"${(p.timeFormat || 'auto') === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>
@@ -7493,6 +7512,7 @@ function openSettings(page = 'menu') {
   sheet.onchange = (e) => {
     const id = e.target.id
     if (id === 'set-ts') p.timestamps = e.target.checked
+    if (id === 'set-chatalt') p.chatAltBg = CHAT_ALT_COLORS.includes(e.target.value) ? e.target.value : null
     if (id === 'set-timefmt') p.timeFormat = ['12', '24'].includes(e.target.value) ? e.target.value : 'auto'
     if (id === 'set-fschat') { p.fsChat = FS_CHAT.includes(e.target.value) ? e.target.value : 'right-full'; applyFsChat() }
     if (id === 'set-sync') p.chatSync = e.target.checked
@@ -7524,7 +7544,14 @@ function openSettings(page = 'menu') {
     // et entière au prochain direct.
     if (id === 'set-lowlatency') p.lowLatency = e.target.checked
     // Onglet caché : qualité minimale (Player.onVisibility), dès le prochain.
-    if (id === 'set-bgsaver') p.bgDataSaver = e.target.checked
+    if (id === 'set-bgsaver') {
+      p.bgDataSaver = e.target.checked
+      // « Son seul » n'a de sens qu'avec l'économie de données.
+      const row = $('#set-bgaudio-row')
+      if (row) row.hidden = !p.bgDataSaver
+    }
+    // Son seul plutôt que la plus basse qualité (Player.lowerForBackground).
+    if (id === 'set-bgaudio') p.bgAudioOnly = e.target.checked
     // Vaut pour le prochain direct ou la prochaine VOD.
     if (id === 'set-quality') p.qualityPref = validQualityPref(e.target.value) ? e.target.value : 'auto'
     // Qualités supérieures, sans pub avec l'abonnement : pour le prochain
@@ -7615,6 +7642,7 @@ function openSettings(page = 'menu') {
     }
     store.savePrefs()
     chat.applyPrefs()
+    multiChat?.applyPrefs()
   }
   sheet.oninput = (e) => {
     if (e.target.id !== 'set-size') return
@@ -7663,6 +7691,9 @@ const BACKUP_SETTINGS = {
   themeBg: (v) => (THEME_BGS.includes(v) ? v : undefined),
   themeAccent: (v) => (THEME_ACCENTS.some(([id]) => id === v) ? v : undefined),
   timestamps: okBool,
+  // Fond alterné du chat : aussi synchronisé avec l'app (section « common ») ;
+  // vide ou null = coupé.
+  chatAltBg: (v) => (v === null || v === '' ? null : CHAT_ALT_COLORS.includes(v) ? v : undefined),
   timeFormat: (v) => (['auto', '12', '24'].includes(v) ? v : undefined),
   fsChat: (v) => (FS_CHAT.includes(v) ? v : undefined),
   fsChatWidth: (v) => (Number.isFinite(v) ? (v <= 0 ? 0 : Math.min(60, Math.max(5, Math.round(v * 10) / 10))) : undefined),
@@ -7688,6 +7719,7 @@ const BACKUP_SETTINGS = {
   clickPause: okBool,
   lowLatency: okBool,
   bgDataSaver: okBool,
+  bgAudioOnly: okBool,
   theatre: okBool,
   qualityPref: (v) => (validQualityPref(v) ? v : undefined),
   higherQualities: okBool,

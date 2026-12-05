@@ -271,6 +271,11 @@ function watchedWords(words) {
 // par leur code exact (casse comprise) dans prefs.hiddenEmotes — la même clé
 // que l'app iPhone dans la synchro des réglages —, les plus récentes en fin
 // de liste, HIDDEN_EMOTES_MAX au plus.
+/** Teintes du fond alterné des lignes (réglage chatAltBg, comme 7TV/BTTV,
+ *  fb_mx9u2ni2) : « auto » = gris discret selon le thème. Mêmes noms dans
+ *  l'app (iPhone, Android). */
+export const CHAT_ALT_COLORS = ['auto', 'purple', 'blue', 'green', 'orange', 'red']
+
 export const HIDDEN_EMOTES_MAX = 200
 
 // Emotes favorites (étoile de leur fiche ; to-do du 04/11) : onglet
@@ -591,6 +596,10 @@ export class ChatView {
     const p = this.o.prefs
     this.root.style.setProperty('--chat-size', `${p.chatSize}px`)
     this.root.classList.toggle('show-time', Boolean(p.timestamps))
+    // Fond alterné : une ligne sur deux (classe « alt », posée à l'affichage)
+    // prend la teinte choisie (styles.css).
+    if (CHAT_ALT_COLORS.includes(p.chatAltBg)) this.root.dataset.alt = p.chatAltBg
+    else delete this.root.dataset.alt
     // Subs offerts masqués : ceux déjà affichés disparaissent aussi.
     this.root.classList.toggle('hide-gifts', Boolean(p.hideGiftSubs))
     // Synchro coupée ou rallumée dans les réglages : l'indicateur suit.
@@ -1682,7 +1691,14 @@ export class ChatView {
     // pas dessinés (retour sur une page restée masquée).
     const batch = this.stick && all.length > MAX_NODES ? all.slice(-MAX_NODES) : all
     const frag = document.createDocumentFragment()
-    for (const m of batch) frag.appendChild(this.renderMessage(m))
+    // Une ligne sur deux marquée « alt » (fond alterné), à la suite des
+    // précédentes : retirer les plus anciennes ne décale rien.
+    for (const m of batch) {
+      const el = this.renderMessage(m)
+      if (this.altNext) el.classList.add('alt')
+      this.altNext = !this.altNext
+      frag.appendChild(el)
+    }
     this.messages.push(...batch)
     // Conversation ouverte : une réponse de son fil arrive, elle s'y ajoute.
     const conv = this.conv
@@ -1723,7 +1739,11 @@ export class ChatView {
     const fresh = older.filter((m) => !known.has(m.id))
     if (!fresh.length) return
     const frag = document.createDocumentFragment()
-    for (const m of fresh) frag.appendChild(this.renderMessage(m))
+    // Fond alterné : en remontant depuis la première ligne déjà affichée.
+    const nodes = fresh.map((m) => this.renderMessage(m))
+    let alt = !this.el.list.querySelector('.msg')?.classList.contains('alt')
+    for (let i = nodes.length - 1; i >= 0; i--) { if (alt) nodes[i].classList.add('alt'); alt = !alt }
+    for (const el of nodes) frag.appendChild(el)
     const sep = document.createElement('div')
     sep.className = 'msg-sep'
     sep.textContent = t('chat_history')

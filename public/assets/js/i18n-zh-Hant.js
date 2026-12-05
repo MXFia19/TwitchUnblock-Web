@@ -48,6 +48,30 @@ export const ZH_HANT = {
   bot_commands_failed: '{b} 沒有回應：重新開啟清單再試一次。',
   bot_commands_copy_hint: '點一下指令即可複製。',
   chat_offline_hint: '頻道目前離線：聊天室仍然開放。',
+
+  bg_audio: '只載入聲音，而非最低畫質',
+
+  bg_audio_sub: '分頁隱藏時只載入聲音：比最低畫質的聲音好得多，數據也更少。回到分頁時畫面立即恢復。',
+
+  chat_alt: '交替行背景',
+
+  chat_alt_sub: '每隔一行加上淡色背景，更容易閱讀聊天室。',
+
+  chat_alt_off: '關閉',
+
+  chat_alt_auto: '灰色',
+
+  chat_alt_purple: '紫色',
+
+  chat_alt_blue: '藍色',
+
+  chat_alt_green: '綠色',
+
+  chat_alt_orange: '橘色',
+
+  chat_alt_red: '紅色',
+
+  offline_chat_sub: '開啟頻道的聊天室：Twitch 在離線時也會保持開放。',
   react: '回應',
   react_failed: '回應未送出，請稍後再試',
   poll_title: '投票',

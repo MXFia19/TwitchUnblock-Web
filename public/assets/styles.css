@@ -961,6 +961,17 @@ a.card, a.cat-card { display: block; }
 .msg.hl { background: rgba(var(--purple-rgb), 0.1); box-shadow: inset 3px 0 var(--purple); }
 .msg.first { box-shadow: inset 3px 0 var(--success); }
 .msg.old { opacity: 0.6; }
+/* Fond alterné des lignes (réglage du chat, comme 7TV/BTTV) : une ligne sur
+   deux (.alt) teintée, sauf celles qui ont déjà leur fond (mention, mot
+   surveillé, annonce, message du système). */
+.chat[data-alt] { --chat-alt: rgba(255, 255, 255, 0.05); }
+:root[data-bg="light"] .chat[data-alt="auto"] { --chat-alt: rgba(0, 0, 0, 0.045); }
+.chat[data-alt="purple"] { --chat-alt: rgba(145, 70, 255, 0.14); }
+.chat[data-alt="blue"] { --chat-alt: rgba(47, 124, 246, 0.14); }
+.chat[data-alt="green"] { --chat-alt: rgba(16, 185, 129, 0.14); }
+.chat[data-alt="orange"] { --chat-alt: rgba(245, 158, 11, 0.14); }
+.chat[data-alt="red"] { --chat-alt: rgba(239, 68, 68, 0.13); }
+.chat[data-alt] .msg.alt:not(.me):not(.hl):not(.sys):not(.msg-announce) { background-image: linear-gradient(var(--chat-alt), var(--chat-alt)); }
 .msg.deleted .msg-body { text-decoration: line-through; opacity: 0.45; }
 .msg.sys { padding: 6px 16px; color: var(--muted); font-size: 0.88em; font-style: italic; text-align: center; cursor: default; }
 .msg.sys:hover { background: none; }
