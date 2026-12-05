@@ -6,6 +6,26 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.05d',
+    items: {
+      it: [
+        'Chat di un canale offline: quando il canale va in diretta, la live parte da sola (controllo ogni 30 secondi), senza chiudere la chat né perdere i messaggi. Se il lettore era ridotto, resta ridotto. Anche «Aggiorna» ora mantiene la chat.',
+      ],
+      fr: [
+        'Chat d’une chaîne hors ligne : quand elle passe en direct, le live se lance tout seul (vérifié toutes les 30 secondes), sans couper le chat ni perdre ses messages. Si le lecteur était réduit, il le reste. « Actualiser » garde aussi le chat maintenant.',
+      ],
+      en: [
+        'Chat of an offline channel: when the channel goes live, the live starts by itself (checked every 30 seconds), without closing the chat or losing its messages. If the player was minimized, it stays minimized. “Refresh” now keeps the chat too.',
+      ],
+      es: [
+        'Chat de un canal desconectado: cuando empieza el directo, se inicia solo (se comprueba cada 30 segundos), sin cerrar el chat ni perder sus mensajes. Si el reproductor estaba reducido, sigue reducido. «Actualizar» ahora también mantiene el chat.',
+      ],
+      ru: [
+        'Чат канала не в эфире: когда канал начинает трансляцию, она запускается сама (проверка каждые 30 секунд), без закрытия чата и без потери сообщений. Если плеер был свёрнут, он таким и остаётся. Кнопка «Обновить» теперь тоже сохраняет чат.',
+      ],
+    },
+  },
+  {
     version: '2026.12.05c',
     items: {
       it: [

@@ -1660,7 +1660,9 @@ const actions = {
   'watch-retry': () => {
     const w = state.watch
     if (!w) return
-    if (w.kind === 'live') openLive(w.login)
+    // Chaîne hors ligne : son chat reste ouvert (messages gardés), en
+    // direct ou pas au nouvel essai.
+    if (w.kind === 'live') openLive(w.login, { keepChat: chat.isOffline(w.login) })
     // VOD reconstruite : son id n'en est pas un (openVod était refusé).
     else if (w.recovered) retryRecovered(w)
     else if (w.kind === 'clip') openClip(w.id)
@@ -5401,15 +5403,60 @@ function syncProxySources(st) {
   if (box) box.innerHTML = proxySourcesInner()
 }
 
-async function openLive(rawLogin) {
+// ── Chat hors ligne : le live se lance tout seul ──────────────────────────
+// Lecteur ouvert sur une chaîne hors ligne, son chat à côté : toutes les
+// 30 s, une petite requête (GQL, sans le Worker) regarde si elle est passée
+// en direct. Oui : le Worker donne ses liens (pas encore : on réessaie à la
+// vérification suivante, Twitch met parfois quelques secondes à servir le
+// direct), puis le live se lance avec eux, sans couper le chat (goLive),
+// et sans agrandir le lecteur s'il était réduit. Arrêté dès que le lecteur
+// passe à autre chose (fermé, autre chaîne, Rafraîchir) ; page cachée :
+// rien, et une vérification à son retour.
+const LIVE_WAIT_MS = 30_000
+function waitForLive(token) {
+  let busy = false
+  const timer = setInterval(() => check(), LIVE_WAIT_MS)
+  const onVisible = () => { if (!document.hidden) check() }
+  document.addEventListener('visibilitychange', onVisible)
+  function stop() {
+    clearInterval(timer)
+    document.removeEventListener('visibilitychange', onVisible)
+  }
+  async function check() {
+    if (state.watch !== token) return stop()
+    if (document.hidden || busy) return
+    busy = true
+    try {
+      const name = await api.liveName(token.login)
+      if (!name || state.watch !== token) return
+      const links = await api.getLive(token.login).catch(() => null)
+      if (state.watch !== token) return stop()
+      if (!links?.links || !Object.keys(links.links).length) return
+      stop()
+      journal.step('direct', 'En direct pendant le chat hors ligne', token.login)
+      toast(t('went_live', { c: name }))
+      openLive(token.login, { links, keepChat: true, stayMinimized: $('#watch').classList.contains('minimized') })
+    } catch {
+      // Réseau : la vérification suivante.
+    } finally {
+      busy = false
+    }
+  }
+}
+
+/** `links` : ceux du Worker, déjà demandés (waitForLive). `keepChat` : le
+ *  chat hors ligne de la chaîne reste ouvert (goLive). `stayMinimized` :
+ *  lecteur réduit qui le reste, la page en cours garde son adresse. */
+async function openLive(rawLogin, { links: ready = null, keepChat = false, stayMinimized = false } = {}) {
   const login = api.cleanLogin(rawLogin)
   if (!login) return
   journal.step('direct', 'Ouverture', login)
-  stopPlayback()
+  stopPlayback({ keepChat })
   state.watch = { kind: 'live', login, info: null, links: null }
   const token = state.watch
   showWatch('live', login)
-  go(`/${login}`, { watch: true })
+  if (stayMinimized) minimizeWatch({ url: false })
+  else go(`/${login}`, { watch: true })
 
   // Qualités supérieures (réglage) : la liste du compte, par l'extension, en
   // même temps que la source habituelle.
@@ -5422,7 +5469,7 @@ async function openLive(rawLogin) {
     // « geo » : Twitch réserve ce direct à certains pays, aucune source n'y a
     // accès ; « failed » : une autre erreur du Worker (5xx), ou aucune
     // réponse dans les temps (api.getLive).
-    api.getLive(login).catch((e) => ({ error: e?.code === 'geo_blocked' ? 'geo'
+    ready ?? api.getLive(login).catch((e) => ({ error: e?.code === 'geo_blocked' ? 'geo'
       : e?.status === 404 || e?.status === 400 ? 'missing'
       : e?.status || e?.name === 'AbortError' ? 'failed' : 'network' })),
     api.getChannelInfo(login).catch(() => null),
@@ -5460,7 +5507,11 @@ async function openLive(rawLogin) {
       countLive(null)
       // Hors ligne : Twitch garde le chat de la chaîne ouvert, on le rejoint
       // (ses commandes de bots restent dans l'en-tête du chat).
-      if (offline) chat.openOffline(login, info?.id ?? null)
+      if (offline) {
+        // Son chat déjà ouvert (Rafraîchir) : il reste tel quel.
+        if (!(keepChat && chat.isOffline(login))) chat.openOffline(login, info?.id ?? null)
+        waitForLive(token)
+      }
       return showWatchError(links?.error === 'network' ? t('err_network')
         : links?.error === 'geo' ? t('err_geo_blocked')
         : sourcesDown ? t('err_live_sources')
@@ -5506,7 +5557,8 @@ async function openLive(rawLogin) {
   // La chaîne diffuse au-dessus de 1080p mais pas ici : pourquoi, dans le
   // menu de qualité (comme twitch.tv).
   if (!hq || !store.prefs.higherQualities) showHqMissing(token).catch(() => {})
-  chat.openLive({ channel: login, channelId: info?.id ?? null })
+  // Passée en direct pendant son chat hors ligne : le même chat continue.
+  if (!(keepChat && chat.goLive(login))) chat.openLive({ channel: login, channelId: info?.id ?? null })
   renderLiveInfo(info, links)
   loadFollowState(token)
   if (info?.id) startHermes(token, login, info.id)
@@ -6459,7 +6511,8 @@ function onPlaybackTime(cur, duration) {
   }
 }
 
-function stopPlayback() {
+/** `keepChat` : le chat reste ouvert (chaîne hors ligne passée en direct). */
+function stopPlayback({ keepChat = false } = {}) {
   // Qualités supérieures : plus de bascule ni de retour prévu.
   state.watch?.hq?.destroy()
   hermes?.stop()
@@ -6468,7 +6521,7 @@ function stopPlayback() {
   clearInterval(infoTimer)
   clearInterval(uptimeTimer)
   player.destroy()
-  chat.close()
+  if (!keepChat) chat.close()
   lastSave = 0
 }
 

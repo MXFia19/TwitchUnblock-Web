@@ -98,6 +98,7 @@ export const ZH_HANT = {
   err_loading: '無法載入。',
   no_live_followed: '你追隨的頻道目前都沒有在直播。',
   rail_title: '追隨中的頻道', rail_close: '關閉側欄', rail_open: '顯示追隨中的頻道', kofi_support: '在 Ko-fi 上支持我',
+  went_live: '{c} 正在直播',
   no_live: '目前沒有直播。',
   login_required_top: '登入以查看熱門直播。',
   session_expired: '工作階段已過期，請重新登入。',

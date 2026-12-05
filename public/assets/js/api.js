@@ -566,6 +566,13 @@ export async function getChannelInfo(login) {
   return data?.user ?? null
 }
 
+/** En direct ou pas, en une petite requête (chat d'une chaîne hors ligne
+ *  qui attend son live) : son nom affiché si elle est en direct, sinon null. */
+export async function liveName(login) {
+  const data = await gql(`query($l: String!) { user(login: $l) { displayName stream { id } } }`, { l: login })
+  return data?.user?.stream?.id ? (data.user.displayName || login) : null
+}
+
 /** Résolution, cadence et codec de ce que la chaîne envoie à Twitch (pas
  *  forcément ce que Twitch donne à voir) : à part des infos du direct, pour
  *  qu'un champ refusé n'y casse rien. null hors direct. */

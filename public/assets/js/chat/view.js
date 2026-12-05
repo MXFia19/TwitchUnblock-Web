@@ -734,6 +734,25 @@ export class ChatView {
     this.enqueue(systemMessage(t('chat_offline_hint')))
   }
 
+  /** Chaîne passée en direct pendant son chat hors ligne (le lecteur lance
+   *  le live tout seul : waitForLive, main.js) : le même chat continue,
+   *  messages et connexion gardés ; s'y ajoute ce qu'un direct a en plus
+   *  (train de la hype, drops, présence par l'extension). false : ce n'est
+   *  pas le chat hors ligne de cette chaîne, à ouvrir comme d'habitude. */
+  goLive(channel) {
+    if (!this.isOffline(channel)) return false
+    this.offline = false
+    this.startHype(channel)
+    this.startDrops(channel)
+    this.cx?.start(channel)
+    return true
+  }
+
+  /** Le chat hors ligne de cette chaîne est ouvert en ce moment. */
+  isOffline(channel) {
+    return this.mode === 'live' && this.offline === true && this.channel === channel
+  }
+
   // ── Modes du salon et règles ───────────────────────────────────────────
   /** Règles et modes du chat (GQL public) : on sait avant d'écrire qui peut
    *  écrire, et les règles s'acceptent avant le premier message. */
