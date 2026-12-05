@@ -191,6 +191,7 @@ async function boot() {
   setupPlayer()
   setupCardPreviews()
   applyRail()
+  setupTopbarFit()
   // Erreurs non rattrapées du site : dans le journal des erreurs.
   captureGlobalErrors()
   // Journal détaillé (réglage, coupé par défaut), requêtes de la page, et
@@ -638,6 +639,7 @@ function renderAccount() {
   }
   btn.hidden = noAccountMode()
   renderSettingsAccount()
+  fitTopbar()
 }
 
 // ── Sauvegarde distante ────────────────────────────────────────────────────
@@ -2370,6 +2372,40 @@ function applyLayout() {
   }
 }
 
+// ── Barre du haut qui tient sur sa largeur ───────────────────────────────
+// Discord, Ko-fi, « Bug ou idée », Réglages, le compte, les onglets et,
+// colonne des suivies fermée, le bouton pour la rouvrir : selon la langue et
+// le compte (« Se connecter avec Twitch » est long), elle débordait à
+// certaines largeurs. Tant qu'elle déborde, du texte part par étapes (CSS) :
+// celui de « Bug ou idée », puis celui des onglets, puis celui de « Se
+// connecter ». Relancé quand sa largeur change (ResizeObserver : sa taille ne
+// dépend pas de son contenu, pas de boucle) et quand son contenu change
+// (compte, langue, colonne).
+function fitTopbar() {
+  const tb = $('.topbar')
+  const acts = tb?.querySelector('.topbar-actions')
+  if (!acts) return
+  const steps = ['tb-tight', 'tb-tighter', 'tb-tightest']
+  const root = document.documentElement
+  root.classList.remove(...steps)
+  const over = () => acts.getBoundingClientRect().right >
+    tb.getBoundingClientRect().right - (parseFloat(getComputedStyle(tb).paddingRight) || 0) + 0.5
+  for (const step of steps) {
+    if (!over()) break
+    root.classList.add(step)
+  }
+}
+
+function setupTopbarFit() {
+  const tb = $('.topbar')
+  if (!tb) return
+  if ('ResizeObserver' in window) new ResizeObserver(() => fitTopbar()).observe(tb)
+  else addEventListener('resize', debounce(fitTopbar, 100))
+  // Police chargée après coup : les textes changent de largeur.
+  document.fonts?.ready?.then(fitTopbar)
+  fitTopbar()
+}
+
 // ── Colonne des chaînes suivies (grand écran) ─────────────────────────────
 // Demandé sur la to-do (carte du 04/12) : les chaînes suivies en direct dans
 // une colonne à gauche, comme sur Twitch — avatar, nom, catégorie et
@@ -2388,6 +2424,8 @@ function applyRail() {
   root.classList.toggle('rail-on', railOn())
   root.classList.toggle('rail-off', !railOn())
   paintRail()
+  // Colonne fermée : le bouton pour la rouvrir prend place dans la barre du haut.
+  fitTopbar()
 }
 
 function setRail(on) {
@@ -8255,4 +8293,5 @@ function refreshTexts() {
   if (state.tab === 'discover') { loadFollowed(); loadTop(state.topLang) } else if (railShown()) loadFollowed()
   if (state.channel) renderChannel($('#vod-filter')?.value?.trim().toLowerCase() ?? '')
   chat.applyPrefs()
+  requestAnimationFrame(fitTopbar)
 }

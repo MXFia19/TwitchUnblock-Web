@@ -2062,3 +2062,13 @@ html.touring { overflow: hidden; }
   font-size: 13px; font-weight: 600; color: var(--muted);
 }
 .rail-kofi:hover { color: #ff5e5b; }
+
+/* Barre du haut trop pleine pour sa largeur (langue, compte, colonne fermée) :
+   fitTopbar (main.js) retire du texte par étapes jusqu’à ce qu’elle tienne —
+   « Bug ou idée », puis les onglets, puis « Se connecter ». */
+html.tb-tight .feedback-btn { width: 36px; padding: 0; }
+html.tb-tight .feedback-btn-label { display: none; }
+html.tb-tighter .nav button { padding: 8px 12px; }
+html.tb-tighter .nav button span[data-i18n] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+html.tb-tightest .account-btn:not(.logged) span { display: none; }
+html.tb-tightest .account-btn:not(.logged) { width: 38px; padding: 0; justify-content: center; }
