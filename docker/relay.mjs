@@ -9,8 +9,9 @@
 //
 //  Seules /api/proxy et /health sont servies. Le site s'en sert quand
 //  `relayUrl` est configuré (api.js) et repasse par le Worker si ce serveur
-//  ne répond pas. Et /ntfy : les notifications de l'app iOS, que le Worker
-//  confie à ce serveur (plus bas). Avec LIVE_SOURCE=twitch, aussi
+//  ne répond pas. Et /ntfy : les messages ntfy des apps (aujourd'hui
+//  l'invitation à passer aux notifications du site), que le Worker confie
+//  à ce serveur (plus bas). Avec LIVE_SOURCE=twitch, aussi
 //  /api/get-live : le direct pris depuis l'adresse de ce serveur (plus bas).
 //
 //  Il tourne dans l'image Docker du site (même worker.js) :
@@ -162,7 +163,7 @@ async function handleVodLinks(req, res, url) {
   res.end(body)
 }
 
-// ── Notifications ntfy de l'app iOS ────────────────────────────────────────
+// ── Messages ntfy des apps ─────────────────────────────────────────────────
 // ntfy.sh compte les messages par adresse IP (250 par jour) ; les Workers
 // Cloudflare sortent tous par les mêmes adresses, déjà à court : ntfy.sh leur
 // répond 429. Le Worker confie donc ses messages à ce serveur (POST /ntfy,
@@ -180,8 +181,12 @@ const NTFY_MAX = 50                // messages par lot
 // le reste revient au Worker en 503 (« budget ») : gardé pour le passage suivant.
 const NTFY_BUDGET_MS = 35_000
 const NTFY_BODY_MAX = 64 * 1024    // octets
-// Liens qui n'ouvrent que l'app (« TU Test » a son propre schéma).
+// Liens qui n'ouvrent que l'app (« TU Test » a son propre schéma), et le seul
+// lien web permis : le guide des notifications du site (invitation du Worker
+// à quitter ntfy, ntfySwitchMessage).
 const APP_LINK = /^twitchunblock(-test)?:\/\//
+const SITE_INSTALL = /^https:\/\/[a-z0-9.-]{1,100}(:[0-9]{1,5})?\/\?install=notifications$/
+const okLink = (u) => typeof u === 'string' && (APP_LINK.test(u) || SITE_INSTALL.test(u))
 // Vignette du live et avatar de la chaîne : images du CDN de Twitch seulement.
 const TWITCH_IMAGE = /^https:\/\/static-cdn\.jtvnw\.net\/\S{1,300}$/
 
@@ -249,7 +254,8 @@ async function publishNtfy(messages) {
     // Temps écoulé : pas tenté, ni compté comme un échec (relay) par le Worker.
     if (Date.now() > deadline) { results.push({ status: 503, code: 0, relay: 'budget' }); continue }
     if (!NTFY_TOPIC.test(String(m?.topic ?? ''))) { results.push({ status: 400, code: 0 }); continue }
-    // Champs connus seulement ; un clic n'ouvre que l'app.
+    // Champs connus seulement ; un clic n'ouvre que l'app, ou le guide des
+    // notifications du site.
     const msg = {
       topic: m.topic,
       title: String(m.title ?? '').slice(0, 200),
@@ -257,15 +263,16 @@ async function publishNtfy(messages) {
       priority: Math.min(5, Math.max(1, Math.round(Number(m.priority)) || 3)),
     }
     // « TU Test » a son propre schéma (twitchunblock-test://).
-    if (typeof m.click === 'string' && APP_LINK.test(m.click)) msg.click = m.click.slice(0, 300)
+    if (okLink(m.click)) msg.click = m.click.slice(0, 300)
     if (Array.isArray(m.tags)) msg.tags = m.tags.slice(0, 5).map((t) => String(t).slice(0, 40))
-    // Notification de live : vignette en pièce jointe, avatar en icône, et un
-    // bouton « Regarder » (action view) qui ouvre l'app, rien d'autre.
+    // Images du CDN de Twitch seulement (vignette en pièce jointe, avatar en
+    // icône : anciennes notifications de live). Boutons (action view) : l'app
+    // ou le guide des notifications du site, rien d'autre.
     if (typeof m.attach === 'string' && TWITCH_IMAGE.test(m.attach)) msg.attach = m.attach
     if (typeof m.icon === 'string' && TWITCH_IMAGE.test(m.icon)) msg.icon = m.icon
     if (Array.isArray(m.actions)) {
       const actions = m.actions.slice(0, 3)
-        .filter((a) => a?.action === 'view' && typeof a.url === 'string' && APP_LINK.test(a.url))
+        .filter((a) => a?.action === 'view' && okLink(a.url))
         .map((a) => ({ action: 'view', label: String(a.label ?? '').slice(0, 40) || 'Open', url: a.url.slice(0, 300), clear: a.clear === true }))
       if (actions.length) msg.actions = actions
     }

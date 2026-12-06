@@ -5886,10 +5886,12 @@ async function pushIdle(env) {
 //  file étale les envois (~480 par heure), le reste part aux suivantes.
 //  Les clés VAPID sont créées au premier besoin et gardées en D1.
 //
-//  App iOS : pas de push Apple sans compte développeur payant ; elle passe par
-//  ntfy (app gratuite). Un abonné peut donc aussi être un sujet ntfy secret,
-//  créé par l'app : message en clair publié sur ntfy.sh (presque rien à
-//  calculer), qui ouvre le direct dans l'app (twitchunblock://live/<chaîne>).
+//  Apps (iPhone d'avant, Android) : pas de push Apple sans compte développeur
+//  payant ; elles passaient par ntfy (app gratuite). Un abonné peut donc aussi
+//  être un sujet ntfy secret, créé par l'app : message en clair publié sur
+//  ntfy.sh (presque rien à calculer). ntfy ne prévient plus des lives : un
+//  sujet ne reçoit plus que l'invitation à passer aux notifications du site
+//  ajouté à l'écran d'accueil (ntfySwitchMessage, une fois par jour au plus).
 //  ntfy.sh gratuit : 250 messages par jour et par adresse IP. Or les Workers
 //  sortent tous par les mêmes adresses, déjà à court : ntfy.sh leur répond
 //  429. Avec la variable NTFY_RELAY, les messages partent donc du relais du
@@ -5936,7 +5938,7 @@ const NTFY_NEW_PER_NETWORK = 10;   // … par réseau (/48 en IPv6, l'adresse en
 const NTFY_NEW_PER_DAY = 40;       // nouveaux sujets par jour, en tout
 const NTFY_TESTS_PER_TOPIC = 5;    // tests par jour et par sujet
 const NTFY_TESTS_PER_DAY = 40;     // tests par jour, en tout
-const NTFY_LIVES_PER_TOPIC = 30;   // notifications de live par jour et par sujet
+const NTFY_SWITCH_PER_TOPIC = 1;   // invitation à passer au site : une par jour et par sujet
 // Budget du jour de toutes les notifications de live, sous le quota de
 // ntfy.sh (tests compris) : sans lui, des sujets factices abonnés à des
 // chaînes populaires l'épuisaient, et la pause qui suit (ntfyPause) coupait
@@ -6125,9 +6127,6 @@ function readNtfySubscription(body) {
     return { kind: 'ntfy', endpoint: `${NTFY_URL}/${topic}`, p256dh: '',
              auth: scheme !== 'twitchunblock' && APP_SCHEMES.has(scheme) ? scheme : '' };
 }
-
-/** Lien qui ouvre l'app d'un abonnement ntfy (`path` : « live/<chaîne> »). */
-const ntfyClick = (sub, path = '') => `${APP_SCHEMES.has(sub.auth) ? sub.auth : 'twitchunblock'}://${path}`;
 
 const ntfyTopic = (sub) => sub.endpoint.slice(NTFY_URL.length + 1);
 
@@ -6484,8 +6483,9 @@ async function handlePushTest(request, env) {
         if (!(await takeNtfyLimits(env, [[`ntt_${id}`, NTFY_TESTS_PER_TOPIC], ['ntt', NTFY_TESTS_PER_DAY]]))) {
             return refused('trop de tests aujourd\'hui', 429);
         }
-        const [r] = await sendNtfy(env, [{ topic: ntfyTopic(sub), title: 'TwitchUnblock', message: text.test,
-                                           click: ntfyClick(sub), tags: ['white_check_mark'] }]);
+        // ntfy ne prévient plus des lives : le test envoie l'invitation à
+        // passer aux notifications du site, comme les lives.
+        const [r] = await sendNtfy(env, [ntfySwitchMessage(sub, body.lang)]);
         await pushStats(env, pushCount({ pu_test: 1 }, 'ntfy', r));
         if (r.status >= 200 && r.status < 300) return jsonResponse({ ok: true, via });
         if (r.relay) return jsonError(`Relais ntfy : ${r.relay}`, 502);
@@ -6568,7 +6568,7 @@ async function pushCheckLives(env, now, counts = {}) {
             if (stream === before) continue;
             changes.push([login, stream]);
             if (stream && before !== '?') {
-                // stream : le live, pour la vignette des messages ntfy (ntfyLiveMessage).
+                // stream : le live (un même live n'est mis en file qu'une fois).
                 started.push({ login, name: u.displayName || login, title: u.stream.title || '',
                                game: u.stream.game?.displayName || '', icon: u.profileImageURL || '', stream });
             }
@@ -6680,11 +6680,11 @@ async function pushSend(env, room, counts = {}) {
     const sendNtfyRows = async () => {
         let ntfyRows = queue.filter((q) => q.kind === 'ntfy');
         if (!ntfyRows.length) return;
-        // Part de chaque sujet : au plus NTFY_LIVES_PER_TOPIC messages par
-        // jour ; au-delà, retirés sans envoi. Sans elle, quelques sujets
-        // factices abonnés à des chaînes populaires vidaient le quota commun.
-        // Et le budget du jour de tous (NTFY_LIVES_PER_DAY), dont les sujets
-        // récents ne prennent que NTFY_YOUNG_PER_DAY.
+        // Plus de notification de live : un live qui démarre vaut, au plus une
+        // fois par jour et par sujet (NTFY_SWITCH_PER_TOPIC), l'invitation à
+        // passer aux notifications du site ; les autres lignes sont retirées
+        // sans envoi. Et le budget du jour de tous (NTFY_LIVES_PER_DAY), dont
+        // les sujets récents ne prennent que NTFY_YOUNG_PER_DAY.
         const sids = [...new Set(ntfyRows.map((q) => q.sid))];
         const used = await readNtfyLimits(env, sids.map((sid) => `ntl_${sid}`)).catch(() => new Map());
         // Budget du jour sans objet avec NTFY_TOKEN : pas de lecture.
@@ -6696,7 +6696,7 @@ async function pushSend(env, room, counts = {}) {
         ntfyRows = ntfyRows.filter((q) => {
             const n = (taken.get(q.sid) ?? used.get(`ntl_${q.sid}`) ?? 0) + 1;
             taken.set(q.sid, n);
-            if (n <= NTFY_LIVES_PER_TOPIC && all < budget && !(young(q) && recent >= youngBudget)) {
+            if (n <= NTFY_SWITCH_PER_TOPIC && all < budget && !(young(q) && recent >= youngBudget)) {
                 all++;
                 if (young(q)) recent++;
                 return true;
@@ -6705,8 +6705,8 @@ async function pushSend(env, room, counts = {}) {
             return false;
         });
         if (!ntfyRows.length) return;
-        // Vignette, avatar et bouton « Regarder » en plus (section « Exploitation »).
-        const results = await sendNtfy(env, ntfyRows.map((q) => ntfyLiveMessage(q, notice(q))));
+        // L'invitation, dans la langue du sujet (section « Exploitation »).
+        const results = await sendNtfy(env, ntfyRows.map((q) => ntfySwitchMessage(q, q.lang)));
         // Relais en panne : un essai compté, pas un par message — ils sont
         // retentés à chaque passage, jusqu'à 30 minutes.
         if (results.length && results.every((r) => r.relay)) pushCount(counts, 'ntfy', results[0]);
@@ -6833,12 +6833,13 @@ async function opsSnapshot(env) {
     // Photos des retours : en Mo (de base64), comme leur plafond.
     caps.push({ id: 'photos', label: 'Report screenshots (MB)', n: Math.round((metric.get('fb_photo_b64') || 0) / 1048576),
                 max: Math.round(FEEDBACK_PHOTOS_PER_DAY / 1048576) });
-    // Budget du jour des notifications ntfy de live (sans NTFY_TOKEN seulement).
+    // Budget du jour des messages ntfy (invitations à passer au site ; sans
+    // NTFY_TOKEN seulement).
     if (!env.NTFY_TOKEN) {
         const lives = await ntfyDayTotals(env, now).catch((e) => { logCaught('ops/ntfy', e); return null; });
         if (lives) {
-            caps.push({ id: 'ntl', label: 'ntfy live notifications', n: lives.total, max: NTFY_LIVES_PER_DAY },
-                { id: 'ntly', label: 'ntfy live notifications to new topics', n: lives.young, max: NTFY_YOUNG_PER_DAY });
+            caps.push({ id: 'ntl', label: 'ntfy messages (invitations to switch)', n: lives.total, max: NTFY_LIVES_PER_DAY },
+                { id: 'ntly', label: 'ntfy messages to new topics', n: lives.young, max: NTFY_YOUNG_PER_DAY });
         }
     }
     let p = null;
@@ -7401,34 +7402,59 @@ async function handleAdminForget(request, env, ctx) {
     return new Response(JSON.stringify(r), { headers: { ...RESPONSE_HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 }
 
-// ── Notifications ntfy de live enrichies ───────────────────────────────────
-/** Bouton des messages ntfy de live, dans la langue de l'abonnement. */
-const NTFY_WATCH = { fr: 'Regarder', en: 'Watch', es: 'Ver', it: 'Guarda', ru: 'Смотреть', 'zh-Hant': '觀看' };
+// ── Invitation à passer aux notifications du site ─────────────────────────
 const TWITCH_IMAGE = /^https:\/\/static-cdn\.jtvnw\.net\/\S{1,300}$/;
 
 /**
- * Message ntfy d'un live qui commence (`q` : ligne de la file et son
- * abonnement ; `n` : notice de pushSend). Titre et texte comme avant, et en
- * plus :
- *   - attach : la vignette du live, en grande image dans la notification ;
- *     `s` (le live) pour qu'une image d'un live précédent, gardée en cache,
- *     ne resserve pas ;
- *   - icon : l'avatar de la chaîne, en petite image (seule l'app Android de
- *     ntfy affiche `icon` : d'où la vignette en pièce jointe) ;
- *   - click et un bouton « Regarder » (action view) : l'app, par le schéma de
- *     l'abonnement (« TU Test » a le sien).
- * Un relais d'avant ne transmet que les champs qu'il connaît : la
- * notification reste alors celle d'avant.
+ * ntfy ne prévient plus des lives (l'app iPhone l'a laissé pour le site
+ * installé, l'app Android aussi) : un sujet ne reçoit plus que ce message,
+ * un jour où l'une de ses chaînes démarre (une fois par jour au plus,
+ * NTFY_SWITCH_PER_TOPIC) ou au bouton « Tester » d'une ancienne app.
+ * Toucher la notification, ou « Voir comment », ouvre le guide du site
+ * (?install=notifications). Un relais d'avant ne laisse passer que les liens
+ * vers l'app : l'adresse est donc aussi dans le texte.
  */
-function ntfyLiveMessage(q, n) {
-    const login = String(n.live.login || '').toLowerCase();
-    const click = ntfyClick(q, `live/${login}`);
-    const msg = { topic: ntfyTopic(q), title: n.title, message: n.body || n.title, click, tags: ['red_circle'] };
-    if (LOGIN_RE.test(login)) {
-        const s = /^\d{1,20}$/.test(String(n.live.stream || '')) ? `?s=${n.live.stream}` : '';
-        msg.attach = `https://static-cdn.jtvnw.net/previews-ttv/live_user_${login}-640x360.jpg${s}`;
-        msg.actions = [{ action: 'view', label: NTFY_WATCH[pushLang(q.lang)] || NTFY_WATCH.en, url: click, clear: true }];
-    }
-    if (TWITCH_IMAGE.test(String(n.live.icon || ''))) msg.icon = n.live.icon;
-    return msg;
+const NTFY_SWITCH_TEXT = {
+    fr: {
+        title: 'Notifications de live : passe au site',
+        message: (u) => `ntfy ne te prévient plus des lives. Ajoute le site TwitchUnblock à ton écran d'accueil et active ses notifications (Réglages → Notifications → Lives des chaînes suivies) : ${u}`,
+        button: 'Voir comment',
+    },
+    en: {
+        title: 'Live notifications: switch to the website',
+        message: (u) => `ntfy no longer tells you when channels go live. Add the TwitchUnblock website to your home screen and turn on its notifications (Settings → Notifications → Followed channels going live): ${u}`,
+        button: 'Show me how',
+    },
+    es: {
+        title: 'Notificaciones de directos: pásate al sitio',
+        message: (u) => `ntfy ya no te avisa de los directos. Añade el sitio de TwitchUnblock a tu pantalla de inicio y activa sus notificaciones (Ajustes → Notificaciones → Directos de los canales seguidos): ${u}`,
+        button: 'Ver cómo',
+    },
+    it: {
+        title: 'Notifiche delle dirette: passa al sito',
+        message: (u) => `ntfy non ti avvisa più delle dirette. Aggiungi il sito di TwitchUnblock alla schermata Home e attiva le sue notifiche (Impostazioni → Notifiche → Dirette dei canali seguiti): ${u}`,
+        button: 'Scopri come',
+    },
+    ru: {
+        title: 'Уведомления о трансляциях: перейдите на сайт',
+        message: (u) => `ntfy больше не сообщает о трансляциях. Добавьте сайт TwitchUnblock на главный экран и включите его уведомления (Настройки → Уведомления → Трансляции отслеживаемых каналов): ${u}`,
+        button: 'Как это сделать',
+    },
+    'zh-Hant': {
+        title: '開台通知：請改用網站',
+        message: (u) => `ntfy 不再通知開台。請把 TwitchUnblock 網站加到主畫面並開啟它的通知（設定 → 通知 → 追隨的頻道開台）：${u}`,
+        button: '查看做法',
+    },
+};
+
+/** Guide des notifications du site : le premier de SITE_ORIGINS (site
+ *  auto-hébergé), sinon le site officiel. */
+const ntfySwitchUrl = () => `${USAGE_ORIGINS[0]}/?install=notifications`;
+
+/** Message ntfy de l'invitation, dans la langue de l'abonnement. */
+function ntfySwitchMessage(sub, lang) {
+    const text = NTFY_SWITCH_TEXT[pushLang(lang)] || NTFY_SWITCH_TEXT.en;
+    const url = ntfySwitchUrl();
+    return { topic: ntfyTopic(sub), title: text.title, message: text.message(url), click: url, tags: ['bell'],
+             actions: [{ action: 'view', label: text.button, url, clear: true }] };
 }
