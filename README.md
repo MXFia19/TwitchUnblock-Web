@@ -43,7 +43,7 @@
 - **Live notifications**, even with the site closed. History, progress and settings are synced with your Twitch account.
 - Themes, keyboard shortcuts, 6 languages, and you can **install it as an app** (PWA).
 
-**Everything, in detail:** [DOCUMENTATION.md](DOCUMENTATION.md#features)
+**Everything, in detail:** [DOCUMENTATION.md](DOCUMENTATION.md#features) · **every setting:** [Settings reference](DOCUMENTATION.md#settings-reference)
 
 ## TwitchUnblock Connect
 
@@ -74,6 +74,7 @@ Settings and Twitch login are covered in [DOCUMENTATION.md](DOCUMENTATION.md#sel
 
 | Topic | What's inside |
 |---|---|
+| [Settings reference](DOCUMENTATION.md#settings-reference) | Every setting of the website, the LG TV app and the extension: where it is, its default, what it does |
 | [How it works](DOCUMENTATION.md#how-it-works) | The website, the Worker, the relays, and security |
 | [Configuration](DOCUMENTATION.md#configuration) | Worker, relay and Twitch app addresses (`api.js`) |
 | [Deployment](DOCUMENTATION.md#deployment) | Cloudflare Pages and Worker, fallback Worker, daily quota reserve, database backup |
