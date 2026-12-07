@@ -547,6 +547,21 @@ a.card, a.cat-card { display: block; }
 .watch-id strong { display: block; font-size: 15px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .watch-sub { display: flex; align-items: center; gap: 10px; margin-top: 2px; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; }
 .watch-sub > span { display: inline-flex; align-items: center; gap: 4px; }
+/* Recherche d'une chaîne pendant la lecture (fb_mxcj5431) : dans l'en-tête
+   sur grand écran ; en dessous de 900 px, la loupe l'ouvre par-dessus le
+   titre (.searching). Pas sur la TV (télécommande). */
+.watch-head { position: relative; }
+.watch-search { flex: none; width: 240px; padding: 0 6px 0 10px; border-radius: var(--r-control); }
+.watch-search input { height: 34px; font-size: 14px; }
+.watch-search:focus-within { box-shadow: 0 0 0 3px rgba(var(--primary-rgb), 0.18); }
+.watch-search .suggest { z-index: 30; min-width: 260px; }
+.watch-search-btn { display: none; }
+@media (max-width: 899px) {
+  .watch-search { display: none; }
+  .watch-search-btn { display: grid; }
+  .watch-head.searching .watch-search { display: flex; position: absolute; left: 10px; right: 10px; bottom: 8px; width: auto; z-index: 8; }
+}
+html.tv .watch-search, html.tv .watch-search-btn { display: none !important; }
 
 .watch-body {
   flex: 1; min-height: 0;
@@ -1493,7 +1508,7 @@ html.multi-open { overflow: hidden; }
     background: linear-gradient(rgba(0, 0, 0, 0.72), transparent);
     opacity: 0; pointer-events: none; transition: opacity 0.2s;
   }
-  .watch:has(.player.ui) .watch-head, .watch:has(.player.paused) .watch-head, .watch.error .watch-head { opacity: 1; pointer-events: auto; }
+  .watch:has(.player.ui) .watch-head, .watch:has(.player.paused) .watch-head, .watch.error .watch-head, .watch-head:focus-within { opacity: 1; pointer-events: auto; }
   .watch:not(.chat-hidden) .watch-head { right: 40%; }
   :root[data-bg="light"] .watch-head { --text: #efeff1; --muted: #adadb8; color: var(--text); }
   .watch-body { grid-template-columns: minmax(0, 1fr) 40%; grid-template-rows: minmax(0, 1fr); grid-template-areas: 'video chat'; }
@@ -1968,6 +1983,12 @@ html.touring { overflow: hidden; }
 .cat-lang { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 4px 0 10px; border-radius: var(--r-control); background: var(--surface); color: var(--muted); }
 .cat-lang select { height: 32px; max-width: 170px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
 .cat-lang select option { background: var(--card); color: var(--text); }
+/* Filtre par tag des lives d'une catégorie (fb_mxcjo3rd), à côté de la
+   langue ; violet quand un tag est choisi. */
+.cat-tag { padding-right: 6px; }
+.cat-tag input { width: 130px; height: 32px; border: 0; outline: none; background: transparent; color: var(--text); font: inherit; font-size: 13px; }
+.cat-tag:focus-within { box-shadow: 0 0 0 1px var(--primary); }
+.cat-tag.on { color: var(--purple); }
 .load-more { display: flex; justify-content: center; margin: 22px 0 0; }
 .top-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 @media (max-width: 520px) { .cat-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 14px 10px; } }
@@ -2006,7 +2027,7 @@ html.touring { overflow: hidden; }
 /* Champs en 16 px sur écran tactile : en dessous, Safari iOS zoomait la
    page à chaque toucher. */
 @media (pointer: coarse) {
-  .text-input, .emote-search, .bot-cmds-filter, .filter input, .multi-add input, .cat-lang select { font-size: 16px; }
+  .text-input, .emote-search, .bot-cmds-filter, .filter input, .multi-add input, .cat-lang select, .cat-tag input, .watch-search input { font-size: 16px; }
   .cx-amount .text-input { font-size: 16px; height: 34px; }
 }
 

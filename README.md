@@ -35,7 +35,7 @@
 - Highlights, filters, hidden emotes, and the chat of offline channels.
 
 #### 🧭 Browse
-- **Top streams without logging in**, your followed channels once logged in, categories, search, schedules and clips.
+- **Top streams without logging in**, your followed channels once logged in (by viewers or the ones you watch most), categories filtered by language or tag, search (even while watching), schedules and clips.
 - Pin streamers, hide channels, categories or tags, and preview a card by hovering it.
 - **Twitch-style links:** replace `twitch.tv` with the site's address, as in `/xqc`, `/xqc/clips` or `/videos/…`.
 

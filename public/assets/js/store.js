@@ -21,6 +21,10 @@ function write(key, value) {
   try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* quota, mode privé */ }
 }
 
+// Temps regardé (store.watchScores) : demi-vie du score, nombre de chaînes gardées.
+const WATCH_HALF_LIFE = 30 * 86_400_000
+const WATCH_MAX = 300
+
 // Exportées pour la synchro des réglages (main.js) : une section encore aux
 // valeurs par défaut ne part pas au serveur.
 export const DEFAULT_PREFS = {
@@ -31,6 +35,10 @@ export const DEFAULT_PREFS = {
   localFollows: [],  // chaînes suivies sans compte Twitch (sur cet appareil)
   pinned: [],        // streamers épinglés en tête des suivis (logins en minuscules)     // langue du top des lives ; null = celle de l'appareil
   pinnedByViewers: true, // leurs directs triés entre eux par spectateurs (sinon : ordre d'épinglage)
+  // Ordre des chaînes suivies (après les épinglées) : 'viewers' (par
+  // spectateurs, comme sur Twitch) ou 'watched' (les plus regardées sur cet
+  // appareil, voir watchScores ; carte de minicolt21).
+  followSort: 'viewers',
   timestamps: false,
   // Fond alterné des lignes du chat (comme 7TV/BTTV) : null = coupé, sinon
   // une teinte de CHAT_ALT_COLORS (chat/view.js).
@@ -38,6 +46,10 @@ export const DEFAULT_PREFS = {
   fsChat: 'right-full', // chat sur l'image en plein écran : côté (left/right) et hauteur (full/top/bottom)
   fsChatWidth: 0, // largeur de ce chat en % de l'écran (poignée) ; 0 : par défaut, min(340px, 34vw)
   fsChatHeight: 0, // sa hauteur dans un coin (top/bottom), en % de l'écran (poignée) ; 0 : par défaut, la moitié
+  // Chat masqué d'office en entrant en plein écran (cartes de
+  // dereforestationalizings) : C ou le bouton du chat le rouvrent, il
+  // revient à la sortie. Comme « Chat : masqué » en paysage dans l'app.
+  fsChatHide: false,
   timeFormat: 'auto', // heure du chat : 'auto' (celle de l'appareil), '12' ou '24'
   keepDeleted: true,
   loadHistory: true,
@@ -285,6 +297,34 @@ export const store = {
     if (all[vodId] === Math.round(seconds)) return
     all[vodId] = Math.round(seconds)
     write('tu_lengths', all)
+  },
+
+  // ── Temps regardé par chaîne (tri « Les plus regardées ») ──────────────
+  // { login: [score en secondes, date du score en ms] }. Le score perd la
+  // moitié de sa valeur tous les 30 jours : une chaîne qu'on ne regarde
+  // plus redescend peu à peu. Sur cet appareil seulement (ni synchro, ni
+  // sauvegarde), 300 chaînes au plus.
+  watchScores() {
+    const all = read('tu_watch_time', {})
+    const now = Date.now()
+    const out = {}
+    if (!all || typeof all !== 'object' || Array.isArray(all)) return out
+    for (const [login, v] of Object.entries(all)) {
+      if (!Array.isArray(v) || !Number.isFinite(v[0]) || !Number.isFinite(v[1])) continue
+      out[login] = v[0] * 0.5 ** (Math.max(0, now - v[1]) / WATCH_HALF_LIFE)
+    }
+    return out
+  },
+  /** `seconds` de lecture en plus pour la chaîne `login`. Relu avant
+   *  d'écrire : un autre onglet a pu compter entre-temps. */
+  addWatchTime(login, seconds) {
+    const l = String(login || '').toLowerCase()
+    if (!/^[a-z0-9_]{1,25}$/.test(l) || !(seconds > 0)) return
+    const scores = this.watchScores()
+    scores[l] = (scores[l] ?? 0) + seconds
+    const now = Date.now()
+    const kept = Object.entries(scores).filter(([, s]) => s >= 1).sort((a, b) => b[1] - a[1]).slice(0, WATCH_MAX)
+    write('tu_watch_time', Object.fromEntries(kept.map(([k, s]) => [k, [Math.round(s), now]])))
   },
 
   allProgress() {

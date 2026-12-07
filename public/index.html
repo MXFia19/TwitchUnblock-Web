@@ -291,6 +291,15 @@
         <strong id="watch-title"></strong>
         <div class="watch-sub" id="watch-sub"></div>
       </div>
+      <!-- Chercher une chaîne sans quitter la lecture (fb_mxcj5431) : en direct,
+           elle s'ouvre à la place ; sinon sa page, le lecteur réduit. Sur
+           petit écran, la loupe ouvre le champ par-dessus le titre. -->
+      <form class="search watch-search" id="watch-search-form" autocomplete="off" role="search">
+        <span class="search-icon" data-icon="search" data-size="16"></span>
+        <input id="watch-search-input" type="search" enterkeyhint="search" data-i18n-ph="watch_search_ph" data-i18n-label="search" autocapitalize="off" spellcheck="false">
+        <div class="suggest" id="watch-search-suggest" hidden></div>
+      </form>
+      <button class="icon-btn watch-search-btn" type="button" data-action="watch-search" data-i18n-title="search" data-icon="search" data-size="20"></button>
       <!-- Réglages pendant la lecture : la feuille s'ouvre par-dessus, sans quitter le direct. -->
       <button class="icon-btn" type="button" data-action="settings" data-i18n-title="settings" data-icon="settings" data-size="20"></button>
       <button class="icon-btn" type="button" data-action="watch-close" data-i18n-title="close" data-icon="x" data-size="22"></button>

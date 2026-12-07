@@ -792,16 +792,22 @@ export async function getUserFollowedCategories(login) {
 }
 
 /** Lives d'une catégorie, par tranches de 30, d'une seule langue si
- *  `language` (« fr », « zh_hk »). { items, cursor } (voir servePage) */
-export async function getCategoryStreams(id, cursor = null, language = null) {
+ *  `language` (« fr », « zh_hk »), et seulement ceux qui portent tous les
+ *  `tags` (freeformTags de Twitch, sans la casse ; demande fb_mxcjo3rd,
+ *  comme sur twitch.tv). { items, cursor } (voir servePage) */
+export async function getCategoryStreams(id, cursor = null, language = null, tags = []) {
+  const tagList = (tags ?? []).filter(Boolean)
   const helixLang = language ? `&language=${encodeURIComponent(language.toLowerCase().replace('_', '-'))}` : ''
-  const helixFrom = (c) => helixMore(c, `streams?game_id=${encodeURIComponent(id)}${helixLang}`, streamFromHelix, (s) => s.login, 30)
+  // Helix ne filtre pas par tag : un live sans tous les tags n'a pas de clé,
+  // helixMore le saute.
+  const hasTags = (s) => tagList.every((x) => (s.tags ?? []).some((y) => String(y).toLowerCase() === x.toLowerCase()))
+  const helixFrom = (c) => helixMore(c, `streams?game_id=${encodeURIComponent(id)}${helixLang}`, streamFromHelix, (s) => (hasTags(s) ? s.login : null), 30)
   // Même requête pour la page 1 (Client-ID web) et la suite (gqlNext), avec
-  // les mêmes langues.
-  const q = `query($id: ID!, $langs: [Language!], $after: Cursor) { game(id: $id) { streams(first: 100, after: $after, options: { broadcasterLanguages: $langs }) {
+  // les mêmes langues et les mêmes tags.
+  const q = `query($id: ID!, $langs: [Language!], $tags: [String!], $after: Cursor) { game(id: $id) { streams(first: 100, after: $after, options: { broadcasterLanguages: $langs, freeformTags: $tags }) {
       edges { cursor node { title viewersCount createdAt previewImageURL(width: 440, height: 248) game { id displayName } freeformTags { name }
         broadcaster { login displayName profileImageURL(width: 50) } } } pageInfo { hasNextPage } } } }`
-  const vars = (after) => ({ id, langs: language ? [language.toUpperCase().replace('-', '_')] : null, after })
+  const vars = (after) => ({ id, langs: language ? [language.toUpperCase().replace('-', '_')] : null, tags: tagList.length ? tagList : null, after })
   const from = (data) => ({ items: (data?.game?.streams?.edges ?? []).map((e) => streamFromGQL(e?.node)).filter((s) => s.login), next: nextCursor(data?.game?.streams) })
   let page
   if (cursor?.rest?.length) page = servePage(cursor, 30)

@@ -6,6 +6,41 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.07',
+    items: {
+      it: [
+        'Ricerca durante la visione: un campo nella barra del lettore (la lente su schermi piccoli). Un canale in diretta si apre al posto del video; altrimenti si apre la sua pagina e il video continua nel mini lettore.',
+        'Categorie: filtro per tag accanto alla lingua, come su Twitch. Uno o più tag separati da uno spazio; il campo suggerisce i tag delle dirette mostrate.',
+        'Canali seguiti: Impostazioni → Generale → «Ordine dei canali seguiti» propone «I più guardati», prima i canali che guardi di più su questo dispositivo (il tempo recente conta di più).',
+        'Impostazioni → Chat → «Nascondi la chat a schermo intero»: la chat si nasconde quando passi a schermo intero e torna quando esci, senza premere C ogni volta.',
+      ],
+      fr: [
+        'Recherche pendant la lecture : un champ dans la barre du lecteur (la loupe sur petit écran). Une chaîne en direct s’ouvre à la place de la vidéo ; sinon sa page, la vidéo continuant dans le mini-lecteur.',
+        'Catégories : filtre par tag à côté de la langue, comme sur Twitch. Un ou plusieurs tags séparés par un espace ; le champ propose les tags des lives affichés.',
+        'Chaînes suivies : Réglages → Général → « Ordre des chaînes suivies » propose « Les plus regardées », celles que tu regardes le plus sur cet appareil d’abord (le temps récent compte plus).',
+        'Réglages → Chat → « Masquer le chat en plein écran » : le chat se cache en entrant en plein écran et revient à la sortie, sans appuyer sur C à chaque fois.',
+      ],
+      en: [
+        'Search while watching: a field in the player’s bar (the magnifier on a small screen). A live channel opens in place of the video; otherwise its page opens, the video carrying on in the mini player.',
+        'Categories: filter by tag next to the language, like on Twitch. One tag or several separated by a space; the field suggests the tags of the lives shown.',
+        'Followed channels: Settings → General → “Followed channels order” offers “Most watched”, the channels you watch most on this device first (recent time counts more).',
+        'Settings → Chat → “Hide the chat in fullscreen”: the chat hides when you go fullscreen and comes back when you leave, without pressing C every time.',
+      ],
+      es: [
+        'Búsqueda durante la reproducción: un campo en la barra del reproductor (la lupa en pantallas pequeñas). Un canal en directo se abre en lugar del vídeo; si no, se abre su página y el vídeo sigue en el minirreproductor.',
+        'Categorías: filtro por etiqueta junto al idioma, como en Twitch. Una o varias etiquetas separadas por un espacio; el campo sugiere las etiquetas de los directos mostrados.',
+        'Canales seguidos: Ajustes → General → «Orden de los canales seguidos» ofrece «Los más vistos», primero los canales que más ves en este dispositivo (el tiempo reciente cuenta más).',
+        'Ajustes → Chat → «Ocultar el chat en pantalla completa»: el chat se oculta al entrar en pantalla completa y vuelve al salir, sin pulsar C cada vez.',
+      ],
+      ru: [
+        'Поиск во время просмотра: поле в панели плеера (на маленьком экране — значок лупы). Канал в эфире открывается вместо текущего видео; иначе открывается его страница, а видео продолжается в мини-плеере.',
+        'Категории: фильтр по тегу рядом с языком, как на Twitch. Один или несколько тегов через пробел; поле предлагает теги показанных трансляций.',
+        'Отслеживаемые каналы: Настройки → Основные → «Порядок отслеживаемых каналов» предлагает «Самые просматриваемые» — сначала каналы, которые вы чаще всего смотрите на этом устройстве (недавнее время весит больше).',
+        'Настройки → Чат → «Скрывать чат в полноэкранном режиме»: чат скрывается при переходе в полноэкранный режим и возвращается при выходе, без нажатия C каждый раз.',
+      ],
+    },
+  },
+  {
     version: '2026.12.05d',
     items: {
       it: [

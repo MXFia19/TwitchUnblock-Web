@@ -86,7 +86,7 @@ export const ZH_HANT = {
   poll_closed: '這場投票已結束。',
   poll_failed: '投票未送出，請再試一次。',
   time_format: '時間格式',
-  time_format_sub: '聊天訊息的時間。自動會跟隨你的裝置。', fs_chat: '全螢幕聊天室', fs_chat_sub: '全螢幕時聊天室疊在影片上的位置：左側或右側，整個高度或角落。拖曳邊緣可調整寬度；在角落時，拖曳上緣或下緣可調整高度（按兩下：預設大小）。「在畫面旁」：影片會讓出聊天室的位置，不會被遮住。', fs_chat_grip: '拖曳以調整聊天室寬度 · 按兩下：預設寬度', fs_chat_vgrip: '拖曳以調整聊天室高度 · 按兩下：預設高度', fs_chat_right_full: '右側，整個高度', fs_chat_right_top: '右側，上方', fs_chat_right_bottom: '右側，下方', fs_chat_left_full: '左側，整個高度', fs_chat_right_side: '右側，在畫面旁', fs_chat_left_side: '左側，在畫面旁', fs_chat_left_top: '左側，上方', fs_chat_left_bottom: '左側，下方',
+  time_format_sub: '聊天訊息的時間。自動會跟隨你的裝置。', fs_chat: '全螢幕聊天室', fs_chat_sub: '全螢幕時聊天室疊在影片上的位置：左側或右側，整個高度或角落。拖曳邊緣可調整寬度；在角落時，拖曳上緣或下緣可調整高度（按兩下：預設大小）。「在畫面旁」：影片會讓出聊天室的位置，不會被遮住。', fs_chat_grip: '拖曳以調整聊天室寬度 · 按兩下：預設寬度', fs_chat_vgrip: '拖曳以調整聊天室高度 · 按兩下：預設高度', fs_chat_right_full: '右側，整個高度', fs_chat_right_top: '右側，上方', fs_chat_right_bottom: '右側，下方', fs_chat_left_full: '左側，整個高度', fs_chat_right_side: '右側，在畫面旁', fs_chat_left_side: '左側，在畫面旁', fs_chat_left_top: '左側，上方', fs_chat_left_bottom: '左側，下方', fs_chat_hide: '全螢幕時隱藏聊天室', fs_chat_hide_sub: '進入全螢幕時聊天室會隱藏，離開時恢復。按 C 或聊天室按鈕可再次開啟。', follow_sort: '追隨頻道的排序', follow_sort_sub: '排在釘選頻道之後。「最常觀看」：你在這台裝置上最常看的頻道排在前面（近期的時間權重較高）。', follow_sort_viewers: '依觀眾數', follow_sort_watched: '最常觀看', cat_tag: '標籤', cat_tag_ph: '標籤…', cat_tag_sub: '只顯示帶有此標籤的直播（多個標籤以空格分隔）', cat_tag_none: '此分類中沒有帶有此標籤的直播。', watch_search_ph: '搜尋頻道',
   time_auto: '自動',
   top_lang: '熱門直播',
   top_lang_sub: '「熱門直播」的實況主語言。預設為你的裝置語言（{l}）。',

@@ -95,7 +95,7 @@ export const IT = {
   fs_chat_right_side: 'Destra, accanto all’immagine',
   fs_chat_left_side: 'Sinistra, accanto all’immagine',
   fs_chat_left_top: 'In alto a sinistra',
-  fs_chat_left_bottom: 'In basso a sinistra',
+  fs_chat_left_bottom: 'In basso a sinistra', fs_chat_hide: 'Nascondi la chat a schermo intero', fs_chat_hide_sub: 'La chat si nasconde quando passi a schermo intero e torna quando esci. C o il pulsante della chat la riaprono.', follow_sort: 'Ordine dei canali seguiti', follow_sort_sub: 'Dopo quelli fissati. «I più guardati»: i canali che guardi di più su questo dispositivo vengono prima (il tempo recente conta di più).', follow_sort_viewers: 'Per spettatori', follow_sort_watched: 'I più guardati', cat_tag: 'Tag', cat_tag_ph: 'Tag…', cat_tag_sub: 'Solo le dirette con questo tag (più tag: separali con uno spazio)', cat_tag_none: 'Nessuna diretta con questo tag in questa categoria.', watch_search_ph: 'Cerca un canale',
   time_auto: 'Automatico',
   top_lang: 'Dirette più seguite',
   top_lang_sub: 'Lingua delle dirette più seguite. Per impostazione predefinita, usa la lingua del dispositivo ({l}).',

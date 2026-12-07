@@ -147,6 +147,24 @@ setupFsChatGrip('fs-chat-vgrip', (e, { rect, pos }) => {
   applyFsChatHeight()
 }, () => { store.prefs.fsChatHeight = 0; applyFsChatHeight() })
 
+/** « Masquer le chat en plein écran » (prefs.fsChatHide, cartes de
+ *  dereforestationalizings) : le chat se cache à l'entrée du plein écran du
+ *  lecteur sans toucher à prefs.chatOpen, et revient à la sortie. C ou le
+ *  bouton du chat le rouvrent (toggleChat). */
+let fsChatAutoHidden = false
+const chatShown = () => Boolean(store.prefs.chatOpen) && !fsChatAutoHidden
+for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) {
+  document.addEventListener(ev, () => {
+    const fs = document.fullscreenElement || document.webkitFullscreenElement
+    if (fs && fs === $('#watch-body')) {
+      if (store.prefs.fsChatHide && store.prefs.chatOpen && !fsChatAutoHidden) { fsChatAutoHidden = true; applyChatOpen() }
+    } else if (!fs && fsChatAutoHidden) {
+      fsChatAutoHidden = false
+      applyChatOpen()
+    }
+  })
+}
+
 function applyTheme() {
   const root = document.documentElement
   const bg = themeBg() === 'auto' ? (lightScheme.matches ? 'light' : 'dark') : themeBg()
@@ -1485,6 +1503,7 @@ function bindGlobal() {
   for (const ui of [
     { form: '#channel-form', input: '#channel-input', box: '#channel-suggest' },
     { form: '#home-form', input: '#home-input', box: '#home-suggest', home: true },
+    { form: '#watch-search-form', input: '#watch-search-input', box: '#watch-search-suggest', watch: true },
   ]) {
     $(ui.form).addEventListener('submit', (e) => {
       e.preventDefault()
@@ -1503,6 +1522,15 @@ function bindGlobal() {
       pickSuggestion(b.dataset.pick)
     })
   }
+  // Recherche du lecteur : Échap la referme (la liste d'abord, si elle est
+  // ouverte : lu en capture, avant que onSuggestKey la ferme) ; sur petit
+  // écran, le champ quitté vide se replie.
+  $('#watch-search-form').addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !$('#watch-search-suggest').hidden) return
+    $('#watch-search-input').value = ''
+    $('#watch-search-input').blur()
+  }, true)
+  $('#watch-search-input').addEventListener('blur', () => setTimeout(() => { if (!$('#watch-search-input').value) closeWatchSearch() }, 160))
 
   // Lien / ID
   $('#link-form').addEventListener('submit', (e) => {
@@ -1585,7 +1613,7 @@ const actions = {
   'offline-chat': (e) => {
     const login = e.target.closest('[data-login]')?.dataset.login
     if (!login) return
-    if (!store.prefs.chatOpen) toggleChat(true)
+    if (!chatShown()) toggleChat(true)
     openLive(login)
   },
   // … et ses commandes de bots.
@@ -1644,6 +1672,7 @@ const actions = {
   },
   'clear-channels': () => { store.clearHistory('channel'); pushSync(); renderRecentChannels() },
   'watch-minimize': () => minimizeWatch(),
+  'watch-search': () => openWatchSearch(),
   'watch-expand': () => expandWatch(),
   'watch-close': () => closeWatch(),
   'watch-toggle-play': () => player.togglePlay(),
@@ -2610,13 +2639,33 @@ function togglePin(login) {
  *  épinglées d'abord, puis par audience. Les directs épinglés sont triés
  *  entre eux par spectateurs aussi (réglage « Épinglées triées par
  *  spectateurs », sur cet appareil) ; coupé, dans l'ordre d'épinglage. */
+/** Ordre des chaînes suivies (Réglages → Général, carte de minicolt21) :
+ *  par spectateurs, ou les plus regardées sur cet appareil d'abord. */
+const FOLLOW_SORTS = ['viewers', 'watched']
+/** Scores de temps regardé (store.watchScores) quand le tri « Les plus
+ *  regardées » est choisi ; sinon null. */
+const watchedScores = () => (store.prefs.followSort === 'watched' ? store.watchScores() : null)
+const watchedOrder = (scores, a, b) => (scores ? (scores[String(b).toLowerCase()] ?? 0) - (scores[String(a).toLowerCase()] ?? 0) : 0)
+
+// Temps regardé : chaque minute de lecture d'un direct ou d'une VOD compte
+// pour sa chaîne, lecteur réduit compris (pas les clips ni le multi-live).
+// Compté même quand le tri par spectateurs est choisi : passé à « Les plus
+// regardées », l'ordre a déjà un sens.
+setInterval(() => {
+  const w = state.watch
+  if (!w?.login || (w.kind !== 'live' && w.kind !== 'vod') || $('#watch').hidden) return
+  if (!player?.video || player.video.paused) return
+  store.addWatchTime(w.login, 60)
+}, 60_000)
+
 /** Lives des chaînes suivies dans l'ordre de l'accueil : épinglées d'abord,
- *  puis par spectateurs (colonne des suivies comprise). */
+ *  puis par spectateurs ou les plus regardées (colonne des suivies comprise). */
 function followedLiveSorted(v) {
   const byViewers = store.prefs.pinnedByViewers !== false
+  const scores = watchedScores()
   return v.live.slice().sort((a, b) => {
     const pin = pinOrder(a.login, b.login)
-    if (pin === null) return b.viewers - a.viewers
+    if (pin === null) return watchedOrder(scores, a.login, b.login) || b.viewers - a.viewers
     // Deux épinglées : à égalité de spectateurs, l'ordre d'épinglage.
     if (byViewers && isPinned(a.login) && isPinned(b.login)) return (b.viewers - a.viewers) || pin
     return pin
@@ -2636,7 +2685,9 @@ function paintFollowed() {
 function renderOffline(list, anyLive = false) {
   const box = $('#followed-offline')
   if (!box) return
-  list = list.slice().sort((a, b) => pinOrder(a.login, b.login) ?? a.name.localeCompare(b.name, lang()))
+  // Épinglées, puis les plus regardées si ce tri est choisi, puis par nom.
+  const scores = watchedScores()
+  list = list.slice().sort((a, b) => pinOrder(a.login, b.login) ?? (watchedOrder(scores, a.login, b.login) || a.name.localeCompare(b.name, lang())))
   $('#offline-count').textContent = list.length ? String(list.length) : ''
   box.innerHTML = list.length ? `
     <div class="offline-list">${list.map((c) => `
@@ -2915,7 +2966,7 @@ function setHomeTab(tab) {
 // ── Catégories ─────────────────────────────────────────────────────────
 // `seq` / `streamsSeq` : numéro du dernier chargement de la grille et des
 // lives de la catégorie ouverte ; une réponse plus ancienne est ignorée.
-const cat = { tab: 'all', items: [], cursor: null, q: '', loaded: 0, ready: false, current: null, streams: null, streamsCursor: null, locked: false, seq: 0, streamsSeq: 0 }
+const cat = { tab: 'all', items: [], cursor: null, q: '', loaded: 0, ready: false, current: null, streams: null, streamsCursor: null, locked: false, seq: 0, streamsSeq: 0, tags: [], tagsFor: null }
 const followedCats = () => store.prefs.followedCategories ?? []
 /** Jaquette en 285×380 quelle que soit la taille enregistrée (les catégories
  *  suivies gardent l'adresse en 188×250 des versions précédentes). */
@@ -3070,6 +3121,9 @@ async function openCategory(c, { more = false } = {}) {
   $('#cat-browser').hidden = true
   const box = $('#cat-detail')
   box.hidden = false
+  // Filtre par tag : gardé tant qu'on reste dans la catégorie (langue
+  // changée, liste rechargée), oublié dans une autre.
+  if (!more && cat.tagsFor !== c.id) { cat.tags = []; cat.tagsFor = c.id }
   if (!more) {
     go(categoryPath(c))
     const on = isCatFollowed(c.id)
@@ -3081,6 +3135,11 @@ async function openCategory(c, { more = false } = {}) {
         <label class="cat-lang" title="${esc(t('cat_lang'))}">${icon('globe', 15)}
           <select id="cat-lang" aria-label="${esc(t('cat_lang'))}">${catLangOptions(store.prefs.catLang)}</select>
         </label>
+        <form class="cat-lang cat-tag${cat.tags.length ? ' on' : ''}" id="cat-tag-form" role="search" title="${esc(t('cat_tag_sub'))}">${icon('tag', 15)}
+          <input id="cat-tag" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80"
+            list="cat-tag-list" placeholder="${esc(t('cat_tag_ph'))}" aria-label="${esc(t('cat_tag'))}" value="${esc(cat.tags.join(' '))}">
+          <datalist id="cat-tag-list"></datalist>
+        </form>
         <button class="btn ghost sm follow-local${on ? ' on' : ''}" type="button" data-action="cat-follow">${icon('heart', 15)}<span>${esc(t(on ? 'following' : 'follow'))}</span></button>
         <span class="hide-slot" id="cat-hide-slot">${catHideButton(c)}</span>
       </div>
@@ -3092,13 +3151,25 @@ async function openCategory(c, { more = false } = {}) {
       store.savePrefs()
       openCategory(c)
     })
+    // Tags (un ou plusieurs, séparés par des espaces) : validés par Entrée,
+    // en quittant le champ ou en choisissant une suggestion ; vidé, tous les
+    // lives reviennent. La liste repart avec ce filtre.
+    const applyTags = () => {
+      const next = catTagsFrom($('#cat-tag').value)
+      if (next.join(' ') === cat.tags.join(' ')) return
+      cat.tags = next
+      openCategory(c)
+    }
+    $('#cat-tag-form').addEventListener('submit', (e) => { e.preventDefault(); $('#cat-tag').blur(); applyTags() })
+    $('#cat-tag').addEventListener('change', applyTags)
+    $('#cat-tag').addEventListener('search', () => { if (!$('#cat-tag').value) applyTags() })
     window.scrollTo({ top: 0 })
     cat.streams = null
   }
   const moreBtn = more ? $('#cat-streams-more button') : null
   if (moreBtn) moreBtn.disabled = true
   try {
-    const page = await api.getCategoryStreams(c.id, more ? cat.streamsCursor : null, catLangCode())
+    const page = await api.getCategoryStreams(c.id, more ? cat.streamsCursor : null, catLangCode(), cat.tags)
     if (cat.current !== c || seq !== cat.streamsSeq) return
     cat.streamsCursor = page.cursor
     // Lives bruts gardés : un masquage repeint la grille sans recharger.
@@ -3118,7 +3189,39 @@ function paintCatStreams() {
   const grid = $('#cat-streams')
   if (!grid || !cat.streams) return
   const list = cat.streams.filter(showsCatStream)
-  grid.innerHTML = list.length ? list.map((s) => streamCard(s, { hideable: true, hideCat: false, showGame: false })).join('') : emptyState(t('no_live'))
+  grid.innerHTML = list.length ? list.map((s) => streamCard(s, { hideable: true, hideCat: false, showGame: false })).join('')
+    : emptyState(cat.tags.length ? t('cat_tag_none') : t('no_live'), cat.tags.length ? 'tag' : undefined)
+  fillTagSuggestions()
+}
+
+/** Tags tapés dans le filtre d'une catégorie : sans « # », lettres et
+ *  chiffres seulement (comme cleanTag, mais la casse tapée est gardée :
+ *  Twitch l'ignore), sans doublon, 5 au plus. */
+const catTagsFrom = (raw) => {
+  const out = []
+  for (const w of String(raw || '').split(/[\s,]+/)) {
+    const v = w.replace(/^#+/, '')
+    if (/^[\p{L}\p{N}]{1,25}$/u.test(v) && !out.some((x) => x.toLowerCase() === v.toLowerCase())) out.push(v)
+  }
+  return out.slice(0, 5)
+}
+
+/** Suggestions du filtre : les tags les plus portés par les lives chargés
+ *  (30 au plus), hors ceux déjà choisis. */
+function fillTagSuggestions() {
+  const box = $('#cat-tag-list')
+  if (!box) return
+  const count = new Map()
+  for (const s of cat.streams ?? []) {
+    for (const tag of s.tags ?? []) {
+      const k = String(tag).toLowerCase()
+      if (cat.tags.some((x) => x.toLowerCase() === k)) continue
+      const e = count.get(k)
+      if (e) e.n++
+      else count.set(k, { name: String(tag), n: 1 })
+    }
+  }
+  box.innerHTML = [...count.values()].sort((a, b) => b.n - a.n).slice(0, 30).map((e) => `<option value="${esc(e.name)}"></option>`).join('')
 }
 
 function closeCategory() {
@@ -3654,8 +3757,10 @@ function useSuggest(ui) {
 }
 
 /** Recherche lancée d'un champ. Celui de l'accueil ouvre l'onglet Streamer,
- *  son champ rempli, comme un lien vers une chaîne. */
-function searchFrom(ui, raw) {
+ *  son champ rempli, comme un lien vers une chaîne. `live` : la suggestion
+ *  choisie est en direct (champ du lecteur). */
+function searchFrom(ui, raw, { live = false } = {}) {
+  if (ui.watch) return searchFromWatch(raw, live)
   if (!ui.home) return searchChannel(raw)
   const text = String(raw || '').trim()
   if (!text) return
@@ -3711,10 +3816,36 @@ function onSuggestKey(e) {
 }
 
 function pickSuggestion(login) {
+  const live = Boolean(suggestions.find((s) => s.login === login)?.stream)
   $(suggestUi.input).value = login
   hideSuggest()
-  searchFrom(suggestUi, login)
+  searchFrom(suggestUi, login, { live })
 }
+
+/** Recherche lancée du lecteur (fb_mxcj5431) : une chaîne en direct choisie
+ *  dans les suggestions s'ouvre à la place de la vidéo ; sinon (hors ligne,
+ *  ou texte validé) sa page dans l'onglet Streamer, le lecteur réduit en bas. */
+function searchFromWatch(raw, live) {
+  const text = String(raw || '').trim()
+  const input = $('#watch-search-input')
+  input.value = ''
+  input.blur()
+  closeWatchSearch()
+  if (!text) return
+  const login = api.cleanLogin(text)
+  if (live && login) return openLive(login)
+  minimizeWatch({ url: false })
+  setTab('channel', { url: false })
+  $('#channel-input').value = text
+  return searchChannel(text)
+}
+
+/** Petit écran : la loupe de l'en-tête du lecteur ouvre le champ par-dessus le titre. */
+function openWatchSearch() {
+  $('#watch .watch-head').classList.add('searching')
+  $('#watch-search-input').focus()
+}
+function closeWatchSearch() { $('#watch .watch-head')?.classList.remove('searching') }
 
 let searchSeq = 0
 let followedRetried = false
@@ -4518,7 +4649,7 @@ function setupPlayer() {
     onChannelDelay: (s) => noteChannelDelay(s),
     // Raccourcis actifs : lecteur affiché en grand, aucune feuille ouverte.
     keysActive: () => !$('#watch').hidden && !$('#watch').classList.contains('minimized') && !$('#sheet')?.classList.contains('open'),
-    isChatOpen: () => store.prefs.chatOpen,
+    isChatOpen: () => chatShown(),
     onTime: (cur, duration) => onPlaybackTime(cur, duration),
     // Une pause est un bon moment pour sauvegarder — sans dépasser un envoi
     // par minute si l'on enchaîne pause et lecture.
@@ -5021,16 +5152,20 @@ function toggleTheatre(force) {
   $('#watch').classList.toggle('theatre', store.prefs.theatre)
 }
 
+/** Chat ouvert ou fermé ; caché d'office en plein écran (fsChatAutoHidden),
+ *  l'appui le rouvre. */
 function toggleChat(force) {
-  store.prefs.chatOpen = typeof force === 'boolean' ? force : !store.prefs.chatOpen
+  const open = typeof force === 'boolean' ? force : !chatShown()
+  fsChatAutoHidden = false
+  store.prefs.chatOpen = open
   store.savePrefs()
   applyChatOpen()
 }
 
 function applyChatOpen() {
   $('#watch').classList.toggle('theatre', Boolean(store.prefs.theatre))
-  $('#watch').classList.toggle('chat-hidden', !store.prefs.chatOpen)
-  player.setChatOpen(store.prefs.chatOpen)
+  $('#watch').classList.toggle('chat-hidden', !chatShown())
+  player.setChatOpen(chatShown())
 }
 
 function showWatch(kind, title) {
@@ -7472,6 +7607,10 @@ function openSettings(page = 'menu') {
       ${toggle('set-homelist', t('home_list'), p.homeList, t('home_list_sub'))}
       ${toggle('set-recent', t('show_recent'), p.showRecent !== false, t('show_recent_sub'))}
       ${toggle('set-vodprogress', t('vod_progress'), p.vodProgress !== false, t('vod_progress_sub'))}
+      <label class="setting setting-col">
+        <span class="setting-text"><span>${esc(t('follow_sort'))}</span><small>${esc(t('follow_sort_sub'))}</small></span>
+        <select class="text-input" id="set-followsort">${FOLLOW_SORTS.map((v) => `<option value="${v}"${(p.followSort || 'viewers') === v ? ' selected' : ''}>${esc(t('follow_sort_' + v))}</option>`).join('')}</select>
+      </label>
       ${toggle('set-pinsort', t('pinned_by_viewers'), p.pinnedByViewers !== false, t('pinned_by_viewers_sub'))}
       ${toggle('set-noaccount', t('no_account'), Boolean(p.hideAccount), t(session.login ? 'no_account_logged' : 'no_account_sub'))
         .replace('class="switch"', session.login ? 'class="switch" disabled' : 'class="switch"')}
@@ -7549,6 +7688,7 @@ function openSettings(page = 'menu') {
         <span class="setting-text"><span>${esc(t('fs_chat'))}</span><small>${esc(t('fs_chat_sub'))}</small></span>
         <select class="text-input" id="set-fschat">${FS_CHAT.map((v) => `<option value="${v}"${(p.fsChat || 'right-full') === v ? ' selected' : ''}>${esc(t('fs_chat_' + v.replace('-', '_')))}</option>`).join('')}</select>
       </label>
+      ${toggle('set-fschathide', t('fs_chat_hide'), Boolean(p.fsChatHide), t('fs_chat_hide_sub'))}
       ${toggle('set-deleted', t('keep_deleted'), p.keepDeleted)}
       <h4>${esc(t('chat_group_filters'))}</h4>
       ${toggle('set-bots', t('hide_bots'), p.hideBots, t('hide_bots_sub'))}
@@ -7688,6 +7828,11 @@ function openSettings(page = 'menu') {
     if (id === 'set-chatalt') p.chatAltBg = CHAT_ALT_COLORS.includes(e.target.value) ? e.target.value : null
     if (id === 'set-timefmt') p.timeFormat = ['12', '24'].includes(e.target.value) ? e.target.value : 'auto'
     if (id === 'set-fschat') { p.fsChat = FS_CHAT.includes(e.target.value) ? e.target.value : 'right-full'; applyFsChat() }
+    // Coupé pendant un plein écran où il avait caché le chat : le chat revient.
+    if (id === 'set-fschathide') {
+      p.fsChatHide = e.target.checked
+      if (!p.fsChatHide && fsChatAutoHidden) { fsChatAutoHidden = false; applyChatOpen() }
+    }
     if (id === 'set-sync') p.chatSync = e.target.checked
     if (id === 'set-multichat') { setMultiChat(e.target.checked); return }
     if (id === 'set-push') { togglePush(e.target); return }
@@ -7776,6 +7921,7 @@ function openSettings(page = 'menu') {
       return
     }
     if (id === 'set-pinsort') { p.pinnedByViewers = e.target.checked; store.savePrefs(); paintFollowed(); return }
+    if (id === 'set-followsort') { p.followSort = FOLLOW_SORTS.includes(e.target.value) ? e.target.value : 'viewers'; store.savePrefs(); paintFollowed(); return }
     const customField = /^set-src-custom(?:-([2-5]))?$/.exec(id)
     if (customField) {
       // Source perso n : en tête de l'ordre une fois réglée, retirée de
@@ -7862,6 +8008,7 @@ const BACKUP_SETTINGS = {
   vodProgress: okBool,
   pinned: okLogins(300),
   pinnedByViewers: okBool,
+  followSort: (v) => (FOLLOW_SORTS.includes(v) ? v : undefined),
   themeBg: (v) => (THEME_BGS.includes(v) ? v : undefined),
   themeAccent: (v) => (THEME_ACCENTS.some(([id]) => id === v) ? v : undefined),
   timestamps: okBool,
@@ -7873,6 +8020,7 @@ const BACKUP_SETTINGS = {
   fsChatWidth: (v) => (Number.isFinite(v) ? (v <= 0 ? 0 : Math.min(60, Math.max(5, Math.round(v * 10) / 10))) : undefined),
   // Au-delà de 95 %, la feuille de style le borne de toute façon (place des commandes).
   fsChatHeight: (v) => (Number.isFinite(v) ? (v <= 0 ? 0 : Math.min(95, Math.max(5, Math.round(v * 10) / 10))) : undefined),
+  fsChatHide: okBool,
   keepDeleted: okBool,
   loadHistory: okBool,
   chatSize: (v) => (Number.isFinite(v) ? Math.min(20, Math.max(12, Math.round(v))) : undefined),
