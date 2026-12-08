@@ -158,6 +158,8 @@ const LIMIT = {
   hqMasterBytes: 1000000,    // liste maîtresse lue sur 1 Mo au plus
   hqPlaylistBytes: 2000000,  // playlist d'une variante : 2 Mo au plus
   clipMs: 10000,             // clips.create : 1 par 10 s
+  recapMs: 1800000,          // recap.get : une année de la rétrospective relue au plus toutes les 30 min
+  recapLatestMs: 21600000,   // ... et sa dernière année cherchée toutes les 6 h
   proxyMasterMs: 10000,      // proxy.master : liste relue au plus toutes les 10 s par chaîne et par proxy
   proxyIdleMs: 10000,        // proxy rendu 10 s après la dernière playlist lue par lui (le
                              // lecteur en relit une toutes les 2 à 6 s ; bien avant l'arrêt
@@ -251,7 +253,8 @@ const OP_ARGS = {
   "identity.setGlobal": { badgeSet: "badge", badgeVersion: "badge" },
   "identity.setChannel": { channel: "channel", badgeSet: "badge", badgeVersion: "badge" },
   "proxy.master": { channel: "channel", slot: "proxySlot" },
-  "proxy.settings": {}
+  "proxy.settings": {},
+  "recap.get": { year: "recapYear" }
 };
 const SPEND_OPS = ["predictions.bet", "polls.vote", "rewards.redeem"];
 // Action du compte sans dépense : un vrai clic aussi, pas le réglage des dépenses.
@@ -305,6 +308,8 @@ function checkArgs(op, raw) {
       kind === "moment" ? typeof v === "number" && Number.isInteger(v) && v >= 1.5e12 && v <= 4.1e12 :
       kind === "badge" ? typeof v === "string" && BADGE_RE.test(v) :
       kind === "proxySlot" ? typeof v === "number" && PROXY_SLOTS.includes(v) :
+      // Année de la rétrospective (recap.get), ou null pour la dernière.
+      kind === "recapYear" ? v === null || (typeof v === "number" && Number.isInteger(v) && v >= 2023 && v <= 2100) :
       false;
     if (!good) return { bad: k };
     // Liste recopiée dans l'ordre de HQ_CODECS (pas la référence reçue).
@@ -3527,6 +3532,236 @@ async function opEventsKeep(args, session) {
   return { connected: hermes.open };
 }
 
+// --- Rétrospective annuelle de Twitch (recap.get, 0.7.0) ------------------------------------
+// Comme la page twitch.tv/annual-recap : champ annualRecap de l'année, pour le
+// compte de la session. La requête s'écrit pour l'année voulue et se répare
+// seule : un champ que Twitch n'a pas (ou plus) cette année-là est retiré là
+// où Twitch le dit, puis elle repart. La dernière année se trouve seule
+// (« YEAR_2027 does not exist » → 2026) : rien à changer chaque décembre.
+// Même requête dans les apps (AnnualRecap.swift, AnnualRecap.kt).
+
+const RECAP_FIRST_YEAR = 2023;
+const RECAP_MAX_FIXES = 20;
+const RECAP_EMOTE_RE = /^[A-Za-z0-9_-]{1,64}$/;
+
+function recapNode(n, c, a) {
+  return { n, a: a || "", c: c || null };
+}
+
+function recapCategoryNode() {
+  return recapNode("category", [recapNode("id"), recapNode("name"), recapNode("displayName"),
+    recapNode("avatarURL", null, "(width: 144, height: 192)")]);
+}
+
+// Arbre de la requête (userId : chiffres seulement, vérifié par sessionUser).
+function recapSpec(year, userId) {
+  return [recapNode("annualRecap", [
+    recapNode("error"),
+    recapNode("viewerRecap", [recapNode("...ViewerRecap" + year, [
+      recapNode("totalHoursWatched"), recapNode("distinctDaysWatched"), recapNode("totalChatsSent"),
+      recapNode("totalSubsGifted"), recapNode("totalHypeTrainsContributed"), recapNode("totalClipsCreated"),
+      recapNode("topCategoriesWatched", [recapCategoryNode()]),
+      recapNode("topEmotes", [recapNode("emote", [recapNode("id"), recapNode("text")]), recapNode("timesUsed")]),
+      recapNode("topViewedChannels", [
+        recapNode("channel", [recapNode("id"), recapNode("displayName"),
+          recapNode("owner", [recapNode("id"), recapNode("login"), recapNode("profileImageURL", null, "(width: 70)")])]),
+        recapNode("totalHoursWatched"), recapNode("totalChatsSent"), recapNode("totalChannelPointsEarned")
+      ])
+    ])]),
+    recapNode("creatorRecap", [recapNode("...CreatorRecap" + year, [
+      recapNode("totalHoursStreamed"), recapNode("totalStreams"), recapNode("peakViewerCount"),
+      recapNode("totalHoursWatchedByViewers"), recapNode("totalNewFollowers"), recapNode("totalNewSubs"),
+      recapNode("totalChatMessages"), recapNode("totalClips"), recapNode("totalHypeTrains"),
+      recapNode("isNewAffiliate"), recapNode("isNewPartner"),
+      recapNode("topCategoriesStreamed", [recapCategoryNode()])
+    ])])
+  ], "(channelID: \"" + userId + "\", options: {year: YEAR_" + year + "})")];
+}
+
+function recapLabel(x) {
+  return x.n.startsWith("...") ? x.n.slice(3) : x.n;
+}
+
+function recapRender(nodes) {
+  return nodes.map((x) => {
+    const head = x.n.startsWith("...") ? "... on " + x.n.slice(3) : x.n + x.a;
+    return x.c ? head + " { " + recapRender(x.c) + " }" : head;
+  }).join(" ");
+}
+
+// Objet resté sans champ : retiré aussi (Twitch refuse un objet vide).
+function recapPrune(nodes) {
+  for (let i = nodes.length - 1; i >= 0; i--) {
+    const x = nodes[i];
+    if (x.c) {
+      recapPrune(x.c);
+      if (!x.c.length) nodes.splice(i, 1);
+    }
+  }
+}
+
+function recapDropAll(nodes, name) {
+  let n = 0;
+  for (let i = nodes.length - 1; i >= 0; i--) {
+    if (nodes[i].n === name) {
+      nodes.splice(i, 1);
+      n++;
+    } else if (nodes[i].c) {
+      n += recapDropAll(nodes[i].c, name);
+    }
+  }
+  return n;
+}
+
+// Retire le champ refusé là où Twitch l'indique (path : « query », puis les
+// champs et les types des fragments jusqu'à son parent), partout ailleurs
+// s'il ne s'y trouve pas. Faux : rien à retirer.
+function recapDrop(nodes, path, name) {
+  let list = nodes;
+  for (const step of path.filter((s, i) => !(i === 0 && s === "query"))) {
+    const next = list.find((x) => recapLabel(x) === step);
+    if (!next || !next.c) {
+      list = null;
+      break;
+    }
+    list = next.c;
+  }
+  const i = list ? list.findIndex((x) => x.n === name) : -1;
+  let n;
+  if (i >= 0) {
+    list.splice(i, 1);
+    n = 1;
+  } else {
+    n = recapDropAll(nodes, name);
+  }
+  recapPrune(nodes);
+  return n > 0;
+}
+
+// Nombre de la rétrospective : fini, positif, à 0,1 près ; null sinon.
+function recapNum(v) {
+  return typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.round(v * 10) / 10 : null;
+}
+
+// Image du CDN de Twitch seulement (avatars, jaquettes).
+function recapImage(v) {
+  const u = httpsUrl(v);
+  return u && u.startsWith("https://static-cdn.jtvnw.net/") ? u : null;
+}
+
+function recapCategories(list) {
+  return arr(list).slice(0, 10).map((x) => {
+    const c = x && typeof x === "object" ? x.category : null;
+    if (!c || typeof c !== "object") return null;
+    const name = str(c.name, 100);
+    const display = str(c.displayName, 100) || name;
+    if (!display) return null;
+    const id = typeof c.id === "string" && TWITCH_ID_RE.test(c.id) ? c.id : null;
+    return { id, name: name || display, displayName: display, boxArt: recapImage(c.avatarURL) };
+  }).filter(Boolean);
+}
+
+// Réponse de Twitch → forme fermée du protocole (rien d'autre ne sort).
+function normRecap(d) {
+  const v = d.viewerRecap && typeof d.viewerRecap === "object" ? d.viewerRecap : null;
+  const c = d.creatorRecap && typeof d.creatorRecap === "object" ? d.creatorRecap : null;
+  const viewer = v ? {
+    hoursWatched: recapNum(v.totalHoursWatched),
+    daysWatched: recapNum(v.distinctDaysWatched),
+    chats: recapNum(v.totalChatsSent),
+    subsGifted: recapNum(v.totalSubsGifted),
+    hypeTrains: recapNum(v.totalHypeTrainsContributed),
+    clips: recapNum(v.totalClipsCreated),
+    channels: arr(v.topViewedChannels).slice(0, 10).map((x) => {
+      const ch = x && typeof x === "object" && x.channel && typeof x.channel === "object" ? x.channel : null;
+      const owner = ch && ch.owner && typeof ch.owner === "object" ? ch.owner : null;
+      const login = owner && typeof owner.login === "string" ? owner.login.toLowerCase() : "";
+      if (!CHANNEL_RE.test(login)) return null;
+      return {
+        login,
+        name: str(ch.displayName, 64) || login,
+        avatar: recapImage(owner.profileImageURL),
+        hours: recapNum(x.totalHoursWatched),
+        chats: recapNum(x.totalChatsSent),
+        points: recapNum(x.totalChannelPointsEarned)
+      };
+    }).filter(Boolean),
+    categories: recapCategories(v.topCategoriesWatched),
+    emotes: arr(v.topEmotes).slice(0, 10).map((x) => {
+      const e = x && typeof x === "object" && x.emote && typeof x.emote === "object" ? x.emote : null;
+      if (!e || typeof e.id !== "string" || !RECAP_EMOTE_RE.test(e.id)) return null;
+      return { id: e.id, text: str(e.text, 64) || "", count: recapNum(x.timesUsed) };
+    }).filter(Boolean)
+  } : null;
+  const creator = c ? {
+    hoursStreamed: recapNum(c.totalHoursStreamed),
+    streams: recapNum(c.totalStreams),
+    peakViewers: recapNum(c.peakViewerCount),
+    hoursWatchedByViewers: recapNum(c.totalHoursWatchedByViewers),
+    newFollowers: recapNum(c.totalNewFollowers),
+    newSubs: recapNum(c.totalNewSubs),
+    chatMessages: recapNum(c.totalChatMessages),
+    clips: recapNum(c.totalClips),
+    hypeTrains: recapNum(c.totalHypeTrains),
+    newAffiliate: c.isNewAffiliate === true,
+    newPartner: c.isNewPartner === true,
+    categories: recapCategories(c.topCategoriesStreamed)
+  } : null;
+  const error = typeof d.error === "string" && /^[A-Za-z0-9_ .-]{1,64}$/.test(d.error) ? d.error : null;
+  return { viewer, creator, error };
+}
+
+// Une année : { recap } (null : rien pour ce compte), ou { missing: true } si
+// Twitch n'a pas (encore) cette année.
+async function loadRecapYear(session, userId, year) {
+  const spec = recapSpec(year, userId);
+  for (let fix = 0; fix <= RECAP_MAX_FIXES; fix++) {
+    const json = await gql({ operationName: "TURecap", query: "query TURecap { " + recapRender(spec) + " }" }, session);
+    const data = json.data && json.data.annualRecap;
+    if (data && typeof data === "object") return { recap: normRecap(data) };
+    const err = arr(json.errors)[0];
+    const msg = err && typeof err.message === "string" ? err.message : "";
+    const field = /Cannot query field "([A-Za-z0-9_]{1,64})" on type "[A-Za-z0-9_]{1,64}"/.exec(msg);
+    if (field && recapDrop(spec, arr(err.path).filter((s) => typeof s === "string"), field[1])) continue;
+    if (/does not exist in "AnnualRecapYear"|Unknown type "(Viewer|Creator)Recap/.test(msg)) return { missing: true };
+    if (!msg) return { recap: null };
+    throwGqlErrors(json);
+  }
+  throw new TuError("twitch", "recap_fixes");
+}
+
+function recapYear(session, userId, year) {
+  return cachedRead(session.fp + ":recap:" + year, LIMIT.recapMs, () => loadRecapYear(session, userId, year));
+}
+
+// Dernière année : celle en cours si Twitch l'a et qu'elle a des chiffres pour
+// ce compte (sortie début décembre), sinon celle d'avant.
+function recapLatest(session, userId) {
+  return cachedRead(session.fp + ":recap:latest", LIMIT.recapLatestMs, async () => {
+    const now = new Date().getUTCFullYear();
+    for (let y = Math.max(now, RECAP_FIRST_YEAR); y >= RECAP_FIRST_YEAR; y--) {
+      const r = await recapYear(session, userId, y);
+      if (r.missing) continue;
+      if (y === now && y > RECAP_FIRST_YEAR && !(r.recap && (r.recap.viewer || r.recap.creator))) continue;
+      return y;
+    }
+    return null;
+  });
+}
+
+// recap.get { year } : year null = la dernière ; une année plus récente que la
+// dernière donne la dernière.
+async function opRecapGet(args, session) {
+  const u = await sessionUser(session);
+  const latest = await recapLatest(session, u.userId);
+  if (latest === null) return { year: null, years: [], recap: null };
+  const year = args.year === null || args.year > latest ? latest : args.year;
+  const r = await recapYear(session, u.userId, year);
+  const years = [];
+  for (let y = latest; y >= RECAP_FIRST_YEAR; y--) years.push(y);
+  return { year, years, recap: r.missing ? null : r.recap };
+}
+
 const OPS = {
   "points.get": opPointsGet,
   "points.claim": opPointsClaim,
@@ -3553,7 +3788,8 @@ const OPS = {
   "identity.setGlobal": opIdentitySetGlobal,
   "identity.setChannel": opIdentitySetChannel,
   "proxy.master": opProxyMaster,
-  "proxy.settings": opProxySettings
+  "proxy.settings": opProxySettings,
+  "recap.get": opRecapGet
 };
 
 function asResponse(promise) {

@@ -111,7 +111,7 @@ Detection on the site's side: listen for announcements, and send `hello` at 0 s,
 operation that may have to get an integrity token: `points.claim`, `watch.beat`,
 `predictions.bet`, `polls.vote`, `raid.join`, `drops.claim`, `drops.pulse`,
 `rewards.redeem`, `hq.master`, `follow.set`, `clips.create`, `identity.setGlobal`,
-`identity.setChannel`).
+`identity.setChannel`), and for `recap.get` (0.7.0: a few requests the first time).
 
 After an install or an update of the extension, the content script is injected again
 into the site's tabs that are already open; the old one (orphaned under Chrome) no
@@ -323,6 +323,21 @@ longer answers.
 28. `proxy.settings` `{}` (0.6.0, real click) → `{ opened: true }`
    Opens the extension's window in a tab, at its proxies (`popup.html?tab=1#proxies`):
    the site's button to set them up. 1 per 3 s.
+29. `recap.get` `{ year }` (0.7.0) →
+   `{ year: number | null, years: [ <latest year> … 2023 ], recap: null | { viewer, creator, error: string | null } }`
+   with `viewer`: `null | { hoursWatched, daysWatched, chats, subsGifted, hypeTrains, clips, channels: [ { login, name, avatar: string | null, hours, chats, points } ], categories: [ { id: string | null, name, displayName, boxArt: string | null } ], emotes: [ { id, text, count } ] }`
+   and `creator`: `null | { hoursStreamed, streams, peakViewers, hoursWatchedByViewers, newFollowers, newSubs, chatMessages, clips, hypeTrains, newAffiliate: bool, newPartner: bool, categories: [ <same shape> ] }`.
+   The account's yearly Twitch Recap, like the twitch.tv/annual-recap page
+   (`annualRecap(channelID: <account id>, options: { year: YEAR_<year> })`, read with the
+   session). Numbers are `null` when Twitch doesn't give them; at most 10 channels,
+   categories and emotes; images from `static-cdn.jtvnw.net` only. `year`: integer 2023 to
+   2100, or `null` for the latest; a year later than the latest gives the latest. The query
+   is written for the year asked and repairs itself: a field Twitch doesn't have that year
+   (`Cannot query field "…" on type "…"`) is removed at the `path` Twitch gives, and the
+   query is sent again (20 times at most). The latest year is found alone: the current
+   year if Twitch has it (`YEAR_<year>` in its enum) and it has numbers for this account,
+   else the year before — nothing to change each December. Read at most every 30 min per
+   year (the latest year: every 6 h).
 
 Events (`dir: "event"`, closed list; unknown Twitch fields → `null`):
 

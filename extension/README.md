@@ -20,6 +20,7 @@ Manifest V3 · Chrome, Edge, Brave and Firefox 140+ · [MIT](LICENSE)
 - 📊 **Predictions and polls:** bet and vote with your points.
 - 🚀 **Raids, follows and clips**, with your account, from the site.
 - 🏷️ **Chat identity:** the badge next to your name in chat, global or for one channel.
+- 📅 **Twitch Recap:** your year on Twitch — hours watched, your top channels with their hours, categories, emotes —, the new year found on its own each December.
 - 💎 **1440p and above:** the qualities Twitch keeps for logged-in accounts.
 - ⭐ **Ad-free with your sub:** subscribed or on Turbo? The whole live comes through your account.
 - 🛟 **Last resort:** when no source answers, the live comes through your account.

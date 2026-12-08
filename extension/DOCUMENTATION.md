@@ -12,7 +12,7 @@ installing it step by step: [INSTALL.md](INSTALL.md).
 ---
 
 Browser extension that links the TwitchUnblock site to the Twitch session of this
-browser. The site can then show the points balance, claim chests, get watch time counted
+browser (0.7.0: also the yearly Twitch Recap, Settings → TwitchUnblock Connect). The site can then show the points balance, claim chests, get watch time counted
 (passive points), move drops forward and claim them, redeem channel rewards, bet on
 predictions, vote in polls and join raids, as on twitch.tv, and, since 0.2.0, play lives
 in 1440p and above (see “Higher qualities”). Since 0.3.0: follow or unfollow the channel
@@ -262,6 +262,7 @@ variables, same headers.
 | account's events | Hermes WebSocket: `authenticate`, then `pubsub` subscriptions to `community-points-user-v1`, `predictions-user-v1`, `user-drop-events` | twitch.tv's Hermes client, like the site's chat for the channel's events |
 | Drops page | inventory and dashboard (above), started campaigns first | iOS `DropsView` |
 | chat identity | `currentUser { availableBadges … selectedBadge … }`, `user(login) { id self { availableBadges … selectedBadge … } }`, then `selectGlobalBadge` or `selectChannelBadge` (plain text) | iOS `ChatIdentity` |
+| Twitch Recap (0.7.0) | `annualRecap(channelID, options: { year: YEAR_<year> })` with `... on ViewerRecap<year>` and `... on CreatorRecap<year>`, written for the year asked; a field Twitch refuses is removed where it says and the query sent again; the latest year is found alone (`YEAR_<year> does not exist` → the year before) | twitch.tv/annual-recap page (iOS `AnnualRecap.swift`) |
 
 ### Drops
 

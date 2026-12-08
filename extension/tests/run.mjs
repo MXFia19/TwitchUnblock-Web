@@ -485,6 +485,23 @@ function rawMutation(tw, op, headers) {
 function rawQuery(tw, body, headers) {
   operationNamed(body);
   const q = body.query;
+  // Rétrospective (recap.get, 0.7.0) : requête écrite pour l'année, avec la
+  // session ; comme Twitch, une seule erreur de validation à la fois.
+  if (q.startsWith("query TURecap {")) {
+    assert.equal(headers.Authorization, "OAuth " + AUTH_TOKEN, "rétrospective lue avec la session");
+    assert.equal(headers["Client-Integrity"], undefined);
+    assert.ok(q.includes('annualRecap(channelID: "' + tw.userId + '", options: {year: YEAR_'), q.slice(0, 120));
+    tw.recapQueries = (tw.recapQueries || []).concat(q);
+    const year = Number(/options: \{year: YEAR_(\d{4})\}/.exec(q)[1]);
+    if (year > 2026) return { errors: [{ message: 'Value "YEAR_' + year + '" does not exist in "AnnualRecapYear" enum.', locations: [{ line: 1, column: 63 }] }] };
+    if (year === 2026 && q.includes("totalChannelPointsEarned")) {
+      return { errors: [{ message: 'Cannot query field "totalChannelPointsEarned" on type "AnnualRecapChannel2026".', path: ["query", "annualRecap", "viewerRecap", "ViewerRecap2026", "topViewedChannels"] }] };
+    }
+    if (year === 2023 && q.includes("totalClipsCreated")) {
+      return { errors: [{ message: 'Cannot query field "totalClipsCreated" on type "ViewerRecap2023".', path: ["query", "annualRecap", "viewerRecap", "ViewerRecap2023"] }] };
+    }
+    return { data: { annualRecap: tw.recap[year] === undefined ? null : tw.recap[year] } };
+  }
   // Mon proxy (0.6.0) : jeton anonyme comme l'app (lecteur « embed », sans
   // Device-ID ni session), et le test du proxy.
   if (q.includes('playerType: "embed"')) {
@@ -2583,7 +2600,8 @@ test("manifeste : origines, permissions et arrière-plan attendus", () => {
   // rien de plus.
   // 0.5.0 (identité dans le chat) : rien de plus.
   // 0.5.1 (clic gardé si la demande est refusée, popup) : rien de plus.
-  assert.equal(MANIFEST.version, "0.6.0");
+  // 0.7.0 (rétrospective de Twitch, recap.get) : rien de plus.
+  assert.equal(MANIFEST.version, "0.7.0");
   // 0.3.0 : plus de « tabs » — les accès d'hôte suffisent pour chercher les
   // onglets du site et de twitch.tv par leur adresse.
   // 0.6.0 (Mon proxy) : « proxy », et webRequest + webRequestAuthProvider pour
@@ -2874,6 +2892,68 @@ test("Mon proxy : « Tester » dans la fenêtre, comme l'app (query { __typename
   // Une page qui n'est pas celle de l'extension n'a pas de réponse.
   const other = await h.deliver({ tuPopup: 1, cmd: "proxyTest", slot: 1 }, h.siteSender());
   assert.equal(other, undefined);
+});
+
+test("recap.get : rétrospective de Twitch, requête réparée seule, dernière année trouvée seule (0.7.0)", async () => {
+  const h = loadBackground({ tabs: [liveTab()] });
+  const avatar = "https://static-cdn.jtvnw.net/jtv_user_pictures/one-70x70.png";
+  const boxArt = "https://static-cdn.jtvnw.net/ttv-boxart/509658-144x192.jpg";
+  h.tw.recap = {
+    2026: {
+      error: null,
+      viewerRecap: {
+        totalHoursWatched: 512.34, distinctDaysWatched: 201, totalChatsSent: 1234, totalSubsGifted: 3,
+        totalHypeTrainsContributed: 2, totalClipsCreated: 5,
+        topCategoriesWatched: [{ category: { id: "509658", name: "Just Chatting", displayName: "Just Chatting", avatarURL: boxArt } }],
+        topEmotes: [{ emote: { id: "25", text: "Kappa" }, timesUsed: 77 }, { emote: { id: "bad id!", text: "x" }, timesUsed: 1 }],
+        topViewedChannels: [
+          { channel: { id: CHANNEL_ID, displayName: "Streamer_One", owner: { id: CHANNEL_ID, login: CHANNEL, profileImageURL: avatar } }, totalHoursWatched: 120.5, totalChatsSent: 42 },
+          { channel: { id: "2", displayName: "Bad", owner: { id: "2", login: "Bad Login!", profileImageURL: avatar } }, totalHoursWatched: 1 },
+          { channel: { id: "3", displayName: "Other", owner: { id: "3", login: "other_one", profileImageURL: "https://evil.example/x.png" } }, totalHoursWatched: 2 }
+        ]
+      },
+      creatorRecap: null
+    },
+    2025: { error: null, viewerRecap: { totalHoursWatched: 10 }, creatorRecap: null },
+    2023: { error: "NOT_FOUND", viewerRecap: null, creatorRecap: null }
+  };
+  // Horloge des essais en janvier 2027 : Twitch n'a pas encore YEAR_2027 → 2026.
+  const r = await h.op("recap.get", { year: null });
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.data, {
+    year: 2026,
+    years: [2026, 2025, 2024, 2023],
+    recap: {
+      viewer: {
+        hoursWatched: 512.3, daysWatched: 201, chats: 1234, subsGifted: 3, hypeTrains: 2, clips: 5,
+        channels: [
+          { login: CHANNEL, name: "Streamer_One", avatar, hours: 120.5, chats: 42, points: null },
+          { login: "other_one", name: "Other", avatar: null, hours: 2, chats: null, points: null }
+        ],
+        categories: [{ id: "509658", name: "Just Chatting", displayName: "Just Chatting", boxArt }],
+        emotes: [{ id: "25", text: "Kappa", count: 77 }]
+      },
+      creator: null,
+      error: null
+    }
+  });
+  // 2026 : le champ refusé est retiré là où Twitch l'a dit (sous topViewedChannels), le reste gardé.
+  const q2026 = h.tw.recapQueries.filter((q) => q.includes("YEAR_2026"));
+  assert.equal(q2026.length, 2);
+  assert.ok(!q2026[1].includes("totalChannelPointsEarned"));
+  assert.ok(q2026[1].includes("totalHoursWatched totalChatsSent }"));
+  assert.ok(q2026[1].includes("... on ViewerRecap2026 { totalHoursWatched distinctDaysWatched"));
+  // Année plus ancienne (2023 n'avait pas totalClipsCreated) : pas de rétrospective pour ce compte.
+  const old = await h.op("recap.get", { year: 2023 });
+  assert.deepEqual(old.data, { year: 2023, years: [2026, 2025, 2024, 2023], recap: { viewer: null, creator: null, error: "NOT_FOUND" } });
+  // Une année plus récente que la dernière donne la dernière ; tout est en cache (30 min).
+  const n = h.tw.recapQueries.length;
+  assert.equal((await h.op("recap.get", { year: 2030 })).data.year, 2026);
+  assert.equal(h.tw.recapQueries.length, n);
+  // Arguments refusés.
+  assert.equal(code(await h.op("recap.get", { year: 2022 })), "bad_args");
+  assert.equal(code(await h.op("recap.get", { year: "2026" })), "bad_args");
+  assert.equal(code(await h.op("recap.get", {})), "bad_args");
 });
 
 // --- Lancement -----------------------------------------------------------------------------------------------

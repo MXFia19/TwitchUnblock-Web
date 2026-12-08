@@ -5,7 +5,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  ABSENT_AFTER, ConnectError, HELLO_AT, MAX_BET, MAX_REWARD_INPUT, OPS, accountMismatch, canAccount, canIdentity, canProxy, cleanArgs, cleanProxyList,
+  ABSENT_AFTER, ConnectError, HELLO_AT, MAX_BET, MAX_REWARD_INPUT, OPS, accountMismatch, canAccount, canIdentity, canProxy, canRecap, cleanArgs, cleanProxyList,
   connect, createConnect, normAccountEvent, normalize, proxySlots, timeoutFor,
 } from '../public/assets/js/connect.js'
 import { ConnectLive, errorText, freshDrop, isRepeatClick } from '../public/assets/js/chat/connect-live.js'
@@ -282,7 +282,7 @@ test('identifiants de demande uniques', () => {
 
 test('délais d’attente : 15 s, et 45 s pour ce qui peut demander un jeton d’intégrité', async () => {
   const slow = ['points.claim', 'watch.beat', 'predictions.bet', 'polls.vote', 'raid.join', 'drops.claim', 'drops.pulse', 'rewards.redeem', 'hq.master', 'follow.set', 'clips.create',
-    'identity.setGlobal', 'identity.setChannel', 'proxy.master']
+    'identity.setGlobal', 'identity.setChannel', 'proxy.master', 'recap.get']
   for (const op of OPS) assert.equal(timeoutFor(op), slow.includes(op) ? 45_000 : 15_000, op)
   // Pulsation : le jeton de lecture du compte peut demander un jeton
   // d'intégrité (jusqu'à ~40 s) ; à 15 s, la réponse et ses drops réclamés
@@ -302,6 +302,7 @@ test('délais d’attente : 15 s, et 45 s pour ce qui peut demander un jeton d�
     'identity.get': {}, 'identity.channel': { channel: 'a' }, 'identity.setGlobal': { badgeSet: 'premium', badgeVersion: '1' },
     'identity.setChannel': { channel: 'a', badgeSet: 'bits', badgeVersion: '1000' },
     'proxy.master': { channel: 'a', slot: 1 }, 'proxy.settings': {},
+    'recap.get': { year: null },
   }
   for (const op of OPS) {
     const { client, clock } = setup({ ext: null })
@@ -969,4 +970,44 @@ test('0.6.0 : Mon proxy — numéros annoncés, liste du proxy, fenêtre de l’
   assert.deepEqual(await p, { opened: true })
   b.client.destroy()
   assert.ok(reqs('proxy.master').length === 0)
+})
+
+
+test('recap.get (0.7.0) : arguments, réponse relue, canRecap', () => {
+  assert.deepEqual(cleanArgs('recap.get', { year: null }), { year: null })
+  assert.deepEqual(cleanArgs('recap.get', undefined), { year: null })
+  assert.deepEqual(cleanArgs('recap.get', { year: 2025 }), { year: 2025 })
+  for (const year of [2022, 2101, '2025', 2025.5]) assert.equal(cleanArgs('recap.get', { year }), null, String(year))
+  const got = normalize('recap.get', {
+    year: 2026, years: [2026, 2025, 2024, 2023, 'x', 1999],
+    recap: {
+      viewer: {
+        hoursWatched: 512.3, daysWatched: 201, chats: -1, subsGifted: null, hypeTrains: 2, clips: 5,
+        channels: [{ login: 'streamer_one', name: 'Streamer_One', avatar: 'https://static-cdn.jtvnw.net/a.png', hours: 120.5, chats: 42, points: null },
+          { login: 'Bad Login', name: 'x' }, { login: 'other', avatar: 'https://evil.example/a.png' }],
+        categories: [{ id: '509658', name: 'Just Chatting', displayName: 'Just Chatting', boxArt: 'javascript:alert(1)' }, { displayName: '' }],
+        emotes: [{ id: '25', text: 'Kappa', count: 77 }, { id: 'bad id', text: 'x', count: 1 }],
+      },
+      creator: null, error: null,
+    },
+  })
+  assert.deepEqual(got, {
+    year: 2026, years: [2026, 2025, 2024, 2023],
+    recap: {
+      viewer: {
+        hoursWatched: 512.3, daysWatched: 201, chats: null, subsGifted: null, hypeTrains: 2, clips: 5,
+        channels: [{ login: 'streamer_one', name: 'Streamer_One', avatar: 'https://static-cdn.jtvnw.net/a.png', hours: 120.5, chats: 42, points: null },
+          { login: 'other', name: 'other', avatar: null, hours: null, chats: null, points: null }],
+        categories: [{ id: '509658', name: 'Just Chatting', displayName: 'Just Chatting', boxArt: null }],
+        emotes: [{ id: '25', text: 'Kappa', count: 77 }],
+      },
+      creator: null, error: null,
+    },
+  })
+  assert.deepEqual(normalize('recap.get', { year: null, years: [], recap: null }), { year: null, years: [], recap: null })
+  assert.equal(normalize('recap.get', { year: 2026 }), null)
+  const st = (version) => ({ availability: 'on', session: { login: 'a', userId: '1' }, version })
+  assert.equal(canRecap(st('0.6.0')), false)
+  assert.equal(canRecap(st('0.7.0')), true)
+  assert.equal(canRecap({ ...st('0.7.0'), session: null }), false)
 })

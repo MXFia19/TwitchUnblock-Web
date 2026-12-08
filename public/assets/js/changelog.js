@@ -6,6 +6,17 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.08c',
+    items: {
+      it: ['Riepilogo Twitch (Impostazioni → TwitchUnblock Connect, con l’estensione 0.7.0): il tuo anno su Twitch — ore guardate, i canali che hai guardato di più con le loro ore, categorie, emote, messaggi, abbonamenti regalati — e quello da streamer se fai live. Anche gli anni precedenti, e il nuovo arriva da solo ogni dicembre.'],
+      fr: ['Rétrospective Twitch (Réglages → TwitchUnblock Connect, avec l’extension 0.7.0) : ton année sur Twitch — heures regardées, tes chaînes les plus regardées avec leurs heures, catégories, emotes, messages, subs offerts — et celle de streamer si tu streames. Les années d’avant aussi, et la nouvelle arrive toute seule chaque décembre.'],
+      en: ['Twitch Recap (Settings → TwitchUnblock Connect, with extension 0.7.0): your year on Twitch — hours watched, your most watched channels with their hours, categories, emotes, chat messages, gifted subs — and your streamer recap if you stream. Past years too, and the new one shows up on its own each December.'],
+      es: ['Resumen de Twitch (Ajustes → TwitchUnblock Connect, con la extensión 0.7.0): tu año en Twitch — horas vistas, tus canales más vistos con sus horas, categorías, emotes, mensajes, suscripciones regaladas — y tu resumen de streamer si haces directos. También los años anteriores, y el nuevo llega solo cada diciembre.'],
+      ru: ['Итоги года Twitch (Настройки → TwitchUnblock Connect, с расширением 0.7.0): ваш год на Twitch — часы просмотра, самые просматриваемые каналы с их часами, категории, смайлы, сообщения, подаренные подписки — и итоги стримера, если вы ведёте трансляции. Прошлые годы тоже, а новый появляется сам каждый декабрь.'],
+      'zh-Hant': ['Twitch 年度回顧（設定 → TwitchUnblock Connect，需要擴充功能 0.7.0）：你在 Twitch 的這一年——觀看時數、最常看的頻道與各自的時數、分類、表情符號、聊天訊息、贈送的訂閱——如果你有直播，還有實況主回顧。也能看往年的回顧，每年十二月新的一年會自動出現。'],
+    },
+  },
+  {
     version: '2026.12.08b',
     items: {
       it: ['Le mie segnalazioni: nuovo stato «In fase di test»: la correzione o la novità è già nella versione di test, non ancora in quella normale. «In corso» vuol dire sempre che ci sto lavorando.'],

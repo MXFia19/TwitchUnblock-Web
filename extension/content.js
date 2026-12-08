@@ -81,7 +81,8 @@
     "identity.setGlobal": { badgeSet: "badge", badgeVersion: "badge" },
     "identity.setChannel": { channel: "channel", badgeSet: "badge", badgeVersion: "badge" },
     "proxy.master": { channel: "channel", slot: "proxySlot" },
-    "proxy.settings": {}
+    "proxy.settings": {},
+    "recap.get": { year: "recapYear" }
   };
   const SPEND_OPS = ["predictions.bet", "polls.vote", "rewards.redeem"];
   // Action du compte sans dépense, ou fenêtre de l'extension ouverte dans
@@ -146,6 +147,7 @@
         kind === "moment" ? typeof v === "number" && Number.isInteger(v) && v >= 1.5e12 && v <= 4.1e12 :
         kind === "badge" ? typeof v === "string" && BADGE_RE.test(v) :
         kind === "proxySlot" ? typeof v === "number" && PROXY_SLOTS.includes(v) :
+        kind === "recapYear" ? v === null || (typeof v === "number" && Number.isInteger(v) && v >= 2023 && v <= 2100) :
         false;
       if (!good) return { bad: k };
       // Liste recopiée dans l'ordre de HQ_CODECS (pas la référence reçue).

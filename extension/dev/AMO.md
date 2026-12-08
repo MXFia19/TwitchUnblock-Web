@@ -163,6 +163,14 @@ version's release notes and the notes for reviewers.
 One per version, under a `### <version>` heading, as a quote. The CI sends the one that
 matches `manifest.json` (paragraphs joined, in English).
 
+### 0.7.0
+
+> Twitch Recap: the TwitchUnblock website can show your yearly Twitch Recap (hours watched,
+> days, your most watched channels with their hours, categories, emotes, chat messages,
+> gifted subs, hype trains, clips, and your streamer recap if you stream), read from Twitch
+> with your session like the twitch.tv recap page. Read-only: nothing changes on your
+> account, and no new permission. Each December, the new year is found on its own.
+
 ### 0.6.0
 
 > My proxy, like in the TwitchUnblock apps: add up to 5 HTTP proxies of your own in the

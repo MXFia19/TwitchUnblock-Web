@@ -16,7 +16,7 @@ import * as multi from './multi.js'
 import * as dl from './download.js'
 import { initTv } from './tv.js'
 import { CHANGELOG } from './changelog.js'
-import { ACCOUNT_MIN_VERSION, EVENTS_KEEP_EVERY, PROXY_MIN_VERSION, canAccount, canIdentity, canProxy, compareVersions, connect, extBrowser, installUrlFor, proxySlots } from './connect.js'
+import { ACCOUNT_MIN_VERSION, EVENTS_KEEP_EVERY, PROXY_MIN_VERSION, canAccount, canIdentity, canProxy, canRecap, compareVersions, connect, extBrowser, installUrlFor, proxySlots } from './connect.js'
 import { errorText as connectErrorText, freshDrop } from './chat/connect-live.js'
 import { captureGlobalErrors, clearErrors, errorCount, errorLines, logError } from './errlog.js'
 import * as journal from './journal.js'
@@ -6136,6 +6136,136 @@ function identitySettingInner() {
     <a href="${installUrlFor(s)}" target="_blank" rel="noopener">${esc(t('hq_get_ext'))}</a></small></span>`
 }
 
+// ── Rétrospective Twitch (extension 0.7.0) ─────────────────────────────────
+// Comme twitch.tv/annual-recap : l'année du compte de l'extension (heures,
+// chaînes les plus regardées avec leurs heures, catégories, emotes…), et celle
+// de streamer s'il y en a une. L'extension trouve seule la dernière année
+// (rien à changer en décembre) ; les autres se choisissent. Ouverte depuis les
+// réglages (TwitchUnblock Connect). Même écran dans les apps (AnnualRecapView).
+const recapPage = { data: null, busy: false, error: null, year: null, login: null }
+/** Nombre de la rétrospective : groupé (12 345), à 0,1 près sous 10. */
+const rcNum = (n) => Number(n).toLocaleString(lang(), { maximumFractionDigits: n < 10 ? 1 : 0 })
+/** Une partie de la rétrospective qui a quelque chose à montrer (pas que des 0). */
+const recapHas = (o) => Boolean(o) && Object.values(o).some((x) => (Array.isArray(x) ? x.length > 0 : Boolean(x)))
+
+actions['recap-page'] = () => {
+  // Autre compte dans l'extension : rien de l'ancien à l'écran.
+  const login = connect.state().session?.login || null
+  if (recapPage.login !== login) Object.assign(recapPage, { data: null, error: null, login })
+  openSheet(`
+    <div class="sheet-head"><h2>${esc(t('rc_title'))}</h2><button class="icon-btn" type="button" data-sheet-close>${icon('x', 20)}</button></div>
+    <p class="muted sheet-sub">${esc(t('rc_sub'))}</p>
+    <div id="recap-page" class="rc-page" aria-live="polite">${recapPageInner()}</div>`)
+  $('#sheet').onclick = (e) => {
+    if (e.target.closest('[data-sheet-close]')) return closeSheet()
+    const y = e.target.closest('[data-rc-year]')
+    if (y) return loadRecapPage(Number(y.dataset.rcYear))
+    if (e.target.closest('[data-rc-reload]')) return loadRecapPage(recapPage.year)
+    // Chaîne ou catégorie : le clic ouvre sa page (gestionnaire du document,
+    // juste après), puis la feuille se ferme.
+    if (e.target.closest('[data-channel], [data-category]')) setTimeout(closeSheet, 0)
+  }
+  loadRecapPage(null)
+}
+
+async function loadRecapPage(year) {
+  if (recapPage.busy) return
+  recapPage.busy = true
+  recapPage.year = Number.isInteger(year) ? year : null
+  paintRecapPage()
+  try {
+    recapPage.data = await connect.request('recap.get', { year: recapPage.year })
+    recapPage.year = recapPage.data.year
+    recapPage.error = null
+  } catch (e) {
+    recapPage.error = e
+  } finally {
+    recapPage.busy = false
+    paintRecapPage()
+  }
+}
+
+function paintRecapPage() {
+  const box = $('#recap-page')
+  if (box) box.innerHTML = recapPageInner()
+}
+
+function recapTile(n, key, ic) {
+  if (!n) return ''
+  return `<div class="rc-tile">${icon(ic, 18)}<b>${esc(rcNum(n))}</b><span>${esc(t(key))}</span></div>`
+}
+
+function recapPageInner() {
+  const d = recapPage.data
+  const err = recapPage.error ? `<p class="cx-state" data-tone="warn" role="alert"><i></i><span>${esc(connectErrorText(recapPage.error))}</span></p>` : ''
+  const reload = `<button class="btn ghost sm dp-reload" type="button" data-rc-reload${recapPage.busy ? ' disabled' : ''}>${icon('refresh', 16)}<span>${esc(t('refresh'))}</span></button>`
+  if (!d) return recapPage.error && !recapPage.busy ? err + reload : `<p class="muted dp-empty">${esc(t('loading'))}</p>`
+  const who = recapPage.login ? `<p class="muted small">${esc(t('rc_account', { u: recapPage.login }))}</p>` : ''
+  const years = d.years.length > 1
+    ? `<div class="rc-years">${d.years.map((y) => `<button class="cx-chip${y === d.year ? ' on' : ''}" type="button" aria-pressed="${y === d.year}" data-rc-year="${y}"${recapPage.busy ? ' disabled' : ''}>${y}</button>`).join('')}</div>`
+    : ''
+  const foot = `<p class="muted small rc-foot"><a href="https://www.twitch.tv/annual-recap" target="_blank" rel="noopener">${esc(t('rc_full'))}</a></p>`
+  const v = recapHas(d.recap?.viewer) ? d.recap.viewer : null
+  const c = recapHas(d.recap?.creator) ? d.recap.creator : null
+  if (!d.year || (!v && !c)) {
+    return err + who + years + `<p class="muted dp-empty">${esc(d.year ? t('rc_empty', { y: d.year }) : t('rc_none'))}</p>` + foot + reload
+  }
+  return err + who + years + (v ? recapViewerHtml(v) : '') + (c ? recapCreatorHtml(c) : '') + foot + reload
+}
+
+function recapCatsHtml(list, key) {
+  if (!list.length) return ''
+  return `<h3 class="rc-h">${esc(t(key))}</h3><div class="rc-cats">${list.map((x) => {
+    const art = x.boxArt ? `<img src="${esc(x.boxArt)}" alt="" loading="lazy">` : `<span class="rc-box">${icon('gamepad', 20)}</span>`
+    return x.id
+      ? `<button class="rc-cat" type="button" data-category="${esc(x.id)}" data-category-name="${esc(x.displayName)}">${art}<span>${esc(x.displayName)}</span></button>`
+      : `<div class="rc-cat">${art}<span>${esc(x.displayName)}</span></div>`
+  }).join('')}</div>`
+}
+
+function recapViewerHtml(v) {
+  const tiles = [
+    recapTile(v.hoursWatched, 'rc_hours', 'clock'),
+    recapTile(v.daysWatched, 'rc_days', 'calendar'),
+    recapTile(v.chats, 'rc_chats', 'chat'),
+    recapTile(v.subsGifted, 'rc_subs_gifted', 'gift'),
+    recapTile(v.hypeTrains, 'rc_hype_trains', 'train'),
+    recapTile(v.clips, 'rc_clips', 'scissors'),
+  ].join('')
+  const channels = v.channels.length
+    ? `<h3 class="rc-h">${esc(t('rc_top_channels'))}</h3><ol class="rc-list">${v.channels.map((ch, i) => `<li>
+      <a class="rc-row" href="/${esc(ch.login)}" data-channel="${esc(ch.login)}">
+        <span class="rc-rank">${i + 1}</span>
+        ${ch.avatar ? `<img class="rc-av" src="${esc(ch.avatar)}" alt="" loading="lazy">` : `<span class="rc-av">${icon('user', 16)}</span>`}
+        <span class="rc-name">${esc(ch.name)}</span>
+        ${ch.hours ? `<span class="rc-val">${esc(t('rc_hours_short', { n: rcNum(ch.hours) }))}</span>` : ''}
+      </a></li>`).join('')}</ol>`
+    : ''
+  const emotes = v.emotes.length
+    ? `<h3 class="rc-h">${esc(t('rc_top_emotes'))}</h3><div class="rc-emotes">${v.emotes.map((e) =>
+      `<span class="rc-emote" title="${esc(e.text)}"><img src="https://static-cdn.jtvnw.net/emoticons/v2/${esc(e.id)}/default/dark/2.0" alt="${esc(e.text)}" loading="lazy">${e.count ? `<span>${esc(t('rc_times', { n: rcNum(e.count) }))}</span>` : ''}</span>`).join('')}</div>`
+    : ''
+  return (tiles ? `<div class="rc-grid">${tiles}</div>` : '') + channels + recapCatsHtml(v.categories, 'rc_top_categories') + emotes
+}
+
+function recapCreatorHtml(c) {
+  const tiles = [
+    recapTile(c.hoursStreamed, 'rc_hours_streamed', 'radio'),
+    recapTile(c.streams, 'rc_streams', 'film'),
+    recapTile(c.peakViewers, 'rc_peak', 'eye'),
+    recapTile(c.hoursWatchedByViewers, 'rc_hours_viewers', 'clock'),
+    recapTile(c.newFollowers, 'rc_new_followers', 'heart'),
+    recapTile(c.newSubs, 'rc_new_subs', 'star'),
+    recapTile(c.chatMessages, 'rc_chat_messages', 'chat'),
+    recapTile(c.clips, 'rc_channel_clips', 'scissors'),
+    recapTile(c.hypeTrains, 'rc_hype_trains', 'train'),
+  ].join('')
+  const badges = [c.newAffiliate && t('rc_new_affiliate'), c.newPartner && t('rc_new_partner')].filter(Boolean)
+    .map((b) => `<span class="dp-tag on">${esc(b)}</span>`).join('')
+  return `<h3 class="rc-h">${esc(t('rc_creator'))}</h3>` + (badges ? `<div class="rc-badges">${badges}</div>` : '') +
+    (tiles ? `<div class="rc-grid">${tiles}</div>` : '') + recapCatsHtml(c.categories, 'rc_top_streamed')
+}
+
 // ── Page Drops (extension 0.3.0) ───────────────────────────────────────────
 // DropsView de l'app : toutes les campagnes du compte — commencées, puis
 // celles pas encore commencées —, progression, « Réclamer », compte de jeu à
@@ -7482,6 +7612,8 @@ function connectSectionInner() {
   const drops = account ? `<button class="sheet-row" type="button" data-action="drops-page">${icon('gift', 18)}<span>${esc(t('dp_title'))}</span>${icon('chevronRight', 16)}</button>` : ''
   // 0.5.0 : badge du chat (global, et celui de la chaîne regardée).
   const identityRow = canIdentity(s) && !mismatch ? `<button class="sheet-row" type="button" data-action="chat-identity">${icon('user', 18)}<span>${esc(t('ci_title'))}</span>${icon('chevronRight', 16)}</button>` : ''
+  // 0.7.0 : rétrospective annuelle de Twitch (compte de l'extension).
+  const recapRow = canRecap(s) ? `<button class="sheet-row" type="button" data-action="recap-page">${icon('sparkles', 18)}<span>${esc(t('rc_title'))}</span>${icon('chevronRight', 16)}</button>` : ''
   return `<h3>${esc(t('connect_title'))}</h3>
     <p class="cx-state" data-tone="${tone}" role="status"><i></i><span>${esc(line)}</span></p>
     ${warn}
@@ -7492,6 +7624,7 @@ function connectSectionInner() {
     <div class="sheet-group">
       ${drops}
       ${identityRow}
+      ${recapRow}
       <a class="sheet-row" href="${installUrlFor(s)}" target="_blank" rel="noopener">${icon(extBrowser(s) === 'firefox' ? 'download' : 'github', 18)}<span>${esc(t(installed ? 'connect_page' : 'connect_install'))}</span>${icon('external', 16)}</a>
     </div>`
 }
