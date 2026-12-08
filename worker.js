@@ -886,9 +886,9 @@ const PROXY_MAX_REDIRECTS = 4;
 // officiel. Les pré-rolls et les pauses pub lancées par la chaîne
 // (« Commercial break in progress », DATERANGE « twitch-stitched-ad »)
 // peuvent arriver sur toutes les sources — le lecteur les signale et coupe le
-// son. Ne pas passer le jeton en playerType « popout » : avec un Device-ID,
-// il reçoit les mêmes. Twitch officiel : jeton « embed » sans Device-ID
-// depuis le 12/11, bien moins de pubs que « site » (voir getAccessToken).
+// son. Twitch officiel : jeton sans Device-ID depuis le 12/11, bien moins de
+// pubs que « site » avec ; lecteur « popout » depuis le 08/12, « embed »
+// recevant depuis la nuit du 07 au 08/12 une pub de plus (voir getAccessToken).
 // fast_bread : chaque playlist annonce en plus les deux prochains segments
 // (« EXT-X-TWITCH-PREFETCH »), dont le lecteur du site se sert pour coller au
 // direct.
@@ -1538,15 +1538,20 @@ async function twitchGQL(query, variables = {}, { deviceId = true } = {}) {
     return await res.json();
 }
 
-/** Jeton de lecture. Celui du direct est demandé comme Streamlink (lecteur
- *  « embed », platform « site », sans Device-ID ; comme l'app iPhone, PR #12
- *  d'ihavenoface) : avec « site » ou un Device-ID, Twitch coud des pré-rolls
- *  et des blocs de 3 à 6 pubs toutes les quelques minutes (158 pubs sur 24
- *  chaînes en 25 min contre 0, mesures du 12/11). Mêmes qualités (vérifié le
- *  12/11 sur 6 chaînes). Le jeton des VODs ne change pas. */
+/** Jeton de lecture. Celui du direct est demandé sans Device-ID (comme l'app
+ *  iPhone, PR #12 d'ihavenoface) : avec « site » ou un Device-ID, Twitch coud
+ *  des pré-rolls et des blocs de 3 à 6 pubs toutes les quelques minutes (158
+ *  pubs sur 24 chaînes en 25 min contre 0, mesures du 12/11). Lecteur
+ *  « popout » depuis le 08/12, et plus « embed » comme Streamlink : depuis la
+ *  nuit du 07 au 08/12, Twitch coud aux séances « embed » une pub de 15 s que
+ *  les autres n'ont pas (mesuré le 08/12 depuis la Belgique, 163 séances
+ *  neuves par type : pub à l'ouverture dans 17,8 % des séances « embed »,
+ *  9,8 % en « popout » comme en « site », mêmes qualités). Sert aussi au
+ *  relais de Sofia (source bg, docker/relay.mjs). Le jeton des VODs ne change
+ *  pas. */
 async function getAccessToken(id, isLive) {
     const query = isLive
-        ? `query($id: String!) { streamPlaybackAccessToken(channelName: $id, params: {platform: "site", playerBackend: "mediaplayer", playerType: "embed"}) { value signature } }`
+        ? `query($id: String!) { streamPlaybackAccessToken(channelName: $id, params: {platform: "web", playerBackend: "mediaplayer", playerType: "popout"}) { value signature } }`
         : `query($id: ID!) { videoPlaybackAccessToken(id: $id, params: {platform: "web", playerBackend: "mediaplayer", playerType: "site"}) { value signature } }`;
     const data = await twitchGQL(query, { id }, { deviceId: !isLive });
     return isLive ? data.data?.streamPlaybackAccessToken : data.data?.videoPlaybackAccessToken;
