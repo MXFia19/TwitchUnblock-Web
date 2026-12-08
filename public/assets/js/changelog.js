@@ -6,6 +6,35 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.08',
+    items: {
+      it: [
+        'Chat: un pulsante «In chat» nell’intestazione mostra chi c’è, come la scheda Community di Twitch (canale, moderatori, VIP, altri), con una ricerca. Twitch dà l’elenco completo solo ai moderatori: per gli altri, sono le persone che hanno scritto da quando la chat è aperta.',
+        'Strumenti di moderazione per i moderatori connessi: nella scheda di una persona, eliminare il suo messaggio, darle un timeout (da 1 min a 1 giorno), bannarla o sbannarla. L’autorizzazione in più viene chiesta a Twitch solo quando li attivi.',
+      ],
+      fr: [
+        'Chat : un bouton « Dans le chat » dans l’en-tête montre qui est là, comme l’onglet Communauté de Twitch (chaîne, modérateurs, VIP, autres), avec une recherche. Twitch ne donne la liste complète qu’aux modérateurs : pour les autres, ce sont les personnes qui ont écrit depuis l’ouverture du chat.',
+        'Outils de modération pour les modérateurs connectés : dans la fiche d’une personne, retirer son message, l’exclure (de 1 min à 1 jour), la bannir ou la débannir. L’autorisation de plus n’est demandée à Twitch qu’au moment où tu les actives.',
+      ],
+      en: [
+        'Chat: an “In chat” button in the header shows who’s there, like Twitch’s Community tab (broadcaster, moderators, VIPs, others), with a search. Twitch only gives the full list to moderators: for everyone else, it lists the people who chatted since the chat opened.',
+        'Moderation tools for logged-in moderators: on someone’s card, delete their message, time them out (1 min to 1 day), ban or unban them. The extra permission is only asked from Twitch when you enable them.',
+      ],
+      es: [
+        'Chat: un botón «En el chat» en la cabecera muestra quién está, como la pestaña Comunidad de Twitch (canal, moderadores, VIP, otros), con búsqueda. Twitch solo da la lista completa a los moderadores: para los demás, son las personas que escribieron desde que se abrió el chat.',
+        'Herramientas de moderación para los moderadores conectados: en la ficha de una persona, borrar su mensaje, expulsarla un tiempo (de 1 min a 1 día), banearla o desbanearla. El permiso adicional solo se pide a Twitch cuando las activas.',
+      ],
+      ru: [
+        'Чат: кнопка «В чате» в заголовке показывает, кто там, как вкладка «Сообщество» на Twitch (стример, модераторы, VIP, остальные), с поиском. Полный список Twitch даёт только модераторам: остальные видят тех, кто писал с момента открытия чата.',
+        'Инструменты модерации для вошедших модераторов: в карточке пользователя — удалить его сообщение, дать тайм-аут (от 1 мин до 1 дня), забанить или разбанить. Дополнительное разрешение Twitch запрашивается, только когда вы их включаете.',
+      ],
+      'zh-Hant': [
+        '聊天室：標題列的「聊天室成員」按鈕會列出在場的人，就像 Twitch 的社群分頁（實況主、管理員、VIP、其他人），並可搜尋。Twitch 只把完整名單提供給管理員：其他人看到的是聊天室開啟後發過言的人。',
+        '給已登入管理員的管理工具：在某人的資訊卡上可以刪除訊息、暫時禁言（1 分鐘到 1 天）、封禁或解除封禁。只有在你啟用時才會向 Twitch 要求額外授權。',
+      ],
+    },
+  },
+  {
     version: '2026.12.07',
     items: {
       it: [

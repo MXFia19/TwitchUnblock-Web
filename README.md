@@ -33,6 +33,7 @@
 - **Straight from Twitch IRC:** Twitch, BTTV, FFZ and 7TV emotes, badges, recent messages, an emote picker and favorites.
 - **Pinned messages, predictions, hype trains, the drops card and bot commands.** On VODs, the chat replays in sync.
 - Highlights, filters, hidden emotes, and the chat of offline channels.
+- **Who's in the chat**, and tools for moderators: delete a message, timeout, ban. 🧪
 
 #### 🧭 Browse
 - **Top streams without logging in**, your followed channels once logged in (by viewers or the ones you watch most), categories filtered by language or tag, search (even while watching), schedules and clips.

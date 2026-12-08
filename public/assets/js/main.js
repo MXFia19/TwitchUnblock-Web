@@ -481,6 +481,9 @@ function tokenTag(token) {
 }
 function rememberAccount(token, v) {
   try { localStorage.setItem(ACCOUNT_KEY, JSON.stringify({ tag: tokenTag(token), userId: v.userId, login: v.login, scopes: v.scopes })) } catch {}
+  // Outils de modération accordés (bouton du chat) : redemandés aux
+  // connexions suivantes, jusqu'à la déconnexion.
+  if (api.hasModScopes(v.scopes)) try { localStorage.setItem(api.MOD_TOOLS_KEY, '1') } catch {}
 }
 function rememberedAccount(token) {
   try {
@@ -604,6 +607,9 @@ function logout() {
   // La prochaine connexion passera par la page d'autorisation de Twitch :
   // sans elle, il reconnectait aussitôt le compte dont il se souvient.
   try { localStorage.setItem(api.FORCE_VERIFY_KEY, '1') } catch {}
+  // Le compte suivant (appareil partagé) n'a pas à se voir demander les
+  // droits de modération : il les active lui-même depuis le chat.
+  try { localStorage.removeItem(api.MOD_TOOLS_KEY) } catch {}
   renderAccount()
   // Les suivis de l'ancien compte ne protègent plus rien du masquage, et
   // leurs notifications de live s'arrêtent (l'appareil peut être partagé) :
@@ -4706,7 +4712,8 @@ function setupPlayer() {
     onOpenClip: (slug) => openClip(slug),
     onPrefsChange: () => store.savePrefs(),
     session: () => session,
-    onLogin: () => login(),
+    // `{ mod: true }` : « Activer les outils de modération » (chat).
+    onLogin: (opts) => login(opts),
     onHide: () => toggleChat(false),
     // Points, mises, sondages et raids par l'extension TwitchUnblock
     // Connect : chat du lecteur principal seulement (pas le multi-live).
@@ -4811,7 +4818,8 @@ async function showMultiChat(audibleEntry) {
     onOpenClip: (slug) => { multi.close({ url: false }); openClip(slug) },
     onPrefsChange: () => store.savePrefs(),
     session: () => session,
-    onLogin: () => login(),
+    // `{ mod: true }` : « Activer les outils de modération » (chat).
+    onLogin: (opts) => login(opts),
     onHide: () => setMultiChat(false),
   })
   applyStatic($('#multi-chat'))

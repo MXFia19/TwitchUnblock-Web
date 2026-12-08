@@ -15,7 +15,9 @@ import { ConnectLive } from './connect-live.js'
 import { badgeInfo, parseBadgeTag } from './badges.js'
 import { emoteCatalog, findEmote, ownEmoteGroups, suggestEmotes } from './emotes.js'
 import { plainText, resolveWords, systemMessage } from './message.js'
-import { clipSlugFrom, gql } from '../api.js'
+import {
+  banUser, clipSlugFrom, deleteChatMessage, getChannelVips, getChatters, getUserId, gql, hasModScopes, unbanUser,
+} from '../api.js'
 import { lang, t } from '../i18n.js'
 import { $, debounce, esc, formatClock, icon, isIOS, toast } from '../util.js'
 
@@ -167,6 +169,15 @@ const MAX_GIFS = isIOS ? 6 : 20
 // partent : ils auraient quitté la liste aussitôt affichés.
 const QUEUE_MAX = MAX_NODES * 5
 const DELAYED_MAX = MAX_NODES * 10
+/** Personnes retenues pour la liste des présents (celles qui ont écrit) :
+ *  au-delà, les plus anciennes sortent. */
+const CHATTERS_MAX = 5000
+/** Lignes dessinées par section de la liste des présents : la recherche
+ *  trouve les autres. */
+const USERS_SHOWN = 300
+/** Exclusions proposées dans la fiche d'une personne (secondes). */
+const TIMEOUTS = [60, 600, 3600, 86400]
+const MOD_BADGE = /(^|,)(broadcaster|lead_moderator|moderator)\//
 
 // Chat synchronisé avec la vidéo : les messages d'un direct attendent le
 // retard de l'image sur le direct (lecteur : chatDelay), moins SYNC_MARGIN —
@@ -352,6 +363,19 @@ export class ChatView {
     this.hypeGen = 0
     /** Prédiction affichée (forme de la carte), ou null. */
     this.pred = null
+    /** Personnes qui ont écrit dans le chat du direct (historique compris) :
+     *  login → { name, color, badges, id }. La liste des présents en part
+     *  quand Twitch ne donne pas la sienne (pas modérateur). */
+    this.chatters = new Map()
+    /** Liste des présents de Twitch (modérateurs, Helix) et VIPs de la
+     *  chaîne : relues à chaque ouverture du panneau. */
+    this.helixUsers = null
+    this.usersError = null
+    this.usersLoading = false
+    this.usersSeq = 0
+    this.vips = null
+    /** Identifiant de la chaîne pour Helix, s'il a fallu le chercher. */
+    this.modChannelId = null
     this.build()
     /** Points, mises et sondages par l'extension, pendant un direct. */
     this.cx = o.connect ? new ConnectLive(this, { connect: o.connect, isPlaying: o.isPlaying }) : null
@@ -367,11 +391,13 @@ export class ChatView {
         <span class="cx-points" hidden></span>
         <button class="chat-sync" type="button" hidden></button>
         <button class="pin-chip" type="button" hidden>${icon('pin', 13)}<span data-i18n="pinned_short">${esc(t('pinned_short'))}</span></button>
+        <button class="icon-btn sm chat-users-btn" type="button" hidden data-i18n-title="chat_users" title="${esc(t('chat_users'))}">${icon('users', 17)}</button>
         <button class="icon-btn sm chat-cmds-btn" type="button" data-i18n-title="bot_commands" title="${esc(t('bot_commands'))}">${icon('terminal', 17)}</button>
         <button class="icon-btn sm chat-hide" type="button" data-i18n-title="close">${icon('x', 18)}</button>
       </header>
       <div class="bot-cmds" hidden role="dialog"></div>
       <div class="bot-cmds cx-rewards" hidden role="dialog"></div>
+      <div class="bot-cmds chat-users" hidden role="dialog"></div>
       <div class="chat-pinned" hidden role="region"></div>
       <div class="chat-drops" hidden role="region"></div>
       <div class="chat-events"></div>
@@ -431,10 +457,16 @@ export class ChatView {
       events: $('.chat-events', this.root),
       points: $('.cx-points', this.root),
       rewards: $('.cx-rewards', this.root),
+      users: $('.chat-users', this.root),
+      usersBtn: $('.chat-users-btn', this.root),
     }
 
     this.el.list.addEventListener('scroll', () => this.onScroll(), { passive: true })
     $('.chat-cmds-btn', this.root).addEventListener('click', () => this.toggleBotCommands())
+    // Personnes dans le chat : la liste, et la fiche de chacune au toucher.
+    this.el.usersBtn.addEventListener('click', () => this.toggleUsers())
+    this.el.users.addEventListener('click', (e) => this.onUsersClick(e))
+    this.el.users.addEventListener('input', (e) => { if (e.target.matches('.cu-search')) this.renderUsers() })
     // La liste change de hauteur (message épinglé déplié, clavier, fenêtre) :
     // on reste calé en bas si on suivait, sinon le suivi semble s'arrêter.
     if ('ResizeObserver' in window) {
@@ -584,6 +616,8 @@ export class ChatView {
       // utilisateur ou le sélecteur, qui restent ouverts dessous.
       if (!this.el.info.hidden) { this.el.info.hidden = true; e.preventDefault(); return }
       if (!this.el.rewards.hidden) { this.cx?.closeRewards(); e.preventDefault(); return }
+      // Liste des présents : la fiche ouverte depuis elle se ferme d'abord.
+      if (this.el.card.hidden && !this.el.users.hidden) { this.el.users.hidden = true; e.preventDefault(); return }
       if (!this.el.card.hidden) e.preventDefault()
       this.hideCard()
       this.hidePicker()
@@ -709,6 +743,7 @@ export class ChatView {
     })
     // Compte déjà refusé dans ce chat pendant la séance : le bandeau tout de suite.
     this.refreshComposer()
+    this.el.usersBtn.hidden = false
     this.client.start()
     this.startPinned(channel)
     if (!offline) {
@@ -1400,6 +1435,16 @@ export class ChatView {
     this.el.rules.hidden = true
     // Commandes des bots : celles de la chaîne quittée restaient affichées.
     $('.bot-cmds', this.root).hidden = true
+    // Liste des présents : propre à la chaîne quittée, et au direct.
+    this.el.users.hidden = true
+    this.el.usersBtn.hidden = true
+    this.chatters = new Map()
+    this.helixUsers = null
+    this.usersError = null
+    this.usersLoading = false
+    this.usersSeq++
+    this.vips = null
+    this.modChannelId = null
     clearInterval(this.pinTimer)
     clearTimeout(this.pinExpiry)
     this.pinResize?.disconnect()
@@ -1492,6 +1537,7 @@ export class ChatView {
         break
       case 'add':
         this.el.empty.hidden = true
+        this.noteChatter(payload)
         if (!this.isFiltered(payload)) this.deliver(payload)
         break
       case 'batch':
@@ -1499,6 +1545,7 @@ export class ChatView {
         for (const m of payload) if (!this.isFiltered(m)) this.enqueue(m)
         break
       case 'prepend':
+        for (const m of payload) this.noteChatter(m)
         this.prepend(payload
           .filter((m) => (this.o.prefs.keepDeleted || !m.isDeleted) && !this.isFiltered(m))
           // Chat vidé par un modérateur dans l'historique : la ligne qui le
@@ -2088,6 +2135,7 @@ export class ChatView {
     if (!channel) return
     // Même place que les récompenses de la chaîne : un panneau à la fois.
     this.cx?.closeRewards()
+    this.el.users.hidden = true
     box.hidden = false
     box.innerHTML = `<div class="bot-cmds-head">${icon('terminal', 16)}<b>${esc(t('bot_commands'))}</b>
         <button class="icon-btn xs" type="button" data-close>${icon('x', 16)}</button></div>`
@@ -2104,6 +2152,230 @@ export class ChatView {
         } else copyBotCommand(name, el)
       },
     })
+  }
+
+  // ── Personnes dans le chat ─────────────────────────────────────────────
+  /** Auteur d'un message du direct (historique compris), pour la liste des
+   *  présents. Les avis du serveur et du site n'ont pas d'auteur. */
+  noteChatter(m) {
+    if (this.mode !== 'live' || !m?.userName) return
+    const login = String(m.userName).toLowerCase()
+    const prev = this.chatters.get(login)
+    this.chatters.set(login, {
+      name: m.displayName || prev?.name || login,
+      color: m.color || prev?.color || '',
+      badges: m.badgeTag || prev?.badges || '',
+      id: m.userId || prev?.id || '',
+    })
+    if (!prev && this.chatters.size > CHATTERS_MAX) this.chatters.delete(this.chatters.keys().next().value)
+  }
+
+  /** Compte connecté modérateur de ce chat (badge du salon, ou la chaîne
+   *  elle-même), qui peut y écrire. */
+  isModerator() {
+    const c = this.client
+    if (this.mode !== 'live' || !c?.canSend) return false
+    return MOD_BADGE.test(c.me?.badges ?? '') || (c.o.login ?? '').toLowerCase() === this.channel
+  }
+
+  /** Droits de modération accordés au jeton (« Activer les outils de
+   *  modération ») : jamais demandés à la connexion ordinaire. */
+  modReady() { return hasModScopes(this.o.session().scopes) }
+
+  /** Identifiants pour Helix : la chaîne (lue si le lecteur ne l'avait pas)
+   *  et le compte connecté. */
+  async modIds() {
+    const moderator = this.o.session().userId
+    const channel = this.channel
+    let broadcaster = this.client?.o.channelId || this.modChannelId
+    if (!broadcaster && channel) {
+      broadcaster = await getUserId(channel)
+      if (this.channel === channel) this.modChannelId = broadcaster
+    }
+    return broadcaster && moderator ? { broadcaster, moderator } : null
+  }
+
+  /** Bouton de l'en-tête : qui est dans le chat, comme l'onglet Communauté
+   *  de Twitch. Twitch ne donne la liste entière qu'aux modérateurs. */
+  toggleUsers() {
+    const box = this.el.users
+    if (!box.hidden) { box.hidden = true; return }
+    if (this.mode !== 'live' || !this.channel) return
+    // Même place que les commandes des bots et les récompenses : un panneau
+    // à la fois.
+    $('.bot-cmds', this.root).hidden = true
+    this.cx?.closeRewards()
+    box.innerHTML = `<div class="bot-cmds-head">${icon('users', 16)}<b>${esc(t('chat_users'))}</b><span class="cu-count muted"></span>
+        <button class="icon-btn xs" type="button" data-cu-refresh title="${esc(t('refresh'))}" aria-label="${esc(t('refresh'))}">${icon('refresh', 14)}</button>
+        <button class="icon-btn xs" type="button" data-close aria-label="${esc(t('close'))}">${icon('x', 16)}</button></div>
+      <input class="bot-cmds-filter cu-search" type="search" autocomplete="off" placeholder="${esc(t('cu_search_ph'))}">
+      <div class="cu-note" hidden></div>
+      <div class="bot-cmds-list cu-list"></div>`
+    box.hidden = false
+    this.loadUsers()
+  }
+
+  /** La liste de Twitch pour un modérateur qui a activé les outils (Helix),
+   *  sinon les personnes qui ont écrit depuis l'ouverture du chat. */
+  async loadUsers() {
+    const seq = ++this.usersSeq
+    const channel = this.channel
+    this.helixUsers = null
+    this.usersError = null
+    this.usersLoading = this.isModerator() && this.modReady()
+    this.renderUsers()
+    if (!this.usersLoading) return
+    const ids = await this.modIds()
+    const [list, vips] = ids
+      ? await Promise.all([getChatters(ids.broadcaster, ids.moderator), this.vips ?? getChannelVips(channel)])
+      : [{ error: true, status: 0, message: '' }, this.vips ?? []]
+    if (seq !== this.usersSeq || this.channel !== channel) return
+    this.usersLoading = false
+    this.vips = vips
+    if (list.error) this.usersError = list
+    else this.helixUsers = list
+    this.renderUsers()
+  }
+
+  /** La chaîne, ses modérateurs, ses VIPs puis les autres, chacun par ordre
+   *  alphabétique, filtrés par la recherche. Les modérateurs ne sont pas
+   *  publics : reconnus à leur badge, une fois qu'ils ont écrit. */
+  renderUsers() {
+    const box = this.el.users
+    const list = $('.cu-list', box)
+    if (box.hidden || !list) return
+    const num = (n) => { try { return new Intl.NumberFormat(lang()).format(n) } catch { return String(n) } }
+    const channel = this.channel
+    const kw = ($('.cu-search', box)?.value || '').trim().toLowerCase().replace(/^@/, '')
+    const mod = this.isModerator()
+    const ready = mod && this.modReady()
+    // Avis du haut : outils à activer, liste partielle, refus de Twitch.
+    const note = $('.cu-note', box)
+    const err = this.usersError
+    note.innerHTML = mod && !ready
+      ? `<p class="small">${esc(t('cu_mod_hint'))}</p><button class="btn sm primary" type="button" data-mod-enable>${esc(t('cu_mod_enable'))}</button>`
+      : err ? `<p class="small">${esc(this.modError(err))}</p><p class="muted small">${esc(t('cu_note'))}</p>`
+      : !ready ? `<p class="muted small">${esc(t('cu_note'))}</p>` : ''
+    note.hidden = !note.innerHTML
+    const count = $('.cu-count', box)
+    if (this.usersLoading) {
+      count.textContent = ''
+      list.innerHTML = `<p class="muted small">${esc(t('loading'))}</p>`
+      return
+    }
+    const vips = new Set((this.vips ?? []).map((v) => v.login))
+    const helix = this.helixUsers
+    const people = helix
+      ? helix.users.map((u) => ({ login: u.login, name: u.name, id: u.id, seen: this.chatters.get(u.login) }))
+      : [...this.chatters].map(([login, c]) => ({ login, name: c.name, id: c.id, seen: c }))
+    const groups = { broadcaster: [], mod: [], vip: [], viewer: [] }
+    for (const p of people) {
+      if (kw && !p.login.includes(kw) && !String(p.name).toLowerCase().includes(kw)) continue
+      const badges = p.seen?.badges ?? ''
+      const role = p.login === channel || /(^|,)broadcaster\//.test(badges) ? 'broadcaster'
+        : /(^|,)(lead_moderator|moderator)\//.test(badges) ? 'mod'
+        : vips.has(p.login) || /(^|,)vip\//.test(badges) ? 'vip' : 'viewer'
+      groups[role].push(p)
+    }
+    count.textContent = helix && helix.users.length < helix.total
+      ? t('cu_count_partial', { n: num(helix.users.length), t: num(helix.total) })
+      : num(helix ? helix.total : people.length)
+    const row = (p) => {
+      const color = p.seen?.color ? ` style="color:${esc(p.seen.color)}"` : ''
+      const login = String(p.name).toLowerCase() !== p.login ? ` <span class="muted">${esc(p.login)}</span>` : ''
+      return `<button type="button" class="cu-row" data-cu="${esc(p.login)}" data-cu-id="${esc(p.id ?? '')}"><b${color}>${esc(p.name)}</b>${login}</button>`
+    }
+    const sections = [['broadcaster', 'cu_broadcaster'], ['mod', 'cu_mods'], ['vip', 'cu_vips'], ['viewer', helix ? 'cu_viewers' : 'cu_chatters']]
+      .filter(([k]) => groups[k].length)
+      .map(([k, key]) => {
+        const all = groups[k].sort((a, b) => a.login.localeCompare(b.login))
+        const rest = all.length - USERS_SHOWN
+        return `<section><h4>${esc(t(key))} <span class="muted">${num(all.length)}</span></h4>
+          ${all.slice(0, USERS_SHOWN).map(row).join('')}
+          ${rest > 0 ? `<p class="muted small">${esc(t('cu_more', { n: num(rest) }))}</p>` : ''}</section>`
+      })
+    list.innerHTML = sections.join('') || `<p class="muted small">${esc(t(kw ? 'no_result' : 'cu_empty'))}</p>`
+  }
+
+  onUsersClick(e) {
+    if (e.target.closest('[data-close]')) { this.el.users.hidden = true; return }
+    if (e.target.closest('[data-cu-refresh]')) { this.loadUsers(); return }
+    if (e.target.closest('[data-mod-enable]')) { this.o.onLogin?.({ mod: true }); return }
+    const row = e.target.closest('[data-cu]')
+    if (row) this.showCard(row.dataset.cu, null, { id: row.dataset.cuId })
+  }
+
+  /** Boutons de modération de la fiche : pour un modérateur du chat, sur
+   *  quelqu'un d'autre que lui-même et que la chaîne. Droits pas encore
+   *  accordés : le bouton qui les demande. */
+  modActions(login, msg) {
+    if (!this.isModerator()) return ''
+    if (login === (this.client?.o.login ?? '').toLowerCase() || login === this.channel) return ''
+    if (!this.modReady()) {
+      return `<div class="user-card-mod"><button class="btn sm ghost" type="button" data-act="mod-enable">${esc(t('cu_mod_enable'))}</button></div>`
+    }
+    const canDelete = msg && !msg.isSelf && !msg.isDeleted && !msg.systemMsg
+    return `<div class="user-card-label">${esc(t('mod_title'))}</div>
+      <div class="user-card-mod">
+        ${canDelete ? `<button class="btn sm" type="button" data-act="mod-delete">${icon('trash', 14)} ${esc(t('mod_delete'))}</button>` : ''}
+        ${TIMEOUTS.map((s) => `<button class="btn sm" type="button" data-act="mod-timeout" data-secs="${s}" title="${esc(t('mod_timeout_for', { d: secondsLabel(s) }))}">${icon('clock', 14)} ${esc(secondsLabel(s))}</button>`).join('')}
+        <button class="btn sm danger" type="button" data-act="mod-ban">${esc(t('mod_ban'))}</button>
+        <button class="btn sm ghost" type="button" data-act="mod-unban">${esc(t('mod_unban'))}</button>
+      </div>`
+  }
+
+  /** Retirer le message, exclure, bannir, débannir : par Helix, au nom du
+   *  compte modérateur. Le chat en montre ensuite l'effet comme pour toute
+   *  modération (CLEARMSG, CLEARCHAT). */
+  async moderateUser(act, btn) {
+    const card = this.el.card
+    const login = card.dataset.login
+    if (!login || !btn || btn.disabled) return
+    // Bannir : un second appui confirme (dans les 4 s) ; un geste malheureux
+    // ne bannit personne.
+    if (act === 'mod-ban' && !btn.classList.contains('armed')) {
+      btn.classList.add('armed')
+      btn.textContent = t('mod_ban_confirm')
+      setTimeout(() => { if (btn.isConnected) { btn.classList.remove('armed'); btn.textContent = t('mod_ban') } }, 4000)
+      return
+    }
+    btn.disabled = true
+    const msgId = card.dataset.msg
+    const name = this.chatters.get(login)?.name || login
+    const ids = await this.modIds()
+    let uid = card.dataset.uid
+    if (!uid && act !== 'mod-delete') uid = (await getUserId(login)) ?? ''
+    let r = { ok: false, status: 0, message: '' }
+    let done = ''
+    if (ids && act === 'mod-delete' && msgId) {
+      r = await deleteChatMessage(ids.broadcaster, ids.moderator, msgId)
+      done = t('mod_done_delete')
+    } else if (ids && uid && act === 'mod-timeout') {
+      const s = Number(btn.dataset.secs)
+      r = await banUser(ids.broadcaster, ids.moderator, uid, s)
+      done = t('mod_done_timeout', { u: name, d: secondsLabel(s) })
+    } else if (ids && uid && act === 'mod-ban') {
+      r = await banUser(ids.broadcaster, ids.moderator, uid)
+      done = t('mod_done_ban', { u: name })
+    } else if (ids && uid && act === 'mod-unban') {
+      r = await unbanUser(ids.broadcaster, ids.moderator, uid)
+      done = t('mod_done_unban', { u: name })
+    }
+    if (btn.isConnected) btn.disabled = false
+    if (!r.ok) { toast(this.modError(r), 'error'); return }
+    toast(done)
+    // Message retiré : la fiche reste (exclure ensuite) ; exclu ou banni :
+    // elle se ferme ; débanni : elle reste.
+    if (act === 'mod-delete') btn.remove()
+    else if (act !== 'mod-unban' && card.dataset.login === login) this.hideCard()
+  }
+
+  /** Refus de Twitch, dans la langue du site. */
+  modError(r) {
+    if (r?.status === 401) return t('mod_err_scope')
+    if (r?.status === 403) return t('mod_err_forbidden')
+    if (r?.status === 429) return t('mod_err_rate')
+    return t('mod_err_generic', { m: r?.message || (r?.status ? `HTTP ${r.status}` : '—') })
   }
 
   insertText(text) {
@@ -2332,17 +2604,21 @@ export class ChatView {
     return hide
   }
 
-  async showCard(login, msg) {
+  /** `extra.id` : identifiant Twitch déjà connu (liste des présents). */
+  async showCard(login, msg, extra = {}) {
     if (!login) return
     this.conv = null
     const theirs = this.messages.filter((m) => m.userName === login).slice(-25)
     const ref = msg ?? theirs[theirs.length - 1]
-    const name = ref?.displayName ?? login
-    const color = ref?.color ?? '#bf94ff'
+    const seen = this.chatters.get(login)
+    const name = ref?.displayName ?? seen?.name ?? login
+    const color = ref?.color || seen?.color || '#bf94ff'
     const canReply = this.mode === 'live' && this.client?.canSend
     const card = this.el.card
     card.dataset.login = login
     card.dataset.msg = msg?.id ?? ''
+    // Pour la modération (Helix demande l'identifiant, pas le pseudo).
+    card.dataset.uid = extra.id || msg?.userId || ref?.userId || seen?.id || ''
     card.innerHTML = `
       <div class="user-card-head">
         <img class="avatar" alt="" hidden>
@@ -2357,6 +2633,7 @@ export class ChatView {
         ${msg && (!msg.isSelf || msg.confirmed) ? `<button class="btn sm" type="button" data-act="reply">${icon('reply', 14)} ${esc(t('reply'))}</button>` : ''}` : ''}
         <button class="btn sm ghost" type="button" data-act="block">${icon(this.o.prefs.blockedUsers?.includes(login) ? 'eye' : 'eyeOff', 14)} ${esc(t(this.o.prefs.blockedUsers?.includes(login) ? 'unhide_user' : 'hide_user'))}</button>
       </div>
+      ${this.modActions(login, msg)}
       <div class="user-card-label">${esc(t('user_messages'))}</div>
       <div class="user-card-msgs">${theirs.length
         ? theirs.map((m) => `<div class="uc-msg${m.isDeleted ? ' deleted' : ''}"><span class="msg-time">${esc(this.mode === 'vod' && m.offset !== null ? formatClock(m.offset) : timeLabel(m.timestamp, this.o.prefs.timeFormat))}</span> ${this.renderTokens(m.tokens, null)}</div>`).join('')
@@ -2366,10 +2643,12 @@ export class ChatView {
     list.scrollTop = list.scrollHeight
 
     // L'avatar n'est qu'un plus : chargé à part, sans retarder la fiche.
+    // L'identifiant vient avec (modération d'une personne citée).
     try {
-      const d = await gql('query($l: String!) { user(login: $l) { profileImageURL(width: 70) } }', { l: login })
+      const d = await gql('query($l: String!) { user(login: $l) { id profileImageURL(width: 70) } }', { l: login })
       const url = d?.user?.profileImageURL
       const img = $('.avatar', card)
+      if (card.dataset.login === login && !card.dataset.uid && d?.user?.id) card.dataset.uid = d.user.id
       if (url && card.dataset.login === login && img) { img.src = url; img.hidden = false }
     } catch {}
   }
@@ -2392,6 +2671,8 @@ export class ChatView {
     if (!act) return
     const card = this.el.card
     if (act === 'close') return this.hideCard()
+    if (act === 'mod-enable') return this.o.onLogin?.({ mod: true })
+    if (act.startsWith('mod-')) return this.moderateUser(act, e.target.closest('[data-act]'))
     if (act === 'block') {
       const hidden = this.toggleBlocked(card.dataset.login)
       toast(t(hidden ? 'user_hidden' : 'user_unhidden', { u: card.dataset.login }))

@@ -456,9 +456,8 @@ export class ConnectLive {
     const box = this.view.el.rewards
     if (!box.hidden) { this.closeRewards(); return }
     if (!this.ready()) return
-    // Un panneau à la fois.
-    const bots = $('.bot-cmds:not(.cx-rewards)', this.view.root)
-    if (bots) bots.hidden = true
+    // Un panneau à la fois (commandes des bots, personnes dans le chat).
+    for (const box of this.view.root.querySelectorAll('.bot-cmds:not(.cx-rewards)')) box.hidden = true
     this.rw = freshRw()
     box.hidden = false
     this.loadRewards()

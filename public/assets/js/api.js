@@ -447,6 +447,16 @@ export const REDIRECT_URI = CFG.redirectUri
 /** `chat:read` / `chat:edit` en plus de l'ancien périmètre : sans eux, l'IRC
  *  refuse le jeton et on ne peut que lire le chat en anonyme. */
 export const SCOPES = ['user:read:follows', 'chat:read', 'chat:edit']
+/** Outils de modération du chat : liste complète des présents, exclure un
+ *  moment, bannir, retirer un message. Jamais demandés à la connexion
+ *  ordinaire : seulement quand un modérateur les active depuis le chat
+ *  (liste des présents ou fiche d'une personne). */
+export const MOD_SCOPES = ['moderator:read:chatters', 'moderator:manage:banned_users', 'moderator:manage:chat_messages']
+/** Posé quand le compte a accordé les droits de modération : les connexions
+ *  suivantes les redemandent (sans lui, se reconnecter les perdait). Retiré à
+ *  la déconnexion (appareil partagé). */
+export const MOD_TOOLS_KEY = 'tu_mod_tools'
+export const hasModScopes = (scopes) => MOD_SCOPES.every((s) => scopes?.includes(s))
 
 const LOGIN_RE = /^[a-z0-9_]{1,25}$/
 
@@ -1465,6 +1475,82 @@ export async function getMe() {
   return data?.data?.[0] ?? null
 }
 
+// ── Modération du chat (compte modérateur de la chaîne) ────────────────────
+/** Appel Helix des outils de modération : la réponse et son statut, sans
+ *  lever d'erreur — le chat dit lui-même ce qui n'a pas marché (droits
+ *  manquants, pas modérateur, déjà banni…). */
+async function helixSend(method, path, body) {
+  const place = `api.twitch.tv/helix/${path.split('?')[0]}`
+  try {
+    const res = await fetch(`https://api.twitch.tv/helix/${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${store.token}`,
+        'Client-Id': HELIX_CLIENT_ID,
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    })
+    const data = res.status === 204 ? null : await res.json().catch(() => null)
+    if (!res.ok) logError('réseau', `${place} → HTTP ${res.status}`)
+    return { ok: res.ok, status: res.status, message: String(data?.message ?? ''), data }
+  } catch (e) {
+    logError('réseau', `${place} : ${e?.message || e}`)
+    return { ok: false, status: 0, message: String(e?.message || e), data: null }
+  }
+}
+
+/** Personnes présentes dans le chat (Helix) : Twitch ne la donne qu'à la
+ *  chaîne et à ses modérateurs (droit moderator:read:chatters). Par pages
+ *  de 1000, au plus `max` ; `total` = le compte de Twitch. */
+export async function getChatters(broadcasterId, moderatorId, max = 5000) {
+  const users = []
+  let total = 0
+  let after = ''
+  do {
+    const q = new URLSearchParams({ broadcaster_id: broadcasterId, moderator_id: moderatorId, first: '1000' })
+    if (after) q.set('after', after)
+    const r = await helixSend('GET', `chat/chatters?${q}`)
+    if (!r.ok) return users.length ? { users, total } : { error: true, status: r.status, message: r.message }
+    total = Number(r.data?.total) || total
+    for (const u of r.data?.data ?? []) if (u?.user_login) users.push({ login: u.user_login, name: u.user_name || u.user_login, id: u.user_id })
+    after = r.data?.pagination?.cursor ?? ''
+  } while (after && users.length < max)
+  return { users, total: Math.max(total, users.length) }
+}
+
+/** Exclut un moment (`seconds`, 1 s à 14 jours) ou bannit (sans durée)
+ *  quelqu'un du chat de la chaîne. */
+export function banUser(broadcasterId, moderatorId, userId, seconds) {
+  const q = new URLSearchParams({ broadcaster_id: broadcasterId, moderator_id: moderatorId })
+  return helixSend('POST', `moderation/bans?${q}`, { data: { user_id: userId, ...(seconds ? { duration: seconds } : {}) } })
+}
+
+/** Lève un bannissement ou une exclusion. */
+export function unbanUser(broadcasterId, moderatorId, userId) {
+  const q = new URLSearchParams({ broadcaster_id: broadcasterId, moderator_id: moderatorId, user_id: userId })
+  return helixSend('DELETE', `moderation/bans?${q}`)
+}
+
+/** Retire un message du chat (moins de 6 h, pas d'un modérateur). */
+export function deleteChatMessage(broadcasterId, moderatorId, messageId) {
+  const q = new URLSearchParams({ broadcaster_id: broadcasterId, moderator_id: moderatorId, message_id: messageId })
+  return helixSend('DELETE', `moderation/chat?${q}`)
+}
+
+/** Identifiant Twitch d'un pseudo (GQL public), ou null. */
+export async function getUserId(login) {
+  const d = await gql('query($l: String!) { user(login: $l) { id } }', { l: login }).catch(() => null)
+  return d?.user?.id ?? null
+}
+
+/** VIPs d'une chaîne (GQL public, au plus 100). Les modérateurs, eux, ne
+ *  sont pas publics : le chat les reconnaît à leur badge. */
+export async function getChannelVips(login) {
+  const d = await gql('query($l: String!) { user(login: $l) { vips(first: 100) { edges { node { id login displayName } } } } }', { l: login }).catch(() => null)
+  return (d?.user?.vips?.edges ?? []).map((e) => e?.node).filter((n) => n?.login)
+}
+
 export async function getFollowedStreams(userId) {
   const data = await helix(`streams/followed?user_id=${encodeURIComponent(userId)}&first=40`)
   const streams = (data?.data ?? []).map(streamFromHelix)
@@ -1480,18 +1566,23 @@ export async function getFollowedStreams(userId) {
  *  un autre compte. */
 export const FORCE_VERIFY_KEY = 'tu_force_verify'
 
-export function loginUrl({ chooseAccount = false } = {}) {
+/** `mod` : droits de modération en plus (bouton « Activer les outils de
+ *  modération » du chat), redemandés ensuite à chaque connexion tant que le
+ *  compte les garde (MOD_TOOLS_KEY). */
+export function loginUrl({ chooseAccount = false, mod = false } = {}) {
   // Valeur aléatoire vérifiée au retour (index.html et main.js).
   const state = crypto.randomUUID?.() ?? String(Math.random()).slice(2) + Date.now()
   try { localStorage.setItem('tu_oauth_state', state) } catch {}
   let verify = chooseAccount
   try { verify ||= localStorage.getItem(FORCE_VERIFY_KEY) === '1' } catch {}
+  let modTools = mod
+  try { modTools ||= localStorage.getItem(MOD_TOOLS_KEY) === '1' } catch {}
   const params = new URLSearchParams({
     state,
     client_id: HELIX_CLIENT_ID,
     redirect_uri: REDIRECT_URI,
     response_type: 'token',
-    scope: SCOPES.join(' '),
+    scope: (modTools ? [...SCOPES, ...MOD_SCOPES] : SCOPES).join(' '),
   })
   if (verify) params.set('force_verify', 'true')
   return `https://id.twitch.tv/oauth2/authorize?${params}`
