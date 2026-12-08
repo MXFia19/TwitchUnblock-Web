@@ -2793,8 +2793,8 @@ const FEEDBACK_DISCORD_PREFIX = 'fbdc_';
 // Dernier signe de vie du bot Discord du relais, affiché dans /stats.
 const FEEDBACK_BOT_KEY = 'fbmeta_bot';
 // États tels qu'écrits sur Discord (en anglais : la communauté l'est surtout) :
-// ce sont aussi les étiquettes du forum que le bot pose (et crée ou renomme).
-const FEEDBACK_STATUS_LABELS = { new: 'New', seen: 'Seen', accepted: 'Accepted', progress: 'In progress', done: 'Done', refused: 'Declined' };
+// ce sont aussi les étiquettes du forum que le bot pose (et crée ou renomme ; « In test build » s'appelait « In progress » avant le 08/12).
+const FEEDBACK_STATUS_LABELS = { new: 'New', seen: 'Seen', accepted: 'Accepted', progress: 'In test build', done: 'Done', refused: 'Declined' };
 
 /** Envoie vers Discord si le secret est posé, et note le résultat. En salon
  *  forum, le post du retour est gardé avec lui (`dt`), et l'inverse

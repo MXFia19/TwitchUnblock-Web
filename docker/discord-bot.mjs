@@ -10,7 +10,7 @@
 //      retour, où arrivent aussi les réponses de la personne) ;
 //    - ce qu'on écrit dans le post part comme réponse du développeur (« // »
 //      au début : note privée) ; ✅ quand c'est parti, ❌ sinon ;
-//    - l'étiquette d'état (New, Seen, Accepted, In progress, Done, Declined)
+//    - l'étiquette d'état (New, Seen, Accepted, In test build, Done, Declined)
 //      devient l'état du retour ; le bot crée celles qui manquent et renomme
 //      en anglais les anciennes ;
 //    - boutons de réponses rapides sous chaque nouveau retour ;
@@ -119,13 +119,13 @@ const FATAL = new Map([
 ])
 const FORUM = 15
 const STATUSES = ['new', 'seen', 'accepted', 'progress', 'done', 'refused']
-const LABELS = { new: 'New', seen: 'Seen', accepted: 'Accepted', progress: 'In progress', done: 'Done', refused: 'Declined' }
+const LABELS = { new: 'New', seen: 'Seen', accepted: 'Accepted', progress: 'In test build', done: 'Done', refused: 'Declined' }
 // Noms d'étiquettes reconnus pour chaque état (sans accents ni emoji).
 const TAG_NAMES = {
   new: ['new', 'received', 'recu', 'nouveau'],
   seen: ['seen', 'vu'],
   accepted: ['accepted', 'accepte'],
-  progress: ['in progress', 'progress', 'en cours'],
+  progress: ['in test build', 'in progress', 'progress', 'en test', 'en cours'],
   done: ['done', 'fixed', 'fait', 'termine', 'resolu'],
   refused: ['declined', 'refused', 'refuse'],
 }
@@ -518,7 +518,7 @@ const I18N = {
     mr_more: 'Older ones aren’t listed.',
     mr_post: 'post', mr_card: 'card', mr_merged: 'merged into another report',
     k_bug: 'Bug', k_idea: 'Idea', k_other: 'Other', k_suggestion: 'Suggestion',
-    s_new: 'New', s_seen: 'Seen', s_accepted: 'Accepted', s_progress: 'In progress', s_done: 'Done', s_refused: 'Declined',
+    s_new: 'New', s_seen: 'Seen', s_accepted: 'Accepted', s_progress: 'In test build', s_done: 'Done', s_refused: 'Declined',
     sg_modal: 'Suggest a feature', sg_title: 'Title', sg_title_ph: 'In a few words', sg_desc: 'Description',
     sg_desc_ph: 'What should it do, and why would it help? (members will see it)',
     sg_wait: (t) => `⏳ One suggestion every 10 minutes — you can send the next one ${t}.`,
@@ -681,7 +681,7 @@ const I18N = {
     mr_more: 'Les plus anciens ne sont pas listés.',
     mr_post: 'post', mr_card: 'carte', mr_merged: 'fusionné avec un autre retour',
     k_bug: 'Bug', k_idea: 'Idée', k_other: 'Autre', k_suggestion: 'Suggestion',
-    s_new: 'Nouveau', s_seen: 'Vu', s_accepted: 'Accepté', s_progress: 'En cours', s_done: 'Fait', s_refused: 'Refusé',
+    s_new: 'Nouveau', s_seen: 'Vu', s_accepted: 'Accepté', s_progress: 'En test', s_done: 'Fait', s_refused: 'Refusé',
     sg_modal: 'Proposer une fonctionnalité', sg_title: 'Titre', sg_title_ph: 'En quelques mots', sg_desc: 'Description',
     sg_desc_ph: 'Que devrait-elle faire, et en quoi aiderait-elle ? (les membres la verront)',
     sg_wait: (t) => `⏳ Une suggestion toutes les 10 minutes — tu pourras envoyer la suivante ${t}.`,
@@ -844,7 +844,7 @@ const I18N = {
     mr_more: 'Los más antiguos no aparecen.',
     mr_post: 'hilo', mr_card: 'tarjeta', mr_merged: 'fusionado con otro informe',
     k_bug: 'Error', k_idea: 'Idea', k_other: 'Otro', k_suggestion: 'Sugerencia',
-    s_new: 'Nuevo', s_seen: 'Visto', s_accepted: 'Aceptado', s_progress: 'En curso', s_done: 'Hecho', s_refused: 'Rechazado',
+    s_new: 'Nuevo', s_seen: 'Visto', s_accepted: 'Aceptado', s_progress: 'En pruebas', s_done: 'Hecho', s_refused: 'Rechazado',
     sg_modal: 'Sugerir una función', sg_title: 'Título', sg_title_ph: 'En pocas palabras', sg_desc: 'Descripción',
     sg_desc_ph: '¿Qué debería hacer y en qué ayudaría? (los miembros la verán)',
     sg_wait: (t) => `⏳ Una sugerencia cada 10 minutos: podrás enviar la siguiente ${t}.`,
@@ -1008,7 +1008,7 @@ const I18N = {
     mr_more: 'Более старые не показаны.',
     mr_post: 'пост', mr_card: 'карточка', mr_merged: 'объединено с другим отчётом',
     k_bug: 'Ошибка', k_idea: 'Идея', k_other: 'Другое', k_suggestion: 'Предложение',
-    s_new: 'Новое', s_seen: 'Просмотрено', s_accepted: 'Принято', s_progress: 'В работе', s_done: 'Готово', s_refused: 'Отклонено',
+    s_new: 'Новое', s_seen: 'Просмотрено', s_accepted: 'Принято', s_progress: 'В тестовой версии', s_done: 'Готово', s_refused: 'Отклонено',
     sg_modal: 'Предложить функцию', sg_title: 'Заголовок', sg_title_ph: 'В двух словах', sg_desc: 'Описание',
     sg_desc_ph: 'Что она должна делать и чем поможет? (участники это увидят)',
     sg_wait: (t) => `⏳ Одно предложение раз в 10 минут — следующее можно будет отправить ${t}.`,
@@ -4365,7 +4365,7 @@ export function startDiscordBridge({
   const SUGGEST_COOLDOWN = 10 * 60_000
   const suggested = new Map()   // personne → dernier envoi
   const votePace = new Map()    // personne → dernier vote (un toutes les 2 s)
-  const CARD_STATUS = { new: 'Open', seen: 'Open', accepted: 'Planned', progress: 'In progress', done: 'Done', refused: 'Declined' }
+  const CARD_STATUS = { new: 'Open', seen: 'Open', accepted: 'Planned', progress: 'In test build', done: 'Done', refused: 'Declined' }
   const CARD_COLORS = { accepted: 0x3b82f6, progress: 0x3b82f6, done: 0x2ecc71, refused: 0x6b7280 }
   let tagTriedAt = 0
 

@@ -271,7 +271,7 @@ export const STATS_IT = {
   fbStatus_seen: 'Visto',
   fbMarkSeen: 'Marcare come visto',
   fbStatus_accepted: 'Accettazione',
-  fbStatus_progress: 'In corso',
+  fbStatus_progress: 'In fase di test',
   fbStatus_done: 'Fatto',
   fbStatus_refused: 'rifiutato',
   fbHookOk: 'Discord: ultima spedizione corretta ({d})',

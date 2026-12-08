@@ -616,7 +616,7 @@ export const RU = {
   fb_status_new: 'Получено',
   fb_status_seen: 'Просмотрено',
   fb_status_accepted: 'Принято',
-  fb_status_progress: 'В работе',
+  fb_status_progress: 'В тестовой версии',
   fb_status_done: 'Готово',
   fb_status_refused: 'Отклонено',
   lang_ai_note: 'Перевод сделан с помощью ИИ и ещё не проверен: если что-то звучит странно, сообщите нам.',

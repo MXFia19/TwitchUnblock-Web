@@ -235,7 +235,7 @@ async function callWorker(base, params) {
 // ── Affichage (Markdown) ─────────────────────────────────────────────────
 const PLACES = { ios: 'app iPhone', tvos: 'app Apple TV', android: 'app Android', web: 'site', discord: 'Discord' }
 const KINDS = { bug: 'Bug', idea: 'Idée', other: 'Autre' }
-const STATUSES = { new: 'Nouveau', seen: 'Vu', accepted: 'Accepté', progress: 'En cours', done: 'Fait', refused: 'Refusé' }
+const STATUSES = { new: 'Nouveau', seen: 'Vu', accepted: 'Accepté', progress: 'En test', done: 'Fait', refused: 'Refusé' }
 const WHO = { user: 'Utilisateur', developer: 'Développeur' }
 
 /** Date ISO → « 2026-10-20 09:13 », à l'heure de ce PC. */
@@ -730,7 +730,7 @@ function changePlan(opt) {
   }
   if (opt.test) {
     cards.test = idList('test', opt.test, (x) => (TODO_ID_RE.test(x) ? null
-      : FEEDBACK_KEY_RE.test(x) ? 'un retour n\'a pas l\'état « In test build » : --status <clé> --to progress (« En cours »).'
+      : FEEDBACK_KEY_RE.test(x) ? 'un retour n\'a pas l\'état « In test build » : --status <clé> --to progress (« En test »).'
         : 'pas un identifiant de carte de la liste à faire (des chiffres, donné par --todo).'))
     if (cards.test.some((x) => cards.done.includes(x) || cards.open.includes(x))) fail('Une même carte dans --test et --done ou --reopen.')
   }

@@ -6,6 +6,17 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.08b',
+    items: {
+      it: ['Le mie segnalazioni: lo stato «In corso» ora si chiama «In fase di test»: la correzione o la novità è già nella versione di test, non ancora in quella normale.'],
+      fr: ['Mes signalements : l’état « En cours » s’appelle maintenant « En test » : le correctif ou la nouveauté est déjà dans la version de test, pas encore dans la version normale.'],
+      en: ['My reports: the “In progress” status is now called “In test build”: the fix or feature is already in the test version, not yet in the regular one.'],
+      es: ['Mis reportes: el estado «En curso» ahora se llama «En pruebas»: la corrección o la novedad ya está en la versión de prueba, todavía no en la normal.'],
+      ru: ['Мои обращения: статус «В работе» теперь называется «В тестовой версии»: исправление или новая функция уже есть в тестовой версии, но ещё не в обычной.'],
+      'zh-Hant': ['我的回報：「處理中」狀態改名為「已在測試版」：修正或新功能已在測試版中，尚未進入正式版。'],
+    },
+  },
+  {
     version: '2026.12.08',
     items: {
       it: [
