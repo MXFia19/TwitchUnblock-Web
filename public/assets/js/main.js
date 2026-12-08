@@ -2476,7 +2476,9 @@ function setRail(on) {
 }
 
 /** Lignes de la colonne : chaîne regardée en surbrillance, titre du live
- *  au survol. Sans liste : rien de suivi (sans compte), ou chargement. */
+ *  au survol. Sans liste : rien de suivi (sans compte), ou chargement.
+ *  Épingle (demandée dans les retours) : au survol, à la place des
+ *  spectateurs ; une chaîne épinglée garde un repère sur son avatar. */
 function paintRail() {
   const box = $('#follow-rail-list')
   if (!box || !railOn()) return
@@ -2490,9 +2492,10 @@ function paintRail() {
   const current = state.watch?.kind === 'live' ? String(state.watch.login || '').toLowerCase() : ''
   box.innerHTML = live.length ? live.map((s) => `
     <a class="rail-row${s.login.toLowerCase() === current ? ' on' : ''}" href="/${esc(s.login)}" data-live="${esc(s.login)}" title="${esc(s.title || s.name)}">
-      ${s.avatar ? `<img class="avatar" src="${esc(s.avatar)}" alt="" loading="lazy">` : `<span class="avatar placeholder">${esc((s.name || '?')[0])}</span>`}
+      <span class="rail-ava">${s.avatar ? `<img class="avatar" src="${esc(s.avatar)}" alt="" loading="lazy">` : `<span class="avatar placeholder">${esc((s.name || '?')[0])}</span>`}${isPinned(s.login) ? `<span class="rail-pinned" aria-hidden="true">${icon('pin', 10)}</span>` : ''}</span>
       <span class="rail-text"><span class="rail-name">${esc(s.name)}</span>${s.game ? `<span class="rail-game">${esc(s.game)}</span>` : ''}</span>
       <span class="rail-viewers">${esc(formatViewers(s.viewers))}</span>
+      ${pinButton(s.login, 'rpin')}
     </a>`).join('')
     : `<p class="rail-empty">${esc(t('no_live_followed'))}</p>`
 }

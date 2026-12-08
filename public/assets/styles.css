@@ -2119,6 +2119,33 @@ html.touring { overflow: hidden; }
 .rail-game { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rail-viewers { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .rail-viewers::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--live); }
+/* Épingle (demandée dans les retours) : au survol ou au clavier, à la place
+   des spectateurs (même case de la grille) ; une chaîne épinglée garde un
+   repère sur son avatar. Sans survol (écran tactile) : dans une 4e colonne,
+   toujours visible. :focus-visible plutôt que :focus-within — un clic sur
+   la ligne lui laisse le focus, et l’épingle restait affichée. */
+.rail-ava { position: relative; display: grid; width: 30px; height: 30px; }
+.rail-pinned {
+  position: absolute; right: -4px; bottom: -4px; width: 16px; height: 16px; border-radius: 50%;
+  display: grid; place-items: center; background: var(--primary); color: #fff;
+  box-shadow: 0 0 0 2px var(--card);
+}
+.rail-row:hover .rail-pinned { box-shadow: 0 0 0 2px var(--card-hi); }
+.rail-row.on .rail-pinned { box-shadow: 0 0 0 2px var(--surface); }
+.rail-row .rail-viewers, .rail-row .rpin { grid-column: 3; grid-row: 1; }
+.rail-row .rpin {
+  justify-self: end; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+  color: var(--muted); opacity: 0; pointer-events: none; transition: opacity 0.15s, color 0.15s, background 0.15s;
+}
+.rail-row .rpin:hover { color: var(--text); background: var(--surface); }
+.rail-row .rpin.on { color: var(--primary); }
+.rail-row:hover .rpin, .rail-row:focus-visible .rpin, .rail-row .rpin:focus-visible { opacity: 1; pointer-events: auto; }
+.rail-row:hover .rail-viewers, .rail-row:focus-visible .rail-viewers, .rail-row:has(.rpin:focus-visible) .rail-viewers { visibility: hidden; }
+@media (hover: none) {
+  .rail-row { grid-template-columns: 30px minmax(0, 1fr) auto auto; }
+  .rail-row .rpin { grid-column: 4; opacity: 1; pointer-events: auto; }
+  .rail-row:hover .rail-viewers, .rail-row:focus-visible .rail-viewers, .rail-row:has(.rpin:focus-visible) .rail-viewers { visibility: visible; }
+}
 .rail-empty { margin: 0; padding: 8px 8px; font-size: 13px; color: var(--muted); }
 .rail-kofi {
   flex: none; display: flex; align-items: center; gap: 8px;

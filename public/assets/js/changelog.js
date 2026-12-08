@@ -6,6 +6,17 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.08e',
+    items: {
+      it: ['Colonna dei canali seguiti: fissa un canale direttamente dalla colonna a sinistra. La puntina appare al passaggio del mouse, al posto degli spettatori, e i canali fissati hanno una piccola puntina sulla foto.'],
+      fr: ['Colonne des chaînes suivies : épingle une chaîne directement depuis la colonne de gauche. L’épingle apparaît au survol, à la place des spectateurs, et les chaînes épinglées gardent un petit repère sur leur photo.'],
+      en: ['Followed channels column: pin a channel right from the left column. The pin shows on hover, in place of the viewers, and pinned channels keep a small pin on their picture.'],
+      es: ['Columna de canales seguidos: fija un canal directamente desde la columna de la izquierda. La chincheta aparece al pasar el ratón, en lugar de los espectadores, y los canales fijados conservan una pequeña chincheta en su foto.'],
+      ru: ['Колонка отслеживаемых каналов: закрепляйте канал прямо в левой колонке. Булавка появляется при наведении вместо числа зрителей, а у закреплённых каналов на аватаре остаётся маленькая булавка.'],
+      'zh-Hant': ['追隨中的頻道側欄：直接在左側欄釘選頻道。滑鼠移上去時，圖釘會出現在觀眾數的位置，已釘選的頻道頭像上會保留一個小圖釘。'],
+    },
+  },
+  {
     version: '2026.12.08d',
     items: {
       it: ['Riepilogo Twitch: quando esce quello nuovo, a dicembre, una scheda nella home te lo dice, e «Vedi il mio riepilogo» lo apre (con l’estensione 0.7.0).'],
