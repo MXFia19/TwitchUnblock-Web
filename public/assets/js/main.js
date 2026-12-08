@@ -203,6 +203,8 @@ async function boot() {
   connect.onChange(refreshConnectUi)
   // Mon proxy (0.6.0) : les proxys qu'elle annonce deviennent des sources.
   connect.onChange(syncProxySources)
+  // Rétrospective Twitch sortie : carte de l'accueil dès que l'extension la trouve.
+  connect.onChange(() => { checkRecapReady() })
   connect.start()
   // Points, coffres, paris et drops du compte en direct (extension 0.3.0).
   startAccountEvents()
@@ -903,7 +905,7 @@ setInterval(() => flushSync(), 60_000)
 // Fermeture d'onglet, changement d'appli sur mobile : dernier envoi.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { flushSync({ force: true }); flushPrefs() }
-  else { loadAnnouncement(); loadPoll(); refreshFeedbackInbox(); revalidateSession({ spaced: true }) }
+  else { loadAnnouncement(); loadPoll(); checkRecapReady(); refreshFeedbackInbox(); revalidateSession({ spaced: true }) }
 })
 // Réponses aux retours envoyés d'ici : pastille sur les boutons de retour.
 // Après l'évaluation du module : ces fonctions lisent des constantes
@@ -6177,6 +6179,8 @@ async function loadRecapPage(year) {
     recapPage.data = await connect.request('recap.get', { year: recapPage.year })
     recapPage.year = recapPage.data.year
     recapPage.error = null
+    // Année vue ici : la carte de l'accueil ne l'annonce plus.
+    if (recapPage.year) markRecapSeen(recapPage.year)
   } catch (e) {
     recapPage.error = e
   } finally {
@@ -6188,6 +6192,81 @@ async function loadRecapPage(year) {
 function paintRecapPage() {
   const box = $('#recap-page')
   if (box) box.innerHTML = recapPageInner()
+}
+
+// ── Rétrospective Twitch sortie : carte en haut de l'accueil ──────────────
+// Comme RecapAnnouncer (iOS, Android) : en décembre l'année en cours, en
+// janvier encore celle d'avant, dès que l'extension (recap.get, 0.7.0) la
+// trouve pour ce compte avec des chiffres. Vérifié seulement ces deux mois,
+// au plus toutes les 6 h ; plus rien pour l'année une fois la carte fermée,
+// « Voir ma rétrospective » touché ou cette année ouverte dans sa feuille.
+const RC_ANN_SEEN = 'tu_recap_seen'
+const RC_ANN_READY = 'tu_recap_ready'
+const RC_ANN_CHECKED = 'tu_recap_checked'
+const RC_ANN_EVERY = 6 * 3600_000
+const rcAnnNum = (k) => { try { return Number(localStorage.getItem(k)) || 0 } catch { return 0 } }
+const rcAnnSet = (k, v) => { try { localStorage.setItem(k, String(v)) } catch {} }
+/** Année annoncée ce mois-ci (UTC) : décembre → l'année en cours, janvier →
+ *  celle d'avant ; null le reste de l'année (aucune requête alors). */
+function recapAnnTarget(d = new Date()) {
+  const m = d.getUTCMonth()
+  return m === 11 ? d.getUTCFullYear() : m === 0 ? d.getUTCFullYear() - 1 : null
+}
+/** Année trouvée disponible et pas encore vue. */
+function recapAnnPending() {
+  const y = recapAnnTarget()
+  const ready = rcAnnNum(RC_ANN_READY)
+  return y && ready === y && ready > rcAnnNum(RC_ANN_SEEN) ? y : null
+}
+let recapAnnBusy = false
+async function checkRecapReady() {
+  renderRecapReady()
+  const y = recapAnnTarget()
+  if (!y || y < 2023 || recapAnnBusy || recapAnnPending() || y <= rcAnnNum(RC_ANN_SEEN) || !canRecap(connect.state())) return
+  if (Date.now() - rcAnnNum(RC_ANN_CHECKED) < RC_ANN_EVERY) return
+  // Noté avant : un échec (extension, Twitch, réseau) attend lui aussi 6 h.
+  rcAnnSet(RC_ANN_CHECKED, Date.now())
+  recapAnnBusy = true
+  try {
+    const d = await connect.request('recap.get', { year: y })
+    if (d?.year === y && (recapHas(d.recap?.viewer) || recapHas(d.recap?.creator))) rcAnnSet(RC_ANN_READY, y)
+  } catch {
+    // Rien à annoncer cette fois : nouvel essai dans 6 h.
+  } finally {
+    recapAnnBusy = false
+  }
+  renderRecapReady()
+}
+/** Carte fermée, « Voir » touché, ou cette année ouverte : plus d'annonce pour elle. */
+function markRecapSeen(y) {
+  if (!(y > rcAnnNum(RC_ANN_SEEN))) return
+  rcAnnSet(RC_ANN_SEEN, y)
+  renderRecapReady()
+}
+function renderRecapReady() {
+  const box = $('#recap-ready')
+  if (!box) return
+  const y = canRecap(connect.state()) ? recapAnnPending() : null
+  if (!y) {
+    if (!box.hidden) { box.hidden = true; box.innerHTML = '' }
+    return
+  }
+  // Déjà affichée pour cette année, dans cette langue : rien à refaire.
+  if (!box.hidden && box.dataset.year === String(y) && box.dataset.lang === lang()) return
+  box.dataset.year = String(y)
+  box.dataset.lang = lang()
+  box.innerHTML = `<div class="announce" role="status">
+    <span class="announce-ic">${icon('sparkles', 18)}</span>
+    <div class="announce-body">
+      <h3>${esc(t('rc_ready_title', { y }))}</h3>
+      <p>${esc(t('rc_ready_msg'))}</p>
+      <div class="announce-actions"><button class="btn primary sm" type="button" data-rc-ready-open>${esc(t('rc_ready_btn'))}</button></div>
+    </div>
+    <button class="icon-btn" type="button" data-rc-ready-close title="${esc(t('close'))}">${icon('x', 18)}</button>
+  </div>`
+  box.hidden = false
+  box.querySelector('[data-rc-ready-open]').onclick = () => { markRecapSeen(y); actions['recap-page']() }
+  box.querySelector('[data-rc-ready-close]').onclick = () => markRecapSeen(y)
 }
 
 function recapTile(n, key, ic) {
@@ -8628,6 +8707,7 @@ function refreshTexts() {
   renderTopLocal()
   applyLayout()
   renderAnnouncement()
+  renderRecapReady()
   renderContinue()
   renderRecentChannels()
   state.loaded.followed = 0

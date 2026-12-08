@@ -6,6 +6,17 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.08d',
+    items: {
+      it: ['Riepilogo Twitch: quando esce quello nuovo, a dicembre, una scheda nella home te lo dice, e «Vedi il mio riepilogo» lo apre (con l’estensione 0.7.0).'],
+      fr: ['Rétrospective Twitch : quand la nouvelle sort, en décembre, une carte de l’accueil te le dit, et « Voir ma rétrospective » l’ouvre (avec l’extension 0.7.0).'],
+      en: ['Twitch Recap: when your new recap comes out each December, a card on Home tells you, and “See my recap” opens it (with extension 0.7.0).'],
+      es: ['Resumen de Twitch: cuando sale el nuevo, en diciembre, una tarjeta en el inicio te lo dice, y «Ver mi resumen» lo abre (con la extensión 0.7.0).'],
+      ru: ['Итоги года Twitch: когда выходят новые, в декабре, карточка на главной сообщает об этом, а «Посмотреть итоги» открывает их (с расширением 0.7.0).'],
+      'zh-Hant': ['Twitch 年度回顧：每年十二月新的回顧推出時，首頁會有一張卡片通知你，點「查看我的回顧」即可打開（需要擴充功能 0.7.0）。'],
+    },
+  },
+  {
     version: '2026.12.08c',
     items: {
       it: ['Riepilogo Twitch (Impostazioni → TwitchUnblock Connect, con l’estensione 0.7.0): il tuo anno su Twitch — ore guardate, i canali che hai guardato di più con le loro ore, categorie, emote, messaggi, abbonamenti regalati — e quello da streamer se fai live. Anche gli anni precedenti, e il nuovo arriva da solo ogni dicembre.'],
