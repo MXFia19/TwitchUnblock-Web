@@ -33,7 +33,7 @@
 - **Straight from Twitch IRC:** Twitch, BTTV, FFZ and 7TV emotes, badges, recent messages, an emote picker and favorites.
 - **Pinned messages, predictions, hype trains, the drops card and bot commands.** On VODs, the chat replays in sync.
 - Highlights, filters, hidden emotes, and the chat of offline channels.
-- **Who's in the chat**, and tools for moderators: delete a message, timeout, ban. 🧪
+- **Who's in the chat**, and tools for moderators: delete a message, timeout, ban.
 
 #### 🧭 Browse
 - **Top streams without logging in**, your followed channels once logged in (by viewers or the ones you watch most), categories filtered by language or tag, search (even while watching), schedules and clips.
@@ -48,7 +48,7 @@
 
 ## TwitchUnblock Connect
 
-A website can't use your twitch.tv session. This small browser extension lets the site use it, and the session never leaves the extension. It adds **channel points and bonus chests, drops, predictions, polls, raids, follows, clips, your chat badge, 1440p and ad-free lives with your sub**.
+A website can't use your twitch.tv session. This small browser extension lets the site use it, and the session never leaves the extension. It adds **channel points and bonus chests, drops, predictions, polls, raids, follows, clips, your chat badge, 1440p and ad-free lives with your sub, your yearly Twitch Recap**.
 
 **[Firefox Add-ons](https://addons.mozilla.org/firefox/addon/twitchunblock-connect/)** · **[Chrome, Edge, Brave](https://github.com/MXFia19/TwitchUnblock-Web/releases/latest)** (zip) · [install guide](extension/INSTALL.md) · [more about it](extension/README.md)
 
