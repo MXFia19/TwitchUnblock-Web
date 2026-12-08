@@ -2604,7 +2604,7 @@ export function startDiscordBridge({
     for (const th of g.threads || []) {
       if (th.parent_id === st.forum) st.threads.set(th.id, th.applied_tags || [])
     }
-    log.log(`Discord bridge: following forum “${forum.name}” — ${st.threads.size} open post(s), ${st.tagOf.size}/6 status tags`)
+    log.log(`Discord bridge: following forum “${forum.name}” — ${st.threads.size} open post(s), ${st.tagOf.size}/${STATUSES.length} status tags`)
     // Changements faits pendant que le bot était arrêté : étiquettes remises.
     for (const id of [...st.threads.keys()].slice(0, 50)) {
       const s = await stateOf(id)
