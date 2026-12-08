@@ -41,7 +41,7 @@
 //   node tools/reports.mjs --wontdo 123…   passe des cartes à « ⛔ Won't do » (doublon,
 //                                          refus)
 //   node tools/reports.mjs --status fb_… --to progress
-//                                          autre état : seen | accepted | progress | done | refused
+//                                          autre état : seen | accepted | progress | test | done | refused
 //                                          (ces options se combinent ; listes séparées par des
 //                                          virgules ; les cartes changent par le bot, 2 min au plus)
 //   autres options : --limit=N (200 au plus), --url=<adresse du Worker>
@@ -85,11 +85,11 @@ Marquer ce qui est fait (POST, même clé ; listes séparées par des virgules) 
                                          cartes de la liste à faire (identifiants de --todo) faites
   node tools/reports.mjs --reopen 123…   cartes de la liste à faire rouvertes
   node tools/reports.mjs --test 123…     cartes de la liste à faire passées à « 🧪 In test build »
-                                         (un retour n'a pas cet état : --status fb_… --to progress)
+                                         (un retour : --status fb_… --to test)
   node tools/reports.mjs --wontdo 123…   cartes de la liste à faire passées à « ⛔ Won't do »
                                          (un retour : --status fb_… --to refused)
   node tools/reports.mjs --status fb_… --to <état>
-                                         autre état d'un retour : seen | accepted | progress | done | refused
+                                         autre état d'un retour : seen | accepted | progress | test | done | refused
   Ces quatre-là se combinent (avec --url seulement). Une carte change par le bot du relais, dans les
   2 min ; un retour, tout de suite (son post Discord le dit, le bot remet l'étiquette). Rien d'autre :
   ni réponse, ni suppression, ni fusion.
@@ -235,7 +235,7 @@ async function callWorker(base, params) {
 // ── Affichage (Markdown) ─────────────────────────────────────────────────
 const PLACES = { ios: 'app iPhone', tvos: 'app Apple TV', android: 'app Android', web: 'site', discord: 'Discord' }
 const KINDS = { bug: 'Bug', idea: 'Idée', other: 'Autre' }
-const STATUSES = { new: 'Nouveau', seen: 'Vu', accepted: 'Accepté', progress: 'En test', done: 'Fait', refused: 'Refusé' }
+const STATUSES = { new: 'Nouveau', seen: 'Vu', accepted: 'Accepté', progress: 'En cours', test: 'En test', done: 'Fait', refused: 'Refusé' }
 const WHO = { user: 'Utilisateur', developer: 'Développeur' }
 
 /** Date ISO → « 2026-10-20 09:13 », à l'heure de ce PC. */
@@ -689,7 +689,7 @@ async function downloadTodoFiles(base, opt) {
 // demande où sort le correctif). Une carte de la liste à faire est une
 // demande que le Worker range pour le bot, qui la fait dans les 2 min comme
 // ses boutons Done / Reopen. Chaque élément est vérifié avant toute requête.
-const SET_STATUSES = ['seen', 'accepted', 'progress', 'done', 'refused']
+const SET_STATUSES = ['seen', 'accepted', 'progress', 'test', 'done', 'refused']
 const CHANGES_MAX = 50   // éléments par option
 const DONE_LABEL = { true: 'faite', false: 'ouverte' }
 // État demandé pour une carte → ce que l'outil en dit.
@@ -730,7 +730,7 @@ function changePlan(opt) {
   }
   if (opt.test) {
     cards.test = idList('test', opt.test, (x) => (TODO_ID_RE.test(x) ? null
-      : FEEDBACK_KEY_RE.test(x) ? 'un retour n\'a pas l\'état « In test build » : --status <clé> --to progress (« En test »).'
+      : FEEDBACK_KEY_RE.test(x) ? 'pour un retour : --status <clé> --to test.'
         : 'pas un identifiant de carte de la liste à faire (des chiffres, donné par --todo).'))
     if (cards.test.some((x) => cards.done.includes(x) || cards.open.includes(x))) fail('Une même carte dans --test et --done ou --reopen.')
   }

@@ -1237,17 +1237,17 @@ export async function sendFeedback(body) {
  *  propre au compte). Lève avec `status` (401 sans compte, 404 tant que le
  *  Worker n'a pas la route). */
 export async function feedbackMine() {
-  return feedbackPost('/api/feedback/mine', {}, authHeader())
+  return feedbackPost('/api/feedback/mine?testStatus=1', {}, authHeader())
 }
 
 /** État et messages des retours envoyés depuis ce navigateur. */
 export async function feedbackThreads(items) {
-  return feedbackPost('/api/feedback/thread', { items })
+  return feedbackPost('/api/feedback/thread?testStatus=1', { items })
 }
 
 /** Réponse de la personne dans sa discussion. */
 export async function replyFeedback(body) {
-  return feedbackPost('/api/feedback/reply', body)
+  return feedbackPost('/api/feedback/reply?testStatus=1', body)
 }
 
 /** Photo d'une discussion (le jeton du retour en donne l'accès). */

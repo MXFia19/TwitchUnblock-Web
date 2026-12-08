@@ -79,6 +79,7 @@ html { -webkit-text-size-adjust: 100%; background: var(--bg); color-scheme: dark
 :root[data-bg="light"] :is(.player, .watch-body:fullscreen .chat, .watch-body:-webkit-full-screen .chat) :is(.msg-name, .pin-sender) { filter: none; }
 :root[data-bg="light"] .fb-status.accepted { color: #1d5fb8; }
 :root[data-bg="light"] .fb-status.progress { color: #8a6d00; }
+:root[data-bg="light"] .fb-status.test { color: #0f766e; }
 :root[data-bg="light"] .fb-status.done { color: #0b7a4c; }
 /* Le lecteur reste noir quel que soit le thème : lui, son menu, l'écran de
    fin de live, le chat posé sur l'image en plein écran et les tuiles du
@@ -1791,6 +1792,7 @@ button.cx-bal:hover { border-color: var(--purple); background: var(--card); }
 .fb-status { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; background: var(--surface); color: var(--muted); vertical-align: middle; }
 .fb-status.accepted { background: rgba(57, 135, 229, 0.18); color: #93c5fd; }
 .fb-status.progress { background: rgba(230, 230, 25, 0.14); color: #fde68a; }
+.fb-status.test { background: rgba(20, 184, 166, 0.16); color: #5eead4; }
 .fb-status.done { background: rgba(0, 200, 120, 0.16); color: #86efac; }
 .fb-status.refused { background: rgba(255, 79, 77, 0.14); color: #fca5a5; }
 .fb-status.seen { background: rgba(var(--primary-rgb), 0.16); color: var(--purple); }

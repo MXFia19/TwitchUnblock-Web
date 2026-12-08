@@ -2736,7 +2736,7 @@ const FEEDBACK_PREFIX = 'fb_';
 const FEEDBACK_PHOTO_PREFIX = 'fbimg_';
 const FEEDBACK_KINDS = ['bug', 'idea', 'other'];
 // nouveau → vu → accepté → en cours → fait, ou refusé.
-const FEEDBACK_STATUSES = ['new', 'seen', 'accepted', 'progress', 'done', 'refused'];
+const FEEDBACK_STATUSES = ['new', 'seen', 'accepted', 'progress', 'test', 'done', 'refused'];
 const FEEDBACK_TTL = 180 * 86400;
 const FEEDBACK_MAX_PHOTOS = 3;
 const FEEDBACK_MAX_PHOTO_B64 = 700000;   // ~500 Ko d'image
@@ -2793,8 +2793,8 @@ const FEEDBACK_DISCORD_PREFIX = 'fbdc_';
 // Dernier signe de vie du bot Discord du relais, affiché dans /stats.
 const FEEDBACK_BOT_KEY = 'fbmeta_bot';
 // États tels qu'écrits sur Discord (en anglais : la communauté l'est surtout) :
-// ce sont aussi les étiquettes du forum que le bot pose (et crée ou renomme ; « In test build » s'appelait « In progress » avant le 08/12).
-const FEEDBACK_STATUS_LABELS = { new: 'New', seen: 'Seen', accepted: 'Accepted', progress: 'In test build', done: 'Done', refused: 'Declined' };
+// ce sont aussi les étiquettes du forum que le bot pose (et crée ou renomme) ; « In test build » depuis le 08/12 : dans la version de test, « Done » à la sortie.
+const FEEDBACK_STATUS_LABELS = { new: 'New', seen: 'Seen', accepted: 'Accepted', progress: 'In progress', test: 'In test build', done: 'Done', refused: 'Declined' };
 
 /** Envoie vers Discord si le secret est posé, et note le résultat. En salon
  *  forum, le post du retour est gardé avec lui (`dt`), et l'inverse
@@ -3182,11 +3182,20 @@ async function feedbackLinkStart(env) {
 /** Ce que l'appareil voit d'un retour : état et messages, sans les infos techniques. */
 /** Ce que voit la personne. `closed` : discussion fermée par le
  *  développeur ; `full` : plus de place (FEEDBACK_MAX_MESSAGES). Sans eux,
- *  le champ de réponse s'affichait, puis l'envoi échouait sans raison. */
-function publicFeedback(id, meta, thread) {
-    return { id, kind: meta.k || 'other', status: meta.s || 'new', updatedAt: meta.u || meta.at || 0, lastFrom: meta.r || 'u', thread,
+ *  le champ de réponse s'affichait, puis l'envoi échouait sans raison.
+ *  `testOk` : le site ou l'app connaît l'état « In test build » (`test`,
+ *  depuis le 08/12) ; sinon il reçoit « In progress » à la place (un
+ *  état inconnu s'y afficherait en clé brute, « fb_status_test »). */
+function publicFeedback(id, meta, thread, testOk = false) {
+    const st = (s) => (s === 'test' && !testOk ? 'progress' : s);
+    const shown = testOk ? thread : thread.map((x) => (x?.s === 'test' ? { ...x, s: 'progress' } : x));
+    return { id, kind: meta.k || 'other', status: st(meta.s || 'new'), updatedAt: meta.u || meta.at || 0, lastFrom: meta.r || 'u', thread: shown,
              ...(meta.bl ? { closed: true } : {}), ...(thread.length >= FEEDBACK_MAX_MESSAGES ? { full: true } : {}) };
 }
+
+/** Le site ou l'app connaît l'état « In test build » : `?testStatus=1`
+ *  sur /api/feedback/thread, /mine et /reply. */
+const knowsTestStatus = (request) => new URL(request.url).searchParams.get('testStatus') === '1';
 
 /** Nom joint à un retour, pour reconnaître qui revient d'un retour à
  *  l'autre : `nm` (30 caractères, une ligne) et sa source `ns` — 't' pour le
@@ -3284,7 +3293,7 @@ async function handleFeedbackThread(request, env) {
     for (const it of list) {
         const id = String(it?.id || '');
         const found = await ownedFeedback(env, id, it?.token);
-        items.push(found ? publicFeedback(id, found.meta, found.thread) : { id, gone: true });
+        items.push(found ? publicFeedback(id, found.meta, found.thread, knowsTestStatus(request)) : { id, gone: true });
     }
     return new Response(JSON.stringify({ items }), { headers: { ...RESPONSE_HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 }
@@ -3325,7 +3334,7 @@ async function handleFeedbackMine(request, env) {
     for (const row of results) {
         const meta = parseMeta(row.meta);
         if (!meta?.h || !FEEDBACK_KEY_RE.test(row.key)) continue;
-        items.push({ ...publicFeedback(row.key, meta, feedbackThread(row.value, meta)),
+        items.push({ ...publicFeedback(row.key, meta, feedbackThread(row.value, meta), knowsTestStatus(request)),
                      token: await feedbackAccountToken(env, row.key), at: meta.at || 0 });
     }
     return new Response(JSON.stringify({ items }), { headers: { ...RESPONSE_HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
@@ -3389,7 +3398,7 @@ async function handleFeedbackReply(request, env, ctx) {
     const hook = notifyDiscord(env, ctx, { ...next, m: message, jl: journal?.lines || 0 }, photos,
         { key: id, inReplyTo: meta.m, waitLink: !next.dt && now - (meta.at || 0) < 120000 });
     if (!ctx?.waitUntil) await hook;
-    return jsonResponse({ ok: true, item: publicFeedback(id, next, out.thread), ...(dropped ? { photosDropped: dropped } : {}) });
+    return jsonResponse({ ok: true, item: publicFeedback(id, next, out.thread, knowsTestStatus(request)), ...(dropped ? { photosDropped: dropped } : {}) });
 }
 
 // GET /api/feedback/photo?id=…&n=…&token=… — une photo d'une discussion, pour
@@ -4973,7 +4982,7 @@ async function reportsPhoto(env, ctx, url, reply) {
 // Chaque changement est noté au journal d'audit (qui : REPORTS_KEY, d'où :
 // « key » ; « report.status », « todo.done », « todo.reopen », « todo.test »
 // ou « todo.wontdo »).
-const REPORTS_SET_STATUSES = ['done', 'refused', 'accepted', 'progress', 'seen'];
+const REPORTS_SET_STATUSES = ['done', 'refused', 'accepted', 'progress', 'test', 'seen'];
 const TODO_ACTIONS_KEY = `${BOT_STORE_PREFIX}todo_actions`;
 const TODO_ACTIONS_MAX = 100;     // demandes gardées pour le bot, les plus récentes
 // États qu'une demande peut donner à une carte (boutons Done, Reopen, In
