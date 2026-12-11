@@ -109,6 +109,10 @@ export const DEFAULT_PREFS = {
   // Sans pub avec mon abonnement (ou Turbo) : tout le direct par le compte
   // de l'extension 0.3.0 quand Twitch ne lui sert pas de pub (hq.js).
   subAdFree: true,
+  // Pendant les pubs : direct en 360p — les pauses pub de la source
+  // habituelle passées sur le flux autoplay de Twitch (adbackup.js), comme
+  // dans l'app ; activé par défaut.
+  adBackup: true,
   vodSpeed: 1,       // vitesse des VODs, retenue d'une VOD à l'autre
   // Masqués du top et des catégories, plus récents d'abord ; `at` en
   // millisecondes, comme l'app iOS (sauvegarde : clé racine `hidden`).

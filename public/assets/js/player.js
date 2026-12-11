@@ -1984,13 +1984,16 @@ export class Player {
 
   /** Mêmes vidéos, servies par un autre Worker (quota du premier atteint) :
    *  on garde la qualité, la position et les chapitres — `load` repartait
-   *  de zéro. */
-  swapLinks(links, variants = this.variants) {
+   *  de zéro. `quality` : celle à reprendre si elle y est (retour d'une
+   *  pause pub passée sur le flux autoplay, adbackup.js : sans elle, le
+   *  direct restait en 360p, qualité que la source habituelle a aussi). */
+  swapLinks(links, variants = this.variants, { quality = null } = {}) {
     // Sans les qualités déjà écartées pour leur codec (dropUnplayable).
     this.links = Object.fromEntries(Object.entries(links).filter(([k]) => !this.unplayable?.has(k)))
     links = this.links
     this.variants = variants && typeof variants === 'object' ? variants : {}
-    if (!links[this.quality]) this.quality = pickQuality(Object.keys(links), this.o.prefs.qualityPref, this.variants)
+    if (quality && links[quality]) this.quality = quality
+    else if (!links[this.quality]) this.quality = pickQuality(Object.keys(links), this.o.prefs.qualityPref, this.variants)
     this.health?.add('swap')
     this.updateQualityLabel()
     this.attach(links[this.quality], this.kind === 'vod' ? this.resumeAt() : 0, { keepPaused: this.pausedForReattach() })

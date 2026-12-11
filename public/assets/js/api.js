@@ -991,6 +991,72 @@ async function bulgariaLive(login) {
   }
 }
 
+/** Flux d'aperçu de Twitch pour les pauses pub (adbackup.js) : lecteur
+ *  « autoplay », platform « android », sans Device-ID — 360p au plus, et
+ *  presque jamais de pub. Le jeton est demandé d'ici (GQL répond à toutes
+ *  les origines) ; usher et ses playlists passent par le proxy du relais,
+ *  comme les liens du Worker : usher n'envoie pas d'en-tête CORS, et lu
+ *  depuis le Worker, ce flux avait une pub d'ouverture sur 2 chaînes sur 3
+ *  le 11/12, contre aucune par le relais de Paris. Même forme que
+ *  /api/get-live (links, variants) ; null sans jeton, sans réponse en 5 s
+ *  ou sans qualité vidéo. */
+export async function autoplayLive(login) {
+  let tok = null
+  try {
+    const data = await gqlRaw('query($login: String!) { streamPlaybackAccessToken(channelName: $login, params: {platform: "android", playerBackend: "mediaplayer", playerType: "autoplay"}) { value signature } }', { login })
+    tok = data?.data?.streamPlaybackAccessToken
+  } catch {
+    return null
+  }
+  if (!tok?.value || !tok?.signature) return null
+  const q = new URLSearchParams({
+    allow_source: 'true', allow_audio_only: 'true', allow_spectre: 'true', fast_bread: 'true', player: 'twitchweb',
+    playlist_include_framerate: 'true', segment_preference: '4', sig: tok.signature, token: tok.value,
+  })
+  const usher = `https://usher.ttvnw.net/api/channel/hls/${encodeURIComponent(login)}.m3u8?${q}`
+  const auto = viaRelay({ links: { Auto: `${API_URL}/api/proxy?url=${encodeURIComponent(usher)}&isVod=false` } }).links.Auto
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), 5000)
+  let text = ''
+  try {
+    const r = await fetch(auto, { cache: 'no-store', signal: ctrl.signal })
+    if (!r.ok) return null
+    text = await r.text()
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timer)
+  }
+  const set = masterLinks(text)
+  if (!Object.values(set.variants).some((v) => v.h > 0)) return null
+  return { links: { Auto: auto, ...set.links }, variants: set.variants }
+}
+
+/** Qualités d'une liste maîtresse déjà passée par le proxy (ses adresses
+ *  réécrites) : nommées comme le Worker (VIDEO, « chunked » → « Source »),
+ *  avec hauteur, images par seconde et débit (variantInfo du Worker). */
+export function masterLinks(text) {
+  const links = {}
+  const variants = {}
+  let inf = null
+  for (const raw of String(text || '').split('\n')) {
+    const l = raw.trim()
+    if (l.startsWith('#EXT-X-STREAM-INF')) inf = l
+    else if (inf && l && !l.startsWith('#')) {
+      const attr = (name) => (inf.match(new RegExp(`[:,]${name}="([^"]+)"`)) || [])[1]
+      const group = attr('VIDEO') || attr('STABLE-VARIANT-ID') || attr('IVS-NAME') || ''
+      const name = group === 'chunked' ? 'Source' : group
+      if (name && !links[name]) {
+        const num = (re) => Number((inf.match(re) || [])[1]) || 0
+        links[name] = l
+        variants[name] = { h: num(/[:,]RESOLUTION=\d+x(\d+)/), fps: Math.round(num(/[:,]FRAME-RATE=([\d.]+)/)), bw: num(/[:,]BANDWIDTH=(\d+)/) }
+      }
+      inf = null
+    }
+  }
+  return { links, variants }
+}
+
 /** Source perso (Réglages → Lecteur, prefs.customSource ; demande de
  *  hippxrr) : l'adresse d'un serveur luminous-ttv à soi, que le Worker
  *  essaie à son rang dans l'ordre. Rend l'adresse nettoyée (sans « / »

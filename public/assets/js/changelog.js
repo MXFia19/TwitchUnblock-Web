@@ -6,6 +6,17 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.11',
+    items: {
+      it: ['Pause pubblicitarie: la diretta continua in 360p. Quando Twitch inserisce una pausa pubblicitaria, il lettore passa al flusso di anteprima di Twitch, quasi sempre senza pubblicità, poi torna alla tua qualità alla fine (Impostazioni → Lettore, attivo di default).'],
+      fr: ['Pauses pub : le direct continue en 360p. Quand Twitch met une pause pub, le lecteur passe sur le flux d’aperçu de Twitch, presque toujours sans pub, puis revient dans ta qualité à la fin (Réglages → Lecteur, activé par défaut).'],
+      en: ['Ad breaks: the live keeps going in 360p. When Twitch puts an ad break into the live, the player switches to Twitch’s preview stream, which almost never has ads, then comes back to your quality when it’s over (Settings → Player, on by default).'],
+      es: ['Pausas publicitarias: el directo sigue en 360p. Cuando Twitch mete una pausa publicitaria, el reproductor pasa al flujo de vista previa de Twitch, casi siempre sin anuncios, y vuelve a tu calidad al terminar (Ajustes → Reproductor, activado por defecto).'],
+      ru: ['Рекламные паузы: трансляция продолжается в 360p. Когда Twitch вставляет рекламную паузу, плеер переключается на поток предпросмотра Twitch, почти всегда без рекламы, а после паузы возвращается к вашему качеству (Настройки → Плеер, включено по умолчанию).'],
+      'zh-Hant': ['廣告時段：直播以 360p 繼續播放。當 Twitch 插入廣告時段時，播放器會切換到 Twitch 的預覽串流（幾乎沒有廣告），結束後再回到你的畫質（設定 → 播放器，預設開啟）。'],
+    },
+  },
+  {
     version: '2026.12.08e',
     items: {
       it: ['Colonna dei canali seguiti: fissa un canale direttamente dalla colonna a sinistra. La puntina appare al passaggio del mouse, al posto degli spettatori, e i canali fissati hanno una piccola puntina sulla foto.'],

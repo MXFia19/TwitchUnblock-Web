@@ -7,6 +7,7 @@ import { DEFAULT_PREFS, qualityPrefOf, store } from './store.js'
 import { LANGS, applyStatic, deviceLang, initLang, setLang, sourceName, t, lang } from './i18n.js'
 import { Player, QUALITY_PREFS, blockHintKey, loadHls, pickQuality, qualityText, segmentProxyOn, validQualityPref, validSpeed } from './player.js'
 import { HqLive, browserCodecs, buildHq, codecLabel, hqAvailable, hqCanAsk, hqMissing } from './hq.js'
+import { AdBackup } from './adbackup.js'
 import { CHAT_ALT_COLORS, ChatView, FAVORITE_EMOTES_MAX, HIDDEN_EMOTES_MAX, timeLabel, validEmoteCode } from './chat/view.js'
 import { linkifyHtml } from './chat/message.js'
 import { copyBotCommand, showBotCommands } from './chat/botcmds.js'
@@ -4696,14 +4697,15 @@ function setupPlayer() {
     // Qualités supérieures (hq.js) : playlists du flux du compte par
     // l'extension, pauses pub et erreur fatale de ce flux.
     hqText: (url) => state.watch?.hq?.text(url) ?? Promise.reject(new Error('hq: none')),
-    onAdState: (left) => state.watch?.hq?.onAdState(left),
+    // Sans elles, le flux autoplay de Twitch le temps de la pause (adbackup.js).
+    onAdState: (left) => (state.watch?.hq ? state.watch.hq.onAdState(left) : state.watch?.adBackup?.onAdState(left)),
     onFatal: () => Boolean(state.watch?.hq?.onFatal()),
     // Qualité au codec illisible ici (HEVC, AV1) : la suivante a pris le relais.
     onUnplayable: (bad, next) => toast(t('quality_unplayable', { q: bad, n: next }), 'info'),
   })
   // Lecture reprise : un retour au flux du compte, ou une bascule pour une
   // pause pub arrivée pendant la pause, peut avoir attendu.
-  player.video.addEventListener('play', () => state.watch?.hq?.onPlay())
+  player.video.addEventListener('play', () => (state.watch?.hq ? state.watch.hq.onPlay() : state.watch?.adBackup?.onPlay()))
   initMediaSession()
   // L'extension change d'état (installée, mise à jour, session) : le réglage
   // des qualités supérieures suit, si les réglages sont ouverts.
@@ -4907,7 +4909,7 @@ window.addEventListener('tu-relay-back', () => {
   console.info('[TwitchUnblock] La lecture repasse par le relais vidéo')
   w.links = moved
   if (w.hq) w.hq.updateAdFree({ links: w.links, variants: w.variants, source: w.source })
-  else player.swapLinks(w.links, w.variants)
+  else playLinks(w, w.links, w.variants)
 })
 
 /**
@@ -4940,7 +4942,7 @@ function switchWorker(base) {
     logError('lecteur', `relais injoignable : ${w.kind === 'vod' ? 'la VOD' : 'le direct'} passe par ${via}`)
     w.links = api.withoutRelay(w.links)
     if (w.hq) w.hq.updateAdFree({ links: w.links, variants: w.variants, source: w.source })
-    else player.swapLinks(w.links, w.variants)
+    else playLinks(w, w.links, w.variants)
     return true
   }
   // Relais de Sofia en panne pendant une lecture de secours (VOD, ou direct
@@ -4952,7 +4954,7 @@ function switchWorker(base) {
     logError('lecteur', `relais de Sofia injoignable pendant ${w.kind === 'vod' ? 'une VOD' : 'un direct'} : retour au Worker`)
     w.links = api.withoutSofia(w.links)
     if (w.hq) w.hq.updateAdFree({ links: w.links, variants: w.variants, source: w.source })
-    else player.swapLinks(w.links, w.variants)
+    else playLinks(w, w.links, w.variants)
     return true
   }
   if (Date.now() - lastWorkerSwitch < 60_000 || !w.links || !api.hasOtherWorker(base)) return false
@@ -4984,14 +4986,14 @@ function switchWorker(base) {
       // le contrôleur ne lit que s'ils jouent déjà (pause pub).
       if (w.hq) w.hq.updateAdFree({ links: w.links, variants: w.variants, source: links.source })
       else {
-        player.swapLinks(links.links, w.variants)
+        playLinks(w, links.links, w.variants)
         if (w.kind === 'live') player.setLiveSource(links.source)
       }
     })
     .catch(() => {
       if (state.watch !== w) return
       if (w.hq) w.hq.updateAdFree({ links: w.links, variants: w.variants, source: w.source })
-      else player.swapLinks(w.links, w.variants)
+      else playLinks(w, w.links, w.variants)
     })
   return true
 }
@@ -5145,15 +5147,18 @@ async function reloadLiveSource() {
     w.hq = null
     player.forgetAdBreaks()
   }
+  // Pause pub passée sur le flux autoplay : plus de retour prévu, la source
+  // choisie repart dans la qualité d'avant la pause.
+  const quality = w.adBackup?.drop() ?? null
   if (viaProxy) {
     w.hq = viaProxy
     const play = viaProxy.current()
-    player.swapLinks(play.links, play.variants)
+    player.swapLinks(play.links, play.variants, { quality })
     player.setLiveSource(viaProxy.sourceId())
     toast(t('src_now', { s: sourceName(viaProxy.hqSource) }), 'info')
     return
   }
-  player.swapLinks(links.links, w.variants)
+  player.swapLinks(links.links, w.variants, { quality })
   player.setLiveSource(links.source)
   if (links.source) toast(t('src_now', { s: sourceName(links.source) }), 'info')
 }
@@ -5204,6 +5209,32 @@ function showWatchError(message) {
   $('#watch').classList.add('error')
   $('#watch-loading').hidden = true
   $('#watch-error-text').textContent = message
+}
+
+// ── Pauses pub : flux autoplay de Twitch (adbackup.js) ─────────────────────
+/** Pauses pub d'un direct passées sur le flux d'aperçu de Twitch (réglage
+ *  « Pendant les pubs : direct en 360p »). Pas avec les qualités supérieures
+ *  ni Mon proxy (token.hq) : ils ont leur propre bascule. */
+function makeAdBackup(token) {
+  return new AdBackup({
+    player,
+    main: () => ({ links: token.links ?? {}, variants: token.variants ?? {} }),
+    fetchBackup: () => api.autoplayLive(token.login),
+    enabled: () => store.prefs.adBackup !== false && state.watch === token && !token.hq,
+    // Mêmes avis que les qualités supérieures, une seule fois chacun.
+    notify: (text, key) => (key ? noticeOnce(key, text) : toast(text, 'info')),
+    t,
+    qualityText,
+    log: (m) => journal.step('direct', m),
+  })
+}
+
+/** Liens de la source habituelle changés (relais, Worker) : le lecteur les
+ *  prend, sauf pendant une pause pub passée sur le flux autoplay — le retour
+ *  les lira (adbackup.js, main()). */
+function playLinks(w, links, variants) {
+  if (w.kind === 'live' && w.adBackup?.onBackup) return
+  player.swapLinks(links, variants)
 }
 
 // ── Qualités supérieures (1440p et plus, extension 0.2.0 : hq.js) ─────────
@@ -5689,6 +5720,7 @@ async function openLive(rawLogin, { links: ready = null, keepChat = false, stayM
   if (!hq && hqAsk && state.watch === token) hq = await startHq(token, hqAsk)
   if (state.watch !== token) { hq?.destroy(); return }
   token.hq = hq
+  token.adBackup = makeAdBackup(token)
   countLive(hq?.hqSource ?? null)
   journal.step('direct', 'Source choisie', `${login} · ${hq ? hq.sourceId() : links.source || '?'} · ${Object.keys((hq ? hq.current() : links).links || {}).length} qualité(s)`)
   $('#watch-loading').hidden = true
@@ -5827,6 +5859,7 @@ function liveEnded(token) {
   // Plus de bascule ni de retour prévu vers le flux du compte.
   token.hq?.destroy()
   token.hq = null
+  token.adBackup?.destroy()
   // Lecteur arrêté, pas seulement en pause : hls.js relisait sans fin la
   // playlist du direct fini (404), sur le quota du Worker.
   player.stop()
@@ -6868,8 +6901,10 @@ function onPlaybackTime(cur, duration) {
 
 /** `keepChat` : le chat reste ouvert (chaîne hors ligne passée en direct). */
 function stopPlayback({ keepChat = false } = {}) {
-  // Qualités supérieures : plus de bascule ni de retour prévu.
+  // Qualités supérieures, flux autoplay des pauses pub : plus de bascule
+  // ni de retour prévu.
   state.watch?.hq?.destroy()
+  state.watch?.adBackup?.destroy()
   hermes?.stop()
   hermes = null
   $('#watch')?.classList.remove('ended')
@@ -7861,6 +7896,7 @@ function openSettings(page = 'menu') {
         <select class="text-input" id="set-quality">${qualityPrefOptions(p.qualityPref)}</select>
       </label>
       <div id="set-hq-box">${hqSettingInner()}</div>
+      ${toggle('set-adbackup', t('ad_backup'), p.adBackup !== false, t('ad_backup_sub'))}
       ${toggle('set-clickpause', t('click_pause'), p.clickPause !== false, t('click_pause_sub'))}
       ${toggle('set-lowlatency', t('low_latency'), p.lowLatency !== false, t('low_latency_sub'))}
       ${toggle('set-bgsaver', t('bg_saver'), Boolean(p.bgDataSaver), t('bg_saver_sub'))}
@@ -8084,6 +8120,7 @@ function openSettings(page = 'menu') {
     // Marge du direct (Player.extraBehind) : suivie par le lecteur en cours,
     // et entière au prochain direct.
     if (id === 'set-lowlatency') p.lowLatency = e.target.checked
+    if (id === 'set-adbackup') p.adBackup = e.target.checked
     // Onglet caché : qualité minimale (Player.onVisibility), dès le prochain.
     if (id === 'set-bgsaver') {
       p.bgDataSaver = e.target.checked
@@ -8269,6 +8306,7 @@ const BACKUP_SETTINGS = {
   qualityPref: (v) => (validQualityPref(v) ? v : undefined),
   higherQualities: okBool,
   subAdFree: okBool,
+  adBackup: okBool,
   vodSpeed: (v) => (typeof v === 'number' ? validSpeed(v) : undefined),
   liveSourceOrder: (v) => (Array.isArray(v) ? [...new Set(v.filter((id) => api.LIVE_SOURCES.includes(id) || api.isCustomSource(id) || api.isProxySource(id)))] : undefined),
   liveSource: (v) => (v === null || api.LIVE_SOURCES.includes(v) ? v : undefined),
