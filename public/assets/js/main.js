@@ -2020,7 +2020,13 @@ async function subscribePush() {
   const sub = await reg.pushManager.getSubscription()
   if (sub) return sub
   const key = await api.pushKey()
-  return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uBytes(key) })
+  try {
+    return await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uBytes(key) })
+  } catch (e) {
+    // Refus du service de push du navigateur lui-même (pas du Worker) :
+    // enablePush en tire le message de Brave.
+    throw Object.assign(new Error('push service'), { cause: e, pushService: true })
+  }
 }
 
 /** Abonnement et chaînes envoyés au Worker. Il renvoie le nombre de chaînes
@@ -2057,8 +2063,12 @@ async function enablePush() {
     toast(t('push_on'), 'success')
     return true
   } catch (e) {
-    console.warn('[TwitchUnblock] Notifications :', e)
-    toast(t('push_failed'), 'error')
+    console.warn('[TwitchUnblock] Notifications :', e, e?.cause)
+    // Brave coupe d'office le service de push de Google (fb_mxdnsvyd) : le
+    // navigateur refuse alors tout abonnement. On dit quel réglage ouvrir.
+    const brave = Boolean(navigator.brave && e?.pushService)
+    // Assez longtemps pour lire l'adresse et le nom du réglage.
+    toast(t(brave ? 'push_failed_brave' : 'push_failed'), 'error', brave ? 15000 : undefined)
     return false
   }
 }

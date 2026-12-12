@@ -302,6 +302,7 @@ export const ZH_HANT = {
   push_ios_install: '在 iPhone 與 iPad 上，請先把網站加到主畫面（分享，或 ⋯ 選單 → 加到主畫面），再從圖示開啟通知。',
   push_test_sent: '已送出測試通知',
   push_failed: '目前無法開啟通知。',
+  push_failed_brave: 'Brave 預設會封鎖通知：開啟 brave://settings/privacy，啟用「使用 Google 服務傳送推播訊息」，重新啟動 Brave 後再試一次。',
   push_active: '本裝置已開啟：{n} 個追隨頻道。下面的按鈕會送你一則以確認。',
   push_no_channels: '已開啟，但還沒有追隨的頻道：在頻道頁點「追隨」就夠了，不需帳號。',
   push_capped: '本裝置已開啟：{n} 個頻道，已達上限 — 釘選的與本裝置追隨的優先。下面的按鈕會送你一則以確認。',

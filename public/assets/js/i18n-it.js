@@ -275,6 +275,7 @@ export const IT = {
   push_ios_install: 'Su iPhone e iPad, aggiungi il sito alla schermata Home dal menu «Condividi» o ⋯, poi aprilo dall’icona e attiva le notifiche.',
   push_test_sent: 'Notifica di prova inviata',
   push_failed: 'Impossibile attivare le notifiche al momento.',
+  push_failed_brave: 'Brave blocca le notifiche per impostazione predefinita: apri brave://settings/privacy, attiva «Usa i servizi Google per la messaggistica push», riavvia Brave e riprova.',
   push_active: 'Attivi su questo dispositivo per {n} canale (s) seguiti (s). Il pulsante in basso ti manda uno per verificarlo.',
   push_no_channels: 'Attivo, ma non segui ancora alcun canale: basta con «Seguire» sulla pagina di un canale, anche senza account.',
   push_capped: 'Attivi su questo dispositivo per {n} canali, massimo: prima i fissi e quelli che seguite su questo dispositivo. Il pulsante in basso ti manda uno per verificarlo.',

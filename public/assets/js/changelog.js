@@ -6,6 +6,17 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.12b',
+    items: {
+      it: ['Notifiche in Brave: Brave le blocca per impostazione predefinita. Se non si attivano, il sito ora indica quale impostazione di Brave attivare, invece di «Impossibile attivare le notifiche».'],
+      fr: ['Notifications dans Brave : Brave les bloque par défaut. Si elles ne s’activent pas, le site dit maintenant quel réglage de Brave activer, au lieu de « Impossible d’activer les notifications ».'],
+      en: ['Notifications in Brave: Brave blocks them by default. If they won’t turn on, the site now says which Brave setting to turn on, instead of “Couldn’t turn notifications on”.'],
+      es: ['Notificaciones en Brave: Brave las bloquea por defecto. Si no se activan, el sitio ahora indica qué ajuste de Brave activar, en lugar de «No se pudieron activar las notificaciones».'],
+      ru: ['Уведомления в Brave: Brave по умолчанию их блокирует. Если они не включаются, сайт теперь подсказывает, какую настройку Brave включить, вместо «Не удалось включить уведомления».'],
+      'zh-Hant': ['Brave 中的通知：Brave 預設會封鎖通知。若無法開啟，網站現在會告訴你要開啟哪個 Brave 設定，而不是「無法開啟通知」。'],
+    },
+  },
+  {
     version: '2026.12.12',
     items: {
       it: ['Top delle dirette: filtra per tag, come in una categoria. Il campo «Tag» accanto alla lingua mostra solo le dirette che hanno tutti i tag scelti, anche con «Carica altro».', 'Dirette limitate ad alcuni Paesi (come il football di Prime Video): il messaggio lo dice chiaramente invece di «nessuna sorgente risponde», con un pulsante «Aprire su Twitch» se il tuo Paese è tra quelli autorizzati.'],
