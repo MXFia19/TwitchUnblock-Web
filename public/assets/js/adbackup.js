@@ -1,4 +1,11 @@
-// Pauses pub d'un direct : le flux autoplay de Twitch le temps de la pause.
+// Pauses pub d'un direct : l'autre source, sinon le flux autoplay de Twitch,
+// le temps de la pause.
+//
+// D'abord l'autre source du direct (Twitch officiel par le Worker, ou le
+// relais de Sofia si c'est déjà Twitch officiel), dans toutes ses qualités :
+// Twitch coud ses pubs par séance, et une pause sur une source manque souvent
+// à l'autre (fb_mxj2xmid). Gardée seulement si le bord de sa playlist est
+// sans pub ; sinon le flux autoplay, comme avant.
 //
 // Le lecteur d'aperçu de Twitch (« autoplay », celui qui démarre seul dans
 // ses listes : platform « android », sans Device-ID) ne va pas au-delà de
@@ -36,6 +43,11 @@ export async function fetchPlaylist(url, timeoutMs = READ_TIMEOUT_MS) {
   }
 }
 
+/** Une adresse qui reconnaît un jeu de liens dans la copie du lecteur :
+ *  « Auto » s'il y est (le Worker ne le donne pas toujours), sinon la
+ *  première. Le lecteur filtre sa copie (qualités écartées), pas les adresses. */
+const marker = (links) => links?.Auto ?? Object.values(links ?? {})[0] ?? null
+
 /** Adresse de la meilleure variante vidéo d'un jeu de liens (pour lire le
  *  bord : les pubs cousues sont les mêmes dans toutes), `prefer` d'abord. */
 export function edgeLink(set, prefer = null) {
@@ -54,9 +66,12 @@ export class AdBackup {
   /**
    * @param {object} o
    * @param {object} o.player  swapLinks, forgetAdBreaks, adBreakLeft, quality, links, video
-   * @param {() => {links: object, variants?: object}} o.main  source habituelle du moment
+   * @param {() => {links: object, variants?: object, source?: string}} o.main  source habituelle du moment
+   * @param {() => Promise<{links: object, variants?: object, source?: string}|null>} [o.fetchAlternate]  autre source
    * @param {() => Promise<{links: object, variants?: object}|null>} o.fetchBackup  flux autoplay
-   * @param {() => boolean} o.enabled  réglage « Pendant les pubs : direct en 360p »
+   * @param {() => boolean} o.enabled  réglage « Pendant les pubs : autre source ou 360p »
+   * @param {(id: string|null) => void} [o.onSource]  source lue (statistiques des pubs)
+   * @param {(id: string) => string} [o.sourceText]  nom d'une source, pour les avis
    * @param {(url: string) => Promise<string|null>} [o.playlist]
    * @param {(text: string, key: string) => void} [o.notify]
    * @param {(key: string, params?: object) => string} o.t
@@ -69,8 +84,8 @@ export class AdBackup {
     this.clearT = o.clearTimeout ?? ((id) => clearTimeout(id))
     this.clock = o.now ?? (() => Date.now())
     this.playlist = o.playlist ?? fetchPlaylist
-    /** Sur le flux autoplay : { auto, quality } (son lien « Auto », la
-     *  qualité d'avant). */
+    /** Sur l'autre source ou le flux autoplay : { auto, quality, alt }
+     *  (une de ses adresses, la qualité d'avant, l'autre source ou null). */
     this.current = null
     this.breakLeft = 0
     this.busy = false
@@ -84,12 +99,12 @@ export class AdBackup {
     this.destroyed = false
   }
 
-  /** Le lecteur joue-t-il le flux autoplay ? Une source changée ailleurs
-   *  (main.js, menu du lecteur) l'a remplacé : plus rien à faire. Le lecteur
-   *  filtre sa copie des liens (qualités écartées), pas leurs adresses. */
+  /** Le lecteur joue-t-il l'autre source ou le flux autoplay ? Une source
+   *  changée ailleurs (main.js, menu du lecteur) l'a remplacé : plus rien à
+   *  faire. */
   get onBackup() {
     if (!this.current) return false
-    if (this.o.player.links?.Auto === this.current.auto) return true
+    if (Object.values(this.o.player.links ?? {}).includes(this.current.auto)) return true
     this.forget()
     return false
   }
@@ -130,10 +145,25 @@ export class AdBackup {
     const main = this.o.main()
     let set = null
     let wait = null
+    let alt = null
     try {
-      set = await this.o.fetchBackup()
-      const url = set && edgeLink(set)
-      if (url && !this.destroyed) wait = edgeAdWait(await this.playlist(url), EDGE_WINDOW)
+      // 1. L'autre source, dans la qualité jouée.
+      const other = this.o.fetchAlternate ? await this.o.fetchAlternate().catch(() => null) : null
+      const otherUrl = other && edgeLink(other, p.quality)
+      if (otherUrl && !this.destroyed) {
+        const w = edgeAdWait(await this.playlist(otherUrl), EDGE_WINDOW)
+        if (w === 0) {
+          set = other
+          wait = 0
+          alt = other.source || 'twitch'
+        } else this.o.log?.(w === null ? 'Pause pub : autre source injoignable' : 'Pause pub : pub aussi sur l\'autre source')
+      }
+      // 2. Sinon le flux autoplay, 360p au plus.
+      if (!set && !this.destroyed) {
+        set = await this.o.fetchBackup()
+        const url = set && edgeLink(set)
+        if (url && !this.destroyed) wait = edgeAdWait(await this.playlist(url), EDGE_WINDOW)
+      }
     } catch {
       set = null
     } finally {
@@ -156,16 +186,23 @@ export class AdBackup {
     } else this.quickAds = 0
     const quality = p.quality
     const remaining = this.breakLeft || left
-    // Bandeau refermé d'abord (il rappelle onAdState(0) aussitôt), puis le
-    // flux autoplay ; `current` seulement après, sinon onBackup, qui compare
-    // au lien « Auto » du lecteur, croirait la bascule déjà défaite.
+    // Bandeau refermé d'abord (il rappelle onAdState(0) aussitôt), puis
+    // l'autre source ou le flux autoplay ; `current` seulement après, sinon
+    // onBackup, qui cherche son adresse dans les liens du lecteur, croirait la
+    // bascule déjà défaite. L'autre source garde la qualité jouée (swapLinks).
     p.forgetAdBreaks?.()
     p.swapLinks(set.links, set.variants)
-    this.current = { auto: set.links.Auto, quality }
+    this.current = { auto: marker(set.links), quality, alt }
     this.checks = 0
     this.waitingPlay = false
-    this.o.notify?.(this.o.t('hq_ad_fallback', { q: this.label() }), 'hq_ad_fallback')
-    this.o.log?.(`Pause pub : flux autoplay de Twitch (${this.label()}, ${remaining} s)`)
+    if (alt) {
+      this.o.onSource?.(alt)
+      this.o.notify?.(this.o.t('ad_alt_on', { s: this.sourceLabel(alt) }), 'ad_alt_on')
+      this.o.log?.(`Pause pub : autre source (${alt}, ${this.label()}, ${remaining} s)`)
+    } else {
+      this.o.notify?.(this.o.t('hq_ad_fallback', { q: this.label() }), 'hq_ad_fallback')
+      this.o.log?.(`Pause pub : flux autoplay de Twitch (${this.label()}, ${remaining} s)`)
+    }
     this.schedule((remaining + 2) * 1000)
   }
 
@@ -220,7 +257,10 @@ export class AdBackup {
     const p = this.o.player
     p.forgetAdBreaks?.()
     p.swapLinks(main.links, main.variants, { quality: back.quality })
-    this.o.notify?.(this.o.t('hq_ad_back', { q: this.label() }), 'hq_ad_back')
+    if (back.alt) {
+      this.o.onSource?.(main.source ?? null)
+      if (main.source) this.o.notify?.(this.o.t('ad_alt_back', { s: this.sourceLabel(main.source) }), 'ad_alt_back')
+    } else this.o.notify?.(this.o.t('hq_ad_back', { q: this.label() }), 'hq_ad_back')
     this.o.log?.('Pause pub : fin, retour à la source d\'avant')
   }
 
@@ -236,6 +276,13 @@ export class AdBackup {
     this.clearTimer()
     this.current = null
     this.waitingPlay = false
+  }
+
+  /** Nom d'une source pour les avis, sans sa précision entre parenthèses
+   *  (« Twitch officiel », pas « Twitch officiel (pubs) »). */
+  sourceLabel(id) {
+    const name = this.o.sourceText ? this.o.sourceText(id) : String(id)
+    return name.replace(/\s*\([^)]*\)$/, '')
   }
 
   /** Qualité jouée, pour les avis (« 360p », « 1080p60 »). */

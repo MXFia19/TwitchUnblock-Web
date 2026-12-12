@@ -1709,6 +1709,10 @@ const actions = {
   },
 }
 
+/** Chaîne du compte connecté : pas de bouton Suivre (Twitch refuse qu'un
+ *  compte se suive lui-même ; vu dans le journal de fb_mxjlla9z). */
+const isOwnChannel = (login) => Boolean(session.login && login) && String(login).toLowerCase() === session.login.toLowerCase()
+
 // Bouton « Suivre » sans compte (page d'une chaîne).
 function followLocalInner(on) {
   return `${icon('heart', 15)}<span>${esc(t(on ? 'following' : 'follow'))}</span><small class="muted">· ${esc(t('on_this_device'))}</small>`
@@ -4563,7 +4567,7 @@ function renderChannel(keyword = '') {
       <div class="hero-id">
         ${avatar ? `<img class="avatar lg${live ? ' ring' : ''}" src="${esc(avatar)}" alt="">` : ''}
         <div><h2>${esc(name)}</h2><p class="muted">@${esc(login)}</p></div>
-        <button class="btn ghost sm follow-local${isLocallyFollowed(login) ? ' on' : ''}" type="button" data-action="follow-local" data-follow="${esc(login)}" title="${esc(t('follow_local_sub'))}">${followLocalInner(isLocallyFollowed(login))}</button>
+        ${isOwnChannel(login) ? '' : `<button class="btn ghost sm follow-local${isLocallyFollowed(login) ? ' on' : ''}" type="button" data-action="follow-local" data-follow="${esc(login)}" title="${esc(t('follow_local_sub'))}">${followLocalInner(isLocallyFollowed(login))}</button>`}
         <span class="hide-slot" id="channel-hidden-slot" data-login="${esc(login)}">${channelHiddenBadge(login)}</span>
       </div>
       ${status}
@@ -5267,15 +5271,20 @@ function showWatchError(message, { twitch = null } = {}) {
   if (twitch) out.href = twitchOut(`https://www.twitch.tv/${encodeURIComponent(twitch)}`)
 }
 
-// ── Pauses pub : flux autoplay de Twitch (adbackup.js) ─────────────────────
-/** Pauses pub d'un direct passées sur le flux d'aperçu de Twitch (réglage
- *  « Pendant les pubs : direct en 360p »). Pas avec les qualités supérieures
- *  ni Mon proxy (token.hq) : ils ont leur propre bascule. */
+// ── Pauses pub : autre source, ou flux autoplay de Twitch (adbackup.js) ────
+/** Pauses pub d'un direct passées sur l'autre source, sinon sur le flux
+ *  d'aperçu de Twitch (réglage « Pendant les pubs : autre source ou 360p »).
+ *  Pas avec les qualités supérieures ni Mon proxy (token.hq) : ils ont leur
+ *  propre bascule. */
 function makeAdBackup(token) {
   return new AdBackup({
     player,
-    main: () => ({ links: token.links ?? {}, variants: token.variants ?? {} }),
+    main: () => ({ links: token.links ?? {}, variants: token.variants ?? {}, source: token.source }),
+    fetchAlternate: () => api.alternateLive(token.login, token.source),
     fetchBackup: () => api.autoplayLive(token.login),
+    // Pubs de /stats comptées à la source vraiment lue.
+    onSource: (id) => player.setLiveSource(id),
+    sourceText: sourceName,
     enabled: () => store.prefs.adBackup !== false && state.watch === token && !token.hq,
     // Mêmes avis que les qualités supérieures, une seule fois chacun.
     notify: (text, key) => (key ? noticeOnce(key, text) : toast(text, 'info')),
@@ -5976,7 +5985,7 @@ function renderLiveInfo(info, links) {
  *  une session, ni avec un autre compte que celui du site. */
 function followButtonHtml(w = state.watch) {
   const f = w?.follow
-  if (!f || typeof f.following !== 'boolean' || connect.mismatch()) return ''
+  if (!f || typeof f.following !== 'boolean' || connect.mismatch() || isOwnChannel(w?.login)) return ''
   return `<button class="btn ${f.following ? 'ghost' : 'primary'} sm follow-btn" type="button" data-action="follow-toggle"${f.busy ? ' disabled' : ''} aria-pressed="${f.following}">${icon('heart', 16)}<span>${esc(t(f.following ? 'following' : 'follow'))}</span></button>`
 }
 

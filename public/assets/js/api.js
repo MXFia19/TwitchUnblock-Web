@@ -1012,6 +1012,26 @@ async function bulgariaLive(login) {
   }
 }
 
+/** Autre source d'un direct pour une pause pub (adbackup.js), dans toutes
+ *  ses qualités : le relais de Sofia si la source en cours est Twitch
+ *  officiel, sinon Twitch officiel par le Worker (seul, sans Sofia). Une
+ *  nouvelle séance : Twitch coud ses pubs par séance, et une pause sur une
+ *  source manque souvent à l'autre (fb_mxj2xmid). Même forme que getLive ;
+ *  null sans réponse à temps (8 s). */
+export async function alternateLive(login, current) {
+  if (current === 'twitch') {
+    if (isDown(BG_RELAY)) return null
+    const bg = await bulgariaLive(login)
+    return bg?.links ? bg : null
+  }
+  try {
+    const data = viaRelay(await workerJson(`/api/get-live?name=${encodeURIComponent(login)}&proxy=true&source=twitch&order=twitch`, { timeout: 8000 }))
+    return data?.links && Object.keys(data.links).length ? { ...data, source: data.source || 'twitch' } : null
+  } catch {
+    return null
+  }
+}
+
 /** Flux d'aperçu de Twitch pour les pauses pub (adbackup.js) : lecteur
  *  « autoplay », platform « android », sans Device-ID — 360p au plus, et
  *  presque jamais de pub. Le jeton est demandé d'ici (GQL répond à toutes

@@ -6,6 +6,17 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.12c',
+    items: {
+      it: ['Pause pubblicitarie: il lettore prova prima l’altra sorgente (Twitch ufficiale o la Bulgaria) nella tua qualità, e passa al flusso in 360p solo se ha anche lei una pubblicità. L’impostazione ora si chiama «Durante le pubblicità: altra sorgente o 360p».', 'Il pulsante Segui non appare più sul tuo canale: Twitch non permette a un account di seguire sé stesso.'],
+      fr: ['Pauses pub : le lecteur essaie d’abord l’autre source (Twitch officiel ou la Bulgarie) dans ta qualité, et ne passe au flux en 360p que si elle a aussi une pub. Le réglage s’appelle maintenant « Pendant les pubs : autre source ou 360p ».', 'Plus de bouton Suivre sur ta propre chaîne : Twitch ne laisse pas un compte se suivre lui-même.'],
+      en: ['Ad breaks: the player first tries your other source (official Twitch or Bulgaria) in your quality, and only falls back to the 360p stream if that one has an ad too. The setting is now called “During ad breaks: another source or 360p”.', 'No more Follow button on your own channel: Twitch doesn’t let an account follow itself.'],
+      es: ['Pausas publicitarias: el reproductor prueba primero la otra fuente (Twitch oficial o Bulgaria) en tu calidad, y solo pasa al flujo en 360p si también tiene un anuncio. El ajuste ahora se llama «Durante los anuncios: otra fuente o 360p».', 'Ya no hay botón Seguir en tu propio canal: Twitch no deja que una cuenta se siga a sí misma.'],
+      ru: ['Рекламные паузы: плеер сначала пробует другой источник (официальный Twitch или Болгарию) в вашем качестве и переходит на поток 360p, только если реклама есть и там. Настройка теперь называется «Во время рекламы: другой источник или 360p».', 'На вашем собственном канале больше нет кнопки «Отслеживать»: Twitch не позволяет аккаунту отслеживать самого себя.'],
+      'zh-Hant': ['廣告時段：播放器會先以你的畫質嘗試另一個來源（官方 Twitch 或保加利亞），只有在它也有廣告時才改用 360p 串流。此設定現在名為「廣告時段：改用其他來源或 360p」。', '你自己的頻道不再顯示「追隨」按鈕：Twitch 不允許帳號追隨自己。'],
+    },
+  },
+  {
     version: '2026.12.12b',
     items: {
       it: ['Notifiche in Brave: Brave le blocca per impostazione predefinita. Se non si attivano, il sito ora indica quale impostazione di Brave attivare, invece di «Impossibile attivare le notifiche».'],
