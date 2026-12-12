@@ -975,6 +975,15 @@ the app moves on to its next source. This is the apps' **Bulgaria** test
 source (`bg`): a relay in Sofia, to measure whether Twitch serves fewer ads
 to a Bulgarian address. Off by default.
 
+**Master playlist by channel (`LIVE_SOURCE=twitch`, test):** the relay
+then also answers `GET /ping` and `GET /playlist/<channel>.m3u8?…` (the part
+after `/playlist/` encoded like `encodeURIComponent`). A client can use it
+in place of a live's master playlist address on Twitch, without its own
+token: the relay asks for its own, exactly like `/api/get-live`, and returns
+the rewritten master playlist (its playlists go through `/api/proxy`, the
+segments still come straight from Twitch). Only the channel name is read.
+VODs are never served (`/vod/…` answers 404).
+
 **VOD links when no Worker answers:** the relay also answers
 `GET /api/get-m3u8?id=<VOD>` like the Worker, from its own address (always
 proxied: its links go through the relay's `/api/proxy`; only `id` is read,

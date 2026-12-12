@@ -12,7 +12,8 @@
 //  ne répond pas. Et /ntfy : les messages ntfy des apps (aujourd'hui
 //  l'invitation à passer aux notifications du site), que le Worker confie
 //  à ce serveur (plus bas). Avec LIVE_SOURCE=twitch, aussi
-//  /api/get-live : le direct pris depuis l'adresse de ce serveur (plus bas).
+//  /api/get-live : le direct pris depuis l'adresse de ce serveur (plus bas),
+//  et /ping + /playlist/… : le même direct, par chaîne (plus bas).
 //
 //  Il tourne dans l'image Docker du site (même worker.js) :
 //    node /app/relay.mjs        voir relay/docker-compose.yml et le README
@@ -140,6 +141,44 @@ async function handleLiveSource(req, res, url) {
   }
   res.writeHead(status, { ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
   res.end(body)
+}
+
+// ── Le même direct, par une adresse de liste maîtresse (LIVE_SOURCE=twitch) ──
+// GET /playlist/<chaîne>.m3u8?<requête>, le tout encodé comme
+// encodeURIComponent : un client y remplace l'adresse de la liste maîtresse
+// d'un direct (usher.ttvnw.net), sans le jeton ni la signature. GET /ping lui
+// dit que ce serveur répond à ce format. Ici, comme /api/get-live : jeton
+// demandé par ce serveur, liste maîtresse réécrite (ses playlists passent par
+// /api/proxy, les segments restent en direct). Seule la chaîne est lue, jamais
+// un hôte. Directs seulement : les VODs ne passent jamais par ce serveur
+// (/vod/… : 404).
+async function handleMasterPlaylist(req, res, url) {
+  if (req.method === 'OPTIONS') { res.writeHead(204, CORS); return res.end() }
+  if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, CORS); return res.end() }
+  if (!originOk(req.headers.origin, req.headers['user-agent'])) { res.writeHead(403); return res.end('Origin not allowed') }
+  let item = ''
+  try { item = decodeURIComponent(url.pathname.slice('/playlist/'.length)) } catch {}
+  const name = /^([a-z0-9_]{1,25})\.m3u8(?:\?|$)/i.exec(item)?.[1]?.toLowerCase()
+  if (!name) { res.writeHead(400, CORS); return res.end() }
+  const env = { PROXY_FETCH: proxyFetch }
+  const ctx = { waitUntil() {}, passThroughOnException() {} }
+  const ask = new URL('/api/get-live', url.origin)
+  ask.searchParams.set('name', name)
+  ask.searchParams.set('source', 'twitch')
+  ask.searchParams.set('only', '1')
+  const r = await worker.fetch(new Request(ask), env, ctx)
+  const text = await r.text().catch(() => '')
+  let live = null
+  try { live = r.ok ? JSON.parse(text) : null } catch {}
+  const auto = live?.source === 'twitch' && live.links?.Auto
+  // Chaîne hors ligne, ou Twitch qui ne répond pas d'ici : le lecteur de l'app
+  // affiche son erreur (pas de repli ici).
+  if (!auto) { res.writeHead(404, CORS); return res.end() }
+  const m = await worker.fetch(new Request(new URL(auto, url.origin)), env, ctx)
+  const body = await m.text().catch(() => '')
+  if (!m.ok || !body.startsWith('#EXTM3U')) { res.writeHead(502, CORS); return res.end() }
+  res.writeHead(200, { ...CORS, 'Content-Type': 'application/vnd.apple.mpegurl', 'Cache-Control': 'no-store' })
+  res.end(req.method === 'HEAD' ? undefined : body)
 }
 
 // ── Liens d'une VOD quand aucun Worker ne répond ───────────────────────────
@@ -458,6 +497,11 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname === '/ntfy') return await handleNtfy(req, res)
     if (url.pathname === '/api/get-live' && LIVE_SOURCE) return await handleLiveSource(req, res, url)
+    if (url.pathname === '/ping' && LIVE_SOURCE) {
+      res.writeHead(200, { ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+      return res.end('{"status":"online"}')
+    }
+    if (url.pathname.startsWith('/playlist/') && LIVE_SOURCE) return await handleMasterPlaylist(req, res, url)
     if (url.pathname === '/api/get-m3u8') return await handleVodLinks(req, res, url)
     if (url.pathname !== '/api/proxy') { res.writeHead(404, CORS); return res.end() }
     if (req.method === 'OPTIONS') { res.writeHead(204, CORS); return res.end() }
