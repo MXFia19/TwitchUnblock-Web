@@ -193,6 +193,11 @@
             <h2><span data-icon="flame" data-size="18"></span><span data-i18n="top"></span></h2>
             <div class="top-tools">
               <label class="cat-lang"><span data-icon="globe" data-size="15"></span><select id="top-lang"></select></label>
+              <form class="cat-lang cat-tag" id="top-tag-form" role="search" data-i18n-title="cat_tag_sub"><span data-icon="tag" data-size="15"></span>
+                <input id="top-tag" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80"
+                  list="top-tag-list" data-i18n-ph="cat_tag_ph" data-i18n-label="cat_tag">
+                <datalist id="top-tag-list"></datalist>
+              </form>
               <div class="segmented" id="top-seg">
                 <button type="button" data-lang="local" class="active" id="top-local"></button>
                 <button type="button" data-lang="all" data-i18n="top_world"></button>
@@ -314,6 +319,7 @@
           <span data-icon="radio" data-size="30"></span>
           <p id="watch-error-text"></p>
           <button class="btn" type="button" data-action="watch-retry" data-icon="refresh" data-size="16"><span data-i18n="refresh"></span></button>
+          <a class="btn ghost sm" id="watch-error-twitch" hidden target="_blank" rel="noopener noreferrer" data-icon="external" data-size="15"><span data-i18n="open_twitch"></span></a>
           <button class="btn ghost sm" type="button" data-action="feedback-bug" data-icon="bug" data-size="15"><span data-i18n="report_problem"></span></button>
         </div>
       </div>

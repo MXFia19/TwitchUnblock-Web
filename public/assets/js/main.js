@@ -41,6 +41,7 @@ const session = {
 const state = {
   tab: 'discover',
   topLang: 'local',       // 'local' (langue choisie) ou 'all'
+  topTags: [],            // tags exigés dans le top (carte du 09/12), le temps de la visite
   loaded: { followed: 0, top: 0 },
   channel: null,          // { login, info, videos, vodsAfter, vodsMore, vodsRefused }
   top: null,              // { code, items, cursor, locked, pages } : top affiché
@@ -3295,6 +3296,21 @@ function setupCategories() {
     renderTopLocal()
     loadTop('local')
   })
+  // Tags du top, comme dans une catégorie : validés par Entrée, en quittant
+  // le champ ou en choisissant une suggestion ; vidé, tout le top revient.
+  // Le top repart avec ce filtre (Twitch le fait pour tout le top, aussi
+  // page après page avec « Charger plus »).
+  const applyTopTags = () => {
+    const next = catTagsFrom($('#top-tag').value)
+    $('#top-tag').value = next.join(' ')
+    $('#top-tag-form').classList.toggle('on', next.length > 0)
+    if (next.join(' ') === state.topTags.join(' ')) return
+    state.topTags = next
+    loadTop(state.topLang)
+  }
+  $('#top-tag-form')?.addEventListener('submit', (e) => { e.preventDefault(); $('#top-tag').blur(); applyTopTags() })
+  $('#top-tag')?.addEventListener('change', applyTopTags)
+  $('#top-tag')?.addEventListener('search', () => { if (!$('#top-tag').value) applyTopTags() })
 }
 
 async function loadTop(language, { silent = false } = {}) {
@@ -3306,16 +3322,18 @@ async function loadTop(language, { silent = false } = {}) {
   if (!silent) { grid.innerHTML = skeleton(8); $('#top-more').innerHTML = ''; $('#top-hidden').innerHTML = ''; state.top = null }
   try {
     const code = language === 'all' ? null : topLangCode()
-    const page = await api.getTopStreams(code)
-    if (state.topLang !== language) return
+    const tags = state.topTags
+    const page = await api.getTopStreams(code, null, tags)
+    // Langue ou tags changés pendant la lecture : la lecture suivante conclut.
+    if (state.topLang !== language || state.topTags !== tags) return
     // « Charger plus » cliqué pendant la relecture silencieuse : elle ne
     // remplace pas le top qu'il agrandit.
     if (silent && topExtended()) return
-    const top = { code, items: page.items, cursor: page.cursor, locked: page.locked, pages: 1, extra: [] }
+    const top = { code, tags, items: page.items, cursor: page.cursor, locked: page.locked, pages: 1, extra: [] }
     // Des lives masqués : le complément d'abord, pour ne peindre qu'une fois.
     if (topNeedsExtra(top)) {
       top.extra = await topExtraFor(top)
-      if (state.topLang !== language || (silent && topExtended())) return
+      if (state.topLang !== language || state.topTags !== tags || (silent && topExtended())) return
     }
     state.top = top
     paintTop()
@@ -3352,14 +3370,14 @@ const topNeedsExtra = (top) => top.items.some((s) => !showsStream(s)) && top.ite
  *  refus de Twitch vaut une liste vide pour 5 min ; une panne n'est pas
  *  retenue. Ne lève jamais. */
 function topExtraFor(top) {
-  const key = top.code ?? 'all'
+  const key = `${top.code ?? 'all'}|${(top.tags ?? []).join(',').toLowerCase()}`
   const c = topExtra.get(key)
   if (c?.pending) return c.pending
   if (c && Date.now() - c.at < 5 * 60_000) return Promise.resolve(c.items)
   const after = top.cursor?.next
   if (!after || top.cursor.blocked) return Promise.resolve(c?.items ?? [])
   const old = c?.items ?? []
-  const pending = api.getTopStreamsAfter(top.code, after)
+  const pending = api.getTopStreamsAfter(top.code, after, top.tags)
     .then((r) => {
       const items = r.refused ? [] : r.items
       topExtra.set(key, { at: Date.now(), items })
@@ -3378,8 +3396,29 @@ function paintTop() {
   const grid = $('#top-grid')
   if (!top || !grid) return
   const shown = topShown(top)
-  grid.innerHTML = shown.length ? shown.map((s) => streamCard(s, { hideable: true })).join('') : emptyState(t('no_live'))
+  const tagged = Boolean(top.tags?.length)
+  grid.innerHTML = shown.length ? shown.map((s) => streamCard(s, { hideable: true })).join('')
+    : emptyState(t(tagged ? 'top_tag_none' : 'no_live'), tagged ? 'tag' : undefined)
   hiddenFoot('#top-hidden', top.items.filter((s) => !showsStream(s)).length)
+  fillTopTagSuggestions(top)
+}
+
+/** Suggestions du filtre du top : les tags les plus portés par ses lives
+ *  chargés (30 au plus), hors ceux déjà choisis (fillTagSuggestions). */
+function fillTopTagSuggestions(top) {
+  const box = $('#top-tag-list')
+  if (!box) return
+  const count = new Map()
+  for (const s of [...top.items, ...(top.extra ?? [])]) {
+    for (const tag of s.tags ?? []) {
+      const k = String(tag).toLowerCase()
+      if ((top.tags ?? []).some((x) => x.toLowerCase() === k)) continue
+      const e = count.get(k)
+      if (e) e.n++
+      else count.set(k, { name: String(tag), n: 1 })
+    }
+  }
+  box.innerHTML = [...count.values()].sort((a, b) => b.n - a.n).slice(0, 30).map((e) => `<option value="${esc(e.name)}"></option>`).join('')
 }
 
 /** Après un masquage : le complément, s'il devient utile et manque encore. */
@@ -3402,7 +3441,7 @@ async function loadTopMore() {
   const btn = $('#top-more button')
   if (btn) btn.disabled = true
   try {
-    const page = await api.getTopStreams(top.code, top.cursor)
+    const page = await api.getTopStreams(top.code, top.cursor, top.tags)
     if (state.top !== top) return
     const known = new Set(top.items.map((s) => s.login))
     const added = page.items.filter((s) => !known.has(s.login))
@@ -5205,10 +5244,17 @@ function showWatch(kind, title) {
   requestAnimationFrame(() => watch.classList.add('open'))
 }
 
-function showWatchError(message) {
+/** `twitch` : chaîne à ouvrir sur twitch.tv (bouton « Ouvrir sur Twitch »),
+ *  pour un direct réservé à certains pays : nos sources n'y ont pas accès,
+ *  la connexion de la personne peut-être (primevideo depuis les États-Unis,
+ *  fb_mxigciz4). */
+function showWatchError(message, { twitch = null } = {}) {
   $('#watch').classList.add('error')
   $('#watch-loading').hidden = true
   $('#watch-error-text').textContent = message
+  const out = $('#watch-error-twitch')
+  out.hidden = !twitch
+  if (twitch) out.href = twitchOut(`https://www.twitch.tv/${encodeURIComponent(twitch)}`)
 }
 
 // ── Pauses pub : flux autoplay de Twitch (adbackup.js) ─────────────────────
@@ -5675,11 +5721,14 @@ async function openLive(rawLogin, { links: ready = null, keepChat = false, stayM
     const offline = links?.error === 'missing' && Boolean(info) && !sourcesDown
     // Aucune source (ou aucune réponse) alors que la chaîne peut être en
     // direct : Mon proxy (extension 0.6.0), puis le flux du compte en dernier
-    // recours. Bloqué par pays : un proxy d'ailleurs peut y avoir accès.
+    // recours. Bloqué par pays : un proxy d'ailleurs peut y avoir accès, et
+    // le compte aussi — il passe par la connexion de la personne, qui peut
+    // être dans un pays autorisé (fb_mxigciz4 : primevideo depuis les
+    // États-Unis, nos sources étant en Europe).
     if (!offline && (sourcesDown || links?.error === 'failed' || links?.error === 'network' || links?.error === 'geo')) {
       fallback = await startProxy(token, proxyAsk, { force: true })
       if (!fallback && state.watch === token) fallback = await startProxy(token, askProxy(login, null, { skipHead: true }), { force: true })
-      if (!fallback && links?.error !== 'geo' && state.watch === token) fallback = await accountFallback(token)
+      if (!fallback && state.watch === token) fallback = await accountFallback(token)
       if (state.watch !== token) { fallback?.destroy(); return }
     }
     if (!fallback) {
@@ -5694,7 +5743,7 @@ async function openLive(rawLogin, { links: ready = null, keepChat = false, stayM
       return showWatchError(links?.error === 'network' ? t('err_network')
         : links?.error === 'geo' ? t('err_geo_blocked')
         : sourcesDown ? t('err_live_sources')
-        : offline ? t('offline') : t('err_live'))
+        : offline ? t('offline') : t('err_live'), { twitch: links?.error === 'geo' ? login : null })
     }
     // Rien de la source habituelle : « Ouvrir dans… » et le multi-live n'ont
     // pas de liens, le lecteur lit le proxy ou le compte.

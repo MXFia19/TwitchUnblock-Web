@@ -6,6 +6,17 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.12',
+    items: {
+      it: ['Top delle dirette: filtra per tag, come in una categoria. Il campo «Tag» accanto alla lingua mostra solo le dirette che hanno tutti i tag scelti, anche con «Carica altro».', 'Dirette limitate ad alcuni Paesi (come il football di Prime Video): il messaggio lo dice chiaramente invece di «nessuna sorgente risponde», con un pulsante «Aprire su Twitch» se il tuo Paese è tra quelli autorizzati.'],
+      fr: ['Top des lives : filtre par tag, comme dans une catégorie. Le champ « Tag » à côté de la langue ne garde que les lives qui portent tous les tags choisis, aussi avec « Charger plus ».', 'Lives réservés à certains pays (comme le football de Prime Video) : le message le dit clairement au lieu de « aucune source ne répond », avec un bouton « Ouvrir sur Twitch » si ton pays en fait partie.'],
+      en: ['Top streams: filter by tag, like in a category. The “Tag” field next to the language keeps only the streams that carry every tag you pick, also with “Load more”.', 'Lives kept to some countries (like Prime Video’s football): the message now says so instead of “no source is answering”, with an “Open on Twitch” button in case your country is allowed.'],
+      es: ['Top de directos: filtra por etiqueta, como en una categoría. El campo «Etiqueta» junto al idioma solo deja los directos que llevan todas las etiquetas elegidas, también con «Cargar más».', 'Directos limitados a algunos países (como el fútbol americano de Prime Video): el mensaje lo dice claramente en lugar de «ninguna fuente responde», con un botón «Abrir en Twitch» por si tu país está permitido.'],
+      ru: ['Топ трансляций: фильтр по тегам, как в категории. Поле «Тег» рядом с языком оставляет только трансляции со всеми выбранными тегами, в том числе после «Загрузить ещё».', 'Трансляции, доступные только в некоторых странах (например, футбол Prime Video): сообщение теперь говорит об этом прямо, а не «ни один источник не отвечает», и есть кнопка «Открыть на Twitch», если ваша страна в их числе.'],
+      'zh-Hant': ['熱門直播：可依標籤篩選，就像在分類中一樣。語言旁的「標籤」欄位只保留帶有所有選定標籤的直播，「載入更多」時也一樣。', '僅限部分國家的直播（例如 Prime Video 的美式足球）：訊息會直接說明，而不是「沒有來源回應」，並提供「在 Twitch 開啟」按鈕，以防你的國家在允許之列。'],
+    },
+  },
+  {
     version: '2026.12.11',
     items: {
       it: ['Pause pubblicitarie: la diretta continua in 360p. Quando Twitch inserisce una pausa pubblicitaria, il lettore passa al flusso di anteprima di Twitch, quasi sempre senza pubblicità, poi torna alla tua qualità alla fine (Impostazioni → Lettore, attivo di default).'],

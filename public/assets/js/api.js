@@ -869,8 +869,8 @@ export function streamFromHelix(s) {
   }
 }
 
-const TOP_STREAMS_Q = `query($n: Int!, $langs: [Language!], $after: Cursor) {
-    streams(first: $n, after: $after, options: { broadcasterLanguages: $langs }) {
+const TOP_STREAMS_Q = `query($n: Int!, $langs: [Language!], $tags: [String!], $after: Cursor) {
+    streams(first: $n, after: $after, options: { broadcasterLanguages: $langs, freeformTags: $tags }) {
       edges { cursor node {
         title viewersCount createdAt previewImageURL(width: 440, height: 248) freeformTags { name }
         broadcaster { login displayName profileImageURL(width: 50) }
@@ -883,25 +883,31 @@ const topStreamsFrom = (data) => ({ items: (data?.streams?.edges ?? []).map((e) 
 
 /** Page suivante du top des lives, sans compte (gqlNext) : 30 lives, le
  *  plafond de Twitch pour `streams`. { items, next, refused } ; lève sur une
- *  panne réseau. Sert à « Charger plus » et à compléter le top. */
-export async function getTopStreamsAfter(language, after) {
-  const r = await gqlNext(TOP_STREAMS_Q, { n: 30, langs: language ? [language.toUpperCase()] : null, after })
+ *  panne réseau. Sert à « Charger plus » et à compléter le top. `tags` :
+ *  seulement les lives qui les portent tous (voir getTopStreams). */
+export async function getTopStreamsAfter(language, after, tags = []) {
+  const r = await gqlNext(TOP_STREAMS_Q, { n: 30, langs: language ? [language.toUpperCase()] : null, tags: tags?.length ? tags : null, after })
   return { ...topStreamsFrom(r.data), refused: r.refused }
 }
 
 /** Top des lives, sans connexion : la requête GQL est publique. L'ancien
  *  site passait par Helix et réservait donc l'accueil aux comptes connectés.
- *  24 lives d'abord, puis par 30 avec `cursor` (voir servePage).
- *  { items, cursor, locked } */
-export async function getTopStreams(language, cursor = null) {
+ *  24 lives d'abord, puis par 30 avec `cursor` (voir servePage). `tags` :
+ *  seulement les lives qui portent tous ces tags (freeformTags de Twitch,
+ *  sans la casse, comme dans une catégorie). { items, cursor, locked } */
+export async function getTopStreams(language, cursor = null, tags = []) {
+  const tagList = (tags ?? []).filter(Boolean)
   const helixLang = language ? `?language=${encodeURIComponent(language.toLowerCase().replace('_', '-'))}` : ''
-  const helixFrom = (c) => helixMore(c, `streams${helixLang}`, streamFromHelix, (s) => s.login, 30)
+  // Helix ne filtre pas par tag : un live sans tous les tags n'a pas de clé,
+  // helixMore le saute (getCategoryStreams).
+  const hasTags = (s) => tagList.every((x) => (s.tags ?? []).some((y) => String(y).toLowerCase() === x.toLowerCase()))
+  const helixFrom = (c) => helixMore(c, `streams${helixLang}`, streamFromHelix, (s) => (hasTags(s) ? s.login : null), 30)
   let page
   if (cursor?.rest?.length) page = servePage(cursor, 30)
-  else if (cursor?.next && !cursor.blocked) page = await gqlMore(cursor, (after) => getTopStreamsAfter(language, after), (s) => s.login, 30, helixFrom)
+  else if (cursor?.next && !cursor.blocked) page = await gqlMore(cursor, (after) => getTopStreamsAfter(language, after, tagList), (s) => s.login, 30, helixFrom)
   else if (cursor) page = await helixFrom(cursor)
   else {
-    const data = await gql(TOP_STREAMS_Q, { n: 24, langs: language ? [language.toUpperCase()] : null, after: null })
+    const data = await gql(TOP_STREAMS_Q, { n: 24, langs: language ? [language.toUpperCase()] : null, tags: tagList.length ? tagList : null, after: null })
     const { items, next } = topStreamsFrom(data)
     page = servePage({ rest: items, seen: new Set(items.map((s) => s.login)), more: Boolean(data?.streams?.pageInfo?.hasNextPage), next, after: null }, 24)
   }
@@ -955,6 +961,8 @@ export async function getLive(login, { avoid = null } = {}) {
   // `source` (la première) pour un Worker d'avant l'ordre. Mon proxy passe
   // par l'extension (main.js, askProxy) : jamais demandé au Worker.
   let order = liveSourceOrder().filter((id) => !isProxySource(id))
+  // Sofia a dit « réservé à certains pays » (droits de diffusion).
+  let bgGeo = false
   // Bulgarie en tête : le relais de Sofia directement, comme l'app iPhone
   // (un Worker pas encore à jour ne la connaît pas, et ça lui épargne une
   // requête). Sans réponse, le Worker fait la suite de l'ordre, sans elle.
@@ -962,26 +970,39 @@ export async function getLive(login, { avoid = null } = {}) {
     // Relais de Sofia écarté (panne, bloqué ici) : pas d'essai — 8 s perdues
     // à chaque direct avant la source suivante.
     const bg = isDown(BG_RELAY) ? null : await bulgariaLive(login)
-    if (bg) return bg
+    if (bg?.links) return bg
+    bgGeo = bg?.geo === true
     order = order.length > 1 ? order.slice(1) : ['twitch']
   }
   // Sources perso de l'ordre (« custom », « custom2 »…) : leur adresse, au
   // paramètre du même nom (un Worker d'avant le 01/12 ne lit que « custom »).
   const custom = order.filter(isCustomSource).map((id) => `&${id}=${encodeURIComponent(customSourceFor(id))}`).join('')
-  return viaRelay(await workerJson(`/api/get-live?name=${encodeURIComponent(login)}&proxy=true&source=${order[0]}&order=${order.join(',')}${custom}`, { avoid, timeout: LIVE_TIMEOUT }))
+  try {
+    return viaRelay(await workerJson(`/api/get-live?name=${encodeURIComponent(login)}&proxy=true&source=${order[0]}&order=${order.join(',')}${custom}`, { avoid, timeout: LIVE_TIMEOUT }))
+  } catch (e) {
+    // Sofia : réservé à certains pays ; le Worker : rien du tout. C'est le
+    // blocage par pays qu'on dit — « toutes les sources ont échoué »
+    // s'affichait pour primevideo le 10/12 (fb_mxigciz4).
+    if (bgGeo && e?.status === 404 && !e.code) e.code = 'geo_blocked'
+    throw e
+  }
 }
 
 /** Relais de Sofia (source « bg », relay.mjs avec LIVE_SOURCE=twitch) : jeton,
  *  liste maîtresse et playlists de la vidéo pris depuis la Bulgarie, ses liens
  *  passant par lui. Même réponse que /api/get-live du Worker ; null sans
  *  réponse en 8 s (délai écrit à la main : AbortSignal.timeout manque au
- *  moteur des TV LG de 2023) ou si Twitch n'y sert pas ce direct. */
+ *  moteur des TV LG de 2023) ou si Twitch n'y sert pas ce direct ;
+ *  `{ geo: true }` si Twitch le réserve à certains pays (404 « geo_blocked »). */
 async function bulgariaLive(login) {
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), 8000)
   try {
     const r = await fetch(`${BG_RELAY}/api/get-live?name=${encodeURIComponent(login)}`, { cache: 'no-store', signal: ctrl.signal })
-    if (!r.ok) return null
+    if (!r.ok) {
+      const j = r.status === 404 ? await r.json().catch(() => null) : null
+      return j?.code === 'geo_blocked' ? { geo: true } : null
+    }
     const data = await r.json()
     return data?.links && typeof data.links === 'object' && Object.keys(data.links).length ? { ...data, source: 'bg' } : null
   } catch {
