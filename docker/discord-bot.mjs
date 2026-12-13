@@ -2092,6 +2092,8 @@ export function startDiscordBridge({
   timers = true,
   // Arrivées regroupées pendant ce temps en un message de bienvenue (ms).
   welcomeDelay = 5000,
+  // Connexion à la passerelle toujours pas prête après ce temps : refaite (ms).
+  helloTimeout = 90_000,
   log = console,
 }) {
   if (!token || !secret || !worker) {
@@ -6877,6 +6879,16 @@ export function startDiscordBridge({
     const url = session?.resume ? `${session.resume.replace(/\/+$/, '')}/?v=10&encoding=json` : gateway
     const sock = new WebSocket(url)
     ws = sock
+    // Toujours pas « ready » après helloTimeout (aucune réponse de Discord, ou
+    // reprise jamais confirmée) : connexion abandonnée et refaite. Restée en
+    // attente, elle ne se fermait jamais d'elle-même et le bot restait hors
+    // ligne (« connecting » pendant 17 h, le 12/12).
+    const guard = setTimeout(() => {
+      if (ws !== sock || relaunched.has(sock) || stopped || gw.state === 'ready') return
+      log.warn(`Discord bridge: no answer from Discord in ${Math.round(helloTimeout / 1000)} s — reconnecting`)
+      hangUp(sock)
+    }, helloTimeout)
+    guard.unref?.()
     sock.addEventListener('message', (ev) => {
       if (ws !== sock) return   // connexion remplacée (hangUp) : plus écoutée
       try { onPayload(JSON.parse(String(ev.data))) } catch (e) { log.warn(`Discord bridge: unreadable message (${e.message})`) }
