@@ -892,16 +892,18 @@ const PROXY_MAX_REDIRECTS = 4;
 // fast_bread : chaque playlist annonce en plus les deux prochains segments
 // (« EXT-X-TWITCH-PREFETCH »), dont le lecteur du site se sert pour coller au
 // direct.
-// bg = « Bulgarie » (test depuis le 18/11) : le relais TwitchUnblock d'un VPS
-// à Sofia (docker/relay.mjs, LIVE_SOURCE=twitch) prend le jeton, la liste
-// maîtresse et les playlists de la vidéo depuis la Bulgarie (par son IPv6 :
-// Twitch situe son IPv4 en Allemagne) ; ses liens passent par lui, les
-// segments restent en direct. Les proxys publics (Luminous Asie/Europe,
+// bg = « Bulgarie » (test depuis le 18/11, nom gardé) : le relais TwitchUnblock
+// d'un second VPS (docker/relay.mjs, LIVE_SOURCE=twitch) prend le jeton, la
+// liste maîtresse et les playlists de la vidéo depuis son pays ; ses liens
+// passent par lui, les segments restent en direct. À Chisinau (Moldavie)
+// depuis le 15/12/2026, vu en Moldavie par Twitch en IPv4 comme en IPv6 ; à
+// Sofia avant (IPv4 vue en Allemagne). Par son nom de domaine : changer de
+// serveur ne touche que le DNS. Les proxys publics (Luminous Asie/Europe,
 // PerfProd, nadeko/TTV.LOL : as, pp, al, al2, eu, eu2) ont été retirés le
 // 18/11 : ils laissaient passer des centaines de pubs par jour (/stats). Un
 // client qui les demande encore les voit ignorés (liveSourceSteps).
 const LIVE_QUERY = 'allow_source=true&allow_audio_only=true&fast_bread=true';
-const BG_RELAY = 'https://2-58-32-226.sslip.io';
+const BG_RELAY = 'https://bg.twitchunblock.tech';
 const LIVE_SOURCE_IDS = ['bg', 'twitch'];
 // Source ajoutée → celle qu'elle secourt : un ordre d'avant elle (réglages
 // enregistrés, app pas à jour) la reçoit juste après. Aucune aujourd'hui.

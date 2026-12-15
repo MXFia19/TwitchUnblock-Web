@@ -21,7 +21,7 @@ const ROOT = new URL('../', import.meta.url)
 const read = (path) => readFileSync(new URL(path, ROOT), 'utf8').replace(/\r\n/g, '\n')
 
 const RELAY = 'https://relais.mxfia19.duckdns.org'
-const SOFIA = 'https://2-58-32-226.sslip.io'
+const SOFIA = 'https://bg.twitchunblock.tech'
 const tick = () => new Promise((r) => setTimeout(r, 0))
 const settle = async () => { for (let i = 0; i < 20; i++) await tick() }
 
@@ -88,7 +88,7 @@ test('relais bloqués : les deux relais muets, un Worker qui répond', async () 
   const a = await freshApi('blocked')
   assert.equal(a.relaysBlocked(), true)
   assert.deepEqual(events, ['tu-relays-blocked'])
-  assert.deepEqual(a.relayHosts(), ['relais.mxfia19.duckdns.org', '2-58-32-226.sslip.io'])
+  assert.deepEqual(a.relayHosts(), ['relais.mxfia19.duckdns.org', 'bg.twitchunblock.tech'])
   // Écartés tous les deux : la lecture va droit au Worker, sans essayer Sofia.
   assert.ok(!a.relayFallback().includes('sslip.io'), 'pas le relais de Sofia')
   assert.ok(a.relayFallback().endsWith('.workers.dev'))
@@ -268,7 +268,7 @@ test('TV : branchements du lecteur, des réglages et de la connexion', () => {
 
 test('version du site, nouveautés et app TV', () => {
   const usage = read('public/assets/js/usage.js')
-  const v = usage.match(/SITE_VERSION = '([\d.]+[a-z])'/)?.[1]
+  const v = usage.match(/SITE_VERSION = '([\d.]+[a-z]?)'/)?.[1]
   assert.ok(v && v >= '2026.11.21a', `SITE_VERSION ${v}`)
   assert.match(read('public/assets/js/changelog.js'), /'2026\.11\.21a'/)
   const [maj, min, pat] = JSON.parse(read('webos/appinfo.json')).version.split('.').map(Number)

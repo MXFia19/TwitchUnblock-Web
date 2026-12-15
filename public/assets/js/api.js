@@ -92,10 +92,12 @@ const DEFAULT_RELAY_URL = 'https://relais.mxfia19.duckdns.org'
 // Avec un Worker personnel, pas de relais officiel : la vidéo ne repasse
 // pas par l'infrastructure du projet.
 export const RELAY_BASE = CUSTOM ? null : originOf(CFG.relayUrl ?? (CFG.apiUrl ? '' : DEFAULT_RELAY_URL))
-/** Relais de Sofia (un second VPS, même relay.mjs) : source « bg » du
+/** Second relais (un second VPS, même relay.mjs) : source « bg » du
  *  direct (bulgariaLive), et secours du relais principal en panne
- *  (SOFIA_BASE). */
-const BG_RELAY = 'https://2-58-32-226.sslip.io'
+ *  (SOFIA_BASE, nom gardé). À Chisinau (Moldavie) depuis le 15/12/2026, à
+ *  Sofia avant ; par son nom de domaine, pour qu'un changement de serveur ne
+ *  touche que le DNS (185-163-45-130.sslip.io répond aussi). */
+const BG_RELAY = 'https://bg.twitchunblock.tech'
 /** Secours du relais principal en panne, pour les directs comme pour les
  *  VODs (« Relais de Sofia », plus bas). Seulement derrière le relais
  *  officiel : une instance avec le sien (config.js), ou un Worker

@@ -20,7 +20,7 @@ const ROOT = new URL('../', import.meta.url)
 const read = (path) => readFileSync(new URL(path, ROOT), 'utf8')
 
 const RELAY = 'https://relais.mxfia19.duckdns.org'
-const SOFIA = 'https://2-58-32-226.sslip.io'
+const SOFIA = 'https://bg.twitchunblock.tech'
 const WORKER = 'https://test2.kurzmathis4.workers.dev'
 const FALLBACK = 'https://test2-fallback.vxcraftmanpetit.workers.dev'
 const VOD_PLAYLIST = 'https://d1m7jfoe9zdc1j.cloudfront.net/abc_chaine_123_456/1080p60/index-dvr.m3u8'
