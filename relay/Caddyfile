@@ -1,6 +1,8 @@
 # HTTPS du relais vidéo : certificat Let's Encrypt obtenu et renouvelé seul
-# pour RELAY_DOMAIN (fichier .env à côté de docker-compose.yml).
-{$RELAY_DOMAIN} {
+# pour RELAY_DOMAIN et les autres noms de RELAY_ALIASES (fichier .env à côté
+# de docker-compose.yml ; plusieurs noms : séparés par des espaces, Caddy
+# refuse « a,b » sans espace).
+{$RELAY_DOMAIN} {$RELAY_ALIASES} {
 	# Playlists et réponses JSON compressées pour les appareils qui le
 	# demandent (presque tous) : une playlist de direct passe de ~16 Ko à
 	# ~8 Ko, soit la moitié de ce que le relais envoie. Jamais les segments

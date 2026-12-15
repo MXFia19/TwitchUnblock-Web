@@ -696,7 +696,7 @@ Everything lives at the top of `public/assets/js/api.js`:
 ### Website (Cloudflare Pages)
 The Cloudflare Pages project `twitchunblock-web` is connected to this repository: every push to `main` is deployed to https://twitchunblock-web.pages.dev, every other branch to its own preview (`test-17d298` → https://test-17d298.twitchunblock-web.pages.dev). Settings: no framework, no build command, **build output directory `public`** (without it, the whole repository is served and the home page is a 404). With no top-level `404.html`, Pages serves `index.html` for unknown paths (channels, VODs…) and drops `.html` from addresses, like `vercel.json` did.
 
-**Domain (since 15 December 2026):** `twitchunblock.tech`, its DNS at Cloudflare. The apex is a custom domain of the Pages project (production), `www` too, sent to the apex by a Redirect Rule. `api.twitchunblock.tech` is a custom domain of the Worker, added in the dashboard (not in `wrangler.toml`: a deploy that declares routes replaces the dashboard's, and turns `workers.dev` off unless `workers_dev = true`). `relais.twitchunblock.tech` (Paris) and `bg.twitchunblock.tech` (Sofia) are DNS-only A records (never proxied: video through Cloudflare's proxy is against its terms), listed in each relay's `RELAY_ALIASES`. The free addresses (pages.dev, workers.dev, duckdns, sslip.io) stay in service for good, as fallbacks and for the day the domain expires.
+**Domain (since 15 December 2026):** `twitchunblock.tech`, its DNS at Cloudflare. The apex is a custom domain of the Pages project (production), `www` too, sent to the apex by a Redirect Rule. `api.twitchunblock.tech` is a custom domain of the Worker, added in the dashboard (not in `wrangler.toml`: a deploy that declares routes replaces the dashboard's, and turns `workers.dev` off unless `workers_dev = true`). `relais.twitchunblock.tech` (Paris) and `bg.twitchunblock.tech` (the "bg" relay: Sofia until 15 December 2026, then Chisinau, Moldova) are DNS-only A records (never proxied: video through Cloudflare's proxy is against its terms), listed in each relay's `RELAY_ALIASES`. The free addresses (pages.dev, workers.dev, duckdns, sslip.io) stay in service for good, as fallbacks and for the day the domain expires.
 
 The site was on Vercel (https://twitchunblock.vercel.app) until 21 November 2026, when Vercel paused the free account for going over its 1 million CDN requests a month. `vercel.json` now sends every address there to https://twitchunblock-web.pages.dev (permanent redirect, path and query kept), so old links and bookmarks land on the new site. It takes effect once the account is back (21 December 2026) and a new deployment of `main` goes out: **Redeploy** on the latest deployment in Vercel, or any push to `main`. It stays far below the quota: one request per visit, nothing else.
 
@@ -1015,8 +1015,9 @@ day.
 and the relay itself refuses to start with an invalid `PUBLIC_ORIGIN`.
 
 Several names for the same relay (a free subdomain and your own domain, for example):
-list the others in `.env` as `RELAY_ALIASES=relay.example.com` (comma-separated), and
-forward them to `127.0.0.1:8788` like `RELAY_DOMAIN`. A request that comes through one
+list the others in `.env` as `RELAY_ALIASES=relay.example.com` (space-separated: the
+bundled Caddy rejects `a,b` without a space). The bundled Caddy (`--profile caddy`) serves
+them too; with your own web server, forward them to `127.0.0.1:8788` like `RELAY_DOMAIN`. A request that comes through one
 of them gets playlists rewritten with that name, so a network that blocks one name can
 use the other all the way to the video segments. Only listed names count: any other
 `Host` header gets `RELAY_DOMAIN`.

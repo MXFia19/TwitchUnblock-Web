@@ -25,6 +25,7 @@
 //                     dans les playlists réécrites ; mal formée, le relais
 //                     ne démarre pas
 //    PUBLIC_ALIASES   autres noms du relais (relais.twitchunblock.tech),
+//                     séparés par des espaces ou des virgules,
 //                     séparés par des virgules : une requête venue par l'un
 //                     d'eux reçoit des adresses avec ce nom (requestBase)
 //    ALLOWED_ORIGINS  sites autorisés, séparés par des virgules ; « * » dans
@@ -86,7 +87,7 @@ if (PUBLIC_ORIGIN) {
 // bloque l'adresse gratuite échouait aux segments, même passé par le nom de
 // domaine. Seulement les noms de la liste : un en-tête Host inventé ne
 // change rien.
-const ALIAS_HOSTS = new Set(String(process.env.PUBLIC_ALIASES || '').split(',')
+const ALIAS_HOSTS = new Set(String(process.env.PUBLIC_ALIASES || '').split(/[\s,]+/)
   .map((s) => s.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[/:].*$/, ''))
   .filter((h) => /^[a-z0-9.-]+$/.test(h)))
 /** Base des adresses de la réponse : le nom par lequel on est venu s'il est

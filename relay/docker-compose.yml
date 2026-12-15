@@ -38,9 +38,10 @@ services:
       # RELAY_DOMAIN obligatoire (.env) : sans lui, chaque requête finissait
       # en 502, sans un mot dans le journal.
       PUBLIC_ORIGIN: "https://${RELAY_DOMAIN:?set RELAY_DOMAIN in the .env file (README, Video relay)}"
-      # Autres noms du même relais, séparés par des virgules
+      # Autres noms du même relais, séparés par des espaces
       # (RELAY_ALIASES=relais.twitchunblock.tech dans le .env) : une requête
       # venue par l'un d'eux reçoit des adresses avec ce nom. Vide = aucun.
+      # Le Caddy fourni (profil caddy) les sert aussi.
       PUBLIC_ALIASES: "${RELAY_ALIASES:-}"
       # Sites qui peuvent s'en servir (les autres sont refusés) : le site
       # officiel sur Cloudflare Pages et ses aperçus de test (depuis le
@@ -90,6 +91,7 @@ services:
       - "443:443"
     environment:
       RELAY_DOMAIN: "${RELAY_DOMAIN}"
+      RELAY_ALIASES: "${RELAY_ALIASES-}"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
