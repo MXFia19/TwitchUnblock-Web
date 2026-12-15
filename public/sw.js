@@ -33,6 +33,9 @@ self.addEventListener('fetch', (e) => {
   // L'API (même origine en Docker) : ni les segments vidéo ni les listes
   // n'ont leur place dans ce cache.
   if (url.pathname.startsWith('/api/')) return
+  // Page du transfert entre les adresses du site (move.js) : jamais en cache,
+  // et surtout pas rangée sous « / » à la place de la coque.
+  if (url.pathname === '/move' || url.pathname === '/move.html') return
   // Une entrée par fichier, sans la query : les pages du site (/channel/…,
   // /vod/…) sont toutes index.html, rangé sous « / » — le cache en gardait
   // une copie par adresse ouverte, sans limite. /stats a sa propre page.

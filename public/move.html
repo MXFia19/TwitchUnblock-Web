@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<!-- Transfert des données locales entre les adresses du site (move.js,
+     move-page.js). Rien d'autre que son propre script. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<title>TwitchUnblock</title>
+<link rel="icon" href="/assets/icons/icon-192.png">
+<style>
+  html { color-scheme: dark; }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; box-sizing: border-box;
+    background: #0e0e10; color: #efeff1; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; text-align: center; }
+  main { max-width: 360px; }
+  img { width: 48px; height: 48px; border-radius: 12px; }
+  p { margin: 14px 0 0; }
+</style>
+</head>
+<body>
+<main>
+  <img src="/assets/icons/icon-192.png" alt="">
+  <p id="msg">…</p>
+</main>
+<script type="module" src="/assets/js/move-page.js"></script>
+</body>
+</html>

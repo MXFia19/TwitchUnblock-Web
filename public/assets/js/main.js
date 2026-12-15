@@ -23,6 +23,7 @@ import { captureGlobalErrors, clearErrors, errorCount, errorLines, logError } fr
 import * as journal from './journal.js'
 import { initConnectUpdate } from './connect-update.js'
 import { slowRelayLine } from './slowrelay.js'
+import * as move from './move.js'
 import {
   $, $$, debounce, esc, formatClock, formatDuration, formatViewers, icon, isIOS, isMobile,
   thumb, toast, twitchTime, uptimeSince,
@@ -1674,6 +1675,25 @@ const actions = {
   },
   'export-data': () => exportData(),
   'import-data': () => $('#import-file')?.click(),
+  // Autre adresse du site (move.js) : récupérer ses données, ou y emporter
+  // les nôtres. La fenêtre s'ouvre pendant le clic, sinon elle est bloquée.
+  'move-pull': async () => {
+    try {
+      const n = await move.pull()
+      toast(t('move_done', { n }), 'success')
+      setTimeout(() => location.reload(), 900)
+    } catch (e) {
+      toast(t(e?.message === 'blocked' ? 'move_blocked' : 'move_failed'), 'error')
+    }
+  },
+  'move-push': async () => {
+    try {
+      const r = await move.push()
+      location.href = r.url
+    } catch (e) {
+      toast(t(e?.message === 'blocked' ? 'move_blocked' : 'move_failed'), 'error')
+    }
+  },
   'clear-blocked': () => {
     store.prefs.blockedUsers = []
     store.savePrefs()
@@ -8050,6 +8070,7 @@ function openSettings(page = 'menu') {
       </div>
       <input type="file" id="import-file" accept="application/json,.json" hidden>
     </div>
+    ${moveSectionHtml()}
     <div class="sheet-section" data-cat="data">
       <h3>${esc(t('usage'))}</h3>
       <div class="usage-stats" id="usage-stats"><p class="muted small">${esc(t('loading'))}</p></div>
@@ -8393,6 +8414,23 @@ const SITE_DEFAULT_SETTINGS = { ...BACKUP_SETTINGS, shareUsage: okBool }
 function applySiteDefaults() {
   const d = window.TU_CONFIG?.defaultPrefs
   if (d && typeof d === 'object' && !Array.isArray(d)) store.applyDefaults(d, SITE_DEFAULT_SETTINGS)
+}
+
+/** Réglages → Données : l'autre adresse officielle du site (move.js), sur
+ *  ces deux adresses seulement. Chaque adresse a son propre stockage dans le
+ *  navigateur : on récupère celui de l'autre, ou on y emporte le sien. */
+function moveSectionHtml() {
+  const other = move.otherSite()
+  if (!other) return ''
+  const host = new URL(other).host
+  return `<div class="sheet-section" data-cat="data">
+      <h3>${esc(t('move_title'))}</h3>
+      <p class="muted small">${esc(t('move_sub', { host }))}</p>
+      <div class="sheet-group">
+        <button class="sheet-row" type="button" data-action="move-pull">${icon('download', 18)}<span>${esc(t('move_pull', { host }))}</span></button>
+        <button class="sheet-row" type="button" data-action="move-push">${icon('external', 18)}<span>${esc(t('move_push', { host }))}</span></button>
+      </div>
+    </div>`
 }
 
 function exportData() {

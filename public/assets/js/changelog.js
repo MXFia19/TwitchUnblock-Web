@@ -6,6 +6,17 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.15',
+    items: {
+      it: ['Nome di dominio: il sito ora è anche su twitchunblock.tech, e l’indirizzo attuale continua a funzionare. Per passare dall’uno all’altro con i canali che segui, le impostazioni, la cronologia e l’accesso a Twitch: Impostazioni → Copia e statistiche → Altro indirizzo del sito.'],
+      fr: ['Nom de domaine : le site est maintenant aussi sur twitchunblock.tech, et l’adresse actuelle continue de marcher. Pour passer de l’une à l’autre avec tes chaînes suivies, tes réglages, ton historique et ta connexion Twitch : Réglages → Sauvegarde et statistiques → Autre adresse du site.'],
+      en: ['Domain name: the website is now also at twitchunblock.tech, and the current address keeps working. To go from one to the other with your followed channels, settings, history and Twitch login: Settings → Backup and stats → Other website address.'],
+      es: ['Nombre de dominio: el sitio ahora también está en twitchunblock.tech, y la dirección actual sigue funcionando. Para pasar de una a otra con tus canales seguidos, ajustes, historial e inicio de sesión de Twitch: Ajustes → Copia y estadísticas → Otra dirección del sitio.'],
+      ru: ['Доменное имя: сайт теперь также доступен на twitchunblock.tech, а текущий адрес продолжает работать. Чтобы перейти с одного на другой вместе с отслеживаемыми каналами, настройками, историей и входом в Twitch: Настройки → Резервная копия и статистика → Другой адрес сайта.'],
+      'zh-Hant': ['網域名稱：網站現在也在 twitchunblock.tech，目前的網址仍可使用。要帶著追隨的頻道、設定、紀錄與 Twitch 登入從一個網址換到另一個：設定 → 備份與統計 → 網站的另一個網址。'],
+    },
+  },
+  {
     version: '2026.12.12c',
     items: {
       it: ['Pause pubblicitarie: il lettore prova prima l’altra sorgente (Twitch ufficiale o la Bulgaria) nella tua qualità, e passa al flusso in 360p solo se ha anche lei una pubblicità. L’impostazione ora si chiama «Durante le pubblicità: altra sorgente o 360p».', 'Il pulsante Segui non appare più sul tuo canale: Twitch non permette a un account di seguire sé stesso.'],
