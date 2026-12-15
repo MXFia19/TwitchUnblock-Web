@@ -53,6 +53,8 @@ usable proxies in `hello` and in the announcement (`proxies`), and the error cod
   (`all_frames: false`):
   - `https://twitchunblock-web.pages.dev/*` (production, on Cloudflare Pages since
     0.4.2; `https://twitchunblock.vercel.app` before, until Vercel paused the account)
+  - `https://twitchunblock.tech/*` (since 0.7.1: the website's own domain, same site;
+    the pages.dev address keeps working)
   - `https://test-17d298.twitchunblock-web.pages.dev/*` (Cloudflare Pages preview of
     the test branch) — ONLY in the repository's `extension/` folder, loaded by hand for
     tests. Since 0.3.0 the published packages (releases, AMO) are built without it

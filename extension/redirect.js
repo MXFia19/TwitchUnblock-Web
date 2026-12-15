@@ -16,8 +16,9 @@
 
 (() => {
   const SITE = "https://twitchunblock-web.pages.dev";
-  // Le site officiel et ses copies de test (<branche>.twitchunblock-web.pages.dev).
-  const SITE_ORIGIN = /^https:\/\/([a-z0-9-]+\.)?twitchunblock-web\.pages\.dev$/;
+  // Le site officiel et ses copies de test (<branche>.twitchunblock-web.pages.dev),
+  // et son nom de domaine (twitchunblock.tech, 0.7.1).
+  const SITE_ORIGIN = /^https:\/\/(([a-z0-9-]+\.)?twitchunblock-web\.pages\.dev|(www\.)?twitchunblock\.tech)$/;
   // Pages de clips.twitch.tv qui ne sont pas un clip.
   const CLIP_RESERVED = new Set(["embed", "create", "manager", "login"]);
   const CLIP_SLUG = /^[A-Za-z0-9_-]{4,100}$/;

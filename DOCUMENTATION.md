@@ -1008,6 +1008,13 @@ day.
 `RELAY_DOMAIN` is required: without it, `docker compose` stops with a message,
 and the relay itself refuses to start with an invalid `PUBLIC_ORIGIN`.
 
+Several names for the same relay (a free subdomain and your own domain, for example):
+list the others in `.env` as `RELAY_ALIASES=relay.example.com` (comma-separated), and
+forward them to `127.0.0.1:8788` like `RELAY_DOMAIN`. A request that comes through one
+of them gets playlists rewritten with that name, so a network that blocks one name can
+use the other all the way to the video segments. Only listed names count: any other
+`Host` header gets `RELAY_DOMAIN`.
+
 The relay only relays what the Worker's proxy accepts (see [Security](#security)),
 and it never connects to an internal address of your server — loopback,
 private networks, the Docker network, the cloud metadata service, also when

@@ -24,6 +24,9 @@
 //    PUBLIC_ORIGIN    adresse publique (https://relais.exemple.fr), utilisée
 //                     dans les playlists réécrites ; mal formée, le relais
 //                     ne démarre pas
+//    PUBLIC_ALIASES   autres noms du relais (relais.twitchunblock.tech),
+//                     séparés par des virgules : une requête venue par l'un
+//                     d'eux reçoit des adresses avec ce nom (requestBase)
 //    ALLOWED_ORIGINS  sites autorisés, séparés par des virgules ; « * » dans
 //                     un nom en remplace une partie
 //                     (https://*.twitchunblock-web.pages.dev).
@@ -75,6 +78,23 @@ if (PUBLIC_ORIGIN) {
     console.error(`PUBLIC_ORIGIN invalide (« ${PUBLIC_ORIGIN} ») : mettre RELAY_DOMAIN=… dans le fichier .env (README, « Video relay »).`)
     process.exit(1)
   }
+}
+// Autres noms du même relais (RELAY_ALIASES dans le .env, séparés par des
+// virgules) : relais.twitchunblock.tech à côté de relais.mxfia19.duckdns.org,
+// le 15/12/2026. Une requête arrivée par l'un d'eux reçoit des playlists
+// réécrites avec ce nom-là : avec PUBLIC_ORIGIN partout, un réseau qui
+// bloque l'adresse gratuite échouait aux segments, même passé par le nom de
+// domaine. Seulement les noms de la liste : un en-tête Host inventé ne
+// change rien.
+const ALIAS_HOSTS = new Set(String(process.env.PUBLIC_ALIASES || '').split(',')
+  .map((s) => s.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[/:].*$/, ''))
+  .filter((h) => /^[a-z0-9.-]+$/.test(h)))
+/** Base des adresses de la réponse : le nom par lequel on est venu s'il est
+ *  dans la liste, sinon PUBLIC_ORIGIN (ou l'hôte, sans adresse publique). */
+function requestBase(req) {
+  const host = String(req.headers.host || '').toLowerCase().replace(/:\d+$/, '')
+  if (PUBLIC_ORIGIN && ALIAS_HOSTS.has(host)) return `${new URL(PUBLIC_ORIGIN).protocol}//${host}`
+  return PUBLIC_ORIGIN || `http://${req.headers.host || `localhost:${PORT}`}`
 }
 // Commit et branche de l'image (vides hors de l'image construite par GitHub).
 const VERSION = /^[0-9a-f]{7,40}$/i.test(String(process.env.GIT_SHA || '').trim()) ? process.env.GIT_SHA.trim().toLowerCase() : ''
@@ -483,7 +503,7 @@ const SKIP = new Set(['connection', 'keep-alive', 'transfer-encoding', 'content-
 
 const server = http.createServer(async (req, res) => {
   try {
-    const url = new URL(req.url || '/', PUBLIC_ORIGIN || `http://${req.headers.host || `localhost:${PORT}`}`)
+    const url = new URL(req.url || '/', requestBase(req))
     if (url.pathname === '/health') {
       // Toujours 200 tant que le relais répond : le site et le Worker ne
       // regardent que le code (vidéo, ntfy). `ok` dit en plus si le bot

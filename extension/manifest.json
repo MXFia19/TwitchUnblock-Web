@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "__MSG_extName__",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "description": "__MSG_extDescription__",
   "default_locale": "en",
   "icons": {
@@ -25,6 +25,7 @@
     {
       "matches": [
         "https://twitchunblock-web.pages.dev/*",
+        "https://twitchunblock.tech/*",
         "https://test-17d298.twitchunblock-web.pages.dev/*"
       ],
       "js": ["content.js"],
@@ -47,6 +48,7 @@
     "https://*.hls.ttvnw.net/*",
     "https://*.playlist.ttvnw.net/*",
     "https://twitchunblock-web.pages.dev/*",
+    "https://twitchunblock.tech/*",
     "https://test-17d298.twitchunblock-web.pages.dev/*"
   ]
 }

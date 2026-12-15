@@ -1,9 +1,9 @@
 # TwitchUnblock Connect — Privacy policy
 
-_Last updated: 2026-12-02_
+_Last updated: 2026-12-15_
 
 TwitchUnblock Connect is a browser extension that lets the TwitchUnblock website
-(<https://twitchunblock-web.pages.dev>) use the Twitch session of this browser for a closed list
+(<https://twitchunblock.tech>, also at <https://twitchunblock-web.pages.dev>) use the Twitch session of this browser for a closed list
 of actions. This page explains what data the extension handles, where it goes, and what it
 never does.
 

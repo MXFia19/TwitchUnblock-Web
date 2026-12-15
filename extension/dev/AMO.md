@@ -163,6 +163,13 @@ version's release notes and the notes for reviewers.
 One per version, under a `### <version>` heading, as a quote. The CI sends the one that
 matches `manifest.json` (paragraphs joined, in English).
 
+### 0.7.1
+
+> The TwitchUnblock website now also has its own address, https://twitchunblock.tech (the
+> old address, https://twitchunblock-web.pages.dev, keeps working). This version lets the
+> extension work on both. The browser may ask to allow the new address: it is the same
+> website. Nothing else changes.
+
 ### 0.7.0
 
 > Twitch Recap: the TwitchUnblock website can show your yearly Twitch Recap (hours watched,

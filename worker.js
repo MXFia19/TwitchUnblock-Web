@@ -1725,8 +1725,11 @@ const PLATFORMS = ['ios', 'web', 'tvos', 'android'];
 // Le site officiel : un ping « web » venu d'ailleurs (copie locale, tests,
 // préversions) n'est pas compté. L'app iOS n'envoie pas d'en-tête Origin.
 // Sur Cloudflare Pages depuis le 21/11/2026 (compte Vercel en pause) ; les
-// adresses Vercel restent pour le jour où le compte revient.
-let USAGE_ORIGINS = ['https://twitchunblock-web.pages.dev', 'https://twitchunblock.vercel.app', 'https://test2-fawn-eta.vercel.app'];
+// adresses Vercel restent pour le jour où le compte revient. Son nom de
+// domaine (twitchunblock.tech, 15/12/2026) s'ajoute à pages.dev, qui reste
+// en service : la première adresse reste celle des liens envoyés
+// (ntfySwitchUrl), tant que les données locales n'ont pas suivi.
+let USAGE_ORIGINS = ['https://twitchunblock-web.pages.dev', 'https://twitchunblock.tech', 'https://twitchunblock.vercel.app', 'https://test2-fawn-eta.vercel.app'];
 // Navigateurs automatisés et robots qui exécutent le JavaScript.
 const BOT_UA = /headless|bot\b|crawler|spider|slurp|playwright|puppeteer|selenium|phantomjs|lighthouse|preview/i;
 // Ce que le ping peut ajouter (pour /stats) : langue de l'interface, type

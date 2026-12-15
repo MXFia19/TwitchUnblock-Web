@@ -38,13 +38,18 @@ services:
       # RELAY_DOMAIN obligatoire (.env) : sans lui, chaque requête finissait
       # en 502, sans un mot dans le journal.
       PUBLIC_ORIGIN: "https://${RELAY_DOMAIN:?set RELAY_DOMAIN in the .env file (README, Video relay)}"
+      # Autres noms du même relais, séparés par des virgules
+      # (RELAY_ALIASES=relais.twitchunblock.tech dans le .env) : une requête
+      # venue par l'un d'eux reçoit des adresses avec ce nom. Vide = aucun.
+      PUBLIC_ALIASES: "${RELAY_ALIASES:-}"
       # Sites qui peuvent s'en servir (les autres sont refusés) : le site
       # officiel sur Cloudflare Pages et ses aperçus de test (depuis le
-      # 21/11/2026), puis ses adresses Vercel (compte en pause). Remplaçable
+      # 21/11/2026), son nom de domaine twitchunblock.tech (15/12/2026), puis
+      # ses adresses Vercel (compte en pause). Remplaçable
       # par ALLOWED_ORIGINS=… dans le fichier .env.
       # L'app des TV LG (installée, elle tourne depuis file://) passe dans
       # tous les cas : docker/relay.mjs, tvAppOk.
-      ALLOWED_ORIGINS: "${ALLOWED_ORIGINS:-https://twitchunblock-web.pages.dev,https://*.twitchunblock-web.pages.dev,https://twitchunblock.vercel.app,https://test2-fawn-eta.vercel.app,https://twitchunblock-*-mxfia19s-projects.vercel.app,https://test2-*-mxfia19s-projects.vercel.app}"
+      ALLOWED_ORIGINS: "${ALLOWED_ORIGINS:-https://twitchunblock-web.pages.dev,https://*.twitchunblock-web.pages.dev,https://twitchunblock.tech,https://*.twitchunblock.tech,https://twitchunblock.vercel.app,https://test2-fawn-eta.vercel.app,https://twitchunblock-*-mxfia19s-projects.vercel.app,https://test2-*-mxfia19s-projects.vercel.app}"
       # Worker dont le relais publie les notifications ntfy de l'app iOS
       # (ntfy.sh refuse les adresses de Cloudflare). Vide = coupé.
       NTFY_WORKER: "${NTFY_WORKER-https://test2.kurzmathis4.workers.dev}"
