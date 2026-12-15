@@ -965,7 +965,7 @@ export async function getLive(login, { avoid = null } = {}) {
   let order = liveSourceOrder().filter((id) => !isProxySource(id))
   // Sofia a dit « réservé à certains pays » (droits de diffusion).
   let bgGeo = false
-  // Bulgarie en tête : le relais de Sofia directement, comme l'app iPhone
+  // Moldavie (bg) en tête : le second relais directement, comme l'app iPhone
   // (un Worker pas encore à jour ne la connaît pas, et ça lui épargne une
   // requête). Sans réponse, le Worker fait la suite de l'ordre, sans elle.
   if (order[0] === 'bg') {
@@ -991,7 +991,7 @@ export async function getLive(login, { avoid = null } = {}) {
 }
 
 /** Relais de Sofia (source « bg », relay.mjs avec LIVE_SOURCE=twitch) : jeton,
- *  liste maîtresse et playlists de la vidéo pris depuis la Bulgarie, ses liens
+ *  liste maîtresse et playlists de la vidéo pris depuis la Moldavie, ses liens
  *  passant par lui. Même réponse que /api/get-live du Worker ; null sans
  *  réponse en 8 s (délai écrit à la main : AbortSignal.timeout manque au
  *  moteur des TV LG de 2023) ou si Twitch n'y sert pas ce direct ;
@@ -1151,9 +1151,9 @@ export function setExtProxies(slots) {
 /** Sources « proxy… » utilisables en ce moment (dans l'ordre des numéros). */
 export const extProxyIds = () => [...extProxies]
 
-/** Sources du direct, dans l'ordre automatique : Bulgarie (test : le relais
- *  TwitchUnblock d'un VPS à Sofia prend jeton et playlists depuis la
- *  Bulgarie, voir le Worker), puis Twitch officiel. */
+/** Sources du direct, dans l'ordre automatique : Moldavie (bg, test : le relais
+ *  TwitchUnblock d'un second VPS, à Chisinau, prend jeton et playlists depuis
+ *  la Moldavie, voir le Worker), puis Twitch officiel. */
 export const LIVE_SOURCES = ['bg', 'twitch']
 /** Proxys retirés le 18/11 (Luminous, PerfProd, nadeko/TTV.LOL) : ils
  *  laissaient passer des centaines de pubs par jour. Un ordre enregistré qui

@@ -3377,7 +3377,7 @@ export class Player {
       const current = this.liveSource ?? order[0]
       html += `<div class="p-menu-title">${esc(t('live_source'))}${this.liveSource ? ` · ${esc(sourceName(this.liveSource))}` : ''}</div>`
       // Relais bloqués chez ce spectateur (api.js, relaysBlocked) : la source
-      // Bulgarie ne peut pas se lancer, et la vidéo passe par un Worker.
+      // Moldavie ne peut pas se lancer, et la vidéo passe par un Worker.
       if (relaysBlocked()) html += `<div class="p-q-why">${icon('info', 15)}<div><p>${esc(t('relays_blocked_menu', { hosts: relayHosts().join(', ') }))}</p></div></div>`
       html += order.map((id) => `<button type="button" data-src="${id}" class="${id === current ? 'on' : ''}">
         <span>${esc(sourceName(id))}</span>${id === current ? icon('check', 16) : ''}</button>`).join('')

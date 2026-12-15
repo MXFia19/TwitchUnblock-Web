@@ -44,7 +44,7 @@
 //                     compte Cloudflare du Worker (jeton en lecture seule,
 //                     « Account Analytics: Read »). Sans eux, coupé.
 //    LIVE_SOURCE      « twitch » : sert aussi /api/get-live (source « bg » des
-//                     apps, relais de test en Bulgarie). Vide = coupé.
+//                     apps, relais de test en Moldavie). Vide = coupé.
 //    GIT_SHA, GIT_BRANCH  posés par l'image (Dockerfile) : commit et branche
 //                     de sa construction, donnés par /health ; le bot prévient
 //                     quand GitHub a plus récent.
@@ -136,7 +136,7 @@ const originOk = (o, ua) => !o || !ALLOWED.length || ALLOWED.some((re) => re.tes
 // ── Source du direct prise depuis ce serveur (LIVE_SOURCE=twitch) ──────────
 // GET /api/get-live?name=<chaîne> : jeton, liste maîtresse et playlists de la
 // vidéo demandés à Twitch depuis l'adresse de ce serveur (source « bg » des
-// apps : un relais de test en Bulgarie), les segments restant en direct
+// apps : un relais de test en Moldavie), les segments restant en direct
 // (handleGetLive de worker.js, mêmes liens par /api/proxy). Seul `name` est
 // lu : la requête faite au Worker est recomposée ici, source Twitch seule —
 // une source perso (`custom`) ferait sortir ce serveur vers n'importe quel

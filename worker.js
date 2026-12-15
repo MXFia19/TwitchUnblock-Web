@@ -636,7 +636,7 @@ async function handleGetLive(url, workerOrigin) {
     const seen = {};
     for (const id of steps) {
         try {
-            // Bulgarie : la réponse du relais de Sofia telle quelle (liens,
+            // Moldavie (bg) : la réponse du second relais telle quelle (liens,
             // qualités, titre…), ses liens passant par lui.
             if (id === 'bg') {
                 const bg = await bulgariaLive(login, workerOrigin);
@@ -882,7 +882,7 @@ const CLOUDFRONT_GQL_PER_PERSON = 6;
 // Redirections de l'amont suivies au plus (la suivante est refusée).
 const PROXY_MAX_REDIRECTS = 4;
 
-// Sources du direct, dans l'ordre automatique : Bulgarie (bg), puis Twitch
+// Sources du direct, dans l'ordre automatique : Moldavie (bg), puis Twitch
 // officiel. Les pré-rolls et les pauses pub lancées par la chaîne
 // (« Commercial break in progress », DATERANGE « twitch-stitched-ad »)
 // peuvent arriver sur toutes les sources — le lecteur les signale et coupe le
@@ -892,7 +892,7 @@ const PROXY_MAX_REDIRECTS = 4;
 // fast_bread : chaque playlist annonce en plus les deux prochains segments
 // (« EXT-X-TWITCH-PREFETCH »), dont le lecteur du site se sert pour coller au
 // direct.
-// bg = « Bulgarie » (test depuis le 18/11, nom gardé) : le relais TwitchUnblock
+// bg = « Moldavie » (« Bulgarie » jusqu'au 15/12/2026 ; test depuis le 18/11) : le relais TwitchUnblock
 // d'un second VPS (docker/relay.mjs, LIVE_SOURCE=twitch) prend le jeton, la
 // liste maîtresse et les playlists de la vidéo depuis son pays ; ses liens
 // passent par lui, les segments restent en direct. À Chisinau (Moldavie)
@@ -964,7 +964,7 @@ async function customLiveMaster(base, login) {
     return urls.length && urls.every((u) => /^https:\/\/[a-z0-9.-]+\.ttvnw\.net\//i.test(u)) ? got : null;
 }
 
-/** Source « Bulgarie » : la réponse de /api/get-live du relais de Sofia
+/** Source « Moldavie » (bg) : la réponse de /api/get-live du second relais
  *  (ses liens passent par lui), ou null s'il ne répond pas ou si Twitch n'y
  *  sert pas ce direct. Jamais depuis ce relais lui-même : il s'appellerait
  *  en boucle (il ne demande d'ailleurs que la source Twitch, `only=1`). */
