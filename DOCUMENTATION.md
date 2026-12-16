@@ -672,7 +672,7 @@ Not counted: automated browsers and bots, copies of the site outside the officia
 
 The Twitch accounts in `ADMIN_TWITCH_IDS` (the site owner's) get developer tools on `/stats` (delete entries, reset, erase someone's backup and synced settings); the Worker checks the token on every admin request.
 
-**🧪 The owner's dashboard** (`/dashboard`, linked from the developer tools on `/stats`; in French): opens only with the owner's Twitch account, checked by the Worker on each request (`GET /api/admin/dashboard`). Anyone else gets a page without any number.
+**The owner's dashboard** (`/dashboard`, linked from the developer tools on `/stats`; in French): opens only with the owner's Twitch account, checked by the Worker on each request (`GET /api/admin/dashboard`). Anyone else gets a page without any number.
 
 - **Minute by minute**, over 1, 6, 24 or 48 hours or any of the last 30 days: people watching through the video relays (by relay, by kind of device, lives or VODs), the share of them in an ad, data sent, Twitch's response time, errors, lives opened or shared, processor. Drag on a chart to zoom, click a box to open its hour; the page refreshes every minute.
 - **What happened**: ad waves, relay restarts, Worker errors, reports received and admin actions, each opening the minutes around it.
@@ -1015,7 +1015,7 @@ newcomers) after an hour. `/health` shows, under `live`, how many streams were
 opened and shared this hour and the previous one (UTC). Many different channels
 in the same hour can still go over the limit.
 
-**🧪 Counters for the owner's dashboard (`docker/minutes.mjs`):** the relay
+**Counters for the owner's dashboard (`docker/minutes.mjs`):** the relay
 counts, minute by minute and in memory (26 hours; a restart loses them), what
 goes through it: numbers only, see [Usage count](#usage-count). They are given
 only to the Worker whose address is in `STATS_WORKER` (default: the official
