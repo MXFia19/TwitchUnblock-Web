@@ -60,6 +60,7 @@ export const DEFAULT_PREFS = {
   multiChat: true,   // multi-live : chat du direct qui a le son (grand écran)
   autoRaid: true,
   clickPause: true,  // un clic sur la vidéo met en pause (ordinateur)
+  theatreBar: false, // mode théâtre : barre du haut toujours là (sinon avec les commandes)
   // Faible latence : le direct au plus près (4 s environ). Coupé, ~10 s de
   // retard, sans saccades sur une connexion lente (Player.extraBehind).
   lowLatency: true,

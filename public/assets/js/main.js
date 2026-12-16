@@ -4298,6 +4298,9 @@ function unlistedStreams() {
 }
 
 function unlistedCard(s) {
+  const id = `recovered-${s.streamID}`
+  const length = store.getLength(id)
+  const ratio = length ? Math.min(1, store.getProgress(id) / length) : 0
   const dateStr = new Date(s.epoch * 1000).toLocaleDateString(lang(), { day: 'numeric', month: 'short', year: 'numeric' })
   return `
     <article class="card vod-card unlisted" tabindex="0" role="button" data-recover data-login="${esc(s.login)}" data-stream="${esc(s.streamID)}" data-epoch="${esc(s.epoch)}" data-title="${esc(s.title || '')}">
@@ -4305,6 +4308,7 @@ function unlistedCard(s) {
         <span class="unlisted-ic">${icon('eyeOff', 26)}</span>
         <span class="pill unlisted-pill">${esc(t('unlisted_vod'))}</span>
         ${s.duration ? `<span class="pill duration">${esc(formatDuration(s.duration))}</span>` : ''}
+        ${ratio > 0.01 ? `<span class="progress"><span style="width:${(ratio * 100).toFixed(1)}%"></span></span>` : ''}
       </div>
       <div class="card-body">
         <div class="card-text">
@@ -4496,6 +4500,13 @@ function titleHtml(text) {
   })
 }
 
+/** Où reprendre une VOD. Finie (ou presque), elle repart du début plutôt que
+ *  de se terminer aussitôt. */
+function resumePoint(vodId, length) {
+  const at = store.getProgress(vodId)
+  return at < 10 || (length && at > length - 30) ? 0 : at
+}
+
 /** Lit une VOD reconstruite. Son état garde la chaîne, la diffusion et son
  *  heure : sans elles, « Actualiser » redemandait « recovered-… » comme une
  *  VOD (refusé), le téléchargement n'avait pas de nom de chaîne et les
@@ -4508,11 +4519,14 @@ function playRecovered(rec, links) {
   state.playlist = null
   state.watch = { kind: 'vod', id: `recovered-${stream}`, info: null, links, recovered: true, login, stream, epoch, title }
   const tok = state.watch
+  // Reprise comme une VOD (fb_mxpreyr3) : sa position était gardée, jamais relue.
+  const startAt = resumePoint(tok.id, store.getLength(tok.id))
   // Pas d'adresse à partager : une VOD reconstruite garde celle de la page.
   showWatch('vod', title || login)
   if (state.watch !== tok) return
   $('#watch-loading').hidden = true
-  player.load({ links, kind: 'vod', startAt: 0 })
+  player.load({ links, kind: 'vod', startAt })
+  if (startAt) toast(t('resume_at', { t: formatClock(startAt) }))
   setWatchTitle(title || login)
   $('#mini-title').textContent = title || login
   setWatchChannel(login)
@@ -5244,7 +5258,13 @@ async function reloadLiveSource() {
 function toggleTheatre(force) {
   store.prefs.theatre = typeof force === 'boolean' ? force : !store.prefs.theatre
   store.savePrefs()
-  $('#watch').classList.toggle('theatre', store.prefs.theatre)
+  applyTheatre()
+}
+
+/** Mode théâtre, et sa barre du haut cachée avec les commandes (réglage). */
+function applyTheatre() {
+  $('#watch').classList.toggle('theatre', Boolean(store.prefs.theatre))
+  $('#watch').classList.toggle('bar-auto', store.prefs.theatreBar !== true)
 }
 
 /** Chat ouvert ou fermé ; caché d'office en plein écran (fsChatAutoHidden),
@@ -5258,7 +5278,7 @@ function toggleChat(force) {
 }
 
 function applyChatOpen() {
-  $('#watch').classList.toggle('theatre', Boolean(store.prefs.theatre))
+  applyTheatre()
   $('#watch').classList.toggle('chat-hidden', !chatShown())
   player.setChatOpen(chatShown())
 }
@@ -6881,12 +6901,7 @@ async function openVod(id, preset, { keepPlaylist = false, at = null, fromLive =
   // premières) repartait du début.
   let startAt
   if (at != null) startAt = Math.max(0, length ? Math.min(at, length - 1) : at)
-  else {
-    startAt = store.getProgress(vodId)
-    // Une VOD finie (ou presque) repart du début plutôt que de se terminer aussitôt.
-    if (length && startAt > length - 30) startAt = 0
-    if (startAt < 10) startAt = 0
-  }
+  else startAt = resumePoint(vodId, length)
 
   $('#watch-loading').hidden = true
   player.load({ links: links.links, variants: token.variants, kind: 'vod', startAt })
@@ -7990,6 +8005,7 @@ function openSettings(page = 'menu') {
       <div id="set-hq-box">${hqSettingInner()}</div>
       ${toggle('set-adbackup', t('ad_backup'), p.adBackup !== false, t('ad_backup_sub'))}
       ${toggle('set-clickpause', t('click_pause'), p.clickPause !== false, t('click_pause_sub'))}
+      ${toggle('set-theatrebar', t('theatre_bar'), p.theatreBar !== true, t('theatre_bar_sub'))}
       ${toggle('set-lowlatency', t('low_latency'), p.lowLatency !== false, t('low_latency_sub'))}
       ${toggle('set-bgsaver', t('bg_saver'), Boolean(p.bgDataSaver), t('bg_saver_sub'))}
       <label class="setting" id="set-bgaudio-row"${p.bgDataSaver ? '' : ' hidden'}>
@@ -8210,6 +8226,7 @@ function openSettings(page = 'menu') {
     }
     if (id === 'import-file') { importData(e.target.files?.[0]); e.target.value = ''; return }
     if (id === 'set-clickpause') p.clickPause = e.target.checked
+    if (id === 'set-theatrebar') { p.theatreBar = !e.target.checked; applyTheatre() }
     // Marge du direct (Player.extraBehind) : suivie par le lecteur en cours,
     // et entière au prochain direct.
     if (id === 'set-lowlatency') p.lowLatency = e.target.checked
@@ -8392,6 +8409,7 @@ const BACKUP_SETTINGS = {
   hideAccount: okBool,
   audioCompressor: okBool,
   clickPause: okBool,
+  theatreBar: okBool,
   lowLatency: okBool,
   bgDataSaver: okBool,
   bgAudioOnly: okBool,

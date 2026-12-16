@@ -517,6 +517,8 @@ export const ZH_HANT = {
   live_ended: '直播已結束',
   watch_target: '觀看 {u}',
   player_settings: '播放器',
+  theatre_bar: '劇院模式：隱藏頂端列',
+  theatre_bar_sub: '影片佔滿整個高度。移動滑鼠時，頂端列（縮小、搜尋、設定、關閉）會與控制項一起出現。',
   click_pause: '點擊影片即暫停',
   click_pause_sub: '關閉時，點擊只會顯示控制項。',
   live_source: '直播來源',

@@ -1850,11 +1850,35 @@ button.rc-cat:hover span { color: var(--purple); }
 .segmented.sm button { padding: 4px 10px; font-size: 12px; }
 .thumb > .pill.views { position: absolute; top: 8px; left: 8px; display: inline-flex; align-items: center; gap: 4px; }
 
-/* Mode théâtre (écrans larges) : la vidéo occupe toute la hauteur. */
+/* Mode théâtre (écrans larges) : la vidéo occupe toute la hauteur. Pas
+   réduit : le mini-lecteur n'en a pas, il ne restait que le titre
+   (fb_mxn2nvhb). */
 @media (min-width: 901px) {
-  .watch.theatre .watch-body { grid-template-rows: minmax(0, 1fr) 0; }
+  .watch.theatre:not(.minimized) .watch-body { grid-template-rows: minmax(0, 1fr) 0; }
   .watch.theatre .watch-info { display: none; }
-  .watch.theatre .watch-video { aspect-ratio: auto; max-height: none; height: 100%; }
+  .watch.theatre:not(.minimized) .watch-video { aspect-ratio: auto; max-height: none; height: 100%; }
+}
+/* … et la barre du haut passe sur l'image, cachée avec les commandes
+   (réglage « Mode théâtre : cacher la barre du haut », fb_mxm490c5) :
+   là pendant un chargement, une erreur ou la fin du direct, et tant que la
+   souris ou le clavier est dessus. Le nom de la chaîne y est déjà : en haut
+   de l'image, il ne reste que le jeu et le titre, sous elle. Un navigateur
+   sans :has() la garde au-dessus. Pas sur la TV, ni sur un téléphone en
+   paysage, qui a la sienne. */
+@supports selector(:has(*)) {
+  @media (min-width: 901px) and (min-height: 541px) {
+    html:not(.tv) .watch.theatre.bar-auto:not(.minimized) .watch-head {
+      position: absolute; top: 0; left: 0; right: 0; z-index: 7;
+      --text: #efeff1; --muted: #c8c8d0; color: var(--text);
+      border: 0; background: linear-gradient(rgba(0, 0, 0, 0.78), rgba(0, 0, 0, 0.4) 70%, transparent);
+      opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
+    }
+    html:not(.tv) .watch.theatre.bar-auto:not(.chat-hidden):not(.minimized) .watch-head { right: var(--chat-w); }
+    html:not(.tv) .watch.theatre.bar-auto:not(.minimized):is(.error, .ended, :has(.player:is(.ui, .paused)), :has(#watch-loading:not([hidden]))) .watch-head,
+    html:not(.tv) .watch.theatre.bar-auto:not(.minimized) .watch-head:is(:hover, .searching, :has(:focus-visible)) { opacity: 1; pointer-events: auto; }
+    html:not(.tv) .watch.theatre.bar-auto .watch-body:not(:fullscreen) .p-top { padding-top: calc(var(--head-h) + var(--safe-t)); }
+    html:not(.tv) .watch.theatre.bar-auto .watch-body:not(:fullscreen) :is(.p-top-avatar, .p-top-name) { display: none; }
+  }
 }
 @media (max-width: 899px) { .p-theatre { display: none; } }
 .watch.theatre .player .p-btn.p-theatre { color: var(--purple); }

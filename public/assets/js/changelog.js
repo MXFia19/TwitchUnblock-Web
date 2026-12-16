@@ -6,6 +6,17 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.16',
+    items: {
+      it: ['Modalità teatro: la barra in alto si nasconde insieme ai comandi e il video occupa tutta l’altezza. Torna appena muovi il mouse. Per tenerla sempre visibile: Impostazioni → Lettore.', 'VOD non elencati: riprendono da dove eri rimasto, e la miniatura mostra l’avanzamento.', 'Lettore ridotto in modalità teatro: il video è di nuovo visibile, prima restava solo il titolo.'],
+      fr: ['Mode théâtre : la barre du haut se cache avec les commandes, et la vidéo prend toute la hauteur. Elle revient dès que tu bouges la souris. Pour la garder affichée : Réglages → Lecteur.', 'VODs non listées : elles reprennent là où tu t’étais arrêté, et leur vignette montre l’avancement.', 'Mini-lecteur en mode théâtre : la vidéo s’affiche de nouveau, il ne restait que le titre.'],
+      en: ['Theatre mode: the top bar hides with the controls, and the video takes the full height. It comes back as soon as you move the mouse. To keep it on screen: Settings → Player.', 'Unlisted VODs: they resume where you stopped, and their thumbnail shows your progress.', 'Mini player in theatre mode: the video shows again, only the title was left.'],
+      es: ['Modo teatro: la barra superior se oculta con los controles y el vídeo ocupa toda la altura. Vuelve en cuanto mueves el ratón. Para dejarla siempre visible: Ajustes → Reproductor.', 'VODs no listados: continúan donde lo dejaste, y su miniatura muestra el progreso.', 'Minirreproductor en modo teatro: el vídeo vuelve a verse, antes solo quedaba el título.'],
+      ru: ['Режим кинотеатра: верхняя панель скрывается вместе с элементами управления, и видео занимает всю высоту. Она возвращается, как только вы двигаете мышью. Чтобы она оставалась на экране: Настройки → Плеер.', 'VOD вне списка продолжаются с того места, где вы остановились, а на миниатюре виден прогресс.', 'Мини-плеер в режиме кинотеатра: видео снова отображается, раньше оставалось только название.'],
+      'zh-Hant': ['劇院模式：頂端列會與控制項一起隱藏，影片佔滿整個高度。移動滑鼠就會再次出現。若要一直顯示：設定 → 播放器。', '未公開的 VOD：會從你上次停下的位置繼續播放，縮圖也會顯示進度。', '劇院模式下的迷你播放器：影片恢復顯示，之前只剩標題。'],
+    },
+  },
+  {
     version: '2026.12.15',
     items: {
       it: ['Nome di dominio: il sito ora è anche su twitchunblock.tech, e l’indirizzo attuale continua a funzionare. Per passare dall’uno all’altro con i canali che segui, le impostazioni, la cronologia e l’accesso a Twitch: Impostazioni → Copia e statistiche → Altro indirizzo del sito.', 'La fonte Bulgaria diventa Moldavia: il suo relay ha cambiato server (ora a Chisinau, dove Twitch lo colloca correttamente) e passa da bg.twitchunblock.tech. Se un filtro DNS lo blocca, consenti questo nome.'],

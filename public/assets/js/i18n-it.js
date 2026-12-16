@@ -554,6 +554,8 @@ export const IT = {
   live_ended: 'La diretta è finita.',
   watch_target: 'Vedere {u}',
   player_settings: 'Lettore',
+  theatre_bar: 'Modalità teatro: nascondi la barra in alto',
+  theatre_bar_sub: 'Il video occupa tutta l’altezza. La barra (riduci, cerca, impostazioni, chiudi) torna con i comandi appena muovi il mouse.',
   click_pause: 'Clicca sul video = pausa',
   click_pause_sub: 'Disattivato, un clic mostra solo i controlli.',
   live_source: 'Sorgente delle dirette',
