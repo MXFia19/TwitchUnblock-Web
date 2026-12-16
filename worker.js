@@ -166,7 +166,7 @@ export default {
             if (level >= 1 && url.pathname === '/api/spade') return quotaSpadeRefusal();
             switch (url.pathname) {
                 case '/': return new Response("Twitch Proxy - Anti 403 Ready", { headers: RESPONSE_HEADERS });
-                case '/api/get-live': return await handleGetLive(url, workerOrigin);
+                case '/api/get-live': return await handleGetLive(url, workerOrigin, env);
                 case '/api/get-channel-videos': return await handleGetVideos(url);
                 case '/api/get-m3u8': return await handleGetM3U8(url, workerOrigin);
                 case '/api/proxy': return await handleProxy(url, request, env);
@@ -600,7 +600,7 @@ async function handleGetVideos(url) {
     } catch (e) { console.error(e); return jsonError("Twitch injoignable", 502); }
 }
 
-async function handleGetLive(url, workerOrigin) {
+async function handleGetLive(url, workerOrigin, env) {
     const login = (url.searchParams.get('name') || '').trim().toLowerCase();
     if (!LOGIN_RE.test(login)) return jsonError("Nom invalide", 400);
     const useProxy = true; // On force toujours le proxy pour les Lives (CORS)
@@ -658,6 +658,12 @@ async function handleGetLive(url, workerOrigin) {
     // comme avant pour les clients qui ne le connaissent pas.
     if (!m3u8Content && seen.geo) return jsonError("Direct réservé à certains pays", 404, { code: "geo_blocked" });
     if (!m3u8Content) return jsonError("Offline ou introuvable", 404);
+
+    // Relais d'un VPS (docker/live-share.mjs) : la même ouverture du direct
+    // pour tous les spectateurs de la chaîne. Absent sur Cloudflare.
+    if (source === 'twitch' && typeof env?.SHARE_LIVE === 'function') {
+        ({ text: m3u8Content, url: masterUrl } = await env.SHARE_LIVE(login, { text: m3u8Content, url: masterUrl, headers: REQUEST_HEADERS }));
+    }
 
     // Découpage du fichier M3U8 avec notre Proxy
     const links = parseAndProxyM3U8(m3u8Content, masterUrl, workerOrigin, false, useProxy);

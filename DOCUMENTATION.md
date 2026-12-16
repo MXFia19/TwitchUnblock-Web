@@ -566,6 +566,7 @@ worker.js            Backend: Cloudflare Worker
 wrangler.toml        Worker configuration
 docker/relay.mjs     Video relay for your own server (same proxy as the Worker)
 docker/discord-bot.mjs  Discord bot (feedback, alerts, releases), run by the relay
+docker/live-share.mjs   One live opening per channel, shared by its viewers (relay with LIVE_SOURCE=twitch)
 docker/healthcheck.mjs  Container health check (site or relay)
 relay/               Its docker-compose.yml and Caddyfile (HTTPS)
 tools/reports.mjs    Reads bug reports (and their screenshots), suggestions and the bot's to-do list from the owner's computer, and marks them done (reports key)
@@ -573,6 +574,7 @@ tools/connect-check.mjs  Checks of the extension bridge (Node, no browser or net
 tools/build-webos.mjs    Builds the LG TV app: one script with the website's modules, hls.js, the .ipk and its Homebrew Channel manifest
 tools/pair-check.mjs     Checks of the iPhone → TV web session: the Worker's /api/pair (in-memory D1), encryption, QR codes
 tools/points-check.mjs   Checks of the TV's channel points: minute-watched (and the Worker's /api/spade), balance, streak, bonus chest
+tools/live-share-check.mjs  Checks of the shared live openings on the relay (one per channel, replaced when the stream ends, restarts or freezes), with a simulated Twitch and the real worker.js
 tools/slow-relay-check.mjs  Checks of the relay fallbacks: slow-relay detection (logged, no switch), the second relay when the main relay fails, back to the main relay when it returns, the Worker as the safety net
 tools/retours-2111-check.mjs  Checks of the 21 November changes: relays blocked on the device, Moldova (then Bulgaria) segments through the relay, delay added by the channel, the LG TV's accounts and web session check, hidden tags and the texts in every language
 tools/quota-reserve-check.mjs  Checks of the daily quota reserve: the Worker's thresholds and answers (in-memory D1), the bot sending the day's count, the website's pause and the LG TV's channel points
@@ -981,6 +983,23 @@ the app moves on to its next source. This is the apps' **Moldova** test
 source (`bg`; called Bulgaria while it ran in Sofia, until 15 December 2026): a
 relay in Chisinau, to measure whether Twitch serves fewer ads to an address in
 Moldova. Off by default.
+
+**One opening per channel (`LIVE_SOURCE=twitch`, `docker/live-share.mjs`):**
+Twitch counts the live streams opened by each address that reads their
+playlists, and starts again at the top of every hour. Measured on
+16 December 2026: after roughly 280 to 420 new openings within the hour, about
+ten of the thirty biggest streams switch to “Commercial break in progress”
+until the next hour, whatever the country; reading the same opening again
+doesn't count. So the relay opens a live once per channel and gives it to
+everyone watching that channel, “Auto” included. Each newcomer still has
+Twitch asked for a fresh master playlist (current title, end of the stream,
+country restrictions), and gets the shared one only if it is the same broadcast
+with the same qualities. The shared opening is read once more before being
+handed out when nobody has read it for a minute, and given up when the stream
+ends, when Twitch refuses it, when its playlist stops moving for 20 s, or (for
+newcomers) after an hour. `/health` shows, under `live`, how many streams were
+opened and shared this hour and the previous one (UTC). Many different channels
+in the same hour can still go over the limit.
 
 **Master playlist by channel (`LIVE_SOURCE=twitch`, test):** the relay
 then also answers `GET /ping` and `GET /playlist/<channel>.m3u8?…` (the part

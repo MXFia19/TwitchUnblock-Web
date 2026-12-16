@@ -44,7 +44,9 @@
 //                     compte Cloudflare du Worker (jeton en lecture seule,
 //                     « Account Analytics: Read »). Sans eux, coupé.
 //    LIVE_SOURCE      « twitch » : sert aussi /api/get-live (source « bg » des
-//                     apps, relais de test en Moldavie). Vide = coupé.
+//                     apps, relais de test en Moldavie). Vide = coupé. Un
+//                     direct n'y est ouvert qu'une fois par chaîne, pour tous
+//                     ses spectateurs (live-share.mjs).
 //    GIT_SHA, GIT_BRANCH  posés par l'image (Dockerfile) : commit et branche
 //                     de sa construction, donnés par /health ; le bot prévient
 //                     quand GitHub a plus récent.
@@ -66,6 +68,7 @@ import { pipeline } from 'node:stream/promises'
 // worker.js, copié en .mjs dans l'image : Node le lit alors sans hésiter
 // comme un module (export default).
 import worker from './worker.mjs'
+import { createLiveShare } from './live-share.mjs'
 
 const PORT = Number(process.env.RELAY_PORT) || 8788
 const PUBLIC_ORIGIN = (process.env.PUBLIC_ORIGIN || '').trim().replace(/\/+$/, '')
@@ -143,6 +146,10 @@ const originOk = (o, ua) => !o || !ALLOWED.length || ALLOWED.some((re) => re.tes
 // hôte. Si Twitch ne répond pas d'ici, le Worker passait aux proxys : 404, et
 // l'app essaie sa source suivante.
 const LIVE_SOURCE = (process.env.LIVE_SOURCE || '').trim().toLowerCase() === 'twitch'
+// Une ouverture par chaîne, relue par tous ses spectateurs : Twitch met des
+// pubs à une adresse qui ouvre trop de directs dans l'heure (live-share.mjs).
+const liveShare = LIVE_SOURCE ? createLiveShare(proxyFetch) : null
+const proxyEnv = () => (liveShare ? { PROXY_FETCH: liveShare.fetch, SHARE_LIVE: liveShare.share } : { PROXY_FETCH: proxyFetch })
 
 async function handleLiveSource(req, res, url) {
   if (req.method === 'OPTIONS') { res.writeHead(204, CORS); return res.end() }
@@ -152,7 +159,7 @@ async function handleLiveSource(req, res, url) {
   ask.searchParams.set('name', url.searchParams.get('name') || '')
   ask.searchParams.set('source', 'twitch')
   ask.searchParams.set('only', '1')
-  const r = await worker.fetch(new Request(ask), { PROXY_FETCH: proxyFetch }, { waitUntil() {}, passThroughOnException() {} })
+  const r = await worker.fetch(new Request(ask), proxyEnv(), { waitUntil() {}, passThroughOnException() {} })
   let body = await r.text()
   let status = r.status
   if (r.ok) {
@@ -181,7 +188,7 @@ async function handleMasterPlaylist(req, res, url) {
   try { item = decodeURIComponent(url.pathname.slice('/playlist/'.length)) } catch {}
   const name = /^([a-z0-9_]{1,25})\.m3u8(?:\?|$)/i.exec(item)?.[1]?.toLowerCase()
   if (!name) { res.writeHead(400, CORS); return res.end() }
-  const env = { PROXY_FETCH: proxyFetch }
+  const env = proxyEnv()
   const ctx = { waitUntil() {}, passThroughOnException() {} }
   const ask = new URL('/api/get-live', url.origin)
   ask.searchParams.set('name', name)
@@ -514,6 +521,8 @@ const server = http.createServer(async (req, res) => {
       return res.end(JSON.stringify({
         ok: !discord || discord.ok, relay: 'ok', version: VERSION || null, branch: BRANCH || null,
         uptime: Math.round(process.uptime()), discord,
+        // Directs ouverts chez Twitch cette heure-ci et la précédente (UTC).
+        ...(liveShare ? { live: liveShare.stats() } : {}),
       }))
     }
     if (url.pathname === '/ntfy') return await handleNtfy(req, res)
@@ -532,7 +541,7 @@ const server = http.createServer(async (req, res) => {
 
     const headers = new Headers()
     if (req.headers.range) headers.set('Range', req.headers.range)
-    const r = await worker.fetch(new Request(url, { headers }), { PROXY_FETCH: proxyFetch }, { waitUntil() {}, passThroughOnException() {} })
+    const r = await worker.fetch(new Request(url, { headers }), proxyEnv(), { waitUntil() {}, passThroughOnException() {} })
 
     // Playlist réécrite ou corps décompressé : la longueur d'origine est fausse.
     const stale = r.headers.has('content-encoding') || /mpegurl/i.test(r.headers.get('content-type') || '')
