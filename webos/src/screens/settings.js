@@ -153,7 +153,7 @@ export function settingsScreen() {
     const j = i + delta
     if (i < 0 || j < 0 || j >= order.length) return
     ;[order[i], order[j]] = [order[j], order[i]]
-    store.prefs.liveSourceOrder = order
+    store.prefs.liveSourceOrder = api.sourceOrderToSave(order)
     store.prefs.liveSource = null
     store.savePrefs()
     const attr = delta < 0 ? 'data-src-up' : 'data-src-down'

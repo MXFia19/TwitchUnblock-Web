@@ -7,11 +7,12 @@
 //     jeton Twitch vérifié par le Worker ;
 //   - /api/stats : les mêmes chiffres que la page publique /stats.
 //  En français seulement : une seule personne l'ouvre.
-//  Heures et jours : history.js ; couleurs, réglages et cartes : base.js.
+//  Heures et jours : history.js ; sources du direct : sources.js ; couleurs, réglages et cartes : base.js.
 // ═══════════════════════════════════════════════════════════════════════════
 import { C, DAY, DEVICES, HOUR, LIMIT, MIN, RAMP, RAMP_AD, RELAYS, add, card, data, dec, dec1, hourAt, hourKey, keep, mbit, midnight, ms, num, pc, redraw, seg, st, ui, ymd } from './base.js'
 import { createBus, dayName, h, heatmap, hm, meter, spark, timeChart, tipOff } from './charts.js'
 import { daySection, hourSection } from './history.js'
+import { sourcesSection } from './sources.js'
 
 const CFG = window.TU_CONFIG ?? {}
 const BASE = CFG.apiUrl === 'same-origin' ? location.origin : (CFG.apiUrl || 'https://test2.kurzmathis4.workers.dev')
@@ -20,9 +21,10 @@ const minutes = new Map()     // « relais|heure » → colonnes de 60 minutes
 
 let token = null
 try { token = localStorage.getItem('twitch_token') } catch {}
-async function api(path) {
-  const r = await fetch(BASE + path, { cache: 'no-store', headers: { Authorization: `Bearer ${token}` } })
-  if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status}`), { status: r.status })
+/** Appel du Worker ; avec `body`, en POST (sources.js). */
+async function api(path, body) {
+  const r = await fetch(BASE + path, { cache: 'no-store', headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}) })
+  if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status}`), { status: r.status, body: await r.json().catch(() => null) })
   return r.json()
 }
 
@@ -252,7 +254,7 @@ function render() {
   })
   app.replaceChildren(...[
     h('div', { class: 'head' }, h('h1', {}, 'Tableau de bord'), chips, h('span', { class: 'grow' }),
-      h('span', { class: 'muted' }, data.at ? `Mis à jour à ${hm(data.at)}` : ''), h('button', { class: 'btn', type: 'button', onclick: () => reload(true) }, 'Actualiser'), h('a', { href: '/stats' }, 'Page publique')),
+      h('span', { class: 'muted' }, data.at ? `Mis à jour à ${hm(data.at)}` : ''), h('button', { class: 'btn', type: 'button', onclick: () => reload(true) }, 'Actualiser'), h('a', { href: '#sources' }, 'Sources'), h('a', { href: '/stats' }, 'Page publique')),
     data.ok === false && h('p', { class: 'banner' }, 'Le minute par minute n’est pas encore là : il commence quand le Worker et les relais sont mis à jour. Les graphiques par jour marchent déjà.'),
     tiles(),
     ...(data.ok ? [
@@ -263,6 +265,7 @@ function render() {
     ] : []),
     h('h2', {}, 'Heure par heure'), hourSection(),
     ...(data.stats ? [h('h2', {}, 'Jour par jour'), ...daySection()] : []),
+    h('h2', { id: 'sources' }, 'Sources du direct'), sourcesSection(api),
   ].flat().filter(Boolean))
   for (const f of redraw) f()
   scrollTo(0, y)
@@ -308,7 +311,7 @@ async function start() {
     const slow = ++n % 10 === 0
     try { await Promise.all([load({ days: slow ? 30 : 0 }), slow && loadStats()]) } catch { return }
     // Pas sous la souris de quelqu'un qui lit une valeur.
-    if (!app.querySelector('.plot:hover, .feed:hover, input:focus')) render()
+    if (!app.querySelector('.plot:hover, .feed:hover, input:focus, select:focus')) render()
   }, MIN)
 }
 Object.assign(ui, { render, goTo })

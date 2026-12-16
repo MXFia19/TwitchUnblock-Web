@@ -104,7 +104,8 @@ export function count(event, enabled) {
   } catch {}
 }
 
-// Sources connues du Worker pour les pubs ; une autre part en « other ».
+// Sources connues du Worker pour les pubs ; une autre part en « other ». Les
+// relais ajoutés depuis /dashboard ont un identifiant en « xro » (worker.js).
 const AD_SOURCES = new Set(['as', 'pp', 'al', 'al2', 'eu', 'eu2', 'bg', 'custom', 'proxy', 'worker', 'account', 'twitch'])
 
 /** Pause pub vue (lecteur, une fois par pause) : le compteur du jour, et son
@@ -120,7 +121,7 @@ export function countAdBreak(enabled, { source, roll } = {}) {
     const src = String(source || '').toLowerCase().replace(/^(custom|proxy)[2-5]$/, '$1')
     const key = [
       new Date().toISOString().slice(0, 13),
-      src.startsWith('account') ? 'account' : AD_SOURCES.has(src) ? src : 'other',
+      src.startsWith('account') ? 'account' : AD_SOURCES.has(src) || /^x[a-z]{2}\d?$/.test(src) ? src : 'other',
       roll === 'pre' || roll === 'mid' ? roll : 'x',
     ].join('|')
     const hours = pendingAdHours()

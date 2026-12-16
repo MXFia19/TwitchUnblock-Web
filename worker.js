@@ -211,6 +211,9 @@ export default {
 
                 // Annonces affichées dans l'app (lecture publique, écriture admin)
                 case '/api/announcement': return quotaHint(await handleAnnouncementGet(request, env), level);
+                // Sources du direct (apps et site au démarrage ; réglées dans /dashboard)
+                case '/api/sources': return await handleSourcesGet(request, env);
+                case '/api/admin/sources': return await audited(request, env, ctx, (r) => handleAdminSources(r, env));
                 case '/api/announcement/react': return await handleAnnouncementReact(request, env);
                 // Sondages (lecture et vote publics, création admin ou bot)
                 case '/api/poll': return quotaHint(await handlePollState(request, env), level);
@@ -617,9 +620,11 @@ async function handleGetLive(url, workerOrigin, env) {
     // même ; `source`, dans la réponse, dit laquelle a servi. `only=1` : la
     // source demandée seule (le relais de Sofia, qui ne sert que Twitch).
     const wanted = url.searchParams.get('source');
+    const list = await readSources(env).catch(() => sourcesCache?.value ?? DEFAULT_SOURCES);
+    const ids = list.filter((s) => s.on).map((s) => s.id);
     const steps = url.searchParams.get('only') === '1'
-        ? (LIVE_SOURCE_IDS.includes(wanted) ? [wanted] : [])
-        : liveSourceSteps(url.searchParams.get('order'), wanted);
+        ? (ids.includes(wanted) ? [wanted] : [])
+        : liveSourceSteps(url.searchParams.get('order'), wanted, ids);
     // Sources perso du site (adresses de serveurs luminous-ttv : « custom »,
     // puis « custom2 » à « custom5 », carte du 30/11) : chacune à son rang
     // dans l'ordre demandé ; celles dont il ne dit rien en tête, dans leur ordre.
@@ -643,11 +648,12 @@ async function handleGetLive(url, workerOrigin, env) {
     const seen = {};
     for (const id of steps) {
         try {
-            // Moldavie (bg) : la réponse du second relais telle quelle (liens,
-            // qualités, titre…), ses liens passant par lui.
-            if (id === 'bg') {
-                const bg = await bulgariaLive(login, workerOrigin);
-                if (bg) return jsonResponse({ ...bg, source: 'bg' });
+            // Relais d'un autre pays (Moldavie, « bg ») : sa réponse telle
+            // quelle (liens, qualités, titre…), ses liens passant par lui.
+            const relay = list.find((s) => s.id === id)?.url;
+            if (relay) {
+                const got = await relayLive(relay, login, workerOrigin);
+                if (got) return jsonResponse({ ...got, source: id });
                 continue;
             }
             const got = id === 'twitch' ? await usherLiveMaster(login, seen)
@@ -917,32 +923,150 @@ const PROXY_MAX_REDIRECTS = 4;
 // client qui les demande encore les voit ignorés (liveSourceSteps).
 const LIVE_QUERY = 'allow_source=true&allow_audio_only=true&fast_bread=true';
 const BG_RELAY = 'https://bg.twitchunblock.tech';
-const LIVE_SOURCE_IDS = ['bg', 'twitch'];
-// Source ajoutée → celle qu'elle secourt : un ordre d'avant elle (réglages
-// enregistrés, app pas à jour) la reçoit juste après. Aucune aujourd'hui.
-const LIVE_SOURCE_BACKUP_OF = {};
 
-/** Sources à essayer, dans l'ordre demandé (`order=eu,as,…`) ; une source
- *  inconnue est ignorée, une oubliée ajoutée juste après celle qu'elle
- *  secourt, sinon à la fin : toutes restent essayées. Les clients d'avant
- *  l'ordre n'envoient que leur préférée (`source=`) : elle passe en tête de
- *  l'ordre automatique. */
-function liveSourceSteps(order, wanted) {
+/** Sources à essayer, dans l'ordre demandé (`order=bg,twitch`) ; une source
+ *  inconnue (ou coupée, voir /api/sources) est ignorée, une oubliée ajoutée
+ *  après celle qui la précède dans l'ordre automatique `ids`, jamais devant
+ *  le premier choix : toutes restent essayées. Les clients d'avant l'ordre
+ *  n'envoient que leur préférée (`source=`) : elle passe en tête. */
+function liveSourceSteps(order, wanted, ids) {
     const asked = String(order || '').split(',').map((s) => s.trim())
-        .filter((id, i, all) => LIVE_SOURCE_IDS.includes(id) && all.indexOf(id) === i);
-    const steps = asked.length ? asked : (LIVE_SOURCE_IDS.includes(wanted) ? [wanted] : []);
-    for (const id of LIVE_SOURCE_IDS) {
+        .filter((id, i, all) => ids.includes(id) && all.indexOf(id) === i);
+    const steps = asked.length ? asked : (ids.includes(wanted) ? [wanted] : []);
+    for (const [n, id] of ids.entries()) {
         if (steps.includes(id)) continue;
-        const i = steps.indexOf(LIVE_SOURCE_BACKUP_OF[id]);
-        if (i >= 0) steps.splice(i + 1, 0, id);
-        else steps.push(id);
+        let i = steps.length ? 0 : -1;
+        for (let p = n - 1; p >= 0; p--) if (steps.includes(ids[p])) { i = steps.indexOf(ids[p]); break; }
+        steps.splice(i + 1, 0, id);
     }
     return steps;
 }
 
+// ── Liste des sources, donnée aux apps et au site (/api/sources) ──────────
+// Le site, l'app iPhone, l'Apple TV et Android la lisent au démarrage et la
+// gardent : un relais ajouté, déplacé, coupé ou renommé depuis /dashboard
+// arrive chez tout le monde sans nouvelle version. Sans liste enregistrée
+// (ou sans base D1), celle d'ici, la même que dans chaque client.
+//  - Un relais : un relay.mjs avec LIVE_SOURCE=twitch, sous notre nom de
+//    domaine seulement. Les clients refusent toute autre adresse : même un
+//    Worker détourné n'enverrait personne ailleurs.
+//  - « twitch » y est toujours, et toujours active : le dernier recours.
+const SOURCES_KEY = 'live_sources';
+const SOURCES_MAX = 8;
+const DEFAULT_SOURCES = [{ id: 'bg', url: BG_RELAY, on: true }, { id: 'twitch', on: true }];
+const SOURCE_RELAY_RE = /^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,40}[a-z0-9])?\.){1,3}twitchunblock\.tech$/;
+/** Adresses de notre domaine qui ne sont pas des relais de direct. */
+const SOURCE_NOT_RELAY = new Set(['api', 'www', 'relais'].map((n) => `https://${n}.twitchunblock.tech`));
+let sourcesCache = null;   // { value, until }
+
+/** Liste enregistrée, 60 s en mémoire. Base illisible : l'erreur remonte (la
+ *  route publique ne doit pas faire passer la liste d'origine pour la vraie). */
+async function readSources(env) {
+    if (!env?.DB) return DEFAULT_SOURCES;
+    if (sourcesCache && sourcesCache.until > Date.now()) return sourcesCache.value;
+    const saved = await store(env).get(SOURCES_KEY, 'json');
+    const value = Array.isArray(saved) && saved.some((s) => s?.id === 'twitch') ? saved : DEFAULT_SOURCES;
+    sourcesCache = { value, until: Date.now() + 60 * 1000 };
+    return value;
+}
+
+/** Nom d'un pays en anglais, pour un client qui ne sait pas le traduire. */
+function countryName(code) {
+    try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(code) || code; } catch { return code; }
+}
+
+/** Ce que reçoivent les clients : les sources actives, dans l'ordre. `name`
+ *  et `country` manquent pour celle que chaque client sait déjà nommer. */
+const publicSources = (list) => list.filter((s) => s.on).map((s) => ({
+    id: s.id, ...(s.url ? { url: s.url } : {}),
+    ...(s.name ? { name: s.name } : s.country ? { country: s.country, name: countryName(s.country) } : {}),
+}));
+
+// GET /api/sources — { v: 1, sources: [{ id, url?, country?, name? }] }
+async function handleSourcesGet(request, env) {
+    if (request.method !== 'GET') return jsonError('Method Not Allowed', 405);
+    let list;
+    try { list = await readSources(env); } catch (e) {
+        logCaught('sources/read', e);
+        return jsonError('Liste indisponible', 503);
+    }
+    return new Response(JSON.stringify({ v: 1, sources: publicSources(list) }), {
+        headers: { ...RESPONSE_HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'public, max-age=60' },
+    });
+}
+
+/** Liste envoyée par /dashboard, vérifiée et rangée ; `{ error }` sinon. Les
+ *  identifiants viennent d'ici (« xro » pour la Roumanie) : ils servent aux
+ *  statistiques et aux ordres enregistrés chez les gens, et ne changent plus. */
+function cleanSources(raw, prev) {
+    if (!Array.isArray(raw) || raw.length > SOURCES_MAX) return { error: `${SOURCES_MAX} sources au plus` };
+    const known = new Set([...DEFAULT_SOURCES, ...prev].map((s) => s.id));
+    const out = [];
+    for (const x of raw) {
+        if (x?.id === 'twitch') { if (!out.some((s) => s.id === 'twitch')) out.push({ id: 'twitch', on: true }); continue; }
+        const url = String(x?.url || '').trim().toLowerCase().replace(/\/+$/, '');
+        if (!SOURCE_RELAY_RE.test(url) || SOURCE_NOT_RELAY.has(url)) return { error: `Adresse refusée : ${cleanText(url, 80) || 'vide'}. Il faut https://….twitchunblock.tech` };
+        if (out.some((s) => s.url === url)) return { error: `Adresse en double : ${url}` };
+        const country = /^[A-Z]{2}$/.test(String(x?.country || '').toUpperCase()) ? String(x.country).toUpperCase() : null;
+        const name = cleanText(x?.name, 24);
+        let id = known.has(x?.id) && !out.some((s) => s.id === x.id) ? x.id : null;
+        if (id !== 'bg' && !country && !name) return { error: `Donne un pays ou un nom à ${url}` };
+        for (let n = 1; !id; n++) {
+            const next = `x${(country || 'zz').toLowerCase()}${n > 1 ? n : ''}`;
+            if (!known.has(next) && !out.some((s) => s.id === next)) id = next;
+        }
+        out.push({ id, url, on: x?.on !== false, ...(name ? { name } : {}), ...(country ? { country } : {}) });
+    }
+    if (!out.some((s) => s.id === 'twitch')) out.push({ id: 'twitch', on: true });
+    return { list: out };
+}
+
+/** Le relais répond-il, et sert-il les directs ? 'ok', ou la raison. */
+async function relayState(url) {
+    try {
+        const r = await fetch(`${url}/health`, { redirect: 'manual', signal: AbortSignal.timeout(6000) });
+        if (!r.ok) return `ne répond pas (HTTP ${r.status})`;
+        const j = await r.json().catch(() => null);
+        if (j?.relay !== 'ok') return 'ce n’est pas un relais TwitchUnblock';
+        return j.live ? 'ok' : 'ce relais ne sert pas les directs (LIVE_SOURCE=twitch manque)';
+    } catch (e) {
+        return e?.name === 'TimeoutError' ? 'ne répond pas en 6 s' : 'injoignable';
+    }
+}
+
+// GET  /api/admin/sources — { sources (les coupées aussi), state: { id: 'ok' | raison } }
+// POST /api/admin/sources { sources, force? } — remplace la liste. Un relais
+// actif qui ne répond pas : 409 { dead }, sauf `force`.
+// POST { reset: true } — la liste d'origine.
+async function handleAdminSources(request, env) {
+    const { denied } = await requireAdmin(request);
+    if (denied) return denied;
+    if (!env.DB) return jsonError("Base D1 'DB' non liée au Worker.", 500);
+    sourcesCache = null;
+    const prev = await readSources(env);
+    const states = async (list) => Object.fromEntries(await Promise.all(list.filter((s) => s.url).map(async (s) => [s.id, await relayState(s.url)])));
+    if (request.method === 'GET') return jsonResponse({ sources: prev, state: await states(prev) });
+    if (request.method !== 'POST') return jsonError('Method Not Allowed', 405);
+    const body = await readJsonObject(request);
+    if (!body) return jsonError('JSON invalide', 400);
+    if (body.reset === true) {
+        await store(env).delete(SOURCES_KEY);
+        sourcesCache = null;
+        return jsonResponse({ ok: true, sources: DEFAULT_SOURCES, state: await states(DEFAULT_SOURCES) });
+    }
+    const { list, error } = cleanSources(body.sources, prev);
+    if (error) return jsonError(error, 400);
+    const state = await states(list);
+    const dead = list.filter((s) => s.on && s.url && state[s.id] !== 'ok').map((s) => ({ url: s.url, why: state[s.id] }));
+    if (dead.length && body.force !== true) return jsonError('Un relais actif ne répond pas', 409, { dead });
+    await store(env).put(SOURCES_KEY, JSON.stringify(list));
+    sourcesCache = null;
+    return jsonResponse({ ok: true, sources: list, state });
+}
+
 /** Délai d'une source du direct. Une source qui acceptait la connexion sans
  *  répondre retenait toutes les suivantes, jusqu'à ~100 s. 5 s (8 s pour le
- *  relais de Sofia, bulgariaLive) : tout tient dans les 45 s du site. */
+ *  relais d'un autre pays, relayLive) : tout tient dans les 45 s du site. */
 const LIVE_SOURCE_TIMEOUT = 5000;
 
 /** Sources perso du site (prefs.customSource, puis prefs.customSources) :
@@ -977,13 +1101,13 @@ async function customLiveMaster(base, login) {
     return urls.length && urls.every((u) => /^https:\/\/[a-z0-9.-]+\.ttvnw\.net\//i.test(u)) ? got : null;
 }
 
-/** Source « Moldavie » (bg) : la réponse de /api/get-live du second relais
+/** Source d'un relais (« Moldavie », bg…) : la réponse de son /api/get-live
  *  (ses liens passent par lui), ou null s'il ne répond pas ou si Twitch n'y
  *  sert pas ce direct. Jamais depuis ce relais lui-même : il s'appellerait
  *  en boucle (il ne demande d'ailleurs que la source Twitch, `only=1`). */
-async function bulgariaLive(login, workerOrigin) {
-    if (workerOrigin === BG_RELAY) return null;
-    const r = await fetch(`${BG_RELAY}/api/get-live?name=${encodeURIComponent(login)}`, { signal: AbortSignal.timeout(8000) });
+async function relayLive(relay, login, workerOrigin) {
+    if (workerOrigin === relay) return null;
+    const r = await fetch(`${relay}/api/get-live?name=${encodeURIComponent(login)}`, { signal: AbortSignal.timeout(8000) });
     if (!r.ok) return null;
     const data = await r.json().catch(() => null);
     return data?.links && typeof data.links === 'object' && Object.keys(data.links).length ? data : null;
@@ -1767,6 +1891,9 @@ const USAGE_EVENTS = ['live_as', 'live_pp', 'live_al', 'live_al2', 'live_eu', 'l
 // « account » : le compte (sans pub, qualités supérieures, dernier recours) ;
 // lui et « twitch » ont des pubs attendues, /stats les met à part.
 const AD_SOURCES = new Set(['as', 'pp', 'al', 'al2', 'eu', 'eu2', 'bg', 'custom', 'proxy', 'worker', 'twitch', 'account']);
+/** Relais ajoutés depuis /dashboard, coupés ou non (hors « bg », « twitch »). */
+const addedSourceIds = (env) => readSources(env).catch(() => sourcesCache?.value ?? [])
+    .then((list) => list.map((s) => s.id).filter((id) => !DEFAULT_SOURCES.some((d) => d.id === id)));
 
 // POST /api/ping — { id, version, platform } enregistre ; { id, forget: true } efface.
 async function handlePing(request, env) {
@@ -1908,6 +2035,7 @@ async function handlePing(request, env) {
     // Compteurs du jour : actifs (une fois par personne), lectures par issue
     // (plafonnées par ping, contre un client qui enverrait n'importe quoi).
     const counts = {};
+    const addedSources = await addedSourceIds(env);
     if (firstToday) {
         counts.a = 1;
         counts['a_' + platform] = 1;
@@ -1917,7 +2045,8 @@ async function handlePing(request, env) {
         counts[`a_${platform}_${who ? 'acct' : 'anon'}`] = 1;
     }
     if (body.ev && typeof body.ev === 'object') {
-        for (const k of USAGE_EVENTS) {
+        // Les relais ajoutés à distance (/api/sources) comptent aussi.
+        for (const k of [...USAGE_EVENTS, ...addedSources.map((id) => `live_${id}`)]) {
             const n = Math.min(50, Math.max(0, Math.floor(Number(body.ev[k]) || 0)));
             if (n) counts[`ev_${platform}_${k}`] = n;
         }
@@ -1940,7 +2069,7 @@ async function handlePing(request, env) {
             const n = Math.min(50, Math.max(0, Math.floor(Number(raw) || 0)));
             if (!m || !n || stamp.slice(0, 13) > hourNow) continue;
             const metric = m[3]
-                ? `adh_${platform}_${m[2]}_${AD_SOURCES.has(m[3]) ? m[3] : 'other'}_${m[4]}`
+                ? `adh_${platform}_${m[2]}_${AD_SOURCES.has(m[3]) || addedSources.includes(m[3]) ? m[3] : 'other'}_${m[4]}`
                 : `adh_${platform}_${m[2]}`;
             const into = m[1] === day ? counts : m[1] === yesterday ? adYesterday : null;
             if (into) into[metric] = (into[metric] || 0) + n;
@@ -2310,6 +2439,8 @@ async function handleStats(env) {
             acct: { ...view(accounts), activeDaily: kindDaily('acct'), activeSince },
             anon: { ...view(anonymous), activeDaily: kindDaily('anon'), activeSince },
         },
+        // Relais ajoutés à distance : de quoi les nommer.
+        sources: (await readSources(env).catch(() => [])).filter((x) => x.name || x.country).map(({ id, name, country }) => ({ id, name, country })),
         generatedAt: new Date().toISOString()
     };
     // no-store : sinon « Actualiser » pourrait resservir les mêmes chiffres.
@@ -7312,6 +7443,8 @@ function describeAdminAction(path, b, out) {
             if (Array.isArray(b.templates)) return { what: 'announce.templates', detail: `${(out.templates || []).length} template(s)` };
             if (b.clear === true) return { what: 'announce.clear' };
             return { what: b.edit === true ? 'announce.edit' : 'announce.publish', detail: auditExcerpt(out.announcement?.title || out.announcement?.message) };
+        case '/api/admin/sources':
+            return { what: b.reset === true ? 'sources.reset' : 'sources.save', detail: (out.sources || []).map((s) => `${s.id}${s.on ? '' : ' (off)'}`).join(', ') };
         case '/api/admin/poll':
             if (b.clear === true) return { what: 'poll.clear' };
             return { what: b.end === true ? 'poll.end' : 'poll.start', detail: auditExcerpt(out.poll?.question) };

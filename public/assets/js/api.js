@@ -6,6 +6,8 @@
 import { store } from './store.js'
 import { logError } from './errlog.js'
 import { browserCodecs, videoFamily } from './hq.js'
+import { setSourceNames } from './i18n.js'
+import { cleanSources, completeOrder, orderToSave, storeSources, storedSources } from './sources.js'
 
 // Auto-hébergement : public/config.js peut remplacer l'adresse du Worker
 // (« same-origin » = le site et le Worker servis ensemble, comme sous Docker)
@@ -92,17 +94,26 @@ const DEFAULT_RELAY_URL = 'https://relais.mxfia19.duckdns.org'
 // Avec un Worker personnel, pas de relais officiel : la vidéo ne repasse
 // pas par l'infrastructure du projet.
 export const RELAY_BASE = CUSTOM ? null : originOf(CFG.relayUrl ?? (CFG.apiUrl ? '' : DEFAULT_RELAY_URL))
-/** Second relais (un second VPS, même relay.mjs) : source « bg » du
- *  direct (bulgariaLive), et secours du relais principal en panne
- *  (SOFIA_BASE, nom gardé). À Chisinau (Moldavie) depuis le 15/12/2026, à
- *  Sofia avant ; par son nom de domaine, pour qu'un changement de serveur ne
- *  touche que le DNS (185-163-45-130.sslip.io répond aussi). */
-const BG_RELAY = 'https://bg.twitchunblock.tech'
-/** Secours du relais principal en panne, pour les directs comme pour les
- *  VODs (« Relais de Sofia », plus bas). Seulement derrière le relais
- *  officiel : une instance avec le sien (config.js), ou un Worker
- *  personnel, n'envoie pas sa vidéo vers Sofia. */
-export const SOFIA_BASE = RELAY_BASE && RELAY_BASE === originOf(DEFAULT_RELAY_URL) ? BG_RELAY : null
+/** Relais d'autres pays (d'autres VPS, même relay.mjs) : sources du direct
+ *  (relayLive), données par le Worker (/api/sources, sources.js), gardées sur
+ *  l'appareil et relues au démarrage (refreshSources). « bg » (Moldavie) est
+ *  à Chisinau depuis le 15/12/2026, à Sofia avant. */
+let sourceList = storedSources().list
+const relayOf = (id) => sourceList.find((s) => s.id === id)?.url ?? null
+/** Source servie par un relais d'un autre pays (« bg »…) ? */
+export const isRelaySource = (id) => Boolean(relayOf(id))
+/** Relais vus depuis l'ouverture de la page : une lecture lancée avant un
+ *  changement de liste reste reconnue. */
+const seenRelays = new Set(sourceList.map((s) => s.url).filter(Boolean))
+/** Secours du relais principal en panne (le premier de ces relais ; nom
+ *  gardé du temps de Sofia), pour les directs comme pour les VODs (« Relais
+ *  de Sofia », plus bas). Seulement derrière le relais officiel : une
+ *  instance avec le sien (config.js), ou un Worker personnel, n'envoie pas
+ *  sa vidéo vers Sofia. */
+const backupRelay = () => (RELAY_BASE && RELAY_BASE === originOf(DEFAULT_RELAY_URL) ? sourceList.find((s) => s.url)?.url ?? null : null)
+export let SOFIA_BASE = backupRelay()
+/** Relais d'un autre pays (secours compris), derrière le relais officiel. */
+const isSofia = (base) => Boolean(SOFIA_BASE) && seenRelays.has(base)
 
 // Worker mis de côté sur cet appareil, pour ne pas le retenter à chaque
 // requête. La page d'erreur de Cloudflare n'a pas d'en-tête CORS : le
@@ -125,7 +136,7 @@ function downStored() {
 // plus bas) : écartés tant que c'est le cas, pas seulement 2 min — sinon
 // chaque vidéo échouait d'abord sur les deux relais.
 let blocked = false
-const isDown = (base) => (blocked && Boolean(base) && (base === RELAY_BASE || base === SOFIA_BASE))
+const isDown = (base) => (blocked && Boolean(base) && (base === RELAY_BASE || isSofia(base)))
   || Math.max(downStored()[base] || 0, downMem[base] || 0) > Date.now()
 
 // ── Réserve du quota du jour (worker.js) ───────────────────────────────────
@@ -159,7 +170,7 @@ export const hasOtherWorker = (base) => WORKER_BASES.length > 1 && WORKER_BASES.
 export function markWorkerDown(base) {
   // Les relais des VPS (le principal, et celui de Sofia) ont toujours un
   // recours : le Worker. Une coupure y dure une minute ou deux.
-  const relay = Boolean(base) && (base === RELAY_BASE || base === SOFIA_BASE)
+  const relay = Boolean(base) && (base === RELAY_BASE || isSofia(base))
   if (!relay && !hasOtherWorker(base)) return false
   const until = Date.now() + (relay ? RELAY_DOWN_MS : DOWN_MS)
   downMem[base] = until
@@ -263,7 +274,7 @@ export const playbackBase = () => (RELAY_BASE && !isDown(RELAY_BASE) ? RELAY_BAS
  *  est la source elle-même, pas un secours. */
 export const backToRelay = (links, { keepSofia = false } = {}) => {
   if (!RELAY_BASE) return links
-  return moveLinks(links, (o) => WORKER_BASES.includes(o) || (!keepSofia && o === SOFIA_BASE), RELAY_BASE)
+  return moveLinks(links, (o) => WORKER_BASES.includes(o) || (!keepSofia && isSofia(o)), RELAY_BASE)
 }
 
 /** Worker en panne en pleine lecture d'une VOD reconstruite (rien à
@@ -292,7 +303,7 @@ try { localStorage.removeItem('tu_relay_slow') } catch {}
  *  venu là pendant une panne du relais principal) : les mêmes liens par un
  *  Worker — un secours d'abord —, comme withoutRelay. */
 export const withoutSofia = (links) => (SOFIA_BASE
-  ? moveLinks(links, (o) => o === SOFIA_BASE, firstWorker())
+  ? moveLinks(links, isSofia, firstWorker())
   : links)
 
 /** Une adresse servie par `from`, la même par `to` (requêtes d'une lecture
@@ -305,7 +316,7 @@ export const linkMoved = (url, from, to) => moveLinks({ u: url }, (o) => o === f
  *  celles d'avant.) */
 export function vpsRelayOf(url) {
   const o = originOf(url)
-  return o && (o === RELAY_BASE || o === SOFIA_BASE) ? o : null
+  return o && (o === RELAY_BASE || isSofia(o)) ? o : null
 }
 
 /** Comment une adresse répond, en 8 s au plus : 'ok' (2xx), 'http' (une
@@ -965,15 +976,15 @@ export async function getLive(login, { avoid = null } = {}) {
   let order = liveSourceOrder().filter((id) => !isProxySource(id))
   // Sofia a dit « réservé à certains pays » (droits de diffusion).
   let bgGeo = false
-  // Moldavie (bg) en tête : le second relais directement, comme l'app iPhone
+  // Relais d'un autre pays (Moldavie…) en tête : directement, comme l'app iPhone
   // (un Worker pas encore à jour ne la connaît pas, et ça lui épargne une
   // requête). Sans réponse, le Worker fait la suite de l'ordre, sans elle.
-  if (order[0] === 'bg') {
-    // Relais de Sofia écarté (panne, bloqué ici) : pas d'essai — 8 s perdues
-    // à chaque direct avant la source suivante.
-    const bg = isDown(BG_RELAY) ? null : await bulgariaLive(login)
-    if (bg?.links) return bg
-    bgGeo = bg?.geo === true
+  while (isRelaySource(order[0])) {
+    // Relais écarté (panne, bloqué ici) : pas d'essai — 8 s perdues à chaque
+    // direct avant la source suivante.
+    const got = isDown(relayOf(order[0])) ? null : await relayLive(order[0], login)
+    if (got?.links) return got
+    bgGeo ||= got?.geo === true
     order = order.length > 1 ? order.slice(1) : ['twitch']
   }
   // Sources perso de l'ordre (« custom », « custom2 »…) : leur adresse, au
@@ -990,24 +1001,29 @@ export async function getLive(login, { avoid = null } = {}) {
   }
 }
 
-/** Relais de Sofia (source « bg », relay.mjs avec LIVE_SOURCE=twitch) : jeton,
- *  liste maîtresse et playlists de la vidéo pris depuis la Moldavie, ses liens
- *  passant par lui. Même réponse que /api/get-live du Worker ; null sans
+/** Relais d'un autre pays (source `id` : « bg »…, relay.mjs avec
+ *  LIVE_SOURCE=twitch) : jeton, liste maîtresse et playlists de la vidéo pris
+ *  depuis son pays, ses liens passant par lui. Même réponse que /api/get-live du Worker ; null sans
  *  réponse en 8 s (délai écrit à la main : AbortSignal.timeout manque au
  *  moteur des TV LG de 2023) ou si Twitch n'y sert pas ce direct ;
  *  `{ geo: true }` si Twitch le réserve à certains pays (404 « geo_blocked »). */
-async function bulgariaLive(login) {
+async function relayLive(id, login) {
+  const relay = relayOf(id)
+  if (!relay) return null
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), 8000)
   try {
-    const r = await fetch(`${BG_RELAY}/api/get-live?name=${encodeURIComponent(login)}`, { cache: 'no-store', signal: ctrl.signal })
+    const r = await fetch(`${relay}/api/get-live?name=${encodeURIComponent(login)}`, { cache: 'no-store', signal: ctrl.signal })
     if (!r.ok) {
       const j = r.status === 404 ? await r.json().catch(() => null) : null
       return j?.code === 'geo_blocked' ? { geo: true } : null
     }
     const data = await r.json()
-    return data?.links && typeof data.links === 'object' && Object.keys(data.links).length ? { ...data, source: 'bg' } : null
+    return data?.links && typeof data.links === 'object' && Object.keys(data.links).length ? { ...data, source: id } : null
   } catch {
+    // Peut-être un relais remplacé depuis : la liste est relue (2 min au moins
+    // entre deux), pour le prochain direct.
+    refreshSources({ force: true })
     return null
   } finally {
     clearTimeout(timer)
@@ -1015,16 +1031,16 @@ async function bulgariaLive(login) {
 }
 
 /** Autre source d'un direct pour une pause pub (adbackup.js), dans toutes
- *  ses qualités : le relais de Sofia si la source en cours est Twitch
+ *  ses qualités : le premier relais de l'ordre si la source en cours est Twitch
  *  officiel, sinon Twitch officiel par le Worker (seul, sans Sofia). Une
  *  nouvelle séance : Twitch coud ses pubs par séance, et une pause sur une
  *  source manque souvent à l'autre (fb_mxj2xmid). Même forme que getLive ;
  *  null sans réponse à temps (8 s). */
 export async function alternateLive(login, current) {
   if (current === 'twitch') {
-    if (isDown(BG_RELAY)) return null
-    const bg = await bulgariaLive(login)
-    return bg?.links ? bg : null
+    const id = liveSourceOrder().find((x) => isRelaySource(x) && !isDown(relayOf(x)))
+    const got = id ? await relayLive(id, login) : null
+    return got?.links ? got : null
   }
   try {
     const data = viaRelay(await workerJson(`/api/get-live?name=${encodeURIComponent(login)}&proxy=true&source=twitch&order=twitch`, { timeout: 8000 }))
@@ -1151,23 +1167,44 @@ export function setExtProxies(slots) {
 /** Sources « proxy… » utilisables en ce moment (dans l'ordre des numéros). */
 export const extProxyIds = () => [...extProxies]
 
-/** Sources du direct, dans l'ordre automatique : Moldavie (bg, test : le relais
- *  TwitchUnblock d'un second VPS, à Chisinau, prend jeton et playlists depuis
- *  la Moldavie, voir le Worker), puis Twitch officiel. */
-export const LIVE_SOURCES = ['bg', 'twitch']
+/** Sources du direct, dans l'ordre automatique : celui de la liste du Worker.
+ *  Par défaut Moldavie (bg, test : le relais TwitchUnblock d'un second VPS, à
+ *  Chisinau, prend jeton et playlists depuis la Moldavie), puis Twitch officiel. */
+export let LIVE_SOURCES = sourceList.map((s) => s.id)
+setSourceNames(sourceList)
+
+const SOURCES_EVERY = 10 * 60_000
+let sourcesAsked = 0
+/** Relit la liste des sources du Worker : au démarrage (10 min au moins entre
+ *  deux), et après l'échec d'un relais (`force`, 2 min). Pour les prochains
+ *  directs ; celui qui joue n'est pas touché. */
+export async function refreshSources({ force = false } = {}) {
+  const now = Date.now()
+  if (quotaPaused() || now - sourcesAsked < 2 * 60_000 || (!force && now - storedSources().at < SOURCES_EVERY)) return
+  sourcesAsked = now
+  try {
+    const res = await fetch(`${API_URL}/api/sources`, { cache: 'no-cache' })
+    const list = res.ok ? cleanSources((await res.json())?.sources) : null
+    if (!list) return
+    storeSources(list)
+    if (JSON.stringify(list) === JSON.stringify(sourceList)) return
+    sourceList = list
+    for (const s of list) if (s.url) seenRelays.add(s.url)
+    LIVE_SOURCES = list.map((s) => s.id)
+    SOFIA_BASE = backupRelay()
+    setSourceNames(list)
+    window.dispatchEvent(new Event('tu-sources'))
+  } catch {}
+}
 /** Proxys retirés le 18/11 (Luminous, PerfProd, nadeko/TTV.LOL) : ils
  *  laissaient passer des centaines de pubs par jour. Un ordre enregistré qui
  *  en contient encore date d'avant : il reprend l'ordre automatique (Ma
  *  source gardée). */
 const RETIRED_SOURCES = new Set(['as', 'pp', 'al', 'al2', 'eu', 'eu2'])
-/** Source ajoutée → celle qu'elle secourt : un ordre enregistré avant elle
- *  la reçoit juste après (comme le Worker). Aucune aujourd'hui. */
-const LIVE_SOURCE_BACKUP_OF = {}
-
 /** Ordre choisi dans les réglages ; avant lui, une seule source préférée
- *  (`liveSource`), mise en tête. Une source inconnue est ignorée, une
- *  oubliée ajoutée juste après celle qu'elle secourt, sinon à la fin :
- *  toutes restent essayées. */
+ *  (`liveSource`), mise en tête. Une source inconnue (ou coupée) est ignorée,
+ *  une nouvelle ajoutée à sa place (completeOrder) : toutes restent essayées.
+ *  Un ordre jamais touché suit celui de la liste. */
 export function liveSourceOrder(prefs = store.prefs) {
   let saved = Array.isArray(prefs.liveSourceOrder) ? prefs.liveSourceOrder
     : LIVE_SOURCES.includes(prefs.liveSource) ? [prefs.liveSource] : []
@@ -1177,17 +1214,11 @@ export function liveSourceOrder(prefs = store.prefs) {
   // proxy (extension) avant Ma source, comme l'app iPhone.
   const customs = CUSTOM_SOURCE_IDS.filter((id) => customSourceFor(id, prefs))
   const proxies = extProxyIds()
-  const order = saved.filter((id, i) => (LIVE_SOURCES.includes(id) || customs.includes(id) || proxies.includes(id)) && saved.indexOf(id) === i)
-  order.unshift(...customs.filter((id) => !order.includes(id)))
-  order.unshift(...proxies.filter((id) => !order.includes(id)))
-  for (const id of LIVE_SOURCES) {
-    if (order.includes(id)) continue
-    const i = order.indexOf(LIVE_SOURCE_BACKUP_OF[id])
-    if (i >= 0) order.splice(i + 1, 0, id)
-    else order.push(id)
-  }
-  return order
+  const own = [...proxies, ...customs]
+  return completeOrder([...own.filter((id) => !saved.includes(id)), ...saved], LIVE_SOURCES, (id) => own.includes(id))
 }
+/** Ordre choisi → prefs.liveSourceOrder (sources.js, orderToSave). */
+export const sourceOrderToSave = (order) => orderToSave(order, LIVE_SOURCES)
 
 export async function getVodLinks(id, { avoid = null } = {}) {
   const path = `/api/get-m3u8?id=${encodeURIComponent(id)}&proxy=true`

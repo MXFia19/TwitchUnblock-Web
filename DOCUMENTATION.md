@@ -560,7 +560,7 @@ public/              The website, served as-is by Cloudflare Pages (no build ste
       tv.js          TV mode: remote control, focus, player keys (styles in assets/tv.css)
       chat/          Chat: IRC, emotes, badges, pinned message, hype train, VOD replay,
                      the extension's points, rewards, bets, polls, raids and drops (connect-live.js)
-      dashboard/     The owner's dashboard: charts (charts.js), minutes (page.js), hours and days (history.js), shared parts (base.js)
+      dashboard/     The owner's dashboard: charts (charts.js), minutes (page.js), hours and days (history.js), live sources (sources.js), shared parts (base.js)
   dashboard.html     The owner's dashboard (/dashboard)
 extension/           TwitchUnblock Connect, the browser extension (README.md, PROTOCOL.md)
 webos/               LG TV app (webOS): appinfo.json, icons, its interface for the remote (src/)
@@ -578,6 +578,7 @@ tools/build-webos.mjs    Builds the LG TV app: one script with the website's mod
 tools/pair-check.mjs     Checks of the iPhone → TV web session: the Worker's /api/pair (in-memory D1), encryption, QR codes
 tools/points-check.mjs   Checks of the TV's channel points: minute-watched (and the Worker's /api/spade), balance, streak, bonus chest
 tools/live-share-check.mjs  Checks of the shared live openings on the relay (one per channel, replaced when the stream ends, restarts or freezes), with a simulated Twitch and the real worker.js
+tools/sources-check.mjs  Checks of the live source list: the order rules shared with the apps, the Worker's route (in-memory D1), who can change it, refused addresses
 tools/dashboard-check.mjs  Checks of the owner's dashboard: the relay's counters, their signed collection by the Worker (in-memory D1), who can read them
 tools/slow-relay-check.mjs  Checks of the relay fallbacks: slow-relay detection (logged, no switch), the second relay when the main relay fails, back to the main relay when it returns, the Worker as the safety net
 tools/retours-2111-check.mjs  Checks of the 21 November changes: relays blocked on the device, Moldova (then Bulgaria) segments through the relay, delay added by the channel, the LG TV's accounts and web session check, hidden tags and the texts in every language
@@ -673,6 +674,17 @@ Not counted: automated browsers and bots, copies of the site outside the officia
 The Twitch accounts in `ADMIN_TWITCH_IDS` (the site owner's) get developer tools on `/stats` (delete entries, reset, erase someone's backup and synced settings); the Worker checks the token on every admin request.
 
 **The owner's dashboard** (`/dashboard`, linked from the developer tools on `/stats`; in French): opens only with the owner's Twitch account, checked by the Worker on each request (`GET /api/admin/dashboard`). Anyone else gets a page without any number.
+
+<a id="live-source-list"></a>
+**Live source list** 🧪 (`/dashboard#sources`): adds, names, moves or turns off a relay for everyone, without an app update. The website, the LG TV app and the iPhone, Apple TV and Android apps read `GET /api/sources` when they open (10 minutes apart at least), and again after a relay didn't answer, then keep the last list on the device.
+
+- **Answer:** `{ v: 1, sources: [{ id, url?, country?, name? }] }`, the active ones only, in the automatic order; `country` (`RO`) is named in each viewer's language. Cached for a minute. 503 when the database can't be read: everyone keeps their list.
+- **Changes:** `GET`/`POST /api/admin/sources`, the owner's Twitch account only, written to the admin log. Each relay's `/health` is checked first: one that doesn't answer, or doesn't share its live openings, is refused (409) unless confirmed. `{ "reset": true }` brings the original list back (Moldova, then official Twitch).
+- **Addresses:** only `https://….twitchunblock.tech`, checked by the Worker and by every client; never the Worker's own name nor the main relay's. Official Twitch can't be removed. Eight sources at most.
+- **Identifiers:** the Worker gives each new relay its own (`xro`, `xro2`…), which never changes: `/stats` and saved orders use it.
+- **Each viewer's order:** one never changed (saved as `bg,twitch`) follows the list. In a changed one, a new relay goes after the one before it in the list, never ahead of the first choice; a relay turned off is skipped, and takes its place back if it returns. The rules are in `public/assets/js/sources.js`, the same in the apps.
+
+To add a country: set up the second relay's server as in *Live source from the relay*, point `xx.twitchunblock.tech` at it, then add it on the page. The apps released before this list don't read it.
 
 - **Minute by minute**, over 1, 6, 24 or 48 hours or any of the last 30 days: people watching through the video relays (by relay, by kind of device, lives or VODs), the share of them in an ad, data sent, Twitch's response time, errors, lives opened or shared, processor. Drag on a chart to zoom, click a box to open its hour; the page refreshes every minute.
 - **What happened**: ad waves, relay restarts, Worker errors, reports received and admin actions, each opening the minutes around it.

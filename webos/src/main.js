@@ -12,6 +12,7 @@
 import './polyfills.js'
 import { initLang } from '../../public/assets/js/i18n.js'
 import { store } from '../../public/assets/js/store.js'
+import { refreshSources } from '../../public/assets/js/api.js'
 import { esc } from '../../public/assets/js/util.js'
 import { onAuthChange, restore, user } from './auth.js'
 import { checkWebSession, onWebSessionChange, refuseIfOtherAccount } from './websession.js'
@@ -75,6 +76,8 @@ restore().catch(() => {})
 onWebSessionChange(() => tabScreen('home')?.refreshFollowed?.())
 refuseIfOtherAccount()
 checkWebSession().catch(() => {})
+// Liste des sources du direct (relais ajoutés ou coupés à distance).
+refreshSources()
 
 document.getElementById('boot')?.remove()
 window.__tuBooted = true

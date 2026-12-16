@@ -8,8 +8,8 @@ const SOURCES = {
   bg: 'Moldavie', twitch: 'Twitch officiel', account: 'Compte abonné', as: 'Proxy Asie', pp: 'Proxy Asie 2', al: 'Proxy Albanie', al2: 'Proxy Albanie 2',
   eu: 'Proxy Europe', eu2: 'Proxy Europe 2', custom: 'Source perso', proxy: 'Mon proxy', worker: 'Worker', other: 'Autre', unknown: 'Inconnue',
 }
-const GROUPS = [['bg', 'Moldavie', C.moldova], ['twitch', 'Twitch officiel', C.paris], ['px', 'Proxys publics', C.android], ['account', 'Compte abonné', C.tv], ['rest', 'Autres', C.other]]
-const groupOf = (src) => (['bg', 'twitch', 'account'].includes(src) ? src : ['as', 'pp', 'al', 'al2', 'eu', 'eu2'].includes(src) ? 'px' : 'rest')
+const GROUPS = [['bg', 'Moldavie', C.moldova], ['twitch', 'Twitch officiel', C.paris], ['px', 'Proxys publics', C.android], ['account', 'Compte abonné', C.tv], ['more', 'Relais ajoutés', C.web], ['rest', 'Autres', C.other]]
+const groupOf = (src) => (['bg', 'twitch', 'account'].includes(src) ? src : ['as', 'pp', 'al', 'al2', 'eu', 'eu2'].includes(src) ? 'px' : /^x[a-z]{2}\d?$/.test(src) ? 'more' : 'rest')
 const H24 = Array.from({ length: 24 }, (_, i) => i)
 const localHour = (k) => new Date(hourAt(k)).getHours()
 

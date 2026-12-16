@@ -335,14 +335,14 @@ test('main.js et l’app TV : lenteur notée sans bascule, Sofia pour les pannes
     assert.doesNotMatch(src, /markRelaySlow|toSofia|moveRelay\(|relay_slow/, `${file} : plus de bascule ni d’avis`)
     assert.match(src, /base === api\.RELAY_BASE && w\.links && api\.markWorkerDown\(base\)[\s\S]{0,500}api\.withoutRelay\(w\.links\)/, `${file} : relais en panne → son secours`)
     assert.match(src, /api\.relayFallback\(\) === api\.SOFIA_BASE \? 'le relais de Sofia' : 'le Worker'/, `${file} : le journal dit par où`)
-    assert.match(src, /base === api\.SOFIA_BASE && \(w\.kind === 'vod' \|\| w\.source !== 'bg'\) && w\.links && api\.markWorkerDown\(base\)[\s\S]{0,400}api\.withoutSofia\(w\.links\)/, `${file} : Sofia en panne → Worker, sauf la source bg`)
-    assert.match(src, /api\.backToRelay\(w\.links, \{ keepSofia: w\.kind === 'live' && w\.source === 'bg' \}\)/, `${file} : retour au relais, sauf la source bg`)
+    assert.match(src, /base === api\.SOFIA_BASE && \(w\.kind === 'vod' \|\| !api\.isRelaySource\(w\.source\)\) && w\.links && api\.markWorkerDown\(base\)[\s\S]{0,400}api\.withoutSofia\(w\.links\)/, `${file} : Sofia en panne → Worker, sauf la source bg`)
+    assert.match(src, /api\.backToRelay\(w\.links, \{ keepSofia: w\.kind === 'live' && api\.isRelaySource\(w\.source\) \}\)/, `${file} : retour au relais, sauf la source bg`)
     assert.match(src, /if \(w\.relayReturns > 2 && !vodOnSofia\) return/, `${file} : une VOD sur Sofia revient toujours`)
   }
   const multi = read('public/assets/js/multi.js')
-  assert.match(multi, /tile\.viaWorker = Boolean\(api\.RELAY_BASE\) && via !== null && via !== api\.RELAY_BASE && !\(via === api\.SOFIA_BASE && res\.source === 'bg'\)/, 'multi-live : un direct sur Sofia repart au retour du relais')
+  assert.match(multi, /tile\.viaWorker = Boolean\(api\.RELAY_BASE\) && via !== null && via !== api\.RELAY_BASE && !api\.isRelaySource\(res\.source\)/, 'multi-live : un direct sur Sofia repart au retour du relais')
   assert.match(multi, /api\.backToRelay\(tile\.vodLinks\)/, 'multi-live : VODs ramenées au relais')
-  assert.match(multi, /down === api\.SOFIA_BASE && tile\.source !== 'bg'/, 'multi-live : Sofia en panne → Worker, sauf bg')
+  assert.match(multi, /down === api\.SOFIA_BASE && !api\.isRelaySource\(tile\.source\)/, 'multi-live : Sofia en panne → Worker, sauf bg')
 })
 
 test('avis « relais lent » retiré des cinq langues, nouveautés 2026.11.19a, app TV 0.4.2', async () => {

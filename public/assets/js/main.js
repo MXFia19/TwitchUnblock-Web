@@ -197,6 +197,7 @@ async function boot() {
   applyHomeTab()
   setupCategories()
   loadAnnouncement(true)
+  api.refreshSources()
   loadPoll(true)
   renderIcons()
   bindGlobal()
@@ -908,7 +909,7 @@ setInterval(() => flushSync(), 60_000)
 // Fermeture d'onglet, changement d'appli sur mobile : dernier envoi.
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { flushSync({ force: true }); flushPrefs() }
-  else { loadAnnouncement(); loadPoll(); checkRecapReady(); refreshFeedbackInbox(); revalidateSession({ spaced: true }) }
+  else { loadAnnouncement(); api.refreshSources(); loadPoll(); checkRecapReady(); refreshFeedbackInbox(); revalidateSession({ spaced: true }) }
 })
 // Réponses aux retours envoyés d'ici : pastille sur les boutons de retour.
 // Après l'évaluation du module : ces fonctions lisent des constantes
@@ -4974,7 +4975,7 @@ function setMultiChat(on) {
 window.addEventListener('tu-relay-back', () => {
   const w = state.watch
   if ((w?.kind !== 'live' && w?.kind !== 'vod') || !w.links) return
-  const moved = api.backToRelay(w.links, { keepSofia: w.kind === 'live' && w.source === 'bg' })
+  const moved = api.backToRelay(w.links, { keepSofia: w.kind === 'live' && api.isRelaySource(w.source) })
   if (JSON.stringify(moved) === JSON.stringify(w.links)) return
   const vodOnSofia = w.kind === 'vod' && Boolean(api.SOFIA_BASE) && Object.values(w.links).some((u) => api.vpsRelayOf(u) === api.SOFIA_BASE)
   w.relayReturns = (w.relayReturns || 0) + 1
@@ -5022,7 +5023,7 @@ function switchWorker(base) {
   // venu là pendant une panne du relais principal) : par le Worker, le filet
   // habituel. Pas pour un direct de la source « bg » : il garde ses
   // relances, comme avant.
-  if (base === api.SOFIA_BASE && (w.kind === 'vod' || w.source !== 'bg') && w.links && api.markWorkerDown(base)) {
+  if (base === api.SOFIA_BASE && (w.kind === 'vod' || !api.isRelaySource(w.source)) && w.links && api.markWorkerDown(base)) {
     console.info('[TwitchUnblock] Relais de Sofia injoignable, retour au Worker :', base)
     logError('lecteur', `relais de Sofia injoignable pendant ${w.kind === 'vod' ? 'une VOD' : 'un direct'} : retour au Worker`)
     w.links = api.withoutSofia(w.links)
@@ -5087,11 +5088,14 @@ function moveLiveSource(id, delta) {
   setLiveSourceOrder(order)
 }
 
+// Liste des sources changée par le Worker : les réglages ouverts suivent.
+window.addEventListener('tu-sources', () => { const list = $('#src-order'); if (list) list.innerHTML = sourceOrderHtml() })
+
 /** Ordre des sources enregistré ; si la première change, le direct en cours
  *  repart aussitôt par le nouvel ordre (`reload` en décide autrement). */
 function setLiveSourceOrder(order, { reload } = {}) {
   const before = api.liveSourceOrder()[0]
-  store.prefs.liveSourceOrder = order
+  store.prefs.liveSourceOrder = api.sourceOrderToSave(order)
   store.prefs.liveSource = null
   store.savePrefs()
   const list = $('#src-order')
@@ -8397,7 +8401,8 @@ const BACKUP_SETTINGS = {
   subAdFree: okBool,
   adBackup: okBool,
   vodSpeed: (v) => (typeof v === 'number' ? validSpeed(v) : undefined),
-  liveSourceOrder: (v) => (Array.isArray(v) ? [...new Set(v.filter((id) => api.LIVE_SOURCES.includes(id) || api.isCustomSource(id) || api.isProxySource(id)))] : undefined),
+  // Gardé tel quel, sources coupées ou inconnues comprises : liveSourceOrder les ignore.
+  liveSourceOrder: (v) => (Array.isArray(v) ? [...new Set(v.filter((id) => /^[a-z][a-z0-9]{1,11}$/.test(id)))].slice(0, 24) : undefined),
   liveSource: (v) => (v === null || api.LIVE_SOURCES.includes(v) ? v : undefined),
   // Source perso : une adresse valable (api.customSourceBase), ou rien.
   customSource: (v) => (v === null ? null : api.customSourceBase(v) ?? undefined),

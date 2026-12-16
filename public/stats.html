@@ -879,10 +879,18 @@
   }
 
   // account : direct de l'app servi par le compte d'un abonné sans pub.
-  const SOURCES = ['as', 'pp', 'al', 'al2', 'eu', 'eu2', 'bg', 'custom', 'proxy', 'twitch', 'account', 'worker', 'unknown']
+  const BUILT_IN = ['as', 'pp', 'al', 'al2', 'eu', 'eu2', 'bg', 'custom', 'proxy', 'twitch', 'account', 'worker', 'unknown']
+  /** Nom d'une source : les relais ajoutés à distance (s.sources) par leur pays. */
+  function srcName(s, k) {
+    const x = (s.sources || []).find((y) => y.id === k)
+    if (!x) return BUILT_IN.includes(k) ? t('hs_' + k) : k
+    if (x.name) return x.name
+    try { return new Intl.DisplayNames([LOCALE], { type: 'region' }).of(x.country) } catch { return x.country }
+  }
   function health(s) {
     const h = s.health
     const box = $('#health')
+    const SOURCES = [...BUILT_IN, ...(s.sources || []).map((x) => x.id).filter((k) => !BUILT_IN.includes(k))]
     if (!h) { box.innerHTML = `<p class="sub">${esc(t('redeploy'))}</p>`; return }
     const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0)
     const blocks = ['ios', 'android', 'tvos', 'web'].map((plat) => {
@@ -893,7 +901,7 @@
       const vodFail = w.vod_fail || 0, vodPlay = w.vod_play_fail || 0
       if (!lives && !vods && !liveFail && !vodFail) return ''
       const rows = SOURCES.filter((k) => w['live_' + k]).map((k) => `
-        <div class="row"><span class="name">${esc(t('hs_' + k))}</span>
+        <div class="row"><span class="name">${esc(srcName(s, k))}</span>
           <span class="track"><i style="width:${pct(w['live_' + k], lives)}%;background:var(--${plat})"></i></span>
           <span class="num">${fmt(w['live_' + k])}</span></div>`).join('')
       const fails = (n, total, play) => esc(t('hlFail', { n: fmt(n), p: pct(n, total + n) })) + (play ? ` · ${esc(t('hlPlayFail', { n: fmt(play) }))}` : '')
@@ -1046,7 +1054,7 @@
     const hourOf = (at) => at.toLocaleTimeString(LOCALE, { hour: 'numeric' })
     const span = (at) => `${hourOf(at)} – ${hourOf(new Date(at.getTime() + H))}`
     $('#ad-hour-sub').textContent = t('adHourSub') + since(a?.since)
-    adSources(ok ? a.days : [], ok)
+    adSources(ok ? a.days : [], ok, s)
     chartNew(hours, {
       box: '#chart-ads-hour', table: '#table-ads-hour', series, label: t('adHourTitle'), empty: t(ok ? 'adHourNone' : 'redeploy'),
       xLabel: (d) => (d.at.getHours() === 0 ? d.at.toLocaleDateString(LOCALE, { weekday: 'short', day: 'numeric' }) : hourOf(d.at)),
@@ -1067,7 +1075,7 @@
 
   /** Pubs par source sur 30 jours, toutes plateformes, sans le filtre : les
    *  pré-rolls d'un proxy disent qu'il en a laissé passer. */
-  function adSources(days, ok) {
+  function adSources(days, ok, s) {
     const rows = {}
     for (const d of days) {
       for (const [k, n] of Object.entries(d.c || {})) {
@@ -1082,7 +1090,7 @@
     const head = ['adColSrc', 'adRollMid', 'adRollPre', 'adColX', 'adColTotal']
       .map((k, i) => `<th${i ? ' class="n"' : ''}>${esc(t(k))}</th>`).join('')
     $('#table-ads-src').innerHTML = list.length
-      ? `<thead><tr>${head}</tr></thead><tbody>${list.map((r) => `<tr><td>${esc(t(`adS_${r.src}`))}</td>` +
+      ? `<thead><tr>${head}</tr></thead><tbody>${list.map((r) => `<tr><td>${esc((s.sources || []).some((x) => x.id === r.src) ? srcName(s, r.src) : t(`adS_${r.src}`))}</td>` +
           [r.mid, r.pre, r.x, r.total].map((n) => `<td class="n">${fmt(n)}</td>`).join('') + '</tr>').join('')}</tbody>`
       : `<tbody><tr><td>${esc(t(ok ? 'adSrcNone' : 'redeploy'))}</td></tr></tbody>`
   }

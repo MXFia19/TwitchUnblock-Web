@@ -483,7 +483,7 @@ async function startLive(tile, { avoid = null } = {}) {
   // Sofia — sauf pour la source « bg », dont il est la source. La tuile
   // repart par le relais à son retour (événement « tu-relay-back », plus bas).
   const via = api.proxyBaseOf(url) ?? api.vpsRelayOf(url)
-  tile.viaWorker = Boolean(api.RELAY_BASE) && via !== null && via !== api.RELAY_BASE && !(via === api.SOFIA_BASE && res.source === 'bg')
+  tile.viaWorker = Boolean(api.RELAY_BASE) && via !== null && via !== api.RELAY_BASE && !api.isRelaySource(res.source)
   const v = tile.video
   v.onplaying = () => {
     if (tile.token !== token) return
@@ -575,7 +575,7 @@ function retryLive(tile, token, down, network) {
   // Relais du VPS en panne : la tuile repart, par le relais de Sofia ou par
   // le Worker (api.js, viaRelay). De même pour Sofia en panne, sauf pour la
   // source « bg », qui garde ses relances (main.js, switchWorker).
-  if (down && (down === api.RELAY_BASE || (down === api.SOFIA_BASE && tile.source !== 'bg')) && api.markWorkerDown(down)) {
+  if (down && (down === api.RELAY_BASE || (down === api.SOFIA_BASE && !api.isRelaySource(tile.source))) && api.markWorkerDown(down)) {
     console.info(`[TwitchUnblock] ${down === api.RELAY_BASE ? 'Relais vidéo' : 'Relais de Sofia'} injoignable (multi-live) : la tuile repart.`)
     return startLive(tile)
   }

@@ -151,7 +151,7 @@ function switchWorker(base) {
   // Relais de Sofia en panne pendant une lecture de secours (VOD, ou direct
   // venu là pendant une panne du relais) : par le Worker, le filet habituel
   // (main.js). Un direct de la source « bg » garde ses relances.
-  if (base === api.SOFIA_BASE && (w.kind === 'vod' || w.source !== 'bg') && w.links && api.markWorkerDown(base)) {
+  if (base === api.SOFIA_BASE && (w.kind === 'vod' || !api.isRelaySource(w.source)) && w.links && api.markWorkerDown(base)) {
     console.info('[TwitchUnblock] Relais de Sofia injoignable, retour au Worker :', base)
     logError('lecteur', `TV : relais de Sofia injoignable pendant ${w.kind === 'vod' ? 'une VOD' : 'un direct'}, retour au Worker`)
     w.links = api.withoutSofia(w.links)
@@ -203,7 +203,7 @@ function slowRelay(m) {
 window.addEventListener('tu-relay-back', () => {
   const w = session
   if ((w?.kind !== 'live' && w?.kind !== 'vod') || !w.links) return
-  const moved = api.backToRelay(w.links, { keepSofia: w.kind === 'live' && w.source === 'bg' })
+  const moved = api.backToRelay(w.links, { keepSofia: w.kind === 'live' && api.isRelaySource(w.source) })
   if (JSON.stringify(moved) === JSON.stringify(w.links)) return
   const vodOnSofia = w.kind === 'vod' && Boolean(api.SOFIA_BASE) && Object.values(w.links).some((u) => api.vpsRelayOf(u) === api.SOFIA_BASE)
   w.relayReturns = (w.relayReturns || 0) + 1
@@ -233,7 +233,7 @@ function onTime(cur, duration) {
 async function switchSource(id) {
   if (id !== 'account') {
     const order = [id, ...api.liveSourceOrder().filter((x) => x !== id)]
-    store.prefs.liveSourceOrder = order
+    store.prefs.liveSourceOrder = api.sourceOrderToSave(order)
     store.prefs.liveSource = null
     store.savePrefs()
   }

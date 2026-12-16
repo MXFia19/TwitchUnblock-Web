@@ -851,9 +851,21 @@ export function t(key, params) {
   return s
 }
 
+let sourceNames = new Map()
+/** Noms des sources données par le Worker (api.js, sources.js). */
+export function setSourceNames(list) {
+  sourceNames = new Map(list.filter((s) => s.name || s.country).map((s) => [s.id, s]))
+}
+/** Nom donné par la liste : le pays, dans la langue du site, ou le texte. */
+function givenName(id) {
+  const s = sourceNames.get(id)
+  if (!s?.country) return s?.name
+  try { return new Intl.DisplayNames([lang()], { type: 'region' }).of(s.country) } catch { return s.name || s.country }
+}
 /** Nom d'une source du direct (src_…) ; les sources perso suivantes
  *  numérotées (« custom2 » : « Ma source 2 »). */
 export function sourceName(id) {
+  if (sourceNames.has(id)) return givenName(id)
   const m = /^(custom|proxy)([2-5])$/.exec(id || '')
   return m ? `${t(`src_${m[1]}`)} ${m[2]}` : t(`src_${id}`)
 }
