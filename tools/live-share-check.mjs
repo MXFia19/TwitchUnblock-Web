@@ -220,7 +220,7 @@ test('parcours complet avec worker.js : 50 spectateurs, liens, Auto et playlists
 
 test('relais et image : module copié, et seulement avec LIVE_SOURCE=twitch', () => {
   const relay = readFileSync(new URL('docker/relay.mjs', ROOT), 'utf8')
-  assert.match(relay, /LIVE_SOURCE \? createLiveShare\(proxyFetch\) : null/)
+  assert.match(relay, /LIVE_SOURCE \? createLiveShare\(proxyFetch, .*\) : null/)
   assert.match(readFileSync(new URL('Dockerfile', ROOT), 'utf8'), /COPY docker\/live-share\.mjs \.\/live-share\.mjs/)
   assert.ok(fileURLToPath(ROOT))
 })

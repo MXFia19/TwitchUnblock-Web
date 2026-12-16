@@ -149,6 +149,11 @@ export default {
         ctx.waitUntil(opsCronBeat(env, 'cron').catch((e) => logCaught('cron/beat', e)));
         ctx.waitUntil(pushTick(env).catch((e) => recordServerError(env, 'cron/notifications', e)));
         ctx.waitUntil(relayWatch(env, new Date(event?.scheduledTime || Date.now())).catch((e) => recordServerError(env, 'cron/relay', e)));
+        // Compteurs des relais, toutes les 5 minutes (à la 3e : pas en même
+        // temps que relayWatch).
+        if (new Date(event?.scheduledTime || Date.now()).getUTCMinutes() % 5 === 3) {
+            ctx.waitUntil(collectMinutes(env).catch((e) => recordServerError(env, 'cron/minutes', e)));
+        }
     },
 
     async fetch(request, env, ctx) {
@@ -195,6 +200,8 @@ export default {
                 // Outils d'administration (compte du propriétaire uniquement)
                 case '/api/admin/me': return await handleAdminMe(request);
                 case '/api/admin/usage': return await handleAdminUsage(request, env);
+                // Tableau de bord détaillé (/dashboard)
+                case '/api/admin/dashboard': return await handleAdminDashboard(url, request, env);
                 // Actions notées au journal d'audit (audited, section « Exploitation »).
                 case '/api/admin/usage/delete': return await audited(request, env, ctx, (r) => handleAdminUsageDelete(r, env));
                 case '/api/admin/sync/delete': return await audited(request, env, ctx, (r) => handleAdminSyncDelete(r, env));
@@ -1941,6 +1948,9 @@ async function handlePing(request, env) {
     }
     try { await bumpDaily(env, day, counts); } catch (e) { console.warn('stats_day :', e.message); }
     try { await bumpDaily(env, yesterday, adYesterday); } catch (e) { console.warn('stats_day :', e.message); }
+    // Appareils actifs et lectures lancées par heure (/dashboard) : un signal
+    // part au plus une fois par heure d'utilisation.
+    try { await bumpHour(env, platform, counts); } catch (e) { console.warn('stats_hour :', e.message); }
 
     // Rien de neuf aujourd'hui : pas d'écriture.
     const same = (f) => prev[f] === meta[f];
@@ -2440,6 +2450,164 @@ async function requireAdmin(request) {
 async function handleAdminMe(request) {
     const who = await tokenIdentity(request);
     return jsonResponse({ login: who?.login ?? null, admin: adminToken(who), adminConfigured: ADMIN_IDS.length > 0 });
+}
+
+// ── Tableau de bord du propriétaire (/dashboard) ──────────────────────────
+// Les relais comptent minute par minute (docker/minutes.mjs : des nombres, ni
+// chaîne ni adresse). Le Worker les relève toutes les 5 minutes, et à chaque
+// ouverture du tableau, et les garde STATS_KEEP_DAYS jours : une ligne D1 par
+// relais et par heure, réécrite (~600 écritures par jour pour deux relais).
+//
+// STATS_RELAYS (wrangler.toml) : « paris=https://…,moldova=https://… ». Sans
+// elle (instance auto-hébergée, secours), rien n'est relevé.
+const STATS_KEEP_DAYS = 30;
+const STATS_RELAY_EVENTS_KEY = 'fbmeta_relay_events';
+const statsHour = (t) => new Date(t).toISOString().slice(0, 13);
+const STATS_HOUR_RE = /^\d{4}-\d\d-\d\dT\d\d$/;
+
+function statsRelays(env) {
+    return String(env.STATS_RELAYS || '').split(',').map((s) => /^\s*([a-z0-9]{1,16})=(https?:\/\/[^\s]+?)\/*\s*$/.exec(s))
+        .filter(Boolean).map(([, src, url]) => ({ src, url }));
+}
+
+/** Minutes connues et minutes relevées d'une même heure, réunies : un relais
+ *  redémarré ne rend que celles d'après son démarrage. Rien d'autre que des
+ *  colonnes de 60 nombres ou null. */
+function mergeMinutes(old, fresh) {
+    const out = {};
+    for (const f of new Set([...Object.keys(old || {}), ...Object.keys(fresh || {})])) {
+        if (!/^[a-z0-9]{1,10}$/.test(f)) continue;
+        const a = old?.[f], b = fresh?.[f];
+        out[f] = Array.from({ length: 60 }, (_, i) => (Number.isFinite(b?.[i]) ? b[i] : Number.isFinite(a?.[i]) ? a[i] : null));
+    }
+    return out;
+}
+
+/** Une heure en un objet : minutes connues (n), somme (s) et maximum (m) de
+ *  chaque mesure. */
+function hourTotals(v) {
+    const s = {}, m = {};
+    let n = 0;
+    for (const [f, list] of Object.entries(v)) {
+        const known = list.filter((x) => x !== null);
+        if (!known.length) continue;
+        n = Math.max(n, known.length);
+        s[f] = Math.round(known.reduce((x, y) => x + y, 0) * 10) / 10;
+        m[f] = Math.max(...known);
+    }
+    return { n, s, m };
+}
+
+/** Relève les compteurs de chaque relais. Rend { src: { ok, boot, version } }. */
+async function collectMinutes(env, now = Date.now()) {
+    const relays = env.DB ? statsRelays(env) : [];
+    if (!relays.length) return {};
+    await ensureSchema(env);
+    const keys = await vapidKeys(env);
+    const state = {};
+    const boots = [];
+    await Promise.all(relays.map(async ({ src, url }) => {
+        state[src] = { ok: false };
+        // Depuis la dernière heure connue (24 h au plus : ce que garde un relais).
+        const lastKnown = await env.DB.prepare(`SELECT MAX(h) AS h FROM stats_minute WHERE src = ?1`).bind(src).first('h');
+        const oldest = statsHour(now - 24 * 3600000);
+        const from = lastKnown && lastKnown > oldest ? lastKnown : oldest;
+        let got;
+        try {
+            const body = JSON.stringify({ from });
+            const sha = b64u.enc(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body)));
+            const jwt = await vapidJwt(keys, { exp: Math.floor(now / 1000) + 300, sha, jti: crypto.randomUUID() });
+            const res = await fetch(`${url}/minutes`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${jwt}` },
+                body, signal: AbortSignal.timeout(8000),
+            });
+            // 404 : relais d'avant ces compteurs. Dit au tableau, pas une erreur.
+            if (!res.ok) { state[src].error = `HTTP ${res.status}`; return; }
+            got = await res.json();
+        } catch (e) { state[src].error = 'injoignable'; return; }
+        const version = /^[0-9a-f]{7,40}$/.test(String(got?.version || '')) ? got.version.slice(0, 7) : null;
+        state[src] = { ok: true, boot: Number(got?.boot) || 0, version };
+        if (state[src].boot) boots.push({ src, at: state[src].boot, version });
+        const hours = Object.entries(got?.hours || {}).filter(([h]) => STATS_HOUR_RE.test(h) && h >= from && h <= statsHour(now)).slice(-26);
+        if (!hours.length) return;
+        const { results } = await env.DB.prepare(`SELECT h, v FROM stats_minute WHERE src = ?1 AND h >= ?2`).bind(src, from).all();
+        const old = Object.fromEntries((results || []).map((r) => [r.h, parseMeta(r.v)]));
+        await env.DB.batch(hours.map(([h, v]) => {
+            const all = mergeMinutes(old[h], v);
+            return env.DB.prepare(`INSERT INTO stats_minute (src, h, v, a) VALUES (?1, ?2, ?3, ?4)
+                ON CONFLICT(src, h) DO UPDATE SET v = excluded.v, a = excluded.a`)
+                .bind(src, h, JSON.stringify(all), JSON.stringify(hourTotals(all)));
+        }));
+    }));
+    await noteRelayBoots(env, boots);
+    if (Math.random() < 0.01) {
+        const old = statsHour(now - STATS_KEEP_DAYS * 86400000);
+        await env.DB.batch(['stats_minute', 'stats_hour'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE h < ?1`).bind(old)));
+    }
+    return state;
+}
+
+/** Démarrages des relais (mise à jour, panne), pour le fil du tableau. */
+async function noteRelayBoots(env, boots) {
+    if (!boots.length) return;
+    let list = [];
+    try { list = JSON.parse(await store(env).get(STATS_RELAY_EVENTS_KEY) || '[]'); } catch (e) { list = []; }
+    if (!Array.isArray(list)) list = [];
+    const fresh = boots.filter((b) => !list.some((x) => x.src === b.src && x.at === b.at));
+    if (!fresh.length) return;
+    list.push(...fresh);
+    await store(env).put(STATS_RELAY_EVENTS_KEY, JSON.stringify(list.sort((a, b) => a.at - b.at).slice(-100)));
+}
+
+// GET /api/admin/dashboard?from=2026-12-16T00&to=2026-12-16T23[&days=30]
+//  - relays : minute par minute, 48 heures au plus ;
+//  - hourly, active : heure par heure sur `days` jours (0 : sans) ;
+//  - events : ce qui s'est passé pendant la période (retours, erreurs du
+//    serveur, actions d'administration, démarrages des relais).
+// Les colonnes sont recopiées telles quelles dans la réponse, sans être
+// relues : le temps de calcul d'un Worker gratuit est compté.
+async function handleAdminDashboard(url, request, env) {
+    const { denied } = await requireAdmin(request);
+    if (denied) return denied;
+    if (!env.DB) return jsonError("Base D1 'DB' non liée au Worker.", 500);
+    await ensureSchema(env);
+    const now = Date.now();
+    const asked = (k) => (STATS_HOUR_RE.test(url.searchParams.get(k) || '') ? url.searchParams.get(k) : null);
+    const to = asked('to') || statsHour(now);
+    const toAt = Date.parse(`${to}:00:00Z`);
+    if (Number.isNaN(toAt)) return jsonError('Période invalide', 400);
+    // 48 heures pleines, et celle qui est en cours.
+    const floor = statsHour(toAt - 48 * 3600000);
+    const from = asked('from') && asked('from') > floor ? asked('from') : asked('from') ? floor : statsHour(toAt - 5 * 3600000);
+    const days = Math.min(STATS_KEEP_DAYS, Math.max(0, Math.floor(Number(url.searchParams.get('days')) || 0)));
+    let state = {};
+    try { state = await collectMinutes(env, now); } catch (e) { logCaught('dashboard/collect', e); }
+
+    const since = statsHour(now - days * 86400000);
+    const fromAt = Date.parse(`${from}:00:00Z`), end = toAt + 3600000;
+    const range = (prefix) => env.DB.prepare(`SELECT key, meta FROM kv WHERE key >= ?1 AND key < ?2 AND ${alive(now)} ORDER BY key DESC LIMIT 200`)
+        .bind(prefix + fromAt.toString(36), prefix + end.toString(36)).all().then((r) => r.results || []);
+    const [minutes, hourly, active, reports, audit, errors, boots] = await Promise.all([
+        env.DB.prepare(`SELECT src, h, v FROM stats_minute WHERE h >= ?1 AND h <= ?2`).bind(from, to).all().then((r) => r.results || []),
+        days ? env.DB.prepare(`SELECT src, h, a FROM stats_minute WHERE h >= ?1`).bind(since).all().then((r) => r.results || []) : [],
+        days ? env.DB.prepare(`SELECT h, metric, n FROM stats_hour WHERE h >= ?1`).bind(since).all().then((r) => r.results || []) : [],
+        range(FEEDBACK_PREFIX), range(AUDIT_PREFIX), readServerErrors(env),
+        store(env).get(STATS_RELAY_EVENTS_KEY).then((t) => JSON.parse(t || '[]')).catch(() => []),
+    ]);
+    const inside = (at) => at >= fromAt && at < end;
+    const events = [
+        ...reports.map((r) => ({ key: r.key, m: parseMeta(r.meta) || {} })).filter((r) => FEEDBACK_KEY_RE.test(r.key) && r.m.at)
+            .map(({ m }) => ({ at: m.at, type: 'report', kind: m.k || 'other', text: String(m.m || '').slice(0, 140), platform: m.p || '?', version: m.v || '?' })),
+        ...audit.map((r) => parseMeta(r.meta)).filter((m) => m?.at).map((m) => ({ at: m.at, type: 'admin', text: String(m.what || '').slice(0, 140), from: m.from })),
+        ...errors.map((e) => ({ at: e.at, type: 'error', text: `${e.where} : ${String(e.msg || '').slice(0, 200)}` })),
+        ...(Array.isArray(boots) ? boots : []).map((b) => ({ at: b.at, type: 'relay', src: b.src, version: b.version })),
+    ].filter((e) => inside(e.at)).sort((a, b) => b.at - a.at).slice(0, 300);
+
+    const rows = (list, col) => `[${list.map((r) => `{"src":${JSON.stringify(r.src)},"h":${JSON.stringify(r.h)},"${col}":${r[col]}}`).join(',')}]`;
+    const body = `{"generatedAt":${now},"from":${JSON.stringify(from)},"to":${JSON.stringify(to)},`
+        + `"relays":${JSON.stringify(state)},"minutes":${rows(minutes, 'v')},"hourly":${rows(hourly, 'a')},`
+        + `"active":${JSON.stringify(active.map((r) => [r.h, r.metric, r.n]))},"events":${JSON.stringify(events)}}`;
+    return new Response(body, { headers: { ...RESPONSE_HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 }
 
 async function listUsage(env) {
@@ -5574,6 +5742,22 @@ const SCHEMA = [
         n      INTEGER NOT NULL DEFAULT 0,
         PRIMARY KEY (day, metric)
     )`,
+    // Tableau de bord du propriétaire (/dashboard) : compteurs des relais, une
+    // ligne par relais et par heure UTC — v : chaque minute, a : l'heure
+    // en une fois (collectMinutes) —, et appareils actifs par heure (pings).
+    `CREATE TABLE IF NOT EXISTS stats_minute (
+        src TEXT NOT NULL,
+        h   TEXT NOT NULL,
+        v   TEXT NOT NULL,
+        a   TEXT NOT NULL,
+        PRIMARY KEY (src, h)
+    )`,
+    `CREATE TABLE IF NOT EXISTS stats_hour (
+        h      TEXT NOT NULL,
+        metric TEXT NOT NULL,
+        n      INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (h, metric)
+    )`,
     // Notifications de live (Web Push) : abonnements, chaînes suivies par
     // chacun, dernier live vu par chaîne (« ? » : pas encore lu), file d'envoi.
     `CREATE TABLE IF NOT EXISTS push_subs (
@@ -5688,6 +5872,22 @@ async function bumpDaily(env, day, counts) {
         const old = new Date(Date.now() - 120 * 86400000).toISOString().slice(0, 10);
         await env.DB.prepare(`DELETE FROM stats_day WHERE day < ?1`).bind(old).run();
     }
+}
+/** Compteurs d'une heure (/dashboard) : appareils actifs (p_<plateforme>),
+ *  directs et VODs lancés, échecs — nombres seulement, d'après un signal. */
+async function bumpHour(env, platform, counts) {
+    const sum = (re) => Object.entries(counts).reduce((n, [k, v]) => n + (re.test(k) ? v : 0), 0);
+    const add = {
+        [`p_${platform}`]: 1,
+        [`l_${platform}`]: sum(/^ev_[a-z]+_live_(?!fail|play_fail|ad_break)/),
+        [`o_${platform}`]: sum(/^ev_[a-z]+_vod$/),
+        [`x_${platform}`]: sum(/^ev_[a-z]+_(live|vod)(_play)?_fail$/),
+    };
+    await ensureSchema(env);
+    const h = new Date().toISOString().slice(0, 13);
+    await env.DB.batch(Object.entries(add).filter(([, n]) => n > 0).map(([metric, n]) => env.DB.prepare(
+        `INSERT INTO stats_hour (h, metric, n) VALUES (?1, ?2, ?3)
+         ON CONFLICT(h, metric) DO UPDATE SET n = n + excluded.n`).bind(h, metric, n)));
 }
 const alive = (now) => `(expires IS NULL OR expires > ${Number(now)})`;
 

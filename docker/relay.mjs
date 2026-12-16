@@ -47,6 +47,10 @@
 //                     apps, relais de test en Moldavie). Vide = coupé. Un
 //                     direct n'y est ouvert qu'une fois par chaîne, pour tous
 //                     ses spectateurs (live-share.mjs).
+//    STATS_WORKER     Worker qui relève les compteurs de ce relais, minute par
+//                     minute (POST /minutes, signé par sa clé ; minutes.mjs) :
+//                     que des nombres. Par défaut le Worker officiel ; vide =
+//                     coupé.
 //    GIT_SHA, GIT_BRANCH  posés par l'image (Dockerfile) : commit et branche
 //                     de sa construction, donnés par /health ; le bot prévient
 //                     quand GitHub a plus récent.
@@ -69,6 +73,7 @@ import { pipeline } from 'node:stream/promises'
 // comme un module (export default).
 import worker from './worker.mjs'
 import { createLiveShare } from './live-share.mjs'
+import { adAtEnd, createMinutes } from './minutes.mjs'
 
 const PORT = Number(process.env.RELAY_PORT) || 8788
 const PUBLIC_ORIGIN = (process.env.PUBLIC_ORIGIN || '').trim().replace(/\/+$/, '')
@@ -148,7 +153,8 @@ const originOk = (o, ua) => !o || !ALLOWED.length || ALLOWED.some((re) => re.tes
 const LIVE_SOURCE = (process.env.LIVE_SOURCE || '').trim().toLowerCase() === 'twitch'
 // Une ouverture par chaîne, relue par tous ses spectateurs : Twitch met des
 // pubs à une adresse qui ouvre trop de directs dans l'heure (live-share.mjs).
-const liveShare = LIVE_SOURCE ? createLiveShare(proxyFetch) : null
+const minutes = createMinutes()
+const liveShare = LIVE_SOURCE ? createLiveShare(proxyFetch, { onCount: (what) => minutes.opened(what === 'opened' ? 'open' : 'share') }) : null
 const proxyEnv = () => (liveShare ? { PROXY_FETCH: liveShare.fetch, SHARE_LIVE: liveShare.share } : { PROXY_FETCH: proxyFetch })
 
 async function handleLiveSource(req, res, url) {
@@ -257,25 +263,28 @@ const okLink = (u) => typeof u === 'string' && (APP_LINK.test(u) || SITE_INSTALL
 // Vignette du live et avatar de la chaîne : images du CDN de Twitch seulement.
 const TWITCH_IMAGE = /^https:\/\/static-cdn\.jtvnw\.net\/\S{1,300}$/
 
-let workerKey = null               // { key, at } : clé publique du Worker
+const STATS_WORKER = (process.env.STATS_WORKER ?? 'https://test2.kurzmathis4.workers.dev').trim().replace(/\/+$/, '')
+const workerKeys = new Map()       // adresse du Worker → { key, at } : sa clé publique
 const usedTokens = new Map()       // en-tête.revendications.r → expiration (secondes)
 
 /** Clé publique du Worker, gardée. Relue quand une signature ne passe pas
  *  (clé changée), une fois par minute au plus. */
-async function trustedKey(refresh) {
-  if (workerKey && (!refresh || Date.now() - workerKey.at < 60_000)) return workerKey.key
-  const r = await fetch(`${NTFY_WORKER}/api/push/key`, { signal: AbortSignal.timeout(10_000) })
+async function trustedKey(base, refresh) {
+  const known = workerKeys.get(base)
+  if (known && (!refresh || Date.now() - known.at < 60_000)) return known.key
+  const r = await fetch(`${base}/api/push/key`, { signal: AbortSignal.timeout(10_000) })
   const { key } = await r.json()
-  workerKey = {
+  const fresh = {
     key: await webcrypto.subtle.importKey('raw', Buffer.from(key, 'base64url'),
       { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']),
     at: Date.now(),
   }
-  return workerKey.key
+  workerKeys.set(base, fresh)
+  return fresh.key
 }
 
 /** Jeton « Bearer en-tête.revendications.signature » du Worker pour ce corps. */
-async function signedByWorker(auth, body) {
+async function signedByWorker(base, auth, body) {
   const m = /^Bearer ([\w-]+)\.([\w-]+)\.([\w-]+)$/.exec(auth || '')
   if (!m) return false
   const [, header, claims, sig] = m
@@ -303,7 +312,7 @@ async function signedByWorker(auth, body) {
     Buffer.from(sig, 'base64url'), Buffer.from(signed))
   let ok = false
   try {
-    ok = (await verify(await trustedKey(false))) || (await verify(await trustedKey(true)))
+    ok = (await verify(await trustedKey(base, false))) || (await verify(await trustedKey(base, true)))
   } finally {
     if (!ok) usedTokens.delete(id)
   }
@@ -379,7 +388,7 @@ async function handleNtfy(req, res) {
   if (req.method !== 'POST') { res.writeHead(405); return res.end() }
   const body = await readBody(req, NTFY_BODY_MAX)
   if (!body) { res.writeHead(413); return res.end() }
-  if (!(await signedByWorker(req.headers.authorization, body))) {
+  if (!(await signedByWorker(NTFY_WORKER, req.headers.authorization, body))) {
     console.warn('ntfy : lot refusé (signature)')
     res.writeHead(403)
     return res.end('Bad signature')
@@ -393,6 +402,44 @@ async function handleNtfy(req, res) {
   console.log(`ntfy : ${sent}/${results.length} publié(s)${other.length ? `, refus ${[...new Set(other)].join(' ')}` : ''}`)
   res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
   res.end(JSON.stringify({ results }))
+}
+
+// ── Compteurs minute par minute ────────────────────────────────────────────
+// POST /minutes { from: « 2026-12-16T13 » } : les compteurs de minutes.mjs
+// depuis cette heure, pour le tableau de bord du propriétaire. Le Worker seul
+// les obtient (corps signé par sa clé, comme /ntfy) : ce ne sont que des
+// nombres, mais ils ne regardent que lui.
+const BOOT = Date.now()
+async function handleMinutes(req, res) {
+  if (!STATS_WORKER) { res.writeHead(404); return res.end() }
+  if (req.method !== 'POST') { res.writeHead(405); return res.end() }
+  const body = await readBody(req, 1024)
+  if (!body) { res.writeHead(413); return res.end() }
+  if (!(await signedByWorker(STATS_WORKER, req.headers.authorization, body))) { res.writeHead(403); return res.end('Bad signature') }
+  let from = ''
+  try { from = String(JSON.parse(body).from || '') } catch {}
+  res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+  res.end(JSON.stringify({ boot: BOOT, version: VERSION || null, hours: minutes.since(/^\d{4}-\d\d-\d\dT\d\d$/.test(from) ? from : '') }))
+}
+
+/** Réponse de /api/proxy comptée (minutes.mjs) : de quel hôte, pour qui. */
+function countProxy(req, url, { status, bytes, text, wait }) {
+  let up = null
+  try { up = new URL(url.searchParams.get('url')) } catch {}
+  const ad = text ? adAtEnd(text) : null
+  const host = up?.hostname || ''
+  // usher : la liste maîtresse, lue une fois à l'ouverture ; elle ne dit ni
+  // direct regardé ni VOD regardée.
+  const usher = host.startsWith('usher.')
+  // Segment d'un direct (réseau qui bloque Twitch : le site les fait passer
+  // par ici) : ni pub ni attente à y lire.
+  const live = ad !== null || (!text && host.endsWith('.hls.ttvnw.net'))
+  minutes.hit({
+    ip: String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(),
+    ua: req.headers['user-agent'], origin: req.headers.origin, status, bytes, wait: ad === null ? null : wait,
+    live, ad: ad === true, vod: !live && !usher && status < 400 && Boolean(host),
+    chan: live && liveShare ? liveShare.loginOf(up.href) : null,
+  })
 }
 
 // ── Vidéo : accès à l'amont ────────────────────────────────────────────────
@@ -526,6 +573,7 @@ const server = http.createServer(async (req, res) => {
       }))
     }
     if (url.pathname === '/ntfy') return await handleNtfy(req, res)
+    if (url.pathname === '/minutes') return await handleMinutes(req, res)
     if (url.pathname === '/api/get-live' && LIVE_SOURCE) return await handleLiveSource(req, res, url)
     if (url.pathname === '/ping' && LIVE_SOURCE) {
       res.writeHead(200, { ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
@@ -541,10 +589,13 @@ const server = http.createServer(async (req, res) => {
 
     const headers = new Headers()
     if (req.headers.range) headers.set('Range', req.headers.range)
+    const asked = performance.now()
     const r = await worker.fetch(new Request(url, { headers }), proxyEnv(), { waitUntil() {}, passThroughOnException() {} })
+    const wait = performance.now() - asked
 
     // Playlist réécrite ou corps décompressé : la longueur d'origine est fausse.
-    const stale = r.headers.has('content-encoding') || /mpegurl/i.test(r.headers.get('content-type') || '')
+    const playlist = /mpegurl/i.test(r.headers.get('content-type') || '')
+    const stale = r.headers.has('content-encoding') || playlist
     const out = {}
     r.headers.forEach((v, k) => {
       if (SKIP.has(k) || (k === 'content-length' && stale)) return
@@ -554,22 +605,37 @@ const server = http.createServer(async (req, res) => {
     if (!r.body || req.method === 'HEAD') {
       // HEAD : rien à envoyer, la connexion vers l'amont est rendue tout de suite.
       await r.body?.cancel().catch(() => {})
+      countProxy(req, url, { status: r.status, bytes: 0, wait })
       return res.end()
     }
+    // Playlist : déjà du texte en mémoire (réécrite par worker.js), lue ici
+    // pour savoir si le direct est dans une pub.
+    if (playlist) {
+      const text = await r.text()
+      countProxy(req, url, { status: r.status, bytes: Buffer.byteLength(text), text, wait })
+      return res.end(text)
+    }
     // Au fil de l'eau : un segment n'est jamais gardé en mémoire en entier.
-    await pipeline(Readable.fromWeb(r.body), res)
+    const before = res.socket?.bytesWritten || 0
+    const socket = res.socket
+    try { await pipeline(Readable.fromWeb(r.body), res) } finally {
+      countProxy(req, url, { status: r.status, bytes: Math.max(0, (socket?.bytesWritten || 0) - before), wait })
+    }
   } catch (e) {
     // Spectateur parti en cours de route : rien à dire. Sinon, une ligne au
     // journal (chemin seul : l'adresse relayée peut porter un jeton) — un
     // 502 muet ne se diagnostiquait pas.
     if (!res.headersSent) {
       console.warn(`${(req.url || '/').split('?')[0]} : 502, ${e?.cause?.code || e?.code || e?.name || 'erreur'} ${e?.cause?.message || e?.message || ''}`.trim())
+      if ((req.url || '').startsWith('/api/proxy')) minutes.hit({ status: 502 })
       res.writeHead(502, CORS); res.end()
     } else res.destroy()
   }
 })
 
 server.keepAliveTimeout = 65_000
+// Minutes rangées même sans personne (zéro spectateur n'est pas une panne).
+setInterval(minutes.tick, 5_000).unref()
 server.listen(PORT, () => {
   console.log(`Relais vidéo sur le port ${PORT}${PUBLIC_ORIGIN ? ` — ${PUBLIC_ORIGIN}` : ''}`
     + (ALLOWED.length ? ` — ${ALLOWED.length} origine(s) autorisée(s)` : ' — toutes origines')

@@ -47,8 +47,9 @@ export function liveSignature(text) {
 
 const playlistUrls = (text) => String(text).split('\n').map((l) => l.trim()).filter((l) => l.startsWith('https://'))
 
-/** `upstream` : fetch vers Twitch (relay.mjs, proxyFetch). */
-export function createLiveShare(upstream, { now = Date.now } = {}) {
+/** `upstream` : fetch vers Twitch (relay.mjs, proxyFetch) ; `onCount` :
+ *  prévenu de chaque ouverture (« opened ») ou partage (« shared »). */
+export function createLiveShare(upstream, { now = Date.now, onCount = null } = {}) {
   const lives = new Map()   // chaîne → ouverture
   const owner = new Map()   // adresse (liste maîtresse ou playlist) → ouverture
   // Ouvertures données à un spectateur, par heure UTC (/health) : c'est ce que
@@ -62,7 +63,7 @@ export function createLiveShare(upstream, { now = Date.now } = {}) {
       last = hour.at === h - 1 ? { opened: hour.opened, shared: hour.shared } : { opened: 0, shared: 0 }
       hour = { at: h, opened: 0, shared: 0 }
     }
-    if (what) hour[what]++
+    if (what) { hour[what]++; onCount?.(what) }
   }
 
   function drop(e) {
@@ -162,5 +163,7 @@ export function createLiveShare(upstream, { now = Date.now } = {}) {
     count()
     return { lives: lives.size, hour: { opened: hour.opened, shared: hour.shared }, last: { ...last } }
   }
-  return { share, fetch: shareFetch, stats }
+  /** Chaîne d'une adresse de playlist connue, pour en compter le nombre. */
+  const loginOf = (url) => owner.get(url)?.login ?? null
+  return { share, fetch: shareFetch, stats, loginOf }
 }

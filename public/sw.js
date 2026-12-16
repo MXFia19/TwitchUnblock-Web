@@ -36,6 +36,8 @@ self.addEventListener('fetch', (e) => {
   // Page du transfert entre les adresses du site (move.js) : jamais en cache,
   // et surtout pas rangée sous « / » à la place de la coque.
   if (url.pathname === '/move' || url.pathname === '/move.html') return
+  // Tableau de bord du propriétaire : pareil.
+  if (/^\/dashboard(\.html)?$/.test(url.pathname)) return
   // Une entrée par fichier, sans la query : les pages du site (/channel/…,
   // /vod/…) sont toutes index.html, rangé sous « / » — le cache en gardait
   // une copie par adresse ouverte, sans limite. /stats a sa propre page.

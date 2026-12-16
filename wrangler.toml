@@ -24,6 +24,9 @@ crons = ["* * * * *"]
 [vars]
 NTFY_RELAY = "https://relais.mxfia19.duckdns.org"
 OFFICIAL_ADMIN_TWITCH_IDS = "839837720"
+# Relais dont le tableau de bord du propriétaire (/dashboard) relève les
+# compteurs minute par minute (worker.js, collectMinutes) : nom=adresse.
+STATS_RELAYS = "paris=https://relais.mxfia19.duckdns.org,moldova=https://bg.twitchunblock.tech"
 
 [observability]
 enabled = false

@@ -560,6 +560,8 @@ public/              The website, served as-is by Cloudflare Pages (no build ste
       tv.js          TV mode: remote control, focus, player keys (styles in assets/tv.css)
       chat/          Chat: IRC, emotes, badges, pinned message, hype train, VOD replay,
                      the extension's points, rewards, bets, polls, raids and drops (connect-live.js)
+      dashboard/     The owner's dashboard: charts (charts.js), minutes (page.js), hours and days (history.js), shared parts (base.js)
+  dashboard.html     The owner's dashboard (/dashboard)
 extension/           TwitchUnblock Connect, the browser extension (README.md, PROTOCOL.md)
 webos/               LG TV app (webOS): appinfo.json, icons, its interface for the remote (src/)
 worker.js            Backend: Cloudflare Worker
@@ -567,6 +569,7 @@ wrangler.toml        Worker configuration
 docker/relay.mjs     Video relay for your own server (same proxy as the Worker)
 docker/discord-bot.mjs  Discord bot (feedback, alerts, releases), run by the relay
 docker/live-share.mjs   One live opening per channel, shared by its viewers (relay with LIVE_SOURCE=twitch)
+docker/minutes.mjs   The relay's minute-by-minute counters, for the owner's dashboard
 docker/healthcheck.mjs  Container health check (site or relay)
 relay/               Its docker-compose.yml and Caddyfile (HTTPS)
 tools/reports.mjs    Reads bug reports (and their screenshots), suggestions and the bot's to-do list from the owner's computer, and marks them done (reports key)
@@ -575,6 +578,7 @@ tools/build-webos.mjs    Builds the LG TV app: one script with the website's mod
 tools/pair-check.mjs     Checks of the iPhone → TV web session: the Worker's /api/pair (in-memory D1), encryption, QR codes
 tools/points-check.mjs   Checks of the TV's channel points: minute-watched (and the Worker's /api/spade), balance, streak, bonus chest
 tools/live-share-check.mjs  Checks of the shared live openings on the relay (one per channel, replaced when the stream ends, restarts or freezes), with a simulated Twitch and the real worker.js
+tools/dashboard-check.mjs  Checks of the owner's dashboard: the relay's counters, their signed collection by the Worker (in-memory D1), who can read them
 tools/slow-relay-check.mjs  Checks of the relay fallbacks: slow-relay detection (logged, no switch), the second relay when the main relay fails, back to the main relay when it returns, the Worker as the safety net
 tools/retours-2111-check.mjs  Checks of the 21 November changes: relays blocked on the device, Moldova (then Bulgaria) segments through the relay, delay added by the channel, the LG TV's accounts and web session check, hidden tags and the texts in every language
 tools/quota-reserve-check.mjs  Checks of the daily quota reserve: the Worker's thresholds and answers (in-memory D1), the bot sending the day's count, the website's pause and the LG TV's channel points
@@ -668,6 +672,15 @@ Not counted: automated browsers and bots, copies of the site outside the officia
 
 The Twitch accounts in `ADMIN_TWITCH_IDS` (the site owner's) get developer tools on `/stats` (delete entries, reset, erase someone's backup and synced settings); the Worker checks the token on every admin request.
 
+**🧪 The owner's dashboard** (`/dashboard`, linked from the developer tools on `/stats`; in French): opens only with the owner's Twitch account, checked by the Worker on each request (`GET /api/admin/dashboard`). Anyone else gets a page without any number.
+
+- **Minute by minute**, over 1, 6, 24 or 48 hours or any of the last 30 days: people watching through the video relays (by relay, by kind of device, lives or VODs), the share of them in an ad, data sent, Twitch's response time, errors, lives opened or shared, processor. Drag on a chart to zoom, click a box to open its hour; the page refreshes every minute.
+- **What happened**: ad waves, relay restarts, Worker errors, reports received and admin actions, each opening the minutes around it.
+- **Hour by hour**: days in boxes (active devices, lives started, peak on the relays, ad breaks), lives opened per hour against the limit seen on Twitch's side, their link with ads, the typical day.
+- **Day by day**: the numbers of `/stats` in other charts (new people against those never seen again, ad breaks per 100 lives by source, failed starts, who comes back, versions…). Every chart has its **Table**.
+
+The relays only cover what goes through them: VODs and lives on the website, and the Moldova source in the apps. A live the app reads straight from Twitch isn't in the minutes. They keep numbers only: no channel, no VOD, no address, no account. To count someone once per minute, the relay keeps a salted fingerprint of their address and browser in memory, with a new random salt every minute, then forgets both. The Worker collects these counters every 5 minutes and when the page opens (`STATS_RELAYS`), and keeps them 30 days, as it does how many devices were active and how many lives and VODs started or failed each hour, per platform (from the usage signal; nothing per person).
+
 **Announcements** (developer tools on `/stats`): one at a time, for everyone, the iPhone app only, the website only, or **outdated iPhone apps** — those before a build number you give (1.6.0 = 352, see the releases on GitHub), read from the app's own request (`TwitchUnblock/<build> CFNetwork/…`, its default User-Agent, which even old versions send: no app update needed). A link to `https://twitchunblock-web.pages.dev/?update=ios` opens the website's **Update the iPhone app** window, which says what to do for each installer (AltStore, SideStore, Feather, LiveContainer, StikStore and TrollApps through altdirect; ESign, GBox, Scarlet, KSign with the source address or the IPA; TrollStore, Sideloadly with the IPA) — the app opens it too when it finds neither Feather, SideStore nor AltStore.
 
 **Report buttons**: an announcement can also show **Report a bug**, **Suggest an idea** or both (*Buttons* on `/stats`, *Report buttons* in `/announce` on Discord: `bug`, `idea` or `both`). They open the report form of the website, the iPhone app or the Android app on that kind — the same form as *Report a problem*, with its details attached. Older app versions show the text only. The announcement keeps the field as `action` (`bug`, `idea`, or `feedback` for both).
@@ -722,6 +735,7 @@ Optional settings, in the Cloudflare dashboard under *Workers & Pages → your W
 | `SITE_ORIGINS` | Text | Website address(es) whose usage pings are counted, comma-separated. |
 | `TWITCH_CLIENT_ID` | Text | Optional. Client ID of your own website's Twitch app (its `twitchClientId`). The developer tools only accept Twitch tokens issued to the official website and apps; set this so tokens from your own site's login work too. |
 | `NTFY_TOKEN` | Secret | Optional. Access token of a **paid** [ntfy](https://ntfy.sh) account, for the ntfy messages of older app versions (now only the invitation to switch to the website's notifications): ntfy.sh counts free use per IP address (250 messages a day), which the Worker's shared Cloudflare addresses don't get — hence the relay below. A paid account is counted per account (2,500 a day for $6/month) and lets the Worker publish directly. A free account changes nothing. |
+| `STATS_RELAYS` | Text | Set in `wrangler.toml`: the video relays whose minute-by-minute counters feed the owner's dashboard (`/dashboard`), as `name=address`, comma-separated (the page knows `paris` and `moldova`). Empty: no minutes, the page still shows hours and days. |
 | `NTFY_RELAY` | Text | Set in `wrangler.toml`: the [video relay](#video-relay-on-your-own-server-vps) that publishes the apps' ntfy messages (see [How it works](#how-it-works)). For your own Worker, point it to your own relay (with `NTFY_WORKER` set there) or remove it. |
 
 `wrangler.toml` sets `keep_vars = true`, so deploying again doesn't wipe the ones set in the dashboard. It also declares the Cron Trigger (every minute) behind the live notifications, and binds the deployed version (`version_metadata`), which the [Discord bot](#discord-bot-feedback-alerts-releases) compares with GitHub — nothing to set up.
@@ -1000,6 +1014,13 @@ ends, when Twitch refuses it, when its playlist stops moving for 20 s, or (for
 newcomers) after an hour. `/health` shows, under `live`, how many streams were
 opened and shared this hour and the previous one (UTC). Many different channels
 in the same hour can still go over the limit.
+
+**🧪 Counters for the owner's dashboard (`docker/minutes.mjs`):** the relay
+counts, minute by minute and in memory (26 hours; a restart loses them), what
+goes through it: numbers only, see [Usage count](#usage-count). They are given
+only to the Worker whose address is in `STATS_WORKER` (default: the official
+Worker), on a request signed with its key (`POST /minutes`). An empty
+`STATS_WORKER=` in `.env` turns that answer off.
 
 **Master playlist by channel (`LIVE_SOURCE=twitch`, test):** the relay
 then also answers `GET /ping` and `GET /playlist/<channel>.m3u8?…` (the part
