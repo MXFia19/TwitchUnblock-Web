@@ -6,6 +6,17 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.16b',
+    items: {
+      it: ['Download di un VOD: puoi fermarlo e conservare il video già ricevuto. Se la connessione cade, lo riprendi da dove era o conservi quella parte, invece di perdere tutto.'],
+      fr: ['Téléchargement d’une VOD : tu peux l’arrêter et garder la vidéo déjà reçue. Si la connexion tombe, tu le reprends là où il en était, ou tu gardes cette partie, au lieu de tout perdre.'],
+      en: ['VOD downloads: you can stop one and keep the video already received. If your connection drops, resume it where it was or keep that part, instead of losing everything.'],
+      es: ['Descarga de un VOD: puedes detenerla y conservar el vídeo ya recibido. Si se cae la conexión, la reanudas donde estaba o conservas esa parte, en vez de perderlo todo.'],
+      ru: ['Загрузка VOD: её можно остановить и сохранить уже полученное видео. Если соединение прервётся, продолжите с того же места или сохраните эту часть, вместо того чтобы потерять всё.'],
+      'zh-Hant': ['下載 VOD：可以停止並保留已收到的影片。連線中斷時，可從中斷處繼續，或保留這一段，不會全部遺失。'],
+    },
+  },
+  {
     version: '2026.12.16',
     items: {
       it: ['Modalità teatro: la barra in alto si nasconde insieme ai comandi e il video occupa tutta l’altezza. Torna appena muovi il mouse. Per tenerla sempre visibile: Impostazioni → Lettore.', 'VOD non elencati: riprendono da dove eri rimasto, e la miniatura mostra l’avanzamento.', 'Lettore ridotto in modalità teatro: il video è di nuovo visibile, prima restava solo il titolo.'],

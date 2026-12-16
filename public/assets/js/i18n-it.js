@@ -868,6 +868,7 @@ export const IT = {
   drops_claim: 'Riscatta',
   drops_claimed_toast: 'Drop riscattato · {n}',
   drops_not_claimed: 'Drop ancora da riscattare. Riprova tra poco.',
+  dl_stop_keep: 'Interrompi e conserva il video', dl_saving: 'Salvataggio…', dl_stopped: 'Interrotto a {d} su {t}.', dl_stopped_toast: 'Download interrotto a {d} su {t}: riapri Scaricare per riprenderlo o conservare quella parte.', dl_resume: 'Riprendi', dl_keep: 'Conserva la parte ricevuta ({d})', dl_discard: 'Non conservare nulla', dl_done_part: 'Video salvato: {d} su {t}',
   dl_chapters_sub: 'Scegli un capitolo per rimanere solo con quella parte e poi altri per ampliarla.',
   emotes_fav: 'Preferite',
   emote_fav_add: 'Aggiungi alle preferite',

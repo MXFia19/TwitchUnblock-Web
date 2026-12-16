@@ -10,6 +10,10 @@
 //  Chrome et Edge écrivent au fil de l'eau dans le fichier choisi (File
 //  System Access) ; ailleurs, le fichier est assemblé en mémoire, d'où une
 //  taille limite.
+//
+//  Arrêté en route (bouton, ou connexion perdue), ce qui est déjà écrit se
+//  garde : les segments sont posés dans l'ordre, le début du passage est une
+//  vidéo lisible telle quelle. Il peut aussi reprendre là où il en était.
 // ═══════════════════════════════════════════════════════════════════════════
 
 import { RELAY_BASE, fixProxiedUrl, vpsRelayOf, withoutRelay, withoutSofia } from './api.js'
@@ -33,20 +37,26 @@ let hooks = {}
 let ctx = null          // VOD proposée : { id, title, streamer, links, position, chapters }
 let setup = null        // choix en cours : { quality, start, end, restore, plans: Map, chaps }
 let job = null          // téléchargement en cours (un seul à la fois)
+let asked = null        // dernière VOD pour laquelle la feuille a été demandée
+
+/** Téléchargement pas encore réglé : en cours, ou interrompu avec une partie
+ *  à reprendre, à garder ou à abandonner (son fichier est toujours ouvert). */
+const pending = () => ['running', 'stopped', 'saving'].includes(job?.state)
 
 /** @param {{ openSheet: (html: string) => void, closeSheet: () => void }} o */
 export function init(o) {
   hooks = o
   // Quitter la page couperait le téléchargement : on prévient.
   window.addEventListener('beforeunload', (e) => {
-    if (job?.state === 'running') { e.preventDefault(); e.returnValue = '' }
+    if (pending()) { e.preventDefault(); e.returnValue = '' }
   })
 }
 
 // ── Feuille ──────────────────────────────────────────────────────────────
 /** Ouvre la feuille : le choix du passage, ou le téléchargement en cours. */
 export function open(vod) {
-  if (job?.state === 'running') return renderProgress(true)
+  asked = vod
+  if (pending()) return renderProgress(true)
   ctx = vod
   const qualities = qualitiesOf(vod.links)
   const quality = qualities.find((q) => /^720p/i.test(q)) ?? qualities.find((q) => !/audio/i.test(q)) ?? qualities[0]
@@ -254,14 +264,15 @@ let picking = false
 
 async function start() {
   const plan = setup.plans.get(setup.quality)
-  if (!plan || job?.state === 'running' || picking) return
+  if (!plan || pending() || picking) return
   const from = Math.floor(setup.start)
   const to = Math.ceil(setup.end)
   const segs = plan.segments.filter((s) => s.end > from && s.start < to)
   if (!segs.length) return
   const ext = plan.map ? 'mp4' : 'ts'
   const mime = plan.map ? 'video/mp4' : 'video/mp2t'
-  const name = fileName(ext, from, to)
+  const nameTo = fileNamer(ext, from)
+  const name = nameTo(to)
 
   // Le choix du fichier d'abord : il doit suivre le clic.
   let writer
@@ -275,51 +286,102 @@ async function start() {
     picking = false
   }
 
-  const controller = new AbortController()
   job = {
-    name, total: segs.length + (plan.map ? 1 : 0), done: 0, bytes: 0, restored: 0, muted: 0,
-    skipped: 0, skippedCount: 0, offRelay: false,
-    state: 'running', controller, error: null,
+    name, nameTo, from, to, plan, segs, writer,
+    total: segs.length + (plan.map ? 1 : 0), done: 0, next: 0, mapDone: false,
+    tries: { ok: 0, fails: 0, off: !setup.restore }, fetchedOk: 0,
+    bytes: 0, restored: 0, muted: 0, skipped: 0, skippedCount: 0, partial: false,
+    state: 'running',
   }
+  return run()
+}
+
+/** Télécharge ce qui manque : tout au départ, la suite à une reprise. */
+async function run() {
+  const j = job
+  const controller = new AbortController()
+  // Relais vidéo de nouveau essayé à chaque reprise : c'était peut-être la
+  // connexion, pas lui.
+  Object.assign(j, { state: 'running', controller, keep: false, error: null, offRelay: false })
   renderProgress(true)
+  let failure = null
   try {
-    if (plan.map) await writer.write(await fetchPart(plan.map, controller.signal))
-    if (plan.map) job.done++
-    await fetchAll(segs, setup.restore, writer, controller.signal)
+    if (j.plan.map && !j.mapDone) {
+      await j.writer.write(await fetchPart(j.plan.map, controller.signal))
+      j.mapDone = true
+      j.done++
+    }
+    await fetchAll(j, controller.signal)
     // Rien de la VOD n'existe plus sur le CDN : pas de fichier vide.
-    if (job.skippedCount === segs.length) throw new Error('segments absents')
-    await writer.close()
-    job.state = 'done'
-    toast(t(job.skipped > 0 ? 'dl_done_gaps' : 'dl_done_notif', { d: formatClock(job.skipped) }), 'success')
+    if (j.skippedCount === j.segs.length) throw new Error('segments absents')
   } catch (e) {
-    job.state = controller.signal.aborted ? 'cancelled' : 'failed'
-    job.error = e?.tooBig ? 'too-big' : null
-    // Les segments encore en route s'arrêtent avec lui.
-    controller.abort()
-    try { await writer.abort() } catch {}
-    if (job.state === 'failed') toast(t(job.error === 'too-big' ? 'dl_too_big' : 'dl_failed_msg'), 'error')
+    failure = e
   }
+  const byUser = controller.signal.aborted
+  // Les segments encore en route s'arrêtent avec lui.
+  controller.abort()
+  if (!failure) return save(j)
+  // Écriture refusée (disque plein, fichier supprimé…) : le navigateur a
+  // déjà abandonné le fichier, il n'y a rien à garder.
+  if (j.bytes > 0 && !failure.disk) {
+    if (byUser && j.keep) return save(j)
+    if (!byUser) {
+      j.state = 'stopped'
+      j.error = failure.tooBig ? 'too-big' : null
+      toast(t('dl_stopped_toast', progressTimes(j)), 'error')
+      return renderProgress()
+    }
+  }
+  return drop(j, byUser ? 'cancelled' : 'failed')
+}
+
+/** Ferme le fichier : la vidéo entière, ou la partie reçue jusqu'ici. */
+async function save(j) {
+  j.partial = j.next < j.segs.length
+  j.state = 'saving'
+  renderProgress()
+  try {
+    await j.writer.close(j.partial ? j.nameTo(j.from + received(j)) : j.name)
+  } catch {
+    return drop(j, 'failed')
+  }
+  j.state = 'done'
+  toast(j.partial ? t('dl_done_part', progressTimes(j))
+    : t(j.skipped > 0 ? 'dl_done_gaps' : 'dl_done_notif', { d: formatClock(j.skipped) }), 'success')
   renderProgress()
 }
 
-/** Quatre segments à la fois, écrits dans l'ordre. Son d'origine des
- *  passages coupés essayé d'abord ; après trois refus sans un succès (VOD
- *  trop ancienne : originaux effacés), on n'essaie plus. */
-async function fetchAll(segs, restore, writer, signal) {
+/** Abandonne le fichier : rien n'est gardé. */
+async function drop(j, state) {
+  j.state = state
+  try { await j.writer.abort() } catch {}
+  if (state === 'failed') toast(t('dl_failed_msg'), 'error')
+  renderProgress()
+}
+
+/** Durée déjà écrite, depuis le début du passage (en secondes). */
+const received = (j) => (j.next ? Math.max(0, Math.min(j.segs[j.next - 1].end, j.to) - j.from) : 0)
+const progressTimes = (j) => ({ d: formatClock(received(j)), t: formatClock(j.to - j.from) })
+
+/** Quatre segments à la fois, écrits dans l'ordre, à partir de `j.next`.
+ *  Son d'origine des passages coupés essayé d'abord ; après trois refus sans
+ *  un succès (VOD trop ancienne : originaux effacés), on n'essaie plus. */
+async function fetchAll(j, signal) {
+  const { segs, writer, tries } = j
   const ready = new Map()
-  const tries = { ok: 0, fails: 0, off: !restore }
-  let next = 0
-  let written = 0
+  let next = j.next
   let failure = null
 
+  // Ce qui est rétabli, muet ou manquant se compte à l'écriture (`flush`) :
+  // un segment reçu juste avant une interruption est redemandé à la reprise,
+  // il était compté deux fois.
   const one = async (i) => {
     const s = segs[i]
     if (s.original && !tries.off) {
       try {
         const part = await fetchPart(s.original, signal, { retries: 0 })
         tries.ok++
-        job.restored += s.duration
-        return part
+        return { part, kind: 'restored' }
       } catch (e) {
         if (signal.aborted) throw e
         if (++tries.fails >= 3 && !tries.ok) tries.off = true
@@ -327,58 +389,63 @@ async function fetchAll(segs, restore, writer, signal) {
     }
     try {
       const part = await fetchPart(s.url, signal)
+      j.fetchedOk++
       // Compté muet une fois la version muette reçue : purgée (404), il
       // était compté à la fois muet et manquant.
-      if (s.original) job.muted += s.duration
-      job.fetchedOk = (job.fetchedOk || 0) + 1
-      return part
+      return { part, kind: s.original ? 'muted' : null }
     } catch (e) {
       // Segment purgé du CDN (404, 410) : sauté, et dit à la fin. Tout le
       // fichier était perdu, parfois après des Go. Un 403 aussi quand
       // d'autres segments sont arrivés (le CDN sert ainsi certains segments
       // absents) ; dès le premier, c'est un vrai refus.
-      const missing = e.status === 404 || e.status === 410 || (e.status === 403 && job.fetchedOk > 0)
+      const missing = e.status === 404 || e.status === 410 || (e.status === 403 && j.fetchedOk > 0)
       if (signal.aborted || !missing) throw e
-      job.skipped += s.duration
-      job.skippedCount++
-      return null
+      return { part: null, kind: 'skipped' }
     }
   }
 
   await new Promise((resolve, reject) => {
     let running = 0
+    let writing = Promise.resolve()
+    // L'écriture en cours se termine avant de rendre la main : le fichier
+    // peut alors être fermé, et la reprise sait où elle en est.
+    const fail = (e) => {
+      const first = !failure
+      if (first || e.disk) failure = e
+      if (first) writing.then(() => reject(failure))
+    }
     const flush = async () => {
-      while (!failure && ready.has(written)) {
-        const part = ready.get(written)
-        ready.delete(written)
-        written++
-        // Segment sauté (null) : rien à écrire.
+      while (!failure && ready.has(j.next)) {
+        const { part, kind } = ready.get(j.next)
+        ready.delete(j.next)
+        // Segment sauté : rien à écrire.
         if (part) {
           await writer.write(part)
-          job.bytes += part.size
+          j.bytes += part.size
         }
-        job.done++
+        if (kind) j[kind] += segs[j.next].duration
+        if (kind === 'skipped') j.skippedCount++
+        j.next++
+        j.done++
         renderProgress()
         // Assemblé en mémoire : arrêté, avec un message, passé la marge.
-        if (!canStream && job.bytes > MEMORY_HARD_LIMIT) throw Object.assign(new Error('trop gros'), { tooBig: true })
+        if (!canStream && j.bytes > MEMORY_HARD_LIMIT) throw Object.assign(new Error('trop gros'), { tooBig: true })
       }
     }
-    let writing = Promise.resolve()
     const pump = () => {
       if (failure) return
-      if (written === segs.length && running === 0) return resolve()
+      if (j.next === segs.length && running === 0) return resolve()
       // Pas trop d'avance sur l'écriture : la mémoire reste bornée.
-      while (running < CONCURRENCY && next < segs.length && next - written < CONCURRENCY * 3) {
+      while (running < CONCURRENCY && next < segs.length && next - j.next < CONCURRENCY * 3) {
         const i = next++
         running++
-        one(i).then((buf) => {
+        one(i).then((got) => {
           running--
-          ready.set(i, buf)
-          writing = writing.then(flush).then(pump, (e) => { failure = e; reject(e) })
+          ready.set(i, got)
+          writing = writing.then(flush).then(pump, fail)
         }, (e) => {
           running--
-          failure = e
-          reject(e)
+          fail(e)
         })
       }
     }
@@ -437,16 +504,20 @@ async function makeWriter(name, mime, ext) {
       types: [{ description: 'Video', accept: { [mime]: [`.${ext}`] } }],
     })
     const w = await handle.createWritable()
-    return { write: (part) => w.write(part), close: () => w.close(), abort: () => w.abort() }
+    return {
+      write: (part) => w.write(part).catch((e) => { throw Object.assign(new Error(e?.message || 'écriture'), { disk: true }) }),
+      close: () => w.close(),
+      abort: () => w.abort(),
+    }
   }
   // Ailleurs, les segments (des Blobs) sont gardés jusqu'à la fin.
   const parts = []
   return {
     write: async (part) => { parts.push(part) },
-    close: async () => {
+    close: async (finalName) => {
       const a = document.createElement('a')
       a.href = URL.createObjectURL(new Blob(parts, { type: mime }))
-      a.download = name
+      a.download = finalName
       document.body.appendChild(a)
       a.click()
       a.remove()
@@ -469,40 +540,71 @@ function renderProgress(force = false) {
       <div id="dl-progress"></div>`)
     sheet.onclick = (e) => {
       if (e.target.closest('[data-sheet-close]')) return hooks.closeSheet()
-      if (e.target.closest('#dl-cancel')) job?.controller.abort()
-      if (e.target.closest('#dl-again') && ctx) open(ctx)
+      const did = e.target.closest('[data-dl]')?.dataset.dl
+      if (did) act(did)
     }
   }
   const box = $('#dl-progress')
   if (!box) return
   const ratio = job.total ? job.done / job.total : 0
   const state = job.state === 'running' ? `${Math.round(ratio * 100)} % · ${formatBytes(job.bytes)}`
-    : job.state === 'done' ? t('dl_done_notif')
-    : job.state === 'cancelled' ? t('dl_cancelled') : t(job.error === 'too-big' ? 'dl_too_big' : 'dl_failed_msg')
+    : job.state === 'stopped' ? [job.error === 'too-big' ? t('dl_too_big') : '', t('dl_stopped', progressTimes(job))].filter(Boolean).join(' ')
+    : job.state === 'saving' ? t('dl_saving')
+    : job.state === 'done' ? t(job.partial ? 'dl_done_part' : 'dl_done_notif', progressTimes(job))
+    : t(job.state === 'cancelled' ? 'dl_cancelled' : 'dl_failed_msg')
   const sound = [
     job.restored > 0 ? t('dl_restored', { d: formatClock(job.restored) }) : '',
     job.muted > 0 ? t('dl_muted', { d: formatClock(job.muted) }) : '',
     job.skipped > 0 ? t('dl_skipped', { d: formatClock(job.skipped) }) : '',
   ].filter(Boolean).join(' · ')
   // Structure refaite seulement au changement d'état : pendant le
-  // téléchargement, la barre et les textes changent, pas le bouton Annuler
-  // (recréé à chaque segment, un clic se perdait entre l'appui et le relâchement).
-  const mode = job.state === 'running' ? 'running' : 'end'
+  // téléchargement, la barre et les textes changent, pas les boutons
+  // (recréés à chaque segment, un clic se perdait entre l'appui et le relâchement).
+  const mode = ['running', 'stopped', 'saving'].includes(job.state) ? job.state : 'end'
   if (box.dataset.mode !== mode) {
     box.dataset.mode = mode
     box.innerHTML = `
       <div class="dl-bar"><span></span></div>
       <p class="dl-state"></p>
       <p class="muted small dl-sound" hidden></p>
-      ${mode === 'running'
-        ? `<button class="btn ghost full" type="button" id="dl-cancel">${icon('x', 16)}<span>${esc(t('cancel'))}</span></button>`
-        : `<button class="btn ghost full" type="button" id="dl-again">${icon('download', 16)}<span>${esc(t('dl_another'))}</span></button>`}`
+      ${buttonsFor(mode).map(([id, look, ic, label]) =>
+        `<button class="btn ${look} full" type="button" data-dl="${id}">${icon(ic, 16)}<span>${esc(label)}</span></button>`).join('')}`
   }
   $('.dl-bar span', box).style.width = `${(ratio * 100).toFixed(1)}%`
   $('.dl-state', box).textContent = state
   const soundLine = $('.dl-sound', box)
   soundLine.textContent = sound
   soundLine.hidden = !sound
+  // Rien d'écrit encore : rien à garder.
+  const keep = $('[data-dl="keep"]', box)
+  if (keep) keep.hidden = !job.bytes
+}
+
+/** Boutons de chaque état : [action, style, icône, texte]. */
+function buttonsFor(mode) {
+  if (mode === 'running') return [['keep', 'ghost', 'check', t('dl_stop_keep')], ['cancel', 'ghost', 'x', t('cancel')]]
+  if (mode === 'stopped') {
+    return [
+      // Trop gros pour la mémoire : continuer l'est aussi.
+      ...(job.error === 'too-big' ? [] : [['resume', 'primary', 'download', t('dl_resume')]]),
+      ['keep', 'ghost', 'check', t('dl_keep', progressTimes(job))],
+      ['drop', 'ghost', 'x', t('dl_discard')],
+    ]
+  }
+  return mode === 'saving' ? [] : [['again', 'ghost', 'download', t('dl_another')]]
+}
+
+function act(what) {
+  if (what === 'again') return asked && open(asked)
+  if (!job) return
+  if (job.state === 'running' && (what === 'keep' || what === 'cancel')) {
+    job.keep = what === 'keep'
+    return job.controller.abort()
+  }
+  if (job.state !== 'stopped') return
+  if (what === 'resume') return run()
+  if (what === 'keep') return save(job)
+  if (what === 'drop') return drop(job, 'cancelled')
 }
 
 // ── Outils ───────────────────────────────────────────────────────────────
@@ -573,9 +675,13 @@ function formatBytes(n) {
   }
 }
 
-function fileName(ext, from, to) {
+/** Nom du fichier selon l'instant où il s'arrête : une partie gardée porte le
+ *  sien (sauf écrite au fil de l'eau : son nom a été choisi au départ). */
+function fileNamer(ext, from) {
   const clean = (s) => String(s || '').normalize('NFKD').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_').slice(0, 60)
   const hms = (x) => formatClock(x).replace(/:/g, '-')
-  return [clean(ctx.streamer), clean(ctx.title), `${hms(from)}_${hms(to)}`, clean(qualityLabel(setup.quality))]
-    .filter(Boolean).join('_') + `.${ext}`
+  const streamer = clean(ctx.streamer)
+  const title = clean(ctx.title)
+  const quality = clean(qualityLabel(setup.quality))
+  return (to) => [streamer, title, `${hms(from)}_${hms(to)}`, quality].filter(Boolean).join('_') + `.${ext}`
 }

@@ -827,6 +827,7 @@ export const ZH_HANT = {
   drops_claim: '領取',
   drops_claimed_toast: '掉寶已領取：{n}',
   drops_not_claimed: '掉寶尚未領取：請稍後再試。',
+  dl_stop_keep: '停止並保留影片', dl_saving: '正在儲存…', dl_stopped: '中斷於 {d}（共 {t}）。', dl_stopped_toast: '下載中斷於 {d}（共 {t}）：再次開啟「下載」即可繼續，或保留這一段。', dl_resume: '繼續', dl_keep: '保留已收到的部分（{d}）', dl_discard: '不保留', dl_done_part: '影片已儲存：{d}（共 {t}）',
   dl_chapters_sub: '選一個章節只保留該段，再選其他章節延長範圍。',
   emotes_fav: '我的最愛',
   emote_fav_add: '加入我的最愛',
