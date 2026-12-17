@@ -55,6 +55,9 @@ export function liveSignature(text) {
 
 const playlistUrls = (text) => String(text).split('\n').map((l) => l.trim()).filter((l) => l.startsWith('https://'))
 
+/** Playlist d'un direct chez Twitch (une VOD vient d'un autre hôte). */
+const LIVE_PLAYLIST = /^https:\/\/[a-z0-9.-]+\.ttvnw\.net\/v1\/playlist\//i
+
 const noWay = () => ({ opened: 0, reads: 0, ads: 0 })
 
 /** `upstream` : fetch vers Twitch (relay.mjs, proxyFetch), ou la liste de
@@ -224,11 +227,27 @@ export function createLiveShare(upstream, { now = Date.now, onCount = null, onWa
     return fresh.master
   }
 
+  /** Direct ouvert avant un redémarrage du relais, encore regardé : réparti
+   *  lui aussi. Sans cela, tous restaient sur la première adresse, sans être
+   *  comptés. */
+  function adopt(url) {
+    if (ways.length < 2 || !LIVE_PLAYLIST.test(url)) return null
+    sweep()
+    const e = {
+      login: null, sign: null, master: { text: '', url: null }, at: now(), read: now(), urls: [url],
+      hot: new Map(), seq: new Map(), check: null, way: pickWay(), fails: 0,
+    }
+    e.way.hour.opened++
+    all.add(e)
+    owner.set(url, e)
+    return e
+  }
+
   /** fetch() du proxy : les adresses d'une ouverture partagée passent par
    *  elle, toutes les autres telles quelles. */
   async function shareFetch(input, init = {}) {
     const url = String(input)
-    const e = owner.get(url)
+    const e = owner.get(url) ?? adopt(url)
     if (!e || (init.method && init.method !== 'GET') || new Headers(init.headers).has('range')) return first.fetch(input, init)
     if (url === e.master.url) {
       return new Response(e.master.text, { status: 200, headers: { 'Content-Type': 'application/vnd.apple.mpegurl', 'Cache-Control': 'no-cache, no-store' } })

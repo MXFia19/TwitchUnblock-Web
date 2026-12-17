@@ -269,6 +269,24 @@ test('deux adresses : direct fini ou panne de Twitch partout, jamais mis sur le 
   assert.equal(two.t.down, 0)
 })
 
+test('deux adresses : directs ouverts avant un redémarrage, répartis et comptés ; VODs et une seule adresse, comme avant', async () => {
+  const { t, live } = bench2()
+  const old = Array.from({ length: 20 }, (_, i) => `https://euc12.playlist.ttvnw.net/v1/playlist/vieux${i}.m3u8`)
+  for (let k = 0; k < 3; k++) { t.now += 2000; for (const u of old) assert.equal((await live.fetch(u)).status, 200) }
+  const [a, b] = t.by.map((w) => new Set(w.reads))
+  assert.deepEqual([a.size, b.size], [10, 10])
+  const s = live.stats()
+  assert.deepEqual(s.ways.map((w) => w.hour.reads), [30, 30])
+  assert.equal(s.hour.opened, 0)
+  assert.equal(live.loginOf(old[0]), null)
+  await live.fetch('https://d2nvs31859zcd8.cloudfront.net/x/chunked/index-dvr.m3u8')
+  assert.equal(t.by[0].reads.length, 31)
+  assert.equal(live.stats().ways[0].hour.reads, 30)
+  const one = bench()
+  await Promise.all([one.live.fetch(old[0]), one.live.fetch(old[0])])
+  assert.equal(one.t.reads.length, 2)
+})
+
 test('deux adresses : heure suivante, compteurs rangés ; pubs comptées par adresse', async () => {
   const { t, live } = bench2({ isAd: () => true })
   const urls = await open(live, 4)
