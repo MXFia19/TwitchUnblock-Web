@@ -214,6 +214,7 @@ async function boot() {
   startAccountEvents()
   setupPlayer()
   setupCardPreviews()
+  bindRailTip()
   applyRail()
   setupTopbarFit()
   // Erreurs non rattrapées du site : dans le journal des erreurs.
@@ -938,7 +939,8 @@ window.addEventListener('pagehide', () => { flushSync({ force: true }); flushPre
 //   higherQualities  1440p et plus (l'extension de ce navigateur, ses codecs) ;
 //   shareUsage   comptage anonyme : consentement donné sur chaque appareil ;
 //   homeList     accueil en liste ou en grille (taille de l'écran) ;
-//   followRail   colonne des chaînes suivies, ouverte ou fermée (grand écran) ;
+//   followRail, followRailMini  colonne des chaînes suivies, ouverte ou
+//                fermée, et réduite aux photos (grand écran) ;
 //   et ce que l'app n'a pas sous le même nom : notifications, thème,
 //   volume, taille du chat, sources du direct, Worker personnel, chat du
 //   multi-live, mode théâtre, tri des épinglées par spectateurs…
@@ -1607,6 +1609,8 @@ const actions = {
   settings: () => openSettings(),
   // Colonne des chaînes suivies (grand écran) : fermée, rouverte.
   'rail-close': () => setRail(false),
+  'rail-mini': () => setRailMini(true),
+  'rail-full': () => setRailMini(false),
   'rail-open': () => setRail(true),
   'refresh-discover': () => { revalidateSession(); loadFollowed(); loadTop(state.topLang) },
   revalidate: () => revalidateSession(),
@@ -2489,7 +2493,10 @@ function setupTopbarFit() {
 // (CSS) ; fermée d'un bouton, rouverte depuis la barre du haut ou celle du
 // lecteur (followRail, sur cet appareil). Même liste et même ordre que les
 // suivies de l'accueil (followedLiveSorted), relue chaque minute tant
-// qu'elle est affichée, même hors de l'accueil (startLiveTicker).
+// qu'elle est affichée, même hors de l'accueil (startLiveTicker). Réduite
+// aux photos de profil (followRailMini, fb_mxqh0wkd) : le nom, le titre, la
+// catégorie et les spectateurs s'affichent à côté de la photo, au survol ou
+// au clavier (showRailTip).
 const railWide = matchMedia('(min-width: 1200px)')
 const railOn = () => store.prefs.followRail !== false
 /** Colonne à l'écran en ce moment : grand écran, pas fermée. */
@@ -2499,6 +2506,7 @@ function applyRail() {
   const root = document.documentElement
   root.classList.toggle('rail-on', railOn())
   root.classList.toggle('rail-off', !railOn())
+  root.classList.toggle('rail-mini', Boolean(store.prefs.followRailMini))
   paintRail()
   // Colonne fermée : le bouton pour la rouvrir prend place dans la barre du haut.
   fitTopbar()
@@ -2512,13 +2520,52 @@ function setRail(on) {
   if (on && railShown() && Date.now() - state.loaded.followed > 60_000) loadFollowed({ silent: true })
 }
 
+/** Colonne réduite aux photos de profil, ou entière. */
+function setRailMini(mini) {
+  store.prefs.followRailMini = mini
+  store.savePrefs()
+  applyRail()
+  // Le bouton cliqué a disparu : le focus passe à celui qui fait l'inverse.
+  $(mini ? '.rail-grow' : '.rail-shrink')?.focus({ preventScroll: true })
+}
+
+/** Colonne réduite : le live de la photo survolée, dans une bulle à sa
+ *  droite (hors de la liste, qui défile et la couperait). */
+function showRailTip(row) {
+  const tip = $('#rail-tip')
+  if (!store.prefs.followRailMini || !row) { tip.hidden = true; return }
+  const s = state.followedView && followedLiveSorted(state.followedView).find((x) => x.login === row.dataset.live)
+  if (!s) { tip.hidden = true; return }
+  tip.innerHTML = `<span class="rail-tip-name">${esc(s.name)}<span class="rail-viewers">${esc(formatViewers(s.viewers))}</span></span>
+    ${s.title ? `<span class="rail-tip-title">${esc(s.title)}</span>` : ''}${s.game ? `<span class="rail-game">${esc(s.game)}</span>` : ''}`
+  tip.hidden = false
+  const r = row.getBoundingClientRect()
+  tip.style.left = `${Math.round(r.right + 10)}px`
+  tip.style.top = `${Math.round(Math.max(8, Math.min(r.top + r.height / 2 - tip.offsetHeight / 2, innerHeight - tip.offsetHeight - 8)))}px`
+}
+
+function bindRailTip() {
+  const list = $('#follow-rail-list')
+  const at = (e) => e.target.closest?.('.rail-row')
+  const hide = () => { $('#rail-tip').hidden = true }
+  list.addEventListener('pointerover', (e) => { if (e.pointerType !== 'touch') showRailTip(at(e)) })
+  list.addEventListener('pointerleave', hide)
+  list.addEventListener('focusin', (e) => { if (e.target.matches(':focus-visible')) showRailTip(at(e)) })
+  list.addEventListener('focusout', hide)
+  list.addEventListener('scroll', hide, { passive: true })
+  list.addEventListener('click', hide)
+}
+
 /** Lignes de la colonne : chaîne regardée en surbrillance, titre du live
  *  au survol. Sans liste : rien de suivi (sans compte), ou chargement.
  *  Épingle (demandée dans les retours) : au survol, à la place des
  *  spectateurs ; une chaîne épinglée garde un repère sur son avatar. */
 function paintRail() {
   const box = $('#follow-rail-list')
-  if (!box || !railOn()) return
+  if (!box) return
+  if (!railOn()) { $('#rail-tip').hidden = true; return }
+  const mini = Boolean(store.prefs.followRailMini)
+  const hovered = mini && !$('#rail-tip').hidden ? box.querySelector('.rail-row:hover')?.dataset.live : null
   const v = state.followedView
   if (!v) {
     const none = !session.token && !store.token && !localFollows().length
@@ -2528,13 +2575,16 @@ function paintRail() {
   const live = followedLiveSorted(v)
   const current = state.watch?.kind === 'live' ? String(state.watch.login || '').toLowerCase() : ''
   box.innerHTML = live.length ? live.map((s) => `
-    <a class="rail-row${s.login.toLowerCase() === current ? ' on' : ''}" href="/${esc(s.login)}" data-live="${esc(s.login)}" title="${esc(s.title || s.name)}">
+    <a class="rail-row${s.login.toLowerCase() === current ? ' on' : ''}" href="/${esc(s.login)}" data-live="${esc(s.login)}" ${mini ? `aria-label="${esc([s.name, s.title, s.game, formatViewers(s.viewers)].filter(Boolean).join(', '))}"` : `title="${esc(s.title || s.name)}"`}>
       <span class="rail-ava">${s.avatar ? `<img class="avatar" src="${esc(s.avatar)}" alt="" loading="lazy">` : `<span class="avatar placeholder">${esc((s.name || '?')[0])}</span>`}${isPinned(s.login) ? `<span class="rail-pinned" aria-hidden="true">${icon('pin', 10)}</span>` : ''}</span>
       <span class="rail-text"><span class="rail-name">${esc(s.name)}</span>${s.game ? `<span class="rail-game">${esc(s.game)}</span>` : ''}</span>
       <span class="rail-viewers">${esc(formatViewers(s.viewers))}</span>
       ${pinButton(s.login, 'rpin')}
     </a>`).join('')
     : `<p class="rail-empty">${esc(t('no_live_followed'))}</p>`
+  // Liste relue (chaque minute) sous la souris : la bulle suit sa chaîne, ou
+  // se ferme avec elle.
+  if (mini) showRailTip(hovered ? [...box.querySelectorAll('.rail-row')].find((r) => r.dataset.live === hovered) : null)
 }
 
 async function loadFollowed({ silent = false } = {}) {
@@ -4754,7 +4804,11 @@ function setupPlayer() {
     // Une pause est un bon moment pour sauvegarder — sans dépasser un envoi
     // par minute si l'on enchaîne pause et lecture.
     onPause: () => { if (Date.now() - lastSyncAt > 60_000) flushSync({ force: true }) },
+    // Direct qui n'avance plus : flux de secours d'une pause pub arrêté, la
+    // source habituelle reprend.
+    onHalted: () => Boolean(state.watch?.adBackup?.onFatal()),
     onError: () => {
+      if (state.watch?.adBackup?.onFatal()) return
       // Lecture qui échoue après le chargement (proxy en panne, flux noir…).
       const kind = state.watch?.kind
       if (kind === 'live' || kind === 'vod') usage.count(`${kind}_play_fail`, store.prefs.shareUsage)
@@ -8373,6 +8427,7 @@ const BACKUP_SETTINGS = {
   catLang: (v) => (v === null || TOP_LANGS.includes(v) ? v : undefined),
   homeList: okBool,
   followRail: okBool,
+  followRailMini: okBool,
   homeTab: (v) => (HOME_TABS.includes(v) ? v : undefined),
   showRecent: okBool,
   vodProgress: okBool,

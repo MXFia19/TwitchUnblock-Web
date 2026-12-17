@@ -6,6 +6,17 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.17',
+    items: {
+      it: ['Colonna dei canali seguiti: la freccia in alto la riduce alle foto profilo. Passa il mouse su una foto per vedere nome, titolo, categoria e spettatori.', 'Pubblicità: il sito continua a cercare un flusso senza pubblicità finché dura la pausa. La schermata pubblicitaria non resta più bloccata quando il conto alla rovescia arriva a zero.', 'Audio di una diretta distorto finché non si cambiava la qualità: il lettore se ne accorge e lo corregge da solo.'],
+      fr: ['Colonne des chaînes suivies : la flèche en haut la réduit aux photos de profil. Passe la souris sur une photo pour voir le nom, le titre, la catégorie et les spectateurs.', 'Pubs : le site continue de chercher un flux sans pub tant que la pause dure. L’écran de pub ne reste plus bloqué quand le compte à rebours arrive à zéro.', 'Son d’un direct déformé jusqu’au changement de qualité : le lecteur s’en aperçoit et le corrige tout seul.'],
+      en: ['Followed channels column: the arrow at the top shrinks it to profile pictures. Hover a picture to see the name, title, category and viewers.', 'Ads: the website keeps looking for an ad-free stream for as long as the break lasts. The ad screen no longer stays stuck once the countdown reaches zero.', 'Live sound distorted until you changed the quality: the player now notices and fixes it by itself.'],
+      es: ['Columna de canales seguidos: la flecha de arriba la reduce a las fotos de perfil. Pasa el ratón por una foto para ver el nombre, el título, la categoría y los espectadores.', 'Anuncios: el sitio sigue buscando un flujo sin anuncios mientras dura la pausa. La pantalla de anuncios ya no se queda bloqueada cuando la cuenta atrás llega a cero.', 'Sonido de un directo distorsionado hasta cambiar la calidad: el reproductor lo detecta y lo corrige solo.'],
+      ru: ['Колонка отслеживаемых каналов: стрелка вверху сворачивает её до фото профилей. Наведите курсор на фото, чтобы увидеть имя, название, категорию и число зрителей.', 'Реклама: сайт продолжает искать поток без рекламы, пока длится пауза. Рекламный экран больше не зависает, когда отсчёт доходит до нуля.', 'Искажённый звук трансляции, который исправлялся только сменой качества: плеер теперь замечает это и исправляет сам.'],
+      'zh-Hant': ['追隨頻道側欄：點擊上方箭頭可縮小為頭像。將滑鼠移到頭像上，即可看到名稱、標題、分類與觀眾數。', '廣告：只要廣告時段還沒結束，網站就會持續尋找沒有廣告的串流。倒數歸零後，廣告畫面不會再卡住。', '直播聲音失真、要切換畫質才會恢復：播放器現在會自動偵測並修正。'],
+    },
+  },
+  {
     version: '2026.12.16b',
     items: {
       it: ['Download di un VOD: puoi fermarlo e conservare il video già ricevuto. Se la connessione cade, lo riprendi da dove era o conservi quella parte, invece di perdere tutto.'],

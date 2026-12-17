@@ -2178,6 +2178,28 @@ html.touring { overflow: hidden; }
   font-size: 13px; font-weight: 600; color: var(--muted);
 }
 .rail-kofi:hover { color: #ff5e5b; }
+/* Colonne réduite aux photos (demandée dans les retours) : le reste du live
+   dans une bulle à droite de la photo, au survol (showRailTip, main.js). */
+html.rail-mini { --rail-w: 56px; }
+html:not(.rail-mini) .rail-grow, html.rail-mini .rail-shrink { display: none; }
+.rail-shrink { margin-left: auto; }
+html.rail-mini .rail-head { flex-direction: column; gap: 2px; padding: 8px 0 4px; }
+html.rail-mini :is(.rail-title, .rail-text, .rail-row > .rail-viewers, .rail-row .rpin, .rail-kofi-text) { display: none; }
+html.rail-mini .rail-list { padding: 0 6px 8px; scrollbar-width: none; }
+html.rail-mini .rail-list::-webkit-scrollbar { display: none; }
+html.rail-mini .rail-row { display: grid; grid-template-columns: 30px; justify-content: center; padding: 6px 0; }
+html.rail-mini .rail-empty { padding: 8px 0; font-size: 11px; text-align: center; overflow-wrap: anywhere; }
+html.rail-mini .rail-kofi { justify-content: center; padding: 10px 0; }
+.rail-tip {
+  position: fixed; z-index: 55; max-width: 300px; padding: 10px 12px; border-radius: var(--r-chip);
+  display: flex; flex-direction: column; gap: 3px; line-height: 1.35; pointer-events: none;
+  background: var(--surface); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+.rail-tip[hidden] { display: none; }
+.rail-tip-name { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 700; }
+.rail-tip-title {
+  font-size: 13px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere;
+}
 
 /* Barre du haut trop pleine pour sa largeur (langue, compte, colonne fermée) :
    fitTopbar (main.js) retire du texte par étapes jusqu’à ce qu’elle tienne —

@@ -19,11 +19,21 @@
 // l'app iPhone (MainTabView, startAdBackup) et que les qualités supérieures
 // (hq.js), qui ont leur propre bascule et passent avant : main.js ne donne
 // les pauses à ce contrôleur que sans elles.
+//
+// Aux heures chargées, Twitch enchaîne les pubs jusqu'à l'heure pile, et le
+// flux de secours peut en avoir une aussi. Une seule recherche par pause ne
+// suffisait pas : le compte à rebours arrivait à zéro, une autre pub suivait,
+// et l'écran de pub restait là (fb_mxnthmqi). La recherche reprend donc tant
+// que la pause dure, et une pub sur le flux de secours en fait chercher un
+// autre : la source habituelle d'abord, puis celui qui n'est pas joué.
 
 import { EDGE_WINDOW, edgeAdWait } from './hq.js'
 
 const RETRY_MS = 20_000          // une recherche toutes les 20 s au plus
-const QUICK_AD_MS = 30_000       // pub revenue moins de 30 s après un retour
+const RETRY_MAX_MS = 60_000      //   puis 40 s, puis une par minute, tant que la pause dure
+const QUICK_AD_MS = 30_000       // pub revenue moins de 30 s après un retour :
+const STAY_MS = 60_000           //   une minute de plus sur le secours à chaque fois
+const STAY_MAX_MS = 5 * 60_000   //   (5 au plus), pour ne pas faire des allers-retours
 const MAX_CHECKS = 20            // vérifications du retour, puis retour quand même
 const UNREADABLE_MS = 5000       // bord de la source habituelle illisible : nouvel essai
 const READ_TIMEOUT_MS = 4000     // playlist lue pour une vérification
@@ -89,8 +99,10 @@ export class AdBackup {
     this.current = null
     this.breakLeft = 0
     this.busy = false
-    this.off = false
     this.lastTry = 0
+    this.lastBackupTry = 0
+    this.misses = 0
+    this.searchTimer = null
     this.lastReturn = 0
     this.quickAds = 0
     this.checks = 0
@@ -113,9 +125,39 @@ export class AdBackup {
    *  refermé (0). */
   onAdState(left) {
     if (this.destroyed) return
-    if (this.onBackup) return
+    if (this.onBackup) {
+      if (left > 0) this.adOnBackup(left)
+      return
+    }
     this.breakLeft = left > 0 ? left : 0
     if (left > 0) this.start(left)
+    else {
+      this.misses = 0
+      this.clearSearch()
+    }
+  }
+
+  /** L'autre source du direct, si le bord de sa playlist est sans pub :
+   *  { links, variants, source, alt } ; null sinon. */
+  async cleanAlternate() {
+    const other = this.o.fetchAlternate ? await this.o.fetchAlternate().catch(() => null) : null
+    const url = other && edgeLink(other, this.current?.quality ?? this.o.player.quality)
+    if (!url || this.destroyed) return null
+    const w = edgeAdWait(await this.playlist(url), EDGE_WINDOW)
+    if (w === 0) return { ...other, alt: other.source || 'twitch' }
+    this.o.log?.(w === null ? 'Pause pub : autre source injoignable' : 'Pause pub : pub aussi sur l\'autre source')
+    return null
+  }
+
+  /** Le flux autoplay (360p au plus), si le bord de sa playlist est sans pub. */
+  async cleanAutoplay() {
+    const set = await this.o.fetchBackup()
+    const url = set && edgeLink(set)
+    if (this.destroyed) return null
+    const w = url ? edgeAdWait(await this.playlist(url), EDGE_WINDOW) : null
+    if (w === 0) return { ...set, alt: null }
+    this.o.log?.(w === null ? 'Pause pub : flux autoplay injoignable' : 'Pause pub : pub aussi sur le flux autoplay')
+    return null
   }
 
   /** Lecture reprise : vérifications du retour, ou recherche restée en
@@ -135,75 +177,127 @@ export class AdBackup {
 
   async start(left) {
     const p = this.o.player
-    if (this.busy || this.off || this.current || !this.o.enabled()) return
+    if (this.busy || this.current || !this.o.enabled()) return
     // En pause : la bascule relancerait la lecture ; la reprise s'en charge.
     if (p.video?.paused) return
     const now = this.clock()
-    if (this.lastTry && now - this.lastTry < RETRY_MS) return
+    if (this.lastTry && now - this.lastTry < RETRY_MS) return this.searchLater(RETRY_MS - (now - this.lastTry))
     this.busy = true
     this.lastTry = now
     const main = this.o.main()
     let set = null
-    let wait = null
-    let alt = null
     try {
-      // 1. L'autre source, dans la qualité jouée.
-      const other = this.o.fetchAlternate ? await this.o.fetchAlternate().catch(() => null) : null
-      const otherUrl = other && edgeLink(other, p.quality)
-      if (otherUrl && !this.destroyed) {
-        const w = edgeAdWait(await this.playlist(otherUrl), EDGE_WINDOW)
-        if (w === 0) {
-          set = other
-          wait = 0
-          alt = other.source || 'twitch'
-        } else this.o.log?.(w === null ? 'Pause pub : autre source injoignable' : 'Pause pub : pub aussi sur l\'autre source')
-      }
-      // 2. Sinon le flux autoplay, 360p au plus.
-      if (!set && !this.destroyed) {
-        set = await this.o.fetchBackup()
-        const url = set && edgeLink(set)
-        if (url && !this.destroyed) wait = edgeAdWait(await this.playlist(url), EDGE_WINDOW)
-      }
+      // L'autre source, dans la qualité jouée ; sinon le flux autoplay.
+      set = await this.cleanAlternate()
+      if (!set && !this.destroyed) set = await this.cleanAutoplay()
     } catch {
       set = null
     } finally {
       this.busy = false
     }
     if (this.destroyed) return
-    if (!set || wait === null) return this.o.log?.('Pause pub : flux autoplay injoignable, pub gardée')
-    if (wait > 0) return this.o.log?.('Pause pub : pub aussi sur le flux autoplay, pub gardée')
+    if (!set) return this.searchLater()
     // Pause finie pendant la recherche, ou lecture changée entre-temps
     // (autre source, qualités supérieures, pause).
     if (!this.breakLeft || this.current || p.video?.paused || this.o.main().links !== main.links || !this.o.enabled()) return
     // Pub revenue moins de 30 s après un retour : la pause n'était pas finie,
-    // ou Twitch en remet. Deux fois de suite : plus de flux autoplay pour ce
-    // direct (chaque bascule recharge l'image).
-    if (this.lastReturn && this.clock() - this.lastReturn < QUICK_AD_MS) {
-      if (++this.quickAds >= 2) {
-        this.off = true
-        return this.o.log?.('Pause pub : pubs répétées après le retour, plus de flux autoplay pour ce direct')
-      }
-    } else this.quickAds = 0
+    // ou Twitch en remet. Le retour suivant attend plus longtemps (play) :
+    // chaque bascule recharge l'image. Avant, la deuxième fois coupait le
+    // secours jusqu'à la fin du direct, et l'écran de pub restait.
+    this.quickAds = this.lastReturn && this.clock() - this.lastReturn < QUICK_AD_MS ? this.quickAds + 1 : 0
     const quality = p.quality
     const remaining = this.breakLeft || left
+    this.misses = 0
+    this.play(set, quality, remaining)
+  }
+
+  /** Rien sans pub pour l'instant : nouvel essai si la pause dure encore. Le
+   *  lecteur n'annonce une pause qu'à son ouverture ; des pubs enchaînées la
+   *  prolongent sans le redire. */
+  searchLater(wait = 0) {
+    this.clearSearch()
+    const ms = wait || Math.min(RETRY_MS * 2 ** this.misses++, RETRY_MAX_MS)
+    this.o.log?.(`Pause pub : pub gardée, nouvelle recherche dans ${Math.ceil(ms / 1000)} s si elle dure`)
+    this.searchTimer = this.setT(() => {
+      this.searchTimer = null
+      if (this.destroyed || this.onBackup) return
+      const left = this.o.player.adBreakLeft?.() ?? 0
+      if (left > 0) this.onAdState(left)
+    }, ms)
+  }
+
+  clearSearch() {
+    if (this.searchTimer !== null) this.clearT(this.searchTimer)
+    this.searchTimer = null
+  }
+
+  /** Passage au flux sans pub `set` (cleanAlternate, cleanAutoplay) ;
+   *  `quality` : celle à retrouver au retour. */
+  play(set, quality, remaining) {
+    const p = this.o.player
+    const { alt } = set
     // Bandeau refermé d'abord (il rappelle onAdState(0) aussitôt), puis
     // l'autre source ou le flux autoplay ; `current` seulement après, sinon
     // onBackup, qui cherche son adresse dans les liens du lecteur, croirait la
     // bascule déjà défaite. L'autre source garde la qualité jouée (swapLinks).
+    this.forget()
     p.forgetAdBreaks?.()
-    p.swapLinks(set.links, set.variants)
+    p.swapLinks(set.links, set.variants, alt ? { quality } : {})
     this.current = { auto: marker(set.links), quality, alt }
     this.checks = 0
-    this.waitingPlay = false
     if (alt) {
       this.o.onSource?.(alt)
       this.o.notify?.(this.o.t('ad_alt_on', { s: this.sourceLabel(alt) }), 'ad_alt_on')
       this.o.log?.(`Pause pub : autre source (${alt}, ${this.label()}, ${remaining} s)`)
     } else {
+      this.o.onSource?.(this.o.main().source ?? null)
       this.o.notify?.(this.o.t('hq_ad_fallback', { q: this.label() }), 'hq_ad_fallback')
       this.o.log?.(`Pause pub : flux autoplay de Twitch (${this.label()}, ${remaining} s)`)
     }
-    this.schedule((remaining + 2) * 1000)
+    this.schedule(Math.max((remaining + 2) * 1000, Math.min(this.quickAds * STAY_MS, STAY_MAX_MS)))
+  }
+
+  /** Pub sur le flux de secours lui-même : la source habituelle si elle n'en
+   *  a plus, sinon l'autre flux de secours. Rien sans pub : elle reste, et le
+   *  retour est vérifié à sa fin. */
+  async adOnBackup(left) {
+    const cur = this.current
+    const p = this.o.player
+    if (this.busy || p.video?.paused) return
+    this.busy = true
+    let back = false
+    let next = null
+    try {
+      const url = edgeLink(this.o.main(), cur.quality)
+      back = Boolean(url) && edgeAdWait(await this.playlist(url), EDGE_WINDOW) === 0
+      const now = this.clock()
+      if (!back && this.current === cur && now - this.lastBackupTry >= RETRY_MS) {
+        this.lastBackupTry = now
+        next = cur.alt ? await this.cleanAutoplay() : await this.cleanAlternate()
+      }
+    } catch {
+      next = null
+    } finally {
+      this.busy = false
+    }
+    if (this.destroyed || this.current !== cur || !this.onBackup) return
+    if (p.video?.paused) {
+      this.waitingPlay = true
+      return
+    }
+    this.o.log?.(`Pause pub : pub sur le flux de secours aussi (${left} s)`)
+    if (back) return this.backToMain()
+    if (next && this.o.enabled()) return this.play(next, cur.quality, left)
+    this.schedule((left + 1) * 1000)
+  }
+
+  /** Le flux de secours ne répond plus, ou n'avance plus : la source
+   *  habituelle reprend. false si c'est elle qui est jouée. */
+  onFatal() {
+    if (this.destroyed || !this.onBackup) return false
+    this.o.log?.('Pause pub : flux de secours arrêté')
+    this.backToMain()
+    return true
   }
 
   schedule(ms) {
@@ -243,6 +337,9 @@ export class AdBackup {
       return
     }
     if (wait === null) return this.schedule(UNREADABLE_MS)
+    // Pub aussi sur le flux de secours : l'autre, s'il n'en a pas.
+    const left = wait > 0 ? p.adBreakLeft?.() ?? 0 : 0
+    if (left > 0) return this.adOnBackup(left)
     if (wait > 0) return this.schedule(Math.min(wait + 1, 30) * 1000)
     this.backToMain()
   }
@@ -294,6 +391,7 @@ export class AdBackup {
   /** Autre lecture, ou fermeture : plus de bascule ni de retour prévu. */
   destroy() {
     this.destroyed = true
+    this.clearSearch()
     this.forget()
   }
 }

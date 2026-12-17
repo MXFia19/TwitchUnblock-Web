@@ -281,11 +281,14 @@
   <aside class="follow-rail" id="follow-rail" aria-labelledby="rail-title">
     <div class="rail-head">
       <span class="rail-title" id="rail-title" data-i18n="rail_title"></span>
+      <button class="icon-btn sm rail-shrink" type="button" data-action="rail-mini" data-i18n-title="rail_mini" data-icon="chevronLeft" data-size="18"></button>
+      <button class="icon-btn sm rail-grow" type="button" data-action="rail-full" data-i18n-title="rail_full" data-icon="chevronRight" data-size="18"></button>
       <button class="icon-btn sm" type="button" data-action="rail-close" data-i18n-title="rail_close" data-icon="panelLeftClose" data-size="18"></button>
     </div>
     <div class="rail-list" id="follow-rail-list"></div>
-    <a class="rail-kofi" href="https://ko-fi.com/mxfia19" target="_blank" rel="noopener"><span data-icon="coffee" data-size="16"></span><span data-i18n="kofi_support"></span></a>
+    <a class="rail-kofi" href="https://ko-fi.com/mxfia19" target="_blank" rel="noopener"><span data-icon="coffee" data-size="16"></span><span class="rail-kofi-text" data-i18n="kofi_support"></span></a>
   </aside>
+  <div class="rail-tip" id="rail-tip" role="tooltip" hidden></div>
 
   <!-- ── Lecteur (surimpression plein écran, réductible) ─────────────── -->
   <div class="watch" id="watch" hidden>

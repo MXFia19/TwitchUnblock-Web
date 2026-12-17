@@ -747,6 +747,76 @@ export function audioFormatOf(init) {
   return null
 }
 
+// Son étiqueté d'un autre format que le sien : hls.js lit le format dans la
+// toute première trame d'un direct en TS, et le garde jusqu'à la prochaine
+// EXT-X-DISCONTINUITY. Si le son change sans qu'elle soit annoncée, ou si
+// cette première lecture s'est trompée, tout ce qui suit est lu avec le
+// mauvais format : voix déformée, silences glissés dedans, jusqu'à une autre
+// qualité (fb_mxkr3x8c ; reproduit le 17/12 avec un son de 440 Hz en 48 puis
+// 44,1 kHz : il sort à 480 Hz). Le format réel de chaque segment est lu dans
+// ses propres trames (tsAudioFormatOf) et comparé à celui qu'a retenu hls.js.
+// Différent quand l'image y arrive : vidéo rattachée à neuf, ce qui le fait
+// relire ; puis, si ça ne suffit pas, nouvelle instance (fixAudio).
+const AUDIO_FIX_MAX = 3
+const ADTS_RATES = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350]
+
+/** Format réel du son d'un segment TS ({ rate, channels }) : en-tête ADTS de
+ *  sa première trame audio, confirmé par celui de la suivante. null pour un
+ *  autre conteneur (fMP4 : le format est dans son init), sans son, ou si
+ *  rien de sûr n'est trouvé. */
+export function tsAudioFormatOf(data) {
+  const b = data instanceof Uint8Array ? data : new Uint8Array(data ?? 0)
+  if (b.length < 376 || b[0] !== 0x47 || b[188] !== 0x47) return null
+  const header = (a, i) => {
+    if (i + 7 > a.length || a[i] !== 0xff || (a[i + 1] & 0xf6) !== 0xf0) return null
+    const rate = ADTS_RATES[(a[i + 2] >> 2) & 15]
+    const size = ((a[i + 3] & 3) << 11) | (a[i + 4] << 3) | (a[i + 5] >> 5)
+    return rate && size > 7 ? { rate, channels: ((a[i + 2] & 1) << 2) | (a[i + 3] >> 6), size } : null
+  }
+  let pid = -1
+  let es = []
+  for (let p = 0; p + 188 <= b.length && b[p] === 0x47; p += 188) {
+    const id = ((b[p + 1] & 0x1f) << 8) | b[p + 2]
+    if (pid >= 0 && id !== pid) continue
+    const af = (b[p + 3] >> 4) & 3
+    if (!(af & 1)) continue
+    let o = p + 4 + (af & 2 ? 1 + b[p + 4] : 0)
+    const first = b[p + 1] & 0x40
+    if (pid < 0) {
+      // Début d'un paquet audio (00 00 01, flux 0xC0 à 0xDF).
+      if (!first || b[o] || b[o + 1] || b[o + 2] !== 1 || (b[o + 3] & 0xe0) !== 0xc0) continue
+      pid = id
+    }
+    if (first) o += 9 + b[o + 8]
+    for (; o < p + 188; o++) es.push(b[o])
+    if (es.length < 4096) continue
+    break
+  }
+  for (let i = 0; i + 7 < es.length; i++) {
+    const h = header(es, i)
+    const next = h && header(es, i + h.size)
+    if (next && next.rate === h.rate && next.channels === h.channels) return { rate: h.rate, channels: h.channels }
+  }
+  return null
+}
+
+/** Chargeur des segments d'un direct : format réel du son noté au passage
+ *  (avant hls.js, qui transmet ces octets à son propre fil). */
+function audioProbeLoader(Hls, player) {
+  const Base = Hls.DefaultConfig.loader
+  return class AudioProbeLoader extends Base {
+    load(context, config, callbacks) {
+      super.load(context, config, {
+        ...callbacks,
+        onSuccess: (response, stats, ctx, details) => {
+          try { player.noteRealAudio(context.frag, response?.data) } catch {}
+          callbacks.onSuccess(response, stats, ctx, details)
+        },
+      })
+    }
+  }
+}
+
 /** Rupture du flux (`cc`) à laquelle appartient un init segment. En TS, hls.js
  *  passe le segment lui-même. En fMP4, il passe le fragment de l'EXT-X-MAP,
  *  numéroté avant l'EXT-X-DISCONTINUITY qui le précède (m3u8-parser de hls.js
@@ -766,6 +836,9 @@ export function initSegmentCc(levels, frag) {
   }
   return byUrl ? byUrl.cc : NaN
 }
+
+/** Segment d'une qualité (hls.js garde le même objet, mais pas toujours). */
+const segKey = (frag) => (frag ? `${frag.level}:${frag.sn}` : '')
 
 /** « 44,1 kHz stéréo », pour le journal. */
 const audioLabel = (f) => `${(f.rate / 1000).toLocaleString('fr-FR')} kHz ${f.channels === 1 ? 'mono' : f.channels === 2 ? 'stéréo' : `${f.channels} canaux`}`
@@ -1018,6 +1091,7 @@ export class Player {
    * @param {() => void} o.savePrefs
    * Qualités supérieures (hq.js, par main.js) :
    * @param {(url: string) => Promise<string>} [o.hqText]  playlist d'une adresse tuhq://
+   * @param {() => boolean} [o.onHalted]  plus aucun segment nouveau : true si une autre source reprend
    * @param {(left: number) => void} [o.onAdState]  bandeau de pause pub ouvert (secondes restantes) ou fermé (0)
    * @param {() => boolean} [o.onFatal]  erreur fatale du flux du compte : true si la source habituelle reprend
    * @param {(bad: string, next: string) => void} [o.onUnplayable]  qualité écartée pour son codec, et celle qui la remplace
@@ -1550,7 +1624,9 @@ export class Player {
         // du bord (VOD reconstruite encore en cours d'écriture, par exemple).
         startPosition: this.kind === 'vod' ? (startAt > 1 ? startAt : 0) : -1,
         // VOD : passages coupés rétablis quand le CDN a encore l'original.
-        ...(this.kind === 'vod' ? { fLoader: unmuteLoader(Hls, this) } : {}),
+        // Direct : format réel du son de chaque segment (tsAudioFormatOf).
+        ...(this.kind === 'vod' ? { fLoader: unmuteLoader(Hls, this) }
+          : this.kind === 'live' ? { fLoader: audioProbeLoader(Hls, this) } : {}),
         // Direct en qualité fixe : segments annoncés d'avance par Twitch
         // (voir plus haut). Pas de maxLiveSyncPlaybackRate : à 1 (valeur par
         // défaut), hls.js ne touche plus à la vitesse ; le retard se rattrape
@@ -1564,6 +1640,9 @@ export class Player {
       // Nouvelle instance, nouveau tampon : le format du son repart de zéro.
       this.audioFormats = new Map()
       this.audioPlaying = null
+      this.realAudio = new Map()
+      this.audioInit = null
+      this.badAudio = new Set()
       // iPhone (il n'a que ManagedMediaSource) : arrêts de Safari tenus en bride.
       if (usesManagedMediaSource(hls.config)) guardManagedMediaSource(Hls, hls, v, (name) => this.health?.add(name))
       // Étapes notées (journal détaillé, et dernière étape d'une « Page
@@ -1631,8 +1710,13 @@ export class Player {
       hls.on(Hls.Events.FRAG_PARSING_INIT_SEGMENT, (_e, d) => {
         if (token === this.attachToken && this.kind === 'live') this.noteAudioFormat(hls, d)
       })
+      hls.on(Hls.Events.FRAG_PARSED, (_e, d) => {
+        if (token === this.attachToken && this.kind === 'live') this.compareAudio(d?.frag)
+      })
       hls.on(Hls.Events.FRAG_CHANGED, (_e, d) => {
-        if (token === this.attachToken && this.kind === 'live') this.checkAudioFormat(hls, d?.frag)
+        if (token !== this.attachToken || this.kind !== 'live') return
+        if (this.badAudio.has(segKey(d?.frag))) this.fixAudio(hls, d.frag, token)
+        else this.checkAudioFormat(hls, d?.frag)
       })
       hls.on(Hls.Events.ERROR, (_e, data) => {
         // Segments jamais arrivés (code 0 : bloqués avant d'atteindre
@@ -1797,6 +1881,7 @@ export class Player {
       if (token !== this.attachToken || !this.hls || !this.stalledAt || v.paused || v.currentTime !== this.stallPos) return
       if (document.hidden || navigator.onLine === false) { this.watchStall(); return }
       if (liveHalted(this)) {
+        if (this.o.onHalted?.()) return
         console.info('[TwitchUnblock] Direct : plus aucun segment nouveau (coupure de la chaîne), attente.')
         this.streamWait = true
         return
@@ -2317,6 +2402,8 @@ export class Player {
     const chDelay = this.kind === 'live' ? this.channelDelay() : 0
     return [engine, q, this.kind === 'live' && this.liveSource ? `src ${this.liveSource}` : null,
       `rate ${v.playbackRate}`, lat > 0 ? `delay ${lat.toFixed(1)}s` : null, chDelay ? `channel delay ${chDelay}s` : null,
+      this.kind === 'live' && this.audioInit ? `audio ${this.audioInit.rate / 1000}k/${this.audioInit.channels}` : null,
+      this.audioGraph?.on ? 'compressor' : null,
       this.adBreak ? 'ad break' : null, this.healthBrief()].filter(Boolean).join(' · ')
   }
 
@@ -2918,6 +3005,7 @@ export class Player {
     const tracks = d?.tracks || {}
     const fmt = audioFormatOf(tracks.audio?.initSegment || tracks.audiovideo?.initSegment)
     const cc = initSegmentCc(hls.levels, d?.frag)
+    if (fmt) this.audioInit = fmt
     if (!fmt || !Number.isFinite(cc)) return
     this.audioFormats.set(cc, { cc, ...fmt })
     // Les ruptures passées depuis longtemps ne servent plus.
@@ -2925,6 +3013,51 @@ export class Player {
     // Init de la rupture suivante arrivé pendant un calage : le garde-fou des
     // 3 s s'arme maintenant (il ne regardait qu'au premier « waiting »).
     if (this.stalledAt) this.watchFormatStall()
+  }
+
+  /** Segment chargé : format réel de son son, lu dans ses trames. */
+  noteRealAudio(frag, data) {
+    if (!frag || frag.sn === 'initSegment') return
+    const fmt = tsAudioFormatOf(data)
+    if (!fmt) return
+    this.realAudio.set(segKey(frag), fmt)
+    while (this.realAudio.size > 40) this.realAudio.delete(this.realAudio.keys().next().value)
+  }
+
+  /** Segment passé par hls.js : le format qu'il a retenu (dernier init) est-il
+   *  bien celui de ce segment ? */
+  compareAudio(frag) {
+    const key = segKey(frag)
+    const real = this.realAudio?.get(key)
+    const said = this.audioInit
+    if (!real || !said) return
+    // Canaux à 0 : décrits dans la trame elle-même, rien à comparer. La boîte
+    // « mp4a » n'a que 16 bits pour la fréquence (96 kHz y déborde).
+    if ((real.rate & 0xffff) === said.rate && (!real.channels || real.channels === said.channels)) { this.badAudio.delete(key); return }
+    this.badAudio.add(key)
+    while (this.badAudio.size > 40) this.badAudio.delete(this.badAudio.values().next().value)
+  }
+
+  /** L'image arrive sur un segment lu avec le mauvais format de son (voir
+   *  AUDIO_FIX_MAX) : vidéo rattachée à neuf, puis nouvelle instance si le
+   *  défaut revient aussitôt. Trois fois en REBUILD_WINDOW_MS au plus. */
+  fixAudio(hls, frag, token) {
+    const now = Date.now()
+    if (now - this.audioResetAt < AUDIO_RESET_MS) return
+    this.audioFixes = (this.audioFixes ?? []).filter((at) => now - at < REBUILD_WINDOW_MS)
+    if (this.audioFixes.length >= AUDIO_FIX_MAX) return
+    const again = now - (this.audioFixes[this.audioFixes.length - 1] ?? 0) < MEDIA_FIX_MS
+    this.audioFixes.push(now)
+    this.audioResetAt = now
+    this.health?.add('audio')
+    logError('lecteur', `son du direct : lu comme ${audioLabel(this.audioInit)} au lieu de ${audioLabel(this.realAudio.get(segKey(frag)))}, ${again ? 'nouvelle instance' : 'lecteur remis à neuf'}`)
+    this.badAudio.clear()
+    this.audioPlaying = null
+    setTimeout(() => {
+      if (this.hls !== hls || token !== this.attachToken) return
+      if (again) this.attach(this.links[this.quality], 0, { keepPaused: this.pausedForReattach() })
+      else recoverMedia(hls, this.video, -1)
+    }, 400)
   }
 
   /** L'image passe au segment `frag` : d'une autre rupture du flux, avec un
