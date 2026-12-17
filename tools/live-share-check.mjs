@@ -9,7 +9,7 @@ import { copyFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { createLiveShare, liveSignature, HOT_MS, IDLE_MS, MAX_LIVES, SHARE_MS, STUCK_MS } from '../docker/live-share.mjs'
+import { createLiveShare, liveSignature, HOT_MS, IDLE_MS, MAX_LIVES, SHARE_MS, STUCK_MS, WAY_DOWN_MS, WAY_FAILS } from '../docker/live-share.mjs'
 
 const ROOT = new URL('../', import.meta.url)
 const dir = mkdtempSync(join(tmpdir(), 'live-share-'))
@@ -180,6 +180,106 @@ test('compteur par heure UTC, et nombre d’ouvertures gardées borné', async (
   assert.ok(live.stats().lives <= MAX_LIVES)
 })
 
+/** Serveur à deux adresses : `by[0]` (IPv4) et `by[1]` (IPv6), chacune avec
+ *  ses lectures et ses pannes. */
+function bench2(opts = {}) {
+  const t = { now: 1_000_000_000_000, down: 0, by: [{ reads: [], status: 200, fail: false }, { reads: [], status: 200, fail: false }] }
+  const way = (w) => async (url) => {
+    w.reads.push(String(url))
+    await new Promise((r) => setTimeout(r, 1))
+    if (w.fail) throw new Error('réseau')
+    return new Response(w.status === 200 ? `#EXTM3U\n#EXT-X-MEDIA-SEQUENCE:${Math.floor(t.now / 2000)}\n#EXTINF:2.000,live\nhttps://x.ttvnw.net/a.ts` : '', { status: w.status })
+  }
+  return { t, live: createLiveShare(t.by.map(way), { now: () => t.now, onWayDown: () => { t.down++ }, ...opts }) }
+}
+const open = async (live, n) => { const out = []; for (let i = 0; i < n; i++) out.push(firstUrl(await live.share(`c${i}`, master(`c${i}`)))); return out }
+
+test('deux adresses : chaînes réparties, chacune toujours lue par la même', async () => {
+  const { t, live } = bench2()
+  const urls = await open(live, 40)
+  for (let k = 0; k < 3; k++) { t.now += 2000; for (const u of urls) await live.fetch(u) }
+  const [a, b] = t.by.map((w) => new Set(w.reads))
+  assert.equal(a.size + b.size, 40)
+  assert.ok(Math.abs(a.size - b.size) <= 2, `${a.size} et ${b.size}`)
+  assert.equal([...a].filter((u) => b.has(u)).length, 0)
+  const s = live.stats()
+  assert.equal(s.hour.opened, 40)
+  assert.equal(s.ways[0].hour.opened + s.ways[1].hour.opened, 40)
+  assert.equal(s.ways[0].hour.reads + s.ways[1].hour.reads, 120)
+  assert.deepEqual(s.ways.map((w) => w.up), [true, true])
+})
+
+test('deux adresses : une grosse chaîne compte, les suivantes vont à l’autre', async () => {
+  const { t, live } = bench2()
+  const [big] = await open(live, 1)
+  for (let i = 0; i < 200; i++) { t.now += HOT_MS + 1; await live.fetch(big) }
+  for (let i = 0; i < 8; i++) {
+    const u = firstUrl(await live.share(`petite${i}`, master(`petite${i}`)))
+    await live.fetch(u)
+  }
+  assert.ok(new Set(t.by[1].reads).size >= 6)
+})
+
+test('deux adresses : trop vieille, l’ouverture garde son adresse pour ceux qui la lisent', async () => {
+  const { t, live } = bench2()
+  const [, u] = await open(live, 2)
+  for (let i = 0; i < 61; i++) { t.now += 60_000; await live.fetch(u) }
+  assert.notEqual(firstUrl(await live.share('c1', master('c1'))), u)
+  const before = t.by[1].reads.length
+  t.now += 2000
+  await Promise.all([live.fetch(u), live.fetch(u)])
+  assert.equal(t.by[1].reads.length, before + 1)
+  assert.equal(t.by[0].reads.length, 0)
+})
+
+test('deux adresses : la deuxième en panne, lecture refaite par la première sans erreur, puis retour', async () => {
+  for (const breakIt of [(w) => { w.fail = true }, (w) => { w.status = 403 }, (w) => { w.status = 500 }]) {
+    const { t, live } = bench2()
+    const urls = await open(live, 12)
+    breakIt(t.by[1])
+    for (const u of urls) assert.equal((await live.fetch(u)).status, 200)
+    assert.equal(t.down, 1)
+    assert.equal(t.by[1].reads.length, WAY_FAILS)
+    assert.equal(live.stats().ways[1].up, false)
+    // Mise de côté : plus rien n'y passe, nouvelles chaînes comprises.
+    for (let i = 0; i < 6; i++) await live.fetch(firstUrl(await live.share(`n${i}`, master(`n${i}`))))
+    assert.equal(t.by[1].reads.length, WAY_FAILS)
+    // Revenue : ses directs d'avant la reprennent.
+    t.by[1].fail = false
+    t.by[1].status = 200
+    t.now += WAY_DOWN_MS + 1
+    for (const u of urls) assert.equal((await live.fetch(u)).status, 200)
+    assert.ok(t.by[1].reads.length >= WAY_FAILS + 5)
+    assert.equal(live.stats().ways[1].up, true)
+  }
+})
+
+test('deux adresses : direct fini ou panne de Twitch partout, jamais mis sur le compte de l’adresse', async () => {
+  const { t, live } = bench2()
+  const [, u] = await open(live, 2)
+  t.by[0].status = t.by[1].status = 404
+  assert.equal((await live.fetch(u)).status, 404)
+  assert.equal(t.down, 0)
+  t.by[0].status = t.by[1].status = 200
+  assert.notEqual(firstUrl(await live.share('c1', master('c1'))), u)
+  const two = bench2()
+  const urls = await open(two.live, 8)
+  two.t.by[0].fail = two.t.by[1].fail = true
+  for (const x of urls) await assert.rejects(two.live.fetch(x))
+  assert.equal(two.t.down, 0)
+})
+
+test('deux adresses : heure suivante, compteurs rangés ; pubs comptées par adresse', async () => {
+  const { t, live } = bench2({ isAd: () => true })
+  const urls = await open(live, 4)
+  for (const u of urls) await live.fetch(u)
+  t.now += 3_600_000
+  const s = live.stats()
+  assert.deepEqual(s.ways.map((w) => w.hour), [{ opened: 0, reads: 0, ads: 0 }, { opened: 0, reads: 0, ads: 0 }])
+  assert.equal(s.ways.reduce((n, w) => n + w.last.ads, 0), 4)
+  assert.equal(s.ways.reduce((n, w) => n + w.last.opened, 0), 4)
+})
+
 test('parcours complet avec worker.js : 50 spectateurs, liens, Auto et playlists sur la même ouverture', async () => {
   const { t, live } = bench()
   let title = 'Titre 1'
@@ -220,7 +320,8 @@ test('parcours complet avec worker.js : 50 spectateurs, liens, Auto et playlists
 
 test('relais et image : module copié, et seulement avec LIVE_SOURCE=twitch', () => {
   const relay = readFileSync(new URL('docker/relay.mjs', ROOT), 'utf8')
-  assert.match(relay, /LIVE_SOURCE \? createLiveShare\(proxyFetch, .*\) : null/)
+  assert.match(relay, /LIVE_SOURCE \? createLiveShare\(TWO_WAYS \? \[proxyFetch, .*IPV6\)\] : proxyFetch, \{[^}]*\}\) : null/)
+  assert.match(relay, /TWO_WAYS = LIVE_SOURCE && /)
   assert.match(readFileSync(new URL('Dockerfile', ROOT), 'utf8'), /COPY docker\/live-share\.mjs \.\/live-share\.mjs/)
   assert.ok(fileURLToPath(ROOT))
 })

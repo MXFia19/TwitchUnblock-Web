@@ -2,14 +2,18 @@
 //  Une ouverture de direct partagée entre les spectateurs d'une chaîne
 //  (relay.mjs, LIVE_SOURCE=twitch).
 //
-//  Twitch compte les directs OUVERTS par l'adresse qui lit leurs playlists, et
-//  remet à zéro à chaque heure pile (mesuré le 16/12/2026) : après 280 à 420
-//  ouvertures neuves dans l'heure, l'écran « Commercial break in progress »
-//  arrive sur une dizaine des 30 plus gros directs, jusqu'à l'heure suivante.
-//  Relire une même ouverture ne compte pas (450 lectures, aucune pub), et
-//  demander un jeton ou une liste maîtresse sans lire ses playlists non plus.
+//  Twitch tient un compteur par adresse qui lit les playlists des directs, et
+//  le remet à zéro à chaque heure pile : passé un seuil, l'écran « Commercial
+//  break in progress » arrive sur une partie des directs, jusqu'à l'heure
+//  suivante. Le 16/12/2026, avec des ouvertures neuves à la chaîne : 280 à
+//  420. La nuit suivante, avec de vrais spectateurs : dès 77 à 127 ouvertures,
+//  après 4 300 à 5 000 minutes regardées dans l'heure — les lectures comptent
+//  donc peut-être aussi. Demander un jeton ou une liste maîtresse sans lire ses
+//  playlists ne compte pas.
 //  Un relais ouvrait un direct par spectateur ; il en ouvre maintenant un par
-//  chaîne, relu par tous.
+//  chaîne, relu par tous. Et un serveur qui a deux adresses (IPv4 et IPv6,
+//  LIVE_IPV6 de relay.mjs) répartit les chaînes entre les deux (« voies ») :
+//  chaque compteur monte deux fois moins vite.
 //
 //  share() reçoit la liste maîtresse toute fraîche de chaque arrivée (le
 //  titre, la fin du direct et les blocages par pays restent ceux du moment) et
@@ -32,6 +36,10 @@ export const HOT_MS = 500
 export const STUCK_MS = 20_000
 /** Ouvertures gardées au plus (les plus anciennement lues partent). */
 export const MAX_LIVES = 1000
+/** Deuxième adresse qui échoue là où la première répond, WAY_FAILS fois de
+ *  suite : mise de côté ce temps-là, ses directs sont lus par la première. */
+export const WAY_FAILS = 3
+export const WAY_DOWN_MS = 5 * 60_000
 
 /** Diffusion et qualités d'une liste maîtresse d'usher, v1 (BROADCAST-ID dans
  *  EXT-X-TWITCH-INFO) ou v2 (EXT-X-SESSION-DATA) ; null si la diffusion n'y
@@ -47,36 +55,105 @@ export function liveSignature(text) {
 
 const playlistUrls = (text) => String(text).split('\n').map((l) => l.trim()).filter((l) => l.startsWith('https://'))
 
-/** `upstream` : fetch vers Twitch (relay.mjs, proxyFetch) ; `onCount` :
- *  prévenu de chaque ouverture (« opened ») ou partage (« shared »). */
-export function createLiveShare(upstream, { now = Date.now, onCount = null } = {}) {
-  const lives = new Map()   // chaîne → ouverture
+const noWay = () => ({ opened: 0, reads: 0, ads: 0 })
+
+/** `upstream` : fetch vers Twitch (relay.mjs, proxyFetch), ou la liste de
+ *  ceux des adresses du serveur, la plus sûre en premier ; `onCount` : prévenu
+ *  de chaque ouverture (« opened ») ou partage (« shared ») ; `onWayDown` :
+ *  d'une adresse mise de côté ; `isAd` : playlist qui finit dans une pub
+ *  (minutes.mjs, adAtEnd), pour le compte par adresse de /health. */
+export function createLiveShare(upstream, { now = Date.now, onCount = null, onWayDown = null, isAd = null } = {}) {
+  const lives = new Map()   // chaîne → ouverture donnée aux nouveaux venus
+  const all = new Set()     // toutes, celles qui ne sont plus données comprises
   const owner = new Map()   // adresse (liste maîtresse ou playlist) → ouverture
-  // Ouvertures données à un spectateur, par heure UTC (/health) : c'est ce que
-  // Twitch compte, à comparer au seuil ci-dessus.
+  // Par adresse du serveur, cette heure-ci et la précédente : directs ouverts,
+  // playlists lues chez Twitch, et celles qui finissaient dans une pub.
+  const ways = [upstream].flat().map((fetch) => ({ fetch, fails: 0, downUntil: 0, hour: noWay(), last: noWay() }))
+  const first = ways[0]
+  // Ouvertures données à un spectateur, par heure UTC (/health).
   let hour = { at: 0, opened: 0, shared: 0 }
   let last = { opened: 0, shared: 0 }
 
-  function count(what) {
+  /** Heure entamée : compteurs rangés, comme ceux de Twitch. */
+  function roll() {
     const h = Math.floor(now() / 3_600_000)
-    if (hour.at !== h) {
-      last = hour.at === h - 1 ? { opened: hour.opened, shared: hour.shared } : { opened: 0, shared: 0 }
-      hour = { at: h, opened: 0, shared: 0 }
-    }
-    if (what) { hour[what]++; onCount?.(what) }
+    if (hour.at === h) return
+    const next = hour.at === h - 1
+    last = next ? { opened: hour.opened, shared: hour.shared } : { opened: 0, shared: 0 }
+    hour = { at: h, opened: 0, shared: 0 }
+    for (const w of ways) { w.last = next ? w.hour : noWay(); w.hour = noWay() }
+  }
+
+  function count(what, way = first) {
+    roll()
+    hour[what]++
+    if (what === 'opened') way.hour.opened++
+    onCount?.(what)
+  }
+
+  /** Adresse d'une nouvelle ouverture : celle qui en a le moins fait cette
+   *  heure-ci, ouvertures et lectures comptant autant. */
+  function pickWay() {
+    const up = ways.filter((w) => w === first || now() >= w.downUntil)
+    if (up.length === 1) return first
+    roll()
+    const sum = (k) => up.reduce((n, w) => n + w.hour[k], 0) || 1
+    const opened = sum('opened'), reads = sum('reads')
+    const load = (w) => w.hour.opened / opened + w.hour.reads / reads
+    return up.reduce((a, b) => (load(b) < load(a) ? b : a))
+  }
+
+  /** Plus donnée aux nouveaux venus ; ceux qui la lisent continuent, par la
+   *  même adresse. */
+  function retire(e) {
+    if (lives.get(e.login) === e) lives.delete(e.login)
   }
 
   function drop(e) {
-    if (lives.get(e.login) === e) lives.delete(e.login)
+    retire(e)
+    all.delete(e)
     for (const u of e.urls) if (owner.get(u) === e) owner.delete(u)
   }
 
-  /** Ouvertures trop vieilles que plus personne ne lit, puis le surplus. */
+  /** Ouvertures trop vieilles (ou remplacées) que plus personne ne lit, puis
+   *  le surplus. */
   function sweep() {
-    for (const e of lives.values()) if (now() - e.at > SHARE_MS && now() - e.read > IDLE_MS) drop(e)
-    if (lives.size < MAX_LIVES) return
-    const old = [...lives.values()].sort((a, b) => a.read - b.read)
-    for (const e of old.slice(0, lives.size - MAX_LIVES + 1)) drop(e)
+    for (const e of all) {
+      if (now() - e.read > IDLE_MS && (now() - e.at > SHARE_MS || lives.get(e.login) !== e)) drop(e)
+    }
+    if (all.size < MAX_LIVES) return
+    const old = [...all].sort((a, b) => a.read - b.read)
+    for (const e of old.slice(0, all.size - MAX_LIVES + 1)) drop(e)
+  }
+
+  async function readBy(way, url, init) {
+    roll()
+    way.hour.reads++
+    const r = await way.fetch(url, init)
+    const text = await r.text()
+    if (isAd?.(text)) way.hour.ads++
+    return { status: r.status, ok: r.ok, headers: [...r.headers], text }
+  }
+
+  /** Playlist lue par l'adresse de son ouverture. Un échec de la deuxième est
+   *  refait par la première, sans que le spectateur le voie : si elle répond,
+   *  c'est l'adresse qui est en cause, pas le direct. Plusieurs de suite :
+   *  l'adresse est mise de côté, ou ce seul direct quand les autres y passent
+   *  encore. */
+  async function load(e, url, init) {
+    const way = e.way
+    if (way === first || now() < way.downUntil) return readBy(first, url, init)
+    const r = await readBy(way, url, init).catch(() => null)
+    if (r?.ok) { way.fails = e.fails = 0; return r }
+    const again = await readBy(first, url, init)
+    if (!again.ok) return again
+    if (++e.fails >= WAY_FAILS && e.way === way) { e.way = first; first.hour.opened++ }
+    if (++way.fails >= WAY_FAILS) {
+      if (now() >= way.downUntil) onWayDown?.(ways.indexOf(way))
+      way.fails = 0
+      way.downUntil = now() + WAY_DOWN_MS
+    }
+    return again
   }
 
   /** Lecture d'une playlist de l'ouverture, une seule à la fois par adresse.
@@ -88,8 +165,8 @@ export function createLiveShare(upstream, { now = Date.now, onCount = null } = {
     const mine = { at: now(), busy: true, got: null }
     mine.got = (async () => {
       try {
-        const r = await upstream(url, init)
-        const text = await r.text()
+        const r = await load(e, url, init)
+        const { text } = r
         if (r.status >= 400 && r.status < 500 && r.status !== 429) drop(e)
         else if (r.ok) {
           const seq = /#EXT-X-MEDIA-SEQUENCE:(\d+)/.exec(text)?.[1] ?? ''
@@ -97,7 +174,7 @@ export function createLiveShare(upstream, { now = Date.now, onCount = null } = {
           if (!s || s.seq !== seq) e.seq.set(url, { seq, at: now() })
           if (text.includes('#EXT-X-ENDLIST') || (s && s.seq === seq && now() - s.at > STUCK_MS)) drop(e)
         }
-        return { status: r.status, headers: [...r.headers], text }
+        return r
       } catch (err) {
         // Panne du réseau : dite à tous ceux qui attendaient, jamais gardée.
         if (e.hot.get(url) === mine) e.hot.delete(url)
@@ -133,16 +210,17 @@ export function createLiveShare(upstream, { now = Date.now, onCount = null } = {
     // même temps : la sienne sert aussi.
     const cur = lives.get(login)
     if (cur && cur !== e && cur.sign === sign) { count('shared'); return cur.master }
-    if (cur) drop(cur)
+    if (cur) retire(cur)
     sweep()
     const fresh = {
       login, sign, master: { text: master.text, url: master.url }, at: now(), read: now(),
       urls: [master.url, ...urls], probe: urls.at(-1), headers: master.headers || {},
-      hot: new Map(), seq: new Map(), check: null,
+      hot: new Map(), seq: new Map(), check: null, way: pickWay(), fails: 0,
     }
     lives.set(login, fresh)
+    all.add(fresh)
     for (const u of fresh.urls) owner.set(u, fresh)
-    count('opened')
+    count('opened', fresh.way)
     return fresh.master
   }
 
@@ -151,7 +229,7 @@ export function createLiveShare(upstream, { now = Date.now, onCount = null } = {
   async function shareFetch(input, init = {}) {
     const url = String(input)
     const e = owner.get(url)
-    if (!e || (init.method && init.method !== 'GET') || new Headers(init.headers).has('range')) return upstream(input, init)
+    if (!e || (init.method && init.method !== 'GET') || new Headers(init.headers).has('range')) return first.fetch(input, init)
     if (url === e.master.url) {
       return new Response(e.master.text, { status: 200, headers: { 'Content-Type': 'application/vnd.apple.mpegurl', 'Cache-Control': 'no-cache, no-store' } })
     }
@@ -160,8 +238,15 @@ export function createLiveShare(upstream, { now = Date.now, onCount = null } = {
   }
 
   const stats = () => {
-    count()
-    return { lives: lives.size, hour: { opened: hour.opened, shared: hour.shared }, last: { ...last } }
+    roll()
+    const one = (w) => ({
+      up: w === first || now() >= w.downUntil, lives: [...all].filter((e) => e.way === w && now() - e.read <= IDLE_MS).length,
+      hour: { ...w.hour }, last: { ...w.last },
+    })
+    return {
+      lives: lives.size, hour: { opened: hour.opened, shared: hour.shared }, last: { ...last },
+      ...(ways.length > 1 ? { ways: ways.map(one) } : {}),
+    }
   }
   /** Chaîne d'une adresse de playlist connue, pour en compter le nombre. */
   const loginOf = (url) => owner.get(url)?.login ?? null

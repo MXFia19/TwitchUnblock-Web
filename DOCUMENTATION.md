@@ -1013,13 +1013,14 @@ relay in Chisinau, to measure whether Twitch serves fewer ads to an address in
 Moldova. Off by default.
 
 **One opening per channel (`LIVE_SOURCE=twitch`, `docker/live-share.mjs`):**
-Twitch counts the live streams opened by each address that reads their
-playlists, and starts again at the top of every hour. Measured on
-16 December 2026: after roughly 280 to 420 new openings within the hour, about
-ten of the thirty biggest streams switch to “Commercial break in progress”
-until the next hour, whatever the country; reading the same opening again
-doesn't count. So the relay opens a live once per channel and gives it to
-everyone watching that channel, “Auto” included. Each newcomer still has
+Twitch keeps a counter for each address that reads live playlists, and starts
+again at the top of every hour. Past a limit, part of the streams switch to
+“Commercial break in progress” until the next hour, whatever the country.
+Measured on 16 December 2026 with new openings in a row: roughly 280 to 420
+within the hour. The following night, with real viewers: as early as 77 to 127
+openings, after 4,300 to 5,000 minutes watched within the hour, so reading the
+playlists probably counts too. The relay therefore opens a live once per channel
+and gives it to everyone watching that channel, “Auto” included. Each newcomer still has
 Twitch asked for a fresh master playlist (current title, end of the stream,
 country restrictions), and gets the shared one only if it is the same broadcast
 with the same qualities. The shared opening is read once more before being
@@ -1028,6 +1029,29 @@ ends, when Twitch refuses it, when its playlist stops moving for 20 s, or (for
 newcomers) after an hour. `/health` shows, under `live`, how many streams were
 opened and shared this hour and the previous one (UTC). Many different channels
 in the same hour can still go over the limit.
+
+**Second address (`LIVE_IPV6=1`):** on a server reachable over both IPv4 and
+IPv6, the channels are split between its two addresses, so each counter goes up
+half as fast. A new channel goes to the address that has done the least this hour
+(openings and playlists read), and keeps it. Everything else (tokens, master
+playlists, video segments) stays on IPv4. If IPv6 fails where IPv4 works, the
+playlist is read again over IPv4 straight away, and after three failures in a row
+IPv6 is left alone for five minutes. `/health` gives the openings, the playlists
+read and those ending in an ad for each address (`live.ways`, IPv4 first). The
+container needs its own IPv6: put this next to `docker-compose.yml`, in
+`docker-compose.override.yml` (Docker 27 or later), then run
+`docker compose up -d relay`:
+
+```yaml
+services:
+  relay:
+    environment:
+      LIVE_IPV6: "1"
+    networks: [default, ipv6]
+networks:
+  ipv6:
+    enable_ipv6: true
+```
 
 **Counters for the owner's dashboard (`docker/minutes.mjs`):** the relay
 counts, minute by minute and in memory (26 hours; a restart loses them), what

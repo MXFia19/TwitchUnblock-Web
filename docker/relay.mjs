@@ -47,6 +47,11 @@
 //                     apps, relais de test en Moldavie). Vide = coupé. Un
 //                     direct n'y est ouvert qu'une fois par chaîne, pour tous
 //                     ses spectateurs (live-share.mjs).
+//    LIVE_IPV6        « 1 » : serveur joignable en IPv4 et en IPv6, les
+//                     chaînes de cette source sont réparties entre les deux
+//                     adresses (live-share.mjs). Le conteneur doit avoir une
+//                     IPv6 (DOCUMENTATION.md) ; si elle ne marche pas, tout repasse par
+//                     l'IPv4. Vide = une seule adresse.
 //    STATS_WORKER     Worker qui relève les compteurs de ce relais, minute par
 //                     minute (POST /minutes, signé par sa clé ; minutes.mjs) :
 //                     que des nombres. Par défaut le Worker officiel ; vide =
@@ -154,7 +159,20 @@ const LIVE_SOURCE = (process.env.LIVE_SOURCE || '').trim().toLowerCase() === 'tw
 // Une ouverture par chaîne, relue par tous ses spectateurs : Twitch met des
 // pubs à une adresse qui ouvre trop de directs dans l'heure (live-share.mjs).
 const minutes = createMinutes()
-const liveShare = LIVE_SOURCE ? createLiveShare(proxyFetch, { onCount: (what) => minutes.opened(what === 'opened' ? 'open' : 'share') }) : null
+// Deux adresses : l'IPv4 sert à tout, comme avant ; l'IPv6 seulement aux
+// playlists des chaînes qui lui reviennent. 5 s pour répondre, pas 30 : muette,
+// la lecture est refaite en IPv4 sans que le lecteur s'arrête.
+const TWO_WAYS = LIVE_SOURCE && /^(1|true|on|yes|oui)$/i.test((process.env.LIVE_IPV6 || '').trim())
+const IPV4 = { family: 4, timeout: 30_000 }
+const IPV6 = { family: 6, timeout: 5_000 }
+const ANY = { family: 0, timeout: 30_000 }
+// Jetons et listes maîtresses (fetch de Node) : IPv4 d'abord, comme avant.
+if (TWO_WAYS) dns.setDefaultResultOrder('ipv4first')
+const liveShare = LIVE_SOURCE ? createLiveShare(TWO_WAYS ? [proxyFetch, (u, init) => proxyFetch(u, init, IPV6)] : proxyFetch, {
+  onCount: (what) => minutes.opened(what === 'opened' ? 'open' : 'share'),
+  onWayDown: () => console.warn('[relais] IPv6 en échec alors que l\'IPv4 répond : directs par l\'IPv4 pendant 5 min'),
+  isAd: adAtEnd,
+}) : null
 const proxyEnv = () => (liveShare ? { PROXY_FETCH: liveShare.fetch, SHARE_LIVE: liveShare.share } : { PROXY_FETCH: proxyFetch })
 
 async function handleLiveSource(req, res, url) {
@@ -520,8 +538,9 @@ function toResponse(res) {
 
 /** fetch() du proxy pour worker.js (env.PROXY_FETCH) : GET en https
  *  seulement, redirections jamais suivies (le proxy les examine), adresses
- *  internes refusées, 30 s au plus sans recevoir un octet. */
-function proxyFetch(input, init = {}) {
+ *  internes refusées, 30 s au plus sans recevoir un octet. `way` : par quelle
+ *  adresse du serveur (LIVE_IPV6, plus haut). */
+function proxyFetch(input, init = {}, way = TWO_WAYS ? IPV4 : ANY) {
   const url = new URL(String(input))
   if (url.protocol !== 'https:') return Promise.reject(new TypeError('https seulement'))
   const host = url.hostname.replace(/^\[|\]$/g, '')
@@ -536,11 +555,11 @@ function proxyFetch(input, init = {}) {
   if (!headers.range) headers['accept-encoding'] ??= 'gzip, br'
   const attempt = (retry) => new Promise((resolve, reject) => {
     let answered = false
-    const req = https.request(url, { method: init.method || 'GET', headers, agent: upstreamAgent, timeout: 30_000 }, (res) => {
+    const req = https.request(url, { method: init.method || 'GET', headers, agent: upstreamAgent, family: way.family, timeout: way.timeout }, (res) => {
       answered = true
       try { resolve(toResponse(res)) } catch (e) { res.destroy(); reject(e) }
     })
-    req.on('timeout', () => req.destroy(Object.assign(new Error('amont muet depuis 30 s'), { code: 'ETIMEDOUT' })))
+    req.on('timeout', () => req.destroy(Object.assign(new Error(`amont muet depuis ${way.timeout / 1000} s`), { code: 'ETIMEDOUT' })))
     req.on('error', (e) => {
       // Connexion gardée ouverte que le serveur venait de fermer, avant toute
       // réponse : une seconde chance. (Après, l'erreur passe par le corps.)
@@ -640,6 +659,7 @@ server.listen(PORT, () => {
   console.log(`Relais vidéo sur le port ${PORT}${PUBLIC_ORIGIN ? ` — ${PUBLIC_ORIGIN}` : ''}`
     + (ALLOWED.length ? ` — ${ALLOWED.length} origine(s) autorisée(s)` : ' — toutes origines')
     + (NTFY_WORKER ? ` — ntfy pour ${NTFY_WORKER}` : '')
+    + (TWO_WAYS ? ' — directs répartis entre IPv4 et IPv6' : '')
     + (VERSION ? ` — image ${VERSION.slice(0, 7)}${BRANCH ? ` (${BRANCH})` : ''}` : ''))
 })
 
