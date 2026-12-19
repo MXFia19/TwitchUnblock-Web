@@ -536,6 +536,7 @@
 <script src="config.js"></script>
 <script type="module">
   import { STATS_IT } from './assets/js/i18n-stats-it.js'
+  import { STATS_AR } from './assets/js/i18n-stats-ar.js'
 
   const CFG = window.TU_CONFIG ?? {}
   const BASE = CFG.apiUrl === 'same-origin' ? location.origin : (CFG.apiUrl || 'https://test2.kurzmathis4.workers.dev')
@@ -729,6 +730,7 @@
     },
   }
   T.it = STATS_IT
+  T.ar = STATS_AR
   const LANG = (() => {
     try { const l = JSON.parse(localStorage.getItem('tu_prefs') || '{}').lang; if (T[l]) return l } catch {}
     for (const l of navigator.languages ?? [navigator.language]) { const c = String(l || '').slice(0, 2).toLowerCase(); if (T[c]) return c }
