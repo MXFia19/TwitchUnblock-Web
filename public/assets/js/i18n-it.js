@@ -331,6 +331,8 @@ export const IT = {
   upd_copy_source: 'Copia dell\'indirizzo',
   upd_ipa: 'Scaricare l\'IPA',
   upd_source_label: 'Indirizzo della sorgente',
+  channel_preview: 'Anteprima della diretta nella pagina di un canale',
+  channel_preview_sub: 'Un canale in diretta riproduce un’anteprima senza audio al posto della miniatura, come su Twitch. Un clic apre la diretta.',
   low_latency: 'Basso ritardo',
   low_latency_sub: 'Il più vicino possibile (circa 4 secondi di ritardo). Disattivato: circa 10 secondi, senza trascinamenti con una connessione lenta.',
   ad_backup: 'Durante le pubblicità: altra sorgente o 360p',

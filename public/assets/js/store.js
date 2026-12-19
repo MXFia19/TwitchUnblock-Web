@@ -67,6 +67,8 @@ export const DEFAULT_PREFS = {
   // Faible latence : le direct au plus près (4 s environ). Coupé, ~10 s de
   // retard, sans saccades sur une connexion lente (Player.extraBehind).
   lowLatency: true,
+  // Page d'une chaîne en direct : aperçu muet du direct (chanpreview.js).
+  channelPreview: true,
   // Onglet caché 10 s : la plus basse qualité vidéo, celle d'avant au retour
   // (Player.onVisibility). Coupé par défaut.
   bgDataSaver: false,

@@ -6,6 +6,18 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.19d',
+    items: {
+      it: ['Pagina di un canale in diretta: un’anteprima senza audio della diretta al posto della miniatura, come su Twitch. Si disattiva in Impostazioni → Lettore.'],
+      fr: ['Page d’une chaîne en direct : un aperçu muet du direct à la place de sa miniature, comme sur Twitch. Se coupe dans Réglages → Lecteur.'],
+      en: ['Live channel page: a muted preview of the live instead of its thumbnail, like on Twitch. Turn it off in Settings → Player.'],
+      es: ['Página de un canal en directo: una vista previa sin sonido del directo en lugar de su miniatura, como en Twitch. Se desactiva en Ajustes → Reproductor.'],
+      ru: ['Страница канала в эфире: превью эфира без звука вместо миниатюры, как на Twitch. Отключается в Настройки → Плеер.'],
+      'zh-Hant': ['直播中的頻道頁面：以靜音的直播預覽取代縮圖，和 Twitch 一樣。可在「設定 → 播放器」關閉。'],
+      ar: ['صفحة قناة تبث مباشرة: معاينة مكتومة الصوت للبث بدل الصورة المصغّرة، كما في Twitch. يمكن إيقافها من الإعدادات ← المشغّل.'],
+    },
+  },
+  {
     version: '2026.12.19c',
     items: {
       it: ['VOD: in alcuni paesi Twitch inserisce pubblicità nei VOD. Il sito ora le toglie, anche dai download.'],

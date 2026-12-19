@@ -3,6 +3,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 import * as api from './api.js'
+import { startChannelPreview, stopChannelPreview, update as updateChannelPreview } from './chanpreview.js'
 import { DEFAULT_PREFS, qualityPrefOf, store } from './store.js'
 import { LANGS, applyStatic, deviceLang, initLang, setLang, sourceName, t, lang } from './i18n.js'
 import { Player, QUALITY_PREFS, blockHintKey, loadHls, pickQuality, qualityText, segmentProxyOn, validQualityPref, validSpeed } from './player.js'
@@ -4630,7 +4631,11 @@ function renderChannel(keyword = '') {
           <button class="btn ghost${multi.has(login) ? ' on' : ''}" type="button" data-multi-add="${esc(login)}" data-multi-name="${esc(name)}" title="${esc(t(multi.has(login) ? 'multi_remove' : 'multi_add'))}">${icon('grid', 16)}<span>${esc(t('multi_title'))}</span></button>
         </div>
       </div>
-      <img class="hero-thumb" src="${esc(live.previewImageURL)}" alt="" data-live="${esc(login)}">`
+      <div class="hero-thumb hero-preview" id="channel-preview" data-live="${esc(login)}">
+        <img src="${esc(live.previewImageURL)}" alt="">
+        <video muted playsinline disablepictureinpicture aria-hidden="true"></video>
+        <button class="hero-sound" type="button" hidden aria-pressed="false" aria-label="${esc(t('unmute'))}">${icon('mute', 16)}${icon('volume', 16)}</button>
+      </div>`
   } else {
     const last = videos[0]
     const lastStart = info?.lastBroadcast?.startedAt
@@ -4695,6 +4700,9 @@ function renderChannel(keyword = '') {
     <section class="block" data-cpanel="about" ${tab === 'about' ? '' : 'hidden'}>
       <div id="channel-about"></div>
     </section>`
+  // Direct : son aperçu muet par-dessus la miniature (chanpreview.js).
+  if (live) startChannelPreview($('#channel-preview'), login)
+  else stopChannelPreview()
   loadChannelTab(tab)
   // Planning : l'onglet et la ligne « Prochain live », s'il y en a un.
   showChannelSchedule()
@@ -8078,6 +8086,7 @@ function openSettings(page = 'menu') {
       ${toggle('set-clickpause', t('click_pause'), p.clickPause !== false, t('click_pause_sub'))}
       ${toggle('set-theatrebar', t('theatre_bar'), p.theatreBar !== true, t('theatre_bar_sub'))}
       ${toggle('set-lowlatency', t('low_latency'), p.lowLatency !== false, t('low_latency_sub'))}
+      ${toggle('set-chanpreview', t('channel_preview'), p.channelPreview !== false, t('channel_preview_sub'))}
       ${toggle('set-bgsaver', t('bg_saver'), Boolean(p.bgDataSaver), t('bg_saver_sub'))}
       <label class="setting" id="set-bgaudio-row"${p.bgDataSaver ? '' : ' hidden'}>
         <span class="setting-text"><span>${esc(t('bg_audio'))}</span><small>${esc(t('bg_audio_sub'))}</small></span>
@@ -8303,6 +8312,8 @@ function openSettings(page = 'menu') {
     // Marge du direct (Player.extraBehind) : suivie par le lecteur en cours,
     // et entière au prochain direct.
     if (id === 'set-lowlatency') p.lowLatency = e.target.checked
+    // Aperçu du direct sur la page d'une chaîne : suivi tout de suite.
+    if (id === 'set-chanpreview') { p.channelPreview = e.target.checked; setTimeout(updateChannelPreview, 0) }
     if (id === 'set-adbackup') p.adBackup = e.target.checked
     // Onglet caché : qualité minimale (Player.onVisibility), dès le prochain.
     if (id === 'set-bgsaver') {
@@ -8486,6 +8497,7 @@ const BACKUP_SETTINGS = {
   clickPause: okBool,
   theatreBar: okBool,
   lowLatency: okBool,
+  channelPreview: okBool,
   bgDataSaver: okBool,
   bgAudioOnly: okBool,
   theatre: okBool,
