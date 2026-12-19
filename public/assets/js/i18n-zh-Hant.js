@@ -414,7 +414,7 @@ export const ZH_HANT = {
   see_offline: '查看離線頻道（{n}）',
   offline_all_live: '你追隨的頻道全都在直播中！',
   offline_none: '還沒有追隨的頻道：在頻道頁點「追隨」。',
-  changelog: '更新日誌',
+  apps_page: 'App 與安裝方式', changelog: '更新日誌',
   tour_welcome_title: '歡迎使用 TwitchUnblock',
   tour_welcome_text: '以完整畫質觀看 Twitch 直播與 VOD，不需訂閱，還有真正的聊天室。先選擇語言，再花一分鐘導覽這個網站。',
   tour_start: '開始導覽',

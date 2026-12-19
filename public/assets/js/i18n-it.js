@@ -450,7 +450,7 @@ export const IT = {
   see_offline: 'Visualizza i canali disconnessi ({n})',
   offline_all_live: 'Tutti i tuoi canali seguiti sono in diretta!',
   offline_none: 'Non segui ancora canali. Premi «Segui» dalla pagina di un canale.',
-  changelog: 'Cronologia delle novità',
+  apps_page: 'Le app e come installarle', changelog: 'Cronologia delle novità',
   tour_welcome_title: 'Ti diamo il benvenuto su TwitchUnblock',
   tour_welcome_text: 'Guarda le dirette e i VOD di Twitch alla massima qualità senza abbonamento, con la chat originale. Scegli la tua lingua e fai un breve tour del sito.',
   tour_start: 'Inizia il tour',

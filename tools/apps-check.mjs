@@ -1,0 +1,49 @@
+// Vérifications de la page des apps (/apps), sans réseau : chaque langue a
+// la même forme que le français (clés, nombre d'étapes et de fonctionnalités),
+// les puces d'appareils suivent les groupes, et page.js a autant de listes
+// de boutons que d'étapes.
+// Lancer : node tools/apps-check.mjs
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { TEXTS, LANGS, CHIPS } from '../public/assets/js/apps/texts.js'
+
+const shape = (v) => Array.isArray(v) ? v.map(shape) : v && typeof v === 'object'
+  ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, shape(v[k])])) : typeof v
+
+test('les 7 langues, chacune de la même forme que le français', () => {
+  assert.deepEqual(Object.keys(TEXTS).sort(), [...LANGS].sort())
+  const ref = shape(TEXTS.fr)
+  for (const l of LANGS) assert.deepEqual(shape(TEXTS[l]), ref, `forme de ${l}`)
+})
+
+test('aucun texte vide, et le gras toujours fermé', () => {
+  const walk = (v, path) => {
+    if (typeof v === 'string') {
+      assert.ok(v.trim(), `vide : ${path}`)
+      assert.equal((v.match(/\*\*/g) || []).length % 2, 0, `gras ouvert : ${path}`)
+    } else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, `${path}.${k}`)
+  }
+  for (const l of LANGS) walk(TEXTS[l], l)
+})
+
+test('les puces suivent les groupes et nomment des appareils connus', () => {
+  const groups = TEXTS.fr.groups
+  assert.equal(CHIPS.length, groups.length)
+  groups.forEach((g, i) => assert.equal(CHIPS[i].length, g.items.length, `groupe ${g.title}`))
+  for (const c of CHIPS.flat().filter(Boolean).flat()) assert.ok(TEXTS.fr.chip[c], `puce inconnue : ${c}`)
+})
+
+test('page.js : une liste de boutons par étape et par paragraphe', () => {
+  const src = readFileSync(new URL('../public/assets/js/apps/page.js', import.meta.url), 'utf8')
+  // Le tableau DEVICES de page.js, lu tel quel (les adresses n'importent pas ici).
+  const body = src.slice(src.indexOf('const DEVICES = [') + 'const DEVICES = '.length, src.indexOf('\n]\n', src.indexOf('const DEVICES = [')) + 2)
+  const devices = new Function('SRC_IOS', 'SRC_TV', 'SRC_LG', `return ${body}`)('', '', '')
+  assert.deepEqual(devices.map((d) => d.id).sort(), Object.keys(TEXTS.fr.devices).sort())
+  for (const d of devices) {
+    const t = TEXTS.fr.devices[d.id]
+    assert.equal(d.steps.length, t.steps.length, `${d.id} : étapes`)
+    assert.equal(d.extra.length, (t.extra || []).length, `${d.id} : paragraphes`)
+    for (const a of [...d.steps, ...d.extra].flat()) if (a.link) assert.ok(TEXTS.fr.act[a.link], `${d.id} : bouton sans texte ${a.link}`)
+  }
+})

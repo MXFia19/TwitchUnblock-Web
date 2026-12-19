@@ -6,6 +6,18 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.19e',
+    items: {
+      it: ['Nuova pagina /apps: tutto quello che fa TwitchUnblock e come installarlo su iPhone, iPad, Android, Apple TV, TV LG, Mac o nel browser. In Impostazioni → Informazioni.'],
+      fr: ['Nouvelle page /apps : tout ce que fait TwitchUnblock, et comment l’installer sur iPhone, iPad, Android, Apple TV, TV LG, Mac ou dans le navigateur. Dans Réglages → À propos.'],
+      en: ['New /apps page: everything TwitchUnblock does, and how to install it on iPhone, iPad, Android, Apple TV, LG TV, Mac or in the browser. In Settings → About.'],
+      es: ['Nueva página /apps: todo lo que hace TwitchUnblock y cómo instalarlo en iPhone, iPad, Android, Apple TV, TV LG, Mac o en el navegador. En Ajustes → Acerca de.'],
+      ru: ['Новая страница /apps: всё, что умеет TwitchUnblock, и как установить его на iPhone, iPad, Android, Apple TV, LG TV, Mac или в браузере. В Настройки → О проекте.'],
+      'zh-Hant': ['新的 /apps 頁面：TwitchUnblock 的所有功能，以及在 iPhone、iPad、Android、Apple TV、LG 電視、Mac 或瀏覽器上的安裝方式。在「設定 → 關於」中。'],
+      ar: ['صفحة جديدة ‎/apps: كل ما يفعله TwitchUnblock، وطريقة تثبيته على iPhone وiPad وAndroid وApple TV وتلفاز LG وMac أو في المتصفح. في الإعدادات ← حول.'],
+    },
+  },
+  {
     version: '2026.12.19d',
     items: {
       it: ['Pagina di un canale in diretta: un’anteprima senza audio della diretta al posto della miniatura, come su Twitch. Si disattiva in Impostazioni → Lettore.'],

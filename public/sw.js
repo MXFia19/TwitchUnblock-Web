@@ -7,9 +7,9 @@ const CACHE = 'tu-shell-v1'
 // main.js) : un cache à part, au nom qui ne change pas — changer celui du
 // site coupait le réabonnement automatique. L'ancien est encore lu.
 const PUSH_CACHE = 'tu-push'
-// Clés gardées : « / » (index.html), « /stats », « /__push-api » et les
+// Clés gardées : « / » (index.html), « /stats », « /apps », « /__push-api » et les
 // fichiers sans query (voir fetch).
-const keptKey = (u) => !u.search && (['/', '/stats', '/__push-api'].includes(u.pathname) || /\.[a-z0-9]+$/i.test(u.pathname))
+const keptKey = (u) => !u.search && (['/', '/stats', '/apps', '/__push-api'].includes(u.pathname) || /\.[a-z0-9]+$/i.test(u.pathname))
 
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (e) => {
@@ -40,8 +40,10 @@ self.addEventListener('fetch', (e) => {
   if (/^\/dashboard(\.html)?$/.test(url.pathname)) return
   // Une entrée par fichier, sans la query : les pages du site (/channel/…,
   // /vod/…) sont toutes index.html, rangé sous « / » — le cache en gardait
-  // une copie par adresse ouverte, sans limite. /stats a sa propre page.
-  const key = req.mode === 'navigate' ? (url.pathname.startsWith('/stats') ? '/stats' : '/') : url.pathname
+  // une copie par adresse ouverte, sans limite. /stats et /apps (page des
+  // apps) ont leur propre page.
+  const page = url.pathname.startsWith('/stats') ? '/stats' : /^\/apps(\.html)?$/.test(url.pathname) ? '/apps' : '/'
+  const key = req.mode === 'navigate' ? page : url.pathname
   const fromCache = async () => (await caches.match(key)) ?? (req.mode === 'navigate' ? await caches.match('/') : null)
   const fromNetwork = fetch(req).then((res) => {
     if (res.ok && res.type === 'basic' && !res.redirected) {
@@ -115,7 +117,7 @@ self.addEventListener('notificationclick', (e) => {
   e.waitUntil((async () => {
     const wins = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true })).filter((w) => {
       const u = new URL(w.url)
-      return u.origin === self.location.origin && !u.pathname.startsWith('/stats')
+      return u.origin === self.location.origin && !u.pathname.startsWith('/stats') && !/^\/apps(\.html)?$/.test(u.pathname)
     })
     const win = wins.find((w) => w.focused) ?? wins[0]
     if (!win) {

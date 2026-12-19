@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- Page des apps (/apps) : ce que fait TwitchUnblock et comment
+       l'installer sur chaque appareil. Textes dans assets/js/apps/texts.js
+       (7 langues), dessinée par assets/js/apps/page.js. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0e0e10">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="TwitchUnblock: Twitch lives and VODs without a subscription, with the real chat. Every feature, and how to install it on iPhone, iPad, Android, Apple TV, LG TV, Mac or in a browser.">
+  <title>TwitchUnblock: apps and install</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%239146ff'/%3E%3Cpath d='M9 7h16v10l-4 4h-4l-3 3v-3h-5z' fill='none' stroke='white' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M15 11v4m5-4v4' stroke='white' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    /* Mêmes fonds et violets que le site ; titres en Big Shoulders Display
+       (lettres hautes et serrées des titres de diffusion), texte en Inter. */
+    :root {
+      color-scheme: dark;
+      --bg: #0e0e10;
+      --surface: #18181b;
+      --surface-2: #232329;
+      --line: rgba(255, 255, 255, 0.09);
+      --ink: #efeff1;
+      --muted: #a8a8b3;
+      --purple: #9146ff;
+      --lilac: #bf94ff;
+      --display: 'Big Shoulders Display', 'Arial Narrow', system-ui, sans-serif;
+      --text: Inter, system-ui, -apple-system, 'Segoe UI', sans-serif;
+      --wrap: 1160px;
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 var(--text); -webkit-font-smoothing: antialiased; }
+    [dir='rtl'] body, :lang(zh-Hant) body { line-height: 1.7; }
+    a { color: var(--lilac); text-underline-offset: 3px; }
+    a:hover { color: #d6bcff; }
+    :focus-visible { outline: 2px solid var(--lilac); outline-offset: 3px; border-radius: 6px; }
+    .wrap { max-width: var(--wrap); margin: 0 auto; padding-inline: 24px; }
+
+    /* En-tête */
+    .top { display: flex; align-items: center; gap: 16px; padding-block: 20px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font-weight: 700; font-size: 18px; letter-spacing: -0.01em; }
+    .brand img { width: 30px; height: 30px; }
+    .brand b { color: var(--lilac); font-weight: inherit; }
+    .top-end { margin-inline-start: auto; display: flex; align-items: center; gap: 10px; }
+    .lang { appearance: none; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font: 500 14px var(--text); }
+
+    /* Boutons */
+    .btn { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink); font: 600 15px var(--text); text-decoration: none; cursor: pointer; }
+    .btn:hover { background: #2c2c33; color: var(--ink); }
+    .btn.primary { background: var(--purple); border-color: var(--purple); color: #fff; }
+    .btn.primary:hover { background: #a06bff; color: #fff; }
+    .btn svg { flex: none; }
+
+    /* Accroche */
+    .hero { padding-block: 56px 8px; }
+    h1 { font: 900 clamp(60px, 10.5vw, 138px)/0.9 var(--display); letter-spacing: -0.005em; margin: 0; max-width: 11ch; text-wrap: balance; }
+    :lang(zh-Hant) h1, [dir='rtl'] h1 { font-family: var(--text); font-weight: 800; font-size: clamp(44px, 7vw, 88px); line-height: 1.1; }
+    .lede { font-size: clamp(18px, 2.1vw, 21px); color: var(--muted); max-width: 54ch; margin: 28px 0 0; }
+    .lede strong { color: var(--ink); font-weight: 600; }
+
+    /* Installation : la liste des appareils, puis les étapes du choisi */
+    .install { margin-top: 48px; display: grid; gap: 16px; }
+    .install h2 { font: 800 30px/1 var(--display); margin: 0; }
+    :lang(zh-Hant) .install h2, [dir='rtl'] .install h2 { font: 700 24px/1.3 var(--text); }
+    .devices { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin-inline: -24px; padding: 2px 24px 6px; }
+    .devices::-webkit-scrollbar { display: none; }
+    .device { flex: none; display: flex; align-items: center; gap: 10px; padding: 11px 16px 11px 13px; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: var(--muted); font: 600 15px var(--text); cursor: pointer; text-align: start; }
+    .device:hover { color: var(--ink); background: var(--surface); }
+    .device[aria-selected='true'] { color: var(--ink); background: var(--surface); border-color: rgba(191, 148, 255, 0.55); }
+    .device svg { flex: none; color: var(--lilac); }
+    .device small { display: none; }
+    .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 28px clamp(20px, 3vw, 40px) 30px; }
+    .panel-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+    .panel h3 { font: 800 40px/1 var(--display); margin: 0; }
+    :lang(zh-Hant) .panel h3, [dir='rtl'] .panel h3 { font: 700 28px/1.25 var(--text); }
+    .req { color: var(--muted); font-size: 15px; }
+    .tag { display: inline-block; padding: 2px 9px; border-radius: 999px; background: rgba(191, 148, 255, 0.14); color: var(--lilac); font-size: 13px; font-weight: 600; }
+    .intro { margin: 12px 0 0; color: var(--muted); max-width: 66ch; }
+    .steps { list-style: none; counter-reset: step; margin: 26px 0 0; padding: 0; display: grid; gap: 22px; }
+    .steps > li { counter-increment: step; display: grid; grid-template-columns: 44px 1fr; gap: 4px 14px; align-items: start; }
+    .steps > li::before { content: counter(step); font: 900 40px/0.9 var(--display); color: var(--lilac); grid-row: span 2; }
+    .steps p { margin: 4px 0 0; max-width: 66ch; }
+    .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+    .src { display: flex; align-items: stretch; max-width: 100%; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--bg); }
+    .src code { padding: 10px 12px; font: 13px/1.4 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; color: var(--ink); overflow-wrap: anywhere; direction: ltr; text-align: left; align-self: center; }
+    .src .btn { border: 0; border-inline-start: 1px solid var(--line); border-radius: 0; min-height: 0; }
+    .extra { margin-top: 26px; padding-top: 20px; border-top: 1px solid var(--line); display: grid; gap: 14px; }
+    .extra p { margin: 0; color: var(--muted); max-width: 70ch; }
+    .extra p strong { color: var(--ink); font-weight: 600; }
+    .panel-body { animation: show 0.25s ease-out; }
+    @keyframes show { from { opacity: 0; transform: translateY(4px); } }
+    .toast { position: fixed; inset-inline: 0; bottom: 24px; margin: 0 auto; width: max-content; max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 10px; background: var(--ink); color: var(--bg); font-weight: 600; opacity: 0; transform: translateY(8px); transition: opacity 0.2s, transform 0.2s; pointer-events: none; }
+    .toast.on { opacity: 1; transform: none; }
+
+    /* Fonctionnalités */
+    .features { margin-top: 104px; padding-block: 64px 24px; border-top: 1px solid var(--line); }
+    .features > h2 { font: 900 clamp(44px, 6vw, 72px)/0.95 var(--display); margin: 0; max-width: 14ch; }
+    :lang(zh-Hant) .features > h2, [dir='rtl'] .features > h2 { font: 800 clamp(32px, 4.5vw, 48px)/1.2 var(--text); }
+    .features > p { color: var(--muted); max-width: 60ch; margin: 18px 0 0; font-size: 18px; }
+    .group { display: grid; gap: 18px 40px; padding-block: 40px; border-bottom: 1px solid var(--line); }
+    .group:last-child { border-bottom: 0; }
+    .group h3 { font: 800 30px/1.05 var(--display); margin: 0; color: var(--lilac); }
+    :lang(zh-Hant) .group h3, [dir='rtl'] .group h3 { font: 700 22px/1.3 var(--text); }
+    .items { display: grid; gap: 22px 40px; margin: 0; }
+    .item dt { font-weight: 600; }
+    .item dd { margin: 4px 0 0; color: var(--muted); }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .chip { padding: 2px 9px; border-radius: 6px; background: var(--surface-2); color: var(--ink); font-size: 12.5px; font-weight: 500; }
+
+    /* Pied de page */
+    .foot { margin-top: 56px; padding-block: 36px 56px; border-top: 1px solid var(--line); color: var(--muted); display: grid; gap: 18px; font-size: 15px; }
+    .foot p { margin: 0; max-width: 72ch; }
+    .foot nav { display: flex; flex-wrap: wrap; gap: 8px 22px; }
+
+    @media (min-width: 880px) {
+      .install { grid-template-columns: 250px 1fr; align-items: start; column-gap: 28px; }
+      .install h2 { grid-column: 1 / -1; }
+      .devices { flex-direction: column; margin: 0; padding: 0; overflow: visible; }
+      .device { width: 100%; padding: 12px 14px; border-color: transparent; }
+      .device small { display: block; font-weight: 500; font-size: 13px; color: var(--muted); margin-top: 1px; }
+      .group { grid-template-columns: 250px 1fr; column-gap: 28px; }
+      .items { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 520px) {
+      .top .btn span { display: none; }
+      .hero { padding-top: 36px; }
+      .steps > li { grid-template-columns: 32px 1fr; }
+      .steps > li::before { font-size: 32px; }
+      .steps .actions { grid-column: 1 / -1; }
+      .src { flex-direction: column; width: 100%; }
+      .src .btn { border-inline-start: 0; border-top: 1px solid var(--line); justify-content: center; min-height: 42px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .panel-body { animation: none; }
+      .toast { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <noscript><p class="wrap">TwitchUnblock: <a href="/">open the website</a>.</p></noscript>
+  <script type="module" src="/assets/js/apps/page.js"></script>
+</body>
+</html>
