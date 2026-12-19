@@ -52,6 +52,7 @@ test('page.js : une liste de boutons par étape et par paragraphe', () => {
 // une étape de texte par étape du tour, un libellé par endroit allumé.
 const { TOUR } = await import('../public/assets/js/apps/tour-texts.js')
 const { STOPS, STOP_SPOTS } = await import('../public/assets/js/apps/phone.js')
+const { APP } = await import('../public/assets/js/apps/tour-app.js')
 
 test('tour : les 7 langues, de la même forme que le français, sans texte vide', () => {
   assert.deepEqual(Object.keys(TOUR).sort(), [...LANGS].sort())
@@ -63,7 +64,7 @@ test('tour : les 7 langues, de la même forme que le français, sans texte vide'
       else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, `${path}.${k}`)
     }
     walk(TOUR[l], `tour.${l}`)
-    assert.ok(TOUR[l].then.includes('{name}') && TOUR[l].ui.viewers.includes('{n}'), `gabarits en ${l}`)
+    assert.ok(TOUR[l].then.includes('{name}'), `gabarit en ${l}`)
   }
 })
 
@@ -71,13 +72,24 @@ test('tour : les étapes et les endroits allumés suivent phone.js', () => {
   const fr = TOUR.fr
   assert.equal(fr.stops.length, STOPS.length)
   STOPS.forEach((id, k) => assert.equal(fr.stops[k].spots.length, STOP_SPOTS[id].length, `étape ${id}`))
-  assert.equal(fr.ui.tabs.length, 4)
   assert.equal(fr.ui.sources.length, 3)
-  assert.equal(fr.ui.colors.length, 7)
   assert.equal(fr.vods.length, 3)
   assert.equal(fr.titles.length, 5)
   assert.ok(fr.cats.length >= 6)
   // Chaque endroit nommé est dessiné quelque part dans phone.js.
   const src = readFileSync(new URL('../public/assets/js/apps/phone.js', import.meta.url), 'utf8')
   for (const id of Object.values(STOP_SPOTS).flat()) assert.ok(src.includes(`data-spot="${id}"`), `endroit sans élément : ${id}`)
+})
+
+test('libellés repris de l’app : les 7 langues, les mêmes clés, sans texte vide', () => {
+  assert.deepEqual(Object.keys(APP).sort(), [...LANGS].sort())
+  const keys = Object.keys(APP.en).sort()
+  for (const l of LANGS) {
+    assert.deepEqual(Object.keys(APP[l]).sort(), keys, `clés de l’app en ${l}`)
+    for (const k of keys) assert.ok(APP[l][k].trim(), `vide : ${l}.${k}`)
+  }
+  // Chaque libellé que phone.js demande existe.
+  const src = readFileSync(new URL('../public/assets/js/apps/phone.js', import.meta.url), 'utf8')
+  for (const m of src.matchAll(/\bA\.([a-z_0-9]+)/g)) assert.ok(m[1] in APP.en, `libellé inconnu : ${m[1]}`)
+  for (const m of src.matchAll(/'((?:tab|sec|accent|pb)_[a-z_]+|twitch_account|drops(?:_sub)?|points_tracker(?:_sub)?|recap_(?:title|sub)|debug_section|about|changelog(?:_sub)?)'/g)) assert.ok(m[1] in APP.en, `libellé inconnu : ${m[1]}`)
 })

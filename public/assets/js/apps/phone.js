@@ -1,27 +1,49 @@
 // ═══════════════════════════════════════════════════════════════════════
-//  Téléphone de la page des apps : une maquette de l'app à toucher
+//  Téléphone de la page des apps : une maquette de l'app iPhone à toucher
 //  (accueil, un live et son chat, la page d'une chaîne, Découvrir,
 //  Recherche, Mes VODs, Réglages), dessinée en HTML et CSS
-//  (assets/apps-tour.css). Chaînes, titres et messages inventés ; textes
-//  dans tour-texts.js. Les étapes à côté allument ce dont elles parlent.
+//  (assets/apps-tour.css) sur le modèle des vrais écrans de l'app.
+//  Libellés de l'app dans tour-app.js (repris de ses textes) ; textes du
+//  tour, chaînes, titres et messages inventés dans tour-texts.js.
 //  Rien ici ne touche au DOM avant mountTour() : tools/apps-check.mjs
 //  importe ce fichier sous Node.
 // ═══════════════════════════════════════════════════════════════════════
 import { TOUR } from './tour-texts.js'
+import { APP } from './tour-app.js'
 
-/** Chaînes inventées : teinte des images, spectateurs, titre et catégorie (index dans les textes). */
+/** Chaînes inventées : teinte des images, spectateurs, minutes de live, titre et catégorie (index dans les textes). */
 const CH = [
-  { name: 'LunaPixel', hue: 258, viewers: 12400, t: 0, c: 0, art: 0 },
-  { name: 'kaori_draws', hue: 18, viewers: 3180, t: 1, c: 1, art: 1 },
-  { name: 'RallyeNord', hue: 200, viewers: 8920, t: 2, c: 2, art: 2 },
-  { name: 'cafe_lofi', hue: 160, viewers: 1530, t: 3, c: 3, art: 3 },
-  { name: 'Quentix', hue: 320, viewers: 640, t: 4, c: 5, art: 4 },
+  { name: 'LunaPixel', hue: 258, viewers: 12400, up: 95, t: 0, c: 0, art: 0 },
+  { name: 'kaori_draws', hue: 18, viewers: 3180, up: 46, t: 1, c: 1, art: 1 },
+  { name: 'RallyeNord', hue: 200, viewers: 8920, up: 172, t: 2, c: 2, art: 2 },
+  { name: 'cafe_lofi', hue: 160, viewers: 1530, up: 410, t: 3, c: 3, art: 3 },
+  { name: 'Quentix', hue: 320, viewers: 640, up: 22, t: 4, c: 5, art: 4 },
 ]
+const OFF = [{ name: 'nordwind', hue: 95, c: 4 }, { name: 'tiny_tactics', hue: 40, c: 5 }]
 const TOP = [0, 2, 1, 3, 4]
+/** Top des lives : langue de la page, Monde, Tag. */
+const SCOPES = [[0, 2, 1], [0, 2, 1, 3, 4], [3, 1]]
 const QUALITIES = ['1440p60', '1080p60', '720p60', '480p', '360p']
-const ACCENTS = ['9146ff', '2f7cf6', '10b981', 'ec4899', 'f97316', 'e5484d', '06b6d4']
+const ACCENTS = [['9146ff', 'bf94ff'], ['2f7cf6', '8ab8ff'], ['10b981', '6ee7b7'], ['ec4899', 'f9a8d4'], ['f97316', 'fdba74'], ['e5484d', 'ff9c9f'], ['06b6d4', '67e8f9']]
+const ACCENT_KEYS = ['accent_twitch', 'accent_blue', 'accent_green', 'accent_pink', 'accent_orange', 'accent_red', 'accent_teal']
 const TABS = ['home', 'discover', 'search', 'vods']
-const DURS = ['3:40:00', '2:12:31', '5:03:48']
+const TAB_KEYS = ['tab_home', 'tab_discover', 'tab_search', 'tab_library']
+/** Durée (minutes) et vues des trois VODs inventées. */
+const VOD_LEN = [220, 132, 304]
+const VOD_VIEWS = [21100, 9200, 49100]
+/** Les rubriques des réglages : page, titre, sous-titre, icône, couleurs du carré. */
+const SET_ROWS = [
+  ['account', 'twitch_account', 'sec_account_sub', 'user', 262],
+  ['general', 'sec_general', 'sec_general_sub', 'gear', 268],
+  ['player', 'sec_player', 'sec_player_sub', 'play', 215],
+  ['chat', 'sec_chat', 'sec_chat_sub', 'chats', 145],
+  ['drops', 'drops', 'drops_sub', 'box', 2],
+  ['points', 'points_tracker', 'points_tracker_sub', 'points', 275],
+  ['recap', 'recap_title', 'recap_sub', 'calendar', 250],
+  ['labs', 'debug_section', 'sec_labs_sub', 'flask', 56],
+  ['about', 'about', 'sec_other_sub', 'info', null],
+  ['changelog', 'changelog', 'changelog_sub', 'sparkle', 30],
+]
 
 /** Les étapes du tour, dans l'ordre de `stops` des textes. */
 export const STOPS = ['home', 'live', 'chat', 'channel', 'discover', 'search', 'vods', 'settings']
@@ -32,31 +54,47 @@ export const STOP_SPOTS = {
   chat: ['msgs', 'prediction', 'points', 'input'],
   channel: ['preview', 'bell', 'vodlist', 'dl'],
   discover: ['disctabs', 'card', 'discnav'],
-  search: ['field', 'results', 'cats'],
+  search: ['field', 'results', 'recent'],
   vods: ['downloads', 'history'],
   settings: ['order', 'accent', 'notif', 'account'],
 }
 /** L'écran d'une étape, avec ce qu'il y a dessous pour « Retour ». */
 const STOP_SCREENS = { home: ['home'], live: ['home', 'player'], chat: ['home', 'player'], channel: ['home', 'channel'], discover: ['discover'], search: ['search'], vods: ['vods'], settings: ['home', 'settings'] }
-const SCREEN_STOP = { home: 'home', player: 'live', channel: 'channel', discover: 'discover', search: 'search', vods: 'vods', settings: 'settings' }
+const SCREEN_STOP = { home: 'home', category: 'home', player: 'live', channel: 'channel', discover: 'discover', search: 'search', vods: 'vods', settings: 'settings' }
+const HISTORY = [[2, 0, 62], [1, 2, 30], [0, 1, 85], [3, 2, 100]]
 
 const S = {
   stack: [{ s: 'home' }], stop: 'home', lit: null, sheet: null,
-  q: 0, src: 0, order: [0, 1, 2], acc: 0, notif: true, muted: true, pip: null,
-  followed: new Set([0, 1, 3]), vote: null, mine: [], points: 2450,
-  dls: new Map([['0-1', 100], ['3-2', 62]]),
+  homeTab: 0, feed: 1, scope: 0, list: false, recentOn: true, setPage: null,
+  q: 0, src: 0, order: [0, 1, 2], acc: 0, notif: true, bell: true, opt: { imm: true, ll: true },
+  muted: true, pip: null, followed: new Set([0, 1, 3]), vote: null, mine: [], points: 2450,
+  dls: new Map([['0-1', 100], ['3-2', 62]]), hist: HISTORY.map((h) => [...h]), recent: [1, 3, 4],
   disc: 0, discTab: 0, chanTab: 0, query: '',
 }
 /** Ce qu'il faut afficher pour qu'un endroit allumé soit à l'écran. */
 const PREP = {
+  resume: () => { S.homeTab = 0; if (!S.hist.some((h) => h[2] < 100)) S.hist = HISTORY.map((h) => [...h]) },
+  followed: () => { S.homeTab = 0; S.feed = 0 },
+  top: () => { S.homeTab = 0; S.feed = 1 },
+  quality: () => { S.sheet = 'menu' },
+  source: () => { S.sheet = 'menu' },
+  pip: () => { S.sheet = null },
+  follow: () => { S.sheet = null },
   results: () => { if (!S.query.trim()) S.query = 'pix' },
-  cats: () => { S.query = '' },
+  recent: () => { S.query = ''; S.recentOn = true; if (!S.recent.length) S.recent = [1, 3, 4] },
   vodlist: () => { S.chanTab = 0 },
   dl: () => { S.chanTab = 0 },
   card: () => { if (S.discTab === 1 && !S.followed.size) S.discTab = 0 },
+  downloads: () => { if (!S.dls.size) S.dls.set('0-1', 100) },
+  history: () => { if (!S.hist.length) S.hist = HISTORY.map((h) => [...h]) },
+  order: () => { S.setPage = 'player' },
+  accent: () => { S.setPage = 'general' },
+  notif: () => { S.setPage = 'labs' },
+  account: () => { S.setPage = null },
 }
 
 let P = TOUR.en
+let A = APP.en
 let lang = 'en'
 let langName = ''
 let bound = false
@@ -71,76 +109,159 @@ const ART = [
 ]
 const EMOTE = '<svg class="ph-emote" viewBox="0 0 18 18" aria-hidden="true"><rect width="18" height="18" rx="5" fill="#f5c542"/><circle cx="6" cy="7.5" r="1.6" fill="#2b2b2b"/><circle cx="12" cy="7.5" r="1.6" fill="#2b2b2b"/><path d="M5 11.2c2 2.6 6 2.6 8 0" stroke="#2b2b2b" stroke-width="1.6" fill="none" stroke-linecap="round"/></svg>'
 const BELL = 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z'
+const HEART = 'M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z'
+const DOT = (x, y) => `<circle cx="${x}" cy="${y}" r="1.3" fill="currentColor"/>`
 const PI = {
   back: '<path d="M15 5l-7 7 7 7"/>',
-  home: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M9 21h6M10.5 8.5v5l4-2.5z"/>',
-  discover: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M3.5 6v12M20.5 6v12"/>',
+  chev: '<path d="M9 5l7 7-7 7"/>',
+  up: '<path d="M6 15l6-6 6 6"/>',
+  down: '<path d="M6 9l6 6 6-6"/>',
+  updown: '<path d="M8 9l4-4 4 4M8 15l4 4 4-4"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  home: '<rect x="3" y="4" width="18" height="13" rx="2.5"/><path d="M8 21h8"/><path d="M10 8.2v5.6l4.6-2.8z" fill="currentColor"/>',
+  discover: '<rect x="7.5" y="7.5" width="13.5" height="12" rx="2.5"/><path d="M4 15.5V6.5A2.5 2.5 0 0 1 6.5 4h10"/><path d="M12.8 11v4.5l3.7-2.25z" fill="currentColor"/>',
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>',
   vods: '<path d="M3.5 12a8.5 8.5 0 1 0 2.5-6"/><path d="M3 4v4h4M12 8v4l3 2"/>',
   user: '<circle cx="12" cy="9" r="3.5"/><path d="M5.5 19.5a6.5 6.5 0 0 1 13 0"/>',
+  chat: '<path d="M5 19V6.5A2.5 2.5 0 0 1 7.5 4h9A2.5 2.5 0 0 1 19 6.5v6a2.5 2.5 0 0 1-2.5 2.5H9z"/>',
+  cup: '<path d="M5 8h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 9.5h1.5a2.5 2.5 0 0 1 0 5H16M4 21h14"/>',
+  bug: '<rect x="7" y="8" width="10" height="12" rx="5"/><path d="M9 8a3 3 0 0 1 6 0M12 12v8M3 13h4M17 13h4M4 8l3 2M20 8l-3 2M4 19l3-2M20 19l-3-2"/>',
+  playc: '<circle cx="12" cy="12" r="9.5" fill="currentColor" stroke="none"/><path d="M10 8.3v7.4l5.8-3.7z" fill="#0e0e10" stroke="none"/>',
+  moon: '<path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/>',
+  list: `<path d="M9 6h11M9 12h11M9 18h11"/>${DOT(4.5, 6)}${DOT(4.5, 12)}${DOT(4.5, 18)}`,
+  tag: '<path d="M3.5 12.5V4.5a1 1 0 0 1 1-1h8l8 8-9 9z"/><circle cx="8.5" cy="8.5" r="1.5"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3" fill="currentColor"/>',
+  pad: `<path d="M7 7h10a4 4 0 0 1 4 4v3.5a3 3 0 0 1-5.4 1.8L14.5 15h-5l-1.1 1.3A3 3 0 0 1 3 14.5V11a4 4 0 0 1 4-4z"/><path d="M8 10v3M6.5 11.5h3"/>${DOT(16, 10.5)}${DOT(17.8, 12.8)}`,
+  share: '<path d="M12 3.5v11M8 7l4-3.5L16 7"/><path d="M8.5 10.5H7a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6.5a2 2 0 0 0-2-2h-1.5"/>',
+  dots: `${DOT(6, 12)}${DOT(12, 12)}${DOT(18, 12)}`,
+  refresh: '<path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4v4h-4"/>',
+  rotate: '<rect x="7" y="3.5" width="10" height="17" rx="2"/><path d="M3 9.5a9 9 0 0 1 2.5-4M21 14.5a9 9 0 0 1-2.5 4"/>',
+  crown: '<path d="M4 17.5 3 7.5l5 4 4-6.5 4 6.5 5-4-1 10z"/>',
+  smile: `<circle cx="12" cy="12" r="8.5"/><path d="M8.5 14a4.5 4.5 0 0 0 7 0"/>${DOT(9, 10)}${DOT(15, 10)}`,
+  send: '<path d="M21 3 3 10.5l7.5 3 3 7.5z" fill="currentColor"/>',
+  trash: '<path d="M4.5 7h15M10 4h4M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/>',
+  heart: `<path d="${HEART}"/>`,
+  heartOn: `<path d="${HEART}" fill="currentColor"/>`,
   bell: `<path d="${BELL}"/><path d="M10 20.5h4"/>`,
   bellOn: `<path d="${BELL}" fill="currentColor"/><path d="M10 20.5h4"/>`,
   dl: '<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
   pip: '<rect x="3" y="5" width="18" height="14" rx="2"/><rect x="12" y="12" width="6" height="4" rx="1" fill="currentColor"/>',
   muted: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>',
   sound: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/>',
-  chest: '<rect x="4" y="9" width="16" height="10" rx="1.5"/><path d="M4 13h16M6 9V7.5A2.5 2.5 0 0 1 8.5 5h7A2.5 2.5 0 0 1 18 7.5V9M12 12v3"/>',
-  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
-  down: '<path d="M6 9l6 6 6-6"/>',
-  up: '<path d="M6 15l6-6 6 6"/>',
-  send: '<path d="M4 12l16-8-6 16-2.5-6.5z"/>',
-  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>',
+  play: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9v6l5-3z" fill="currentColor"/>',
+  chats: '<path d="M4 15V6a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H7z"/><path d="M9 16.5a2 2 0 0 0 2 1.5h6l3 2.5V11a2 2 0 0 0-2-2"/>',
+  box: '<path d="M12 3 20 7.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5 12 12l8-4.5M12 12v9"/>',
+  points: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/>',
+  calendar: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  flask: '<path d="M9.5 3.5h5M10.5 3.5v6L5 19a1.3 1.3 0 0 0 1.1 2h11.8a1.3 1.3 0 0 0 1.1-2l-5.5-9.5v-6"/><path d="M7.5 15h9"/>',
+  info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r="1" fill="currentColor"/>',
+  sparkle: '<path d="M12 3c.8 4.6 2.4 6.2 7 7-4.6.8-6.2 2.4-7 7-.8-4.6-2.4-6.2-7-7 4.6-.8 6.2-2.4 7-7z"/>',
+  globe: '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.5 3.5 5.3 3.5 8.5s-1 6-3.5 8.5c-2.5-2.5-3.5-5.3-3.5-8.5s1-6 3.5-8.5z"/>',
+  grid: '<rect x="4" y="5" width="4.5" height="4.5" rx="1"/><rect x="9.75" y="5" width="4.5" height="4.5" rx="1"/><rect x="15.5" y="5" width="4.5" height="4.5" rx="1"/><rect x="4" y="13" width="4.5" height="4.5" rx="1"/><rect x="9.75" y="13" width="4.5" height="4.5" rx="1"/><rect x="15.5" y="13" width="4.5" height="4.5" rx="1"/>',
+  eyeoff: '<path d="M3 3l18 18M10.6 6.1A9.6 9.6 0 0 1 12 6c6 0 9.5 6 9.5 6a16 16 0 0 1-2.7 3.4M6.3 7.6A16 16 0 0 0 2.5 12s3.5 6 9.5 6c1.6 0 3-.4 4.2-1"/>',
+  palette: `<path d="M12 3.5a8.5 8.5 0 0 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.3-1-1.6-1-2.6 0-.9.7-1.6 1.6-1.6h2.1a4 4 0 0 0 4-4c0-4-3.8-7.1-8.5-7.1z"/>${DOT(7.8, 11)}${DOT(10.5, 7.5)}${DOT(14.5, 7.8)}`,
+  antenna: '<circle cx="12" cy="11" r="1.8"/><path d="M12 13v8M8.2 7.2a5.3 5.3 0 0 0 0 7.6M15.8 7.2a5.3 5.3 0 0 1 0 7.6M5.4 4.4a9.3 9.3 0 0 0 0 13.2M18.6 4.4a9.3 9.3 0 0 1 0 13.2"/>',
+  hd: '<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M7 9.5v5M10 9.5v5M7 12h3M13 9.5v5h1.5a2.5 2.5 0 0 0 0-5z"/>',
+  speed: '<path d="M4.5 17a8.5 8.5 0 1 1 15 0"/><path d="M12 13l4-4.5"/>',
+  scissors: '<circle cx="6.5" cy="6.5" r="2.5"/><circle cx="6.5" cy="17.5" r="2.5"/><path d="M8.5 8 20 18M8.5 16 20 6"/>',
+  flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
 }
-const pi = (n, s = 16) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PI[n]}</svg>`
+/** Icônes qui pointent vers un côté : retournées en arabe. */
+const FLIP = new Set(['back', 'chev', 'send'])
+const pi = (n, s = 16) => `<svg${FLIP.has(n) ? ' class="ph-flip"' : ''} width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PI[n]}</svg>`
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
 const nf = (o) => new Intl.NumberFormat(lang, o)
-const compact = (n) => nf({ notation: 'compact', maximumFractionDigits: 1 }).format(n)
+const compact = (n) => (n < 1000 ? nf().format(n) : nf({ notation: 'compact', minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(n))
 const sub = (s, k, v) => s.replace(`{${k}}`, v)
 const top = () => S.stack[S.stack.length - 1]
-
-const thumb = (i, extra = '') => `<span class="ph-art" style="--h:${CH[i].hue}"><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${ART[CH[i].art]}</svg>${extra}</span>`
-const avatar = (i, size) => `<span class="ph-av" style="--h:${CH[i].hue};--s:${size}px" aria-hidden="true">${esc(CH[i].name[0].toUpperCase())}</span>`
-const live = () => `<span class="ph-live">${esc(P.ui.live)}</span>`
-const viewersText = (i) => sub(P.ui.viewers, 'n', compact(CH[i].viewers))
-const badges = (i) => `<span class="ph-badges">${live()}<span class="ph-viewers">${esc(viewersText(i))}</span></span>`
-const muteBtn = () => `<button class="ph-icon ph-mute" type="button" data-mute aria-label="${esc(P.ui.sound)}" aria-pressed="${!S.muted}">${pi(S.muted ? 'muted' : 'sound', 15)}</button>`
-const head = (title) => `<div class="ph-head"><b class="ph-title">${esc(title)}</b><button class="ph-me" type="button" data-go="settings" data-spot="avatar" aria-label="${esc(P.ui.settings)}">${pi('user', 18)}</button></div>`
-const bar = (title) => `<div class="ph-bar"><button class="ph-icon ph-back" type="button" data-back aria-label="${esc(P.back)}">${pi('back', 20)}</button><b>${esc(title)}</b></div>`
-const seg = (labels, attr, cur, extra = '') => `<div class="ph-seg"${extra} role="tablist">${labels.map((n, k) => `<button type="button" role="tab" ${attr}="${k}" aria-selected="${k === cur}">${esc(n)}</button>`).join('')}</div>`
-
-function card(i, small) {
-  const c = CH[i]
-  return `<div class="ph-card${small ? ' sm' : ''}">
-    <button class="ph-thumbbtn" type="button" data-go="player" data-ch="${i}" aria-label="${esc(c.name)}, ${esc(P.titles[c.t])}">${thumb(i, badges(i))}</button>
-    <div class="ph-cardinfo"><button class="ph-avbtn" type="button" data-go="channel" data-ch="${i}" aria-label="${esc(c.name)}">${avatar(i, small ? 24 : 30)}</button><span class="ph-meta"><b>${esc(P.titles[c.t])}</b><small>${esc(c.name)} · ${esc(P.cats[c.c])}</small></span></div>
-  </div>`
+/** « 1 h 35 min » à la façon de l'app, dans la langue de la page. */
+function dur(min) {
+  const u = (n, unit) => nf({ style: 'unit', unit, unitDisplay: 'narrow' }).format(n)
+  const h = Math.floor(min / 60)
+  return h ? `${u(h, 'hour')} ${u(min % 60, 'minute')}` : u(min, 'minute')
+}
+/** Le nom de la langue de la page, comme la puce du top des lives. */
+function langLabel() {
+  try {
+    const n = new Intl.DisplayNames([lang], { type: 'language' }).of(lang)
+    return n.charAt(0).toLocaleUpperCase(lang) + n.slice(1)
+  } catch { return langName }
 }
 
-/** Une VOD en ligne (accueil, page d'une chaîne, Mes VODs) : vignette, titre, détail. */
-const vodRow = (i, title, detail, thumbExtra = '') =>
-  `<button class="ph-rowmain" type="button" data-go="player" data-ch="${i}" data-vod="1">${thumb(i, thumbExtra)}<span class="ph-meta"><b>${esc(title)}</b><small>${detail}</small></span></button>`
+const thumb = (i, extra = '') => `<span class="ph-art" style="--h:${CH[i].hue}"><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${ART[CH[i].art]}</svg>${extra}</span>`
+const avatarRaw = (name, hue, size) => `<span class="ph-av" style="--h:${hue};--s:${size}px" aria-hidden="true">${esc(name[0].toUpperCase())}</span>`
+const avatar = (i, size) => avatarRaw(CH[i].name, CH[i].hue, size)
+const livePill = (cls = '') => `<span class="ph-livepill${cls}">${esc(A.live_on)}</span>`
 const progress = (p) => `<span class="ph-prog"><i style="width:${p}%"></i></span>`
+const muteBtn = () => `<button class="ph-glass ph-mute" type="button" data-mute aria-label="${esc(A.pb_mute)}" aria-pressed="${S.muted}">${pi(S.muted ? 'muted' : 'sound', 14)}</button>`
+const head = (title) => `<div class="ph-head"><b class="ph-title">${esc(title)}</b><span class="ph-headbtns" aria-hidden="true"><i>${pi('chat', 14)}</i><i>${pi('cup', 14)}</i><i>${pi('bug', 14)}</i></span><button class="ph-me" type="button" data-go="settings" data-spot="avatar" aria-label="${esc(A.settings)}">${pi('user', 16)}</button></div>`
+const backBtn = (attr = 'data-back') => `<button class="ph-round" type="button" ${attr} aria-label="${esc(P.back)}">${pi('back', 15)}</button>`
+const bar = (title) => `<div class="ph-bar">${backBtn()}<b>${esc(title)}</b></div>`
+const utabs = (labels, attr, cur, cls = '') => `<div class="ph-utabs${cls}" role="tablist">${labels.map((n, k) => `<button type="button" role="tab" ${attr}="${k}" aria-selected="${k === cur}">${esc(n)}</button>`).join('')}</div>`
+const toggle = (label, text, attr, on) => `<button type="button" class="ph-setrow ph-toggle" role="switch" ${attr} aria-checked="${on}"><span class="ph-meta"><b>${esc(label)}</b><small>${esc(text)}</small></span><i aria-hidden="true"></i></button>`
+
+/** Un live du top ou des suivies : vignette avec durée et spectateurs, titre, chaîne. */
+function liveCard(i) {
+  const c = CH[i]
+  const badges = `${livePill()}<span class="ph-tl">${pi('clock', 9)}${esc(dur(c.up))}</span><span class="ph-tr">${pi('eye', 9)}${esc(compact(c.viewers))}</span>`
+  return `<div class="ph-lcard"><button class="ph-thumbbtn" type="button" data-go="player" data-ch="${i}" aria-label="${esc(c.name)}, ${esc(P.titles[c.t])}">${thumb(i, badges)}</button><span class="ph-lmeta"><b>${esc(P.titles[c.t])}</b><button type="button" class="ph-chname" data-go="channel" data-ch="${i}">${esc(c.name)}</button></span></div>`
+}
+const grid = (list) => (list.length ? `<div class="ph-grid${S.list ? ' list' : ''}">${list.map(liveCard).join('')}</div>` : `<p class="ph-empty">${esc(P.ui.noFollowed)}</p>`)
+
+/** Une VOD en ligne (page d'une chaîne, Mes VODs) : vignette, titre, chaîne, détail, et un bouton à droite. */
+const vodRow = (i, title, meta, thumbExtra, after = '') =>
+  `<div class="ph-vrow"><button class="ph-vmain" type="button" data-go="player" data-ch="${i}" data-vod="1" data-title="${esc(title)}">${thumb(i, thumbExtra)}<span class="ph-vmeta"><b>${esc(title)}</b><span class="ph-chn">${esc(CH[i].name)}</span><small>${meta}</small></span></button>${after}</div>`
 
 function results() {
   const q = S.query.trim().toLocaleLowerCase(lang)
   if (!q) {
-    return `<h4>${esc(P.ui.categories)}</h4><div class="ph-cats" data-spot="cats">${P.cats.map((n, k) => `<button class="ph-cat" type="button" data-cat="${k}" style="--h:${(k * 55 + 250) % 360}">${esc(n)}</button>`).join('')}</div>`
+    if (!S.recentOn || !S.recent.length) return ''
+    return `<div class="ph-recent" data-spot="recent"><h4>${pi('vods', 14)}${esc(A.lbl_channel_history)}<button type="button" class="ph-clear" data-clearrecent>${esc(A.btn_clear)}</button></h4>
+      <div class="ph-rchips">${S.recent.map((i) => `<span class="ph-rchip"><button type="button" data-go="channel" data-ch="${i}">${esc(CH[i].name)}</button><button type="button" data-unrecent="${i}" aria-label="${esc(A.btn_clear)} : ${esc(CH[i].name)}">${pi('close', 10)}</button></span>`).join('')}</div></div>`
   }
   const has = (s) => s.toLocaleLowerCase(lang).includes(q)
-  const found = CH.map((_, i) => i).filter((i) => has(CH[i].name) || has(P.cats[CH[i].c]))
-  if (!found.length) return `<p class="ph-empty">${esc(P.ui.noResult)}</p>`
-  return `<div data-spot="results">${found.map((i) => `<button class="ph-rowmain ph-chrow" type="button" data-go="channel" data-ch="${i}">${avatar(i, 36)}<span class="ph-meta"><b>${esc(CH[i].name)}</b><small>${live()} ${esc(P.cats[CH[i].c])} · ${esc(viewersText(i))}</small></span></button>`).join('')}</div>`
+  const chans = CH.map((_, i) => i).filter((i) => has(CH[i].name) || has(P.cats[CH[i].c]))
+  const cats = P.cats.map((_, k) => k).filter((k) => has(P.cats[k]))
+  if (!chans.length && !cats.length) return `<p class="ph-empty">${esc(P.ui.noResult)}</p>`
+  return `<div data-spot="results">${chans.map((i) => `<button class="ph-chrow" type="button" data-go="channel" data-ch="${i}">${avatar(i, 34)}<span class="ph-meta"><b>${esc(CH[i].name)}</b><small>${livePill(' s')}${esc(P.cats[CH[i].c])} · ${pi('eye', 9)}${esc(compact(CH[i].viewers))}</small></span></button>`).join('')}
+    ${cats.length ? `<div class="ph-catgrid sm">${cats.map(catTile).join('')}</div>` : ''}</div>`
+}
+
+/** Une catégorie : jaquette dessinée, nom, spectateurs. */
+function catTile(k) {
+  const views = CH.filter((c) => c.c === k).reduce((n, c) => n + c.viewers, 0) || 210
+  return `<button class="ph-cattile" type="button" data-go="category" data-cat="${k}"><span class="ph-box" style="--h:${(k * 55 + 250) % 360}"><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${ART[k % ART.length]}</svg></span><b>${esc(P.cats[k])}</b><small>${pi('eye', 9)}${esc(compact(views))}</small></button>`
 }
 
 const SCREENS = {
   home() {
-    const fol = [...S.followed]
-    return `${head(P.ui.tabs[0])}<div class="ph-scroll">
-      <section class="ph-sec" data-spot="resume"><h4>${esc(P.ui.resume)}</h4>${vodRow(2, P.vods[0], esc(CH[2].name), progress(62))}</section>
-      <section class="ph-sec" data-spot="followed"><h4>${esc(P.ui.followed)}</h4>${fol.length ? fol.map((i) => card(i)).join('') : `<p class="ph-empty">${esc(P.ui.noFollowed)}</p>`}</section>
-      <section class="ph-sec" data-spot="top"><h4>${esc(P.ui.top)}</h4><div class="ph-hscroll">${TOP.map((i) => card(i, true)).join('')}</div></section>
+    const tabs = utabs([A.streams, A.categories], 'data-hometab', S.homeTab)
+    if (S.homeTab === 1) return `${head(A.tab_home)}${tabs}<div class="ph-scroll"><div class="ph-catgrid">${P.cats.map((_, k) => catTile(k)).join('')}</div></div>`
+    const resume = S.hist.filter((h) => h[2] < 100)
+    const chips = `<div class="ph-chiprow"><div class="ph-chips">
+      <button type="button" class="ph-chipb" data-feed="0" data-spot="followed" aria-pressed="${S.feed === 0}">${esc(A.home_followed)}</button>
+      <button type="button" class="ph-chipb" data-feed="1" data-spot="top" aria-pressed="${S.feed === 1}">${esc(A.top_streams)}</button>
+      <button type="button" class="ph-chipb" data-feed="2" aria-pressed="${S.feed === 2}">${pi('moon', 12)}${esc(A.offline_channels)}</button></div>
+      <button type="button" class="ph-icon ph-listbtn" data-list aria-label="${esc(A.home_list)}" aria-pressed="${S.list}">${pi('list', 17)}</button></div>`
+    const scopes = S.feed === 1
+      ? `<div class="ph-chips">${[langLabel(), A.top_world, A.cat_tag].map((n, k) => `<button type="button" class="ph-chipb" data-scope="${k}" aria-pressed="${S.scope === k}">${k === 2 ? pi('tag', 12) : ''}${esc(n)}</button>`).join('')}</div>`
+      : ''
+    const feed = S.feed === 2
+      ? OFF.map((o) => `<div class="ph-offrow">${avatarRaw(o.name, o.hue, 34)}<span class="ph-meta"><b>${esc(o.name)}</b><small>${esc(P.cats[o.c])}</small></span></div>`).join('')
+      : grid(S.feed === 0 ? [...S.followed] : SCOPES[S.scope])
+    return `${head(A.tab_home)}${tabs}<div class="ph-scroll">
+      ${resume.length ? `<section class="ph-sec" data-spot="resume"><h4>${pi('playc', 16)}${esc(A.continue_watching)}</h4><div class="ph-hscroll">${resume.map(([i, k, p]) => `<button class="ph-rcard" type="button" data-go="player" data-ch="${i}" data-vod="1" data-title="${esc(P.vods[k])}">${thumb(i, progress(p))}<b>${esc(P.vods[k])}</b><small>${esc(CH[i].name)}</small></button>`).join('')}</div></section>` : ''}
+      ${chips}${scopes}${feed}
     </div>`
+  },
+
+  category() {
+    const k = top().cat ?? 0
+    return `${bar(P.cats[k])}<div class="ph-scroll">${grid(CH.map((_, i) => i).filter((i) => CH[i].c === k))}</div>`
   },
 
   player() {
@@ -148,27 +269,31 @@ const SCREENS = {
     const i = t.ch ?? 0
     const c = CH[i]
     const vod = !!t.vod
-    const on = S.followed.has(i)
     const msgs = [...P.chat, ...S.mine.map((m) => [P.ui.you, m])].map(([u, m], k) =>
       `<p>${k % 3 === 0 ? '<i class="ph-badge" aria-hidden="true"></i>' : ''}<b style="color:hsl(${(k * 67 + 20) % 360} 75% 72%)">${esc(u)}</b> ${esc(m).replace(/\[e\]/g, EMOTE)}</p>`).join('')
-    const srcName = P.ui.sources[S.src]
+    const pb = (key, icon, attrs = '') => `<button class="ph-glass" type="button" aria-label="${esc(A[key])}" ${attrs}>${pi(icon, 13)}</button>`
     return `<div class="ph-video">${thumb(i)}
-      <button class="ph-icon ph-back ph-onvideo" type="button" data-back aria-label="${esc(P.back)}">${pi('back', 18)}</button>
-      <div class="ph-vtop">
-        <button class="ph-chip" type="button" data-sheet="quality" data-spot="quality" aria-label="${esc(P.ui.quality)}, ${QUALITIES[S.q]}">${QUALITIES[S.q]}${pi('down', 12)}</button>
-        <button class="ph-chip" type="button" data-sheet="source" data-spot="source" aria-label="${esc(P.ui.source)}, ${esc(srcName)}">${esc(srcName)}${pi('down', 12)}</button>
-        <button class="ph-icon ph-pip" type="button" data-pip data-spot="pip" aria-label="${esc(P.ui.pip)}" aria-pressed="${S.pip != null}">${pi('pip', 15)}</button>
+      <div class="ph-ovtop">
+        <button class="ph-ovch" type="button" data-go="channel" data-ch="${i}" data-spot="follow">${avatar(i, 22)}<b>${esc(c.name)}</b></button>
+        <span class="ph-ovtitle">${esc(vod ? t.title : P.titles[c.t])}</span>
+        <button class="ph-glass" type="button" data-sheet="menu" aria-label="${esc(A.quality)}, ${esc(A.live_source)}…">${pi('dots', 14)}</button>
+        <button class="ph-glass" type="button" data-back aria-label="${esc(A.close)}">${pi('close', 12)}</button>
       </div>
-      ${vod
-        ? '<div class="ph-seek"><span>1:02:14</span><span class="ph-track"><i style="width:28%"></i><s style="left:52%;width:9%"></s></span><span>3:40:00</span></div>'
-        : `<span class="ph-vbottom">${badges(i)}</span>`}
+      <span class="ph-ovgame">${pi('pad', 10)}${esc(P.cats[c.c])}</span>
+      ${vod ? '<span class="ph-seek"><span>1:02:14</span><span class="ph-track"><i style="width:28%"></i></span><span>3:40:00</span></span>' : ''}
+      <div class="ph-ovbot">
+        ${vod ? '' : `<span class="ph-ovlive">${esc(dur(c.up))}</span><span class="ph-ovview">${pi('eye', 10)}${esc(compact(c.viewers))}</span>`}
+        <span class="ph-pbtns">${pb('pb_mute', S.muted ? 'muted' : 'sound', `data-mute aria-pressed="${S.muted}"`)}${pb('pb_pip', 'pip', `data-pip data-spot="pip" aria-pressed="${S.pip != null}"`)}${pb('pb_refresh', 'refresh')}${pb('pb_chat', 'chat')}${pb('pb_rotate', 'rotate')}</span>
+      </div>
     </div>
-    <div class="ph-info"><button class="ph-avbtn" type="button" data-go="channel" data-ch="${i}" aria-label="${esc(c.name)}">${avatar(i, 34)}</button><span class="ph-meta"><b>${esc(vod ? P.vods[0] : P.titles[c.t])}</b><small>${esc(c.name)} · ${esc(P.cats[c.c])}</small></span><button class="ph-follow${on ? ' on' : ''}" type="button" data-follow="${i}" data-spot="follow" aria-pressed="${on}">${esc(on ? P.ui.unfollow : P.ui.follow)}</button></div>
     <div class="ph-chat">
-      <div class="ph-chathead">${esc(vod ? P.ui.replay : P.ui.chat)}</div>
-      ${vod ? '' : `<div class="ph-pred" data-spot="prediction"><small>${esc(P.ui.pred)}</small><b>${esc(P.ui.predQ)}</b><span class="ph-predbtns">${[P.ui.yes, P.ui.no].map((n, k) => `<button type="button" data-vote="${k}" aria-pressed="${S.vote === k}">${esc(n)} <em>${nf({ style: 'percent' }).format(k ? 0.38 : 0.62)}</em></button>`).join('')}</span></div>`}
+      ${vod ? `<div class="ph-chathead">${esc(P.ui.replay)}</div>` : `<div class="ph-pred" data-spot="prediction"><small>${esc(P.ui.pred)}</small><b>${esc(P.ui.predQ)}</b><span class="ph-predbtns">${[P.ui.yes, P.ui.no].map((n, k) => `<button type="button" data-vote="${k}" aria-pressed="${S.vote === k}">${esc(n)} <em>${nf({ style: 'percent' }).format(k ? 0.38 : 0.62)}</em></button>`).join('')}</span></div>`}
       <div class="ph-msgs" data-spot="msgs">${msgs}</div>
-      <div class="ph-input"><input type="text" data-say data-spot="input" maxlength="60" placeholder="${esc(P.ui.say)}" aria-label="${esc(P.ui.say)}" autocomplete="off"><button class="ph-icon ph-send" type="button" data-send aria-label="${esc(P.ui.send)}">${pi('send', 16)}</button><span class="ph-points" data-spot="points" title="${esc(P.ui.points)}">${pi('chest', 14)}${esc(nf().format(S.points))}</span></div>
+      <div class="ph-input">
+        ${vod ? '' : `<span class="ph-points" data-spot="points" title="${esc(P.ui.points)}">${pi('crown', 13)}${esc(nf().format(S.points))}</span>`}
+        <label class="ph-field">${pi('smile', 15)}<input type="text" data-say data-spot="input" maxlength="60" placeholder="${esc(A.chat_send_ph)}" aria-label="${esc(A.chat_send_ph)}" autocomplete="off"></label>
+        <button class="ph-icon ph-send" type="button" data-send aria-label="${esc(P.ui.send)}">${pi('send', 15)}</button>
+      </div>
     </div>`
   },
 
@@ -176,14 +301,16 @@ const SCREENS = {
     const i = top().ch ?? 0
     const c = CH[i]
     const on = S.followed.has(i)
+    const views = (k) => `${pi('eye', 9)}${esc(compact(VOD_VIEWS[k % 3]))}`
     let list
     if (S.chanTab === 0) {
       list = P.vods.map((v, k) => {
         const got = S.dls.has(`${i}-${k}`)
-        return `<div class="ph-row">${vodRow(i, v, esc(c.name), `<span class="ph-dur">${DURS[k]}</span>`)}<button class="ph-icon" type="button" data-dl="${k}"${k === 0 ? ' data-spot="dl"' : ''} aria-label="${esc(P.ui.download)}" aria-pressed="${got}">${pi(got ? 'check' : 'dl', 17)}</button></div>`
+        return vodRow(i, v, views(k), `<span class="ph-dur">${esc(dur(VOD_LEN[k]))}</span>`, `<button class="ph-round" type="button" data-dl="${k}"${k === 0 ? ' data-spot="dl"' : ''} aria-label="${esc(A.dl_download)}" aria-pressed="${got}">${pi(got ? 'check' : 'dl', 15)}</button>`)
       }).join('')
-    } else if (S.chanTab === 1) {
-      list = P.clips.map((v, k) => `<div class="ph-row">${vodRow(i, v, esc(c.name), `<span class="ph-dur">${k ? '0:45' : '0:30'}</span>`)}</div>`).join('')
+    } else if (S.chanTab === 1 || S.chanTab === 2) {
+      const lens = S.chanTab === 1 ? ['12:40', '8:05'] : ['0:30', '0:45']
+      list = P.clips.map((v, k) => vodRow(i, v, views(k + 1), `<span class="ph-dur">${lens[k]}</span>`)).join('')
     } else {
       const now = new Date()
       const day = new Intl.DateTimeFormat(lang, { weekday: 'long' })
@@ -193,11 +320,11 @@ const SCREENS = {
         return `<div class="ph-sched"><span class="ph-day"><b>${esc(day.format(at))}</b><small>${esc(time.format(at))}</small></span><span class="ph-meta"><b>${esc(P.titles[(c.t + k) % P.titles.length])}</b><small>${esc(P.cats[c.c])}</small></span></div>`
       }).join('')
     }
-    return `${bar(c.name)}<div class="ph-scroll">
-      <div class="ph-chanhead">${avatar(i, 54)}<span class="ph-meta"><b>${esc(c.name)}</b><small>${live()} ${esc(P.cats[c.c])}</small></span></div>
-      <div class="ph-chanbtns" data-spot="bell"><button class="ph-follow${on ? ' on' : ''}" type="button" data-follow="${i}" aria-pressed="${on}">${esc(on ? P.ui.unfollow : P.ui.follow)}</button><button class="ph-icon ph-bell" type="button" data-bell aria-label="${esc(P.ui.notif)}" aria-pressed="${S.notif}">${pi(S.notif ? 'bellOn' : 'bell', 17)}</button></div>
+    return `<div class="ph-bar">${backBtn()}</div><div class="ph-scroll">
+      <div class="ph-chanhead">${avatar(i, 56)}<span class="ph-meta"><b>${esc(c.name)}</b><small>${livePill(' s')}${esc(P.cats[c.c])}</small></span></div>
+      <div class="ph-chanbtns" data-spot="bell"><button class="ph-follow${on ? ' on' : ''}" type="button" data-follow="${i}" aria-pressed="${on}">${pi(on ? 'heartOn' : 'heart', 14)}${esc(on ? A.following : A.follow)}</button><button class="ph-round ph-bell" type="button" data-bell aria-label="${esc(A.notif_live)}" aria-pressed="${S.bell}">${pi(S.bell ? 'bellOn' : 'bell', 15)}</button></div>
       <div class="ph-preview" data-spot="preview"><button class="ph-thumbbtn" type="button" data-go="player" data-ch="${i}" aria-label="${esc(c.name)}, ${esc(P.titles[c.t])}">${thumb(i, `<span class="ph-pill">${esc(P.ui.preview)}</span>`)}</button>${muteBtn()}</div>
-      ${seg([P.ui.vods, P.ui.clips, P.ui.schedule], 'data-chantab', S.chanTab)}
+      ${utabs([A.vods, A.highlights, A.clips, A.sched_tab], 'data-chantab', S.chanTab, ' sc')}
       <div class="ph-list" data-spot="vodlist">${list}</div>
     </div>`
   },
@@ -206,76 +333,128 @@ const SCREENS = {
     const lists = [TOP, [...S.followed], [2, 0, 1, 4, 3]]
     const list = lists[S.discTab]
     const clip = S.discTab === 2
-    const tabs = seg(P.ui.discTabs, 'data-disctab', S.discTab, ' data-spot="disctabs"')
-    if (!list.length) return `<div class="ph-disc ph-discempty">${tabs}<p class="ph-empty">${esc(P.ui.noFollowed)}</p></div>`
+    const pill = `<div class="ph-dpill" role="tablist" data-spot="disctabs">${[A.discover_live, A.discover_following, A.discover_clips].map((n, k) => `<button type="button" role="tab" data-disctab="${k}" aria-selected="${S.discTab === k}">${esc(n)}</button>`).join('')}</div>`
+    if (!list.length) return `${head(A.tab_discover)}<div class="ph-disc">${pill}<p class="ph-empty">${esc(P.ui.noFollowed)}</p></div>`
     const k = ((S.disc % list.length) + list.length) % list.length
     const i = list[k]
     const c = CH[i]
     const title = clip ? P.clips[k % 2] : P.titles[c.t]
-    return `<div class="ph-disc">
-      <button class="ph-disccard" type="button" data-go="player" data-ch="${i}"${clip ? ' data-vod="1"' : ''} data-spot="card" aria-label="${esc(c.name)}, ${esc(title)}">${thumb(i)}</button>
-      ${tabs}
-      <div class="ph-discinfo">${clip ? `<span class="ph-badges"><span class="ph-viewers">${esc(P.ui.clip)} · 0:30</span></span>` : badges(i)}<b>${esc(c.name)}</b><span>${esc(title)}</span><small>${esc(P.cats[c.c])}</small></div>
-      <div class="ph-discnav" data-spot="discnav"><button type="button" data-disc="-1" aria-label="${esc(P.ui.prev)}">${pi('up', 18)}</button><span>${k + 1}/${list.length}</span><button type="button" data-disc="1" aria-label="${esc(P.ui.next)}">${pi('down', 18)}</button></div>
-      ${muteBtn()}
+    const badge = clip
+      ? `<span class="ph-drow"><span class="ph-dbadge clip">${esc(P.ui.clip)}</span><span class="ph-dview">0:30</span></span>`
+      : `<span class="ph-drow"><span class="ph-dbadge">${esc(A.live_badge)}</span><span class="ph-dview"><i></i>${esc(compact(c.viewers))}</span></span>`
+    return `${head(A.tab_discover)}<div class="ph-disc" style="--h:${c.hue}">
+      ${pill}
+      <div class="ph-dvideo"><button class="ph-thumbbtn" type="button" data-go="player" data-ch="${i}"${clip ? ` data-vod="1" data-title="${esc(title)}"` : ''} data-spot="card" aria-label="${esc(c.name)}, ${esc(title)}">${thumb(i)}</button>${muteBtn()}</div>
+      <div class="ph-dinfo">${badge}<b>${esc(c.name)}</b><span class="ph-dtitle">${esc(title)}</span><span class="ph-dlang">${esc(langLabel())}</span><small>${pi('pad', 12)}${esc(P.cats[c.c].toLocaleUpperCase(lang))}</small></div>
+      <div class="ph-drail"><button class="ph-davbtn" type="button" data-go="channel" data-ch="${i}" aria-label="${esc(c.name)}">${avatar(i, 38)}</button><small><i></i>${esc(compact(c.viewers))}</small><span aria-hidden="true">${pi('share', 18)}</span><span aria-hidden="true">${pi('dots', 18)}</span></div>
+      <div class="ph-discnav" data-spot="discnav"><button type="button" data-disc="-1" aria-label="${esc(P.ui.prev)}">${pi('up', 14)}</button><span>${k + 1}/${list.length}</span><button type="button" data-disc="1" aria-label="${esc(P.ui.next)}">${pi('down', 14)}</button></div>
     </div>`
   },
 
   search() {
-    return `${head(P.ui.tabs[2])}<div class="ph-scroll"><label class="ph-search" data-spot="field">${pi('search', 16)}<input type="search" data-query value="${esc(S.query)}" placeholder="${esc(P.ui.searchPh)}" aria-label="${esc(P.ui.searchPh)}" autocomplete="off" spellcheck="false"></label><div class="ph-results">${results()}</div></div>`
+    return `${head(A.tab_search)}<div class="ph-scroll">
+      <div class="ph-srow"><label class="ph-search" data-spot="field">${pi('search', 14)}<input type="search" data-query value="${esc(S.query)}" placeholder="${esc(A.ph_search)}" aria-label="${esc(A.ph_search)}" autocomplete="off" spellcheck="false"></label><button type="button" class="ph-sbtn" data-dosearch>${esc(A.btn_search)}</button></div>
+      <div class="ph-results">${results()}</div></div>`
   },
 
   vods() {
-    const dls = [...S.dls]
-    const size = nf({ style: 'unit', unit: 'gigabyte', maximumFractionDigits: 1 }).format(1.4 * dls.length)
-    const pct = nf({ style: 'percent' })
-    const rows = dls.map(([key, p]) => {
+    const dls = [...S.dls].map(([key, p]) => {
       const [i, k] = key.split('-').map(Number)
-      const detail = p >= 100
-        ? `<span class="ph-ok">${pi('check', 12)}${esc(P.ui.done)}</span>`
-        : `<span class="ph-bar2"><i style="width:${p}%"></i></span>${esc(pct.format(p / 100))}`
-      return vodRow(i, P.vods[k], detail)
+      const meta = p >= 100
+        ? `<span class="ph-ok">${pi('check', 11)}${esc(P.ui.done)}</span>`
+        : `<span class="ph-bar2"><i style="width:${p}%"></i></span>${esc(nf({ style: 'percent' }).format(p / 100))}`
+      return vodRow(i, P.vods[k], meta, `<span class="ph-dur">${esc(dur(VOD_LEN[k]))}</span>`)
     }).join('')
-    return `${head(P.ui.tabs[3])}<div class="ph-scroll">
-      <section class="ph-sec" data-spot="downloads"><h4>${esc(P.ui.downloads)} · ${esc(size)}</h4>${rows || `<p class="ph-empty">—</p>`}</section>
-      <section class="ph-sec" data-spot="history"><h4>${esc(P.ui.history)}</h4>${vodRow(2, P.vods[0], esc(CH[2].name), progress(62))}${vodRow(1, P.vods[2], esc(CH[1].name), progress(30))}</section>
+    const hist = S.hist.map(([i, k, p], n) => vodRow(i, P.vods[k],
+      `<span class="ph-nw">${pi('clock', 9)}${esc(dur(Math.round((VOD_LEN[k] * p) / 100)))} / ${esc(dur(VOD_LEN[k]))}</span><span class="ph-nw">${pi('eye', 9)}${esc(compact(VOD_VIEWS[k]))}</span>`,
+      progress(p), `<button class="ph-round ph-trash" type="button" data-del="${n}" aria-label="${esc(A.btn_clear)} : ${esc(P.vods[k])}">${pi('trash', 14)}</button>`)).join('')
+    return `${head(A.tab_library)}<div class="ph-scroll">
+      ${dls ? `<section class="ph-sec" data-spot="downloads"><h4>${pi('dl', 15)}${esc(A.dl_section)}</h4>${dls}</section>` : ''}
+      <section class="ph-sec" data-spot="history"><h4>${pi('vods', 15)}${esc(`${nf().format(S.hist.length)} ${A.vods}`)}${S.hist.length ? `<button type="button" class="ph-clear" data-clearhist>${esc(A.btn_clear)}</button>` : ''}</h4>${hist}</section>
     </div>`
   },
 
   settings() {
-    return `${bar(P.ui.settings)}<div class="ph-scroll">
-      <div class="ph-group"><h4>${esc(P.ui.player)}</h4><div class="ph-set" data-spot="order"><span>${esc(P.ui.order)}</span><ol class="ph-order">${S.order.map((k, pos) => `<li><button type="button" data-first="${k}"${pos === 0 ? ' aria-current="true"' : ''}><em>${esc(nf().format(pos + 1))}</em>${esc(P.ui.sources[k])}</button></li>`).join('')}</ol></div></div>
-      <div class="ph-group"><h4>${esc(P.ui.look)}</h4><div class="ph-set ph-line" data-spot="accent"><span>${esc(P.ui.accent)}</span><span class="ph-swatches">${ACCENTS.map((h, k) => `<button type="button" data-acc="${k}" style="--sw:#${h}" aria-label="${esc(P.ui.colors[k])}" aria-pressed="${k === S.acc}"></button>`).join('')}</span></div></div>
-      <div class="ph-group"><h4>${esc(P.ui.notif)}</h4><button class="ph-set ph-line ph-toggle" type="button" role="switch" data-bell data-spot="notif" aria-checked="${S.notif}"><span>${esc(P.ui.notifLive)}</span><i aria-hidden="true"></i></button></div>
-      <div class="ph-group"><h4>${esc(P.ui.account)}</h4><div class="ph-set" data-spot="account"><span class="ph-twitch">${esc(P.ui.connect)}</span></div></div>
-      <div class="ph-group"><h4>${esc(P.ui.language)}</h4><div class="ph-set ph-line"><span>${esc(langName)}</span></div></div>
-    </div>`
+    const close = `<button class="ph-round" type="button" data-back aria-label="${esc(A.close)}">${pi('close', 13)}</button>`
+    const pg = S.setPage
+    if (!pg) {
+      const rows = SET_ROWS.map(([id, t, s, icon, h]) => `<button type="button" class="ph-srow2" data-page="${id}"><span class="ph-sicon" style="${h == null ? '--bg:#2e2e33;--fg:#c4c4cc' : `--bg:hsl(${h} 42% 19%);--fg:hsl(${h} 88% 66%)`}">${pi(icon, 15)}</span><span class="ph-meta"><b>${esc(A[t])}</b><small>${esc(A[s])}</small></span>${pi('chev', 13)}</button>`).join('')
+      return `<div class="ph-sp"><div class="ph-sphead"><b class="ph-title">${esc(A.settings)}</b>${close}</div><div class="ph-scroll">
+        <div class="ph-acct" data-spot="account"><span class="ph-acctav">${pi('user', 22)}</span><span class="ph-meta"><b>${esc(P.ui.you)}</b><small><i class="ph-dot"></i>${esc(A.connected)}</small></span></div>
+        <div class="ph-card ph-rows">${rows}</div></div></div>`
+    }
+    const row = SET_ROWS.find((r) => r[0] === pg)
+    const body = PAGES[pg] ? PAGES[pg]() : `<div class="ph-card"><p class="ph-note">${esc(A[row[2]])}</p></div>`
+    return `<div class="ph-sp"><div class="ph-sphead">${backBtn('data-page="main"')}<b>${esc(A[row[1]])}</b>${close}</div><div class="ph-scroll">${body}</div></div>`
   },
 }
 
+const cardHead = (icon, title) => `<h5><span class="ph-hic">${pi(icon, 13)}</span>${esc(title)}</h5>`
+/** Les pages des réglages qu'on peut ouvrir dans le téléphone. */
+const PAGES = {
+  general: () => `
+    <div class="ph-card">${cardHead('globe', A.language)}
+      <div class="ph-setrow ph-btnrow"><span>${esc(A.app_language)}</span><em>${esc(langName)}</em>${pi('chev', 12)}</div>
+      <div class="ph-setrow"><span class="ph-meta"><b>${esc(A.top_lang)}</b><small>${esc(sub(A.top_lang_sub, 'l', langLabel()))}</small></span><span class="ph-pillsel">${esc(A.lang_auto)}${pi('updown', 11)}</span></div>
+      ${toggle(A.home_list, A.home_list_sub, 'data-list', S.list)}
+      ${toggle(A.show_recent, A.show_recent_sub, 'data-recenton', S.recentOn)}
+    </div>
+    <div class="ph-card">${cardHead('grid', A.cust_title)}<p class="ph-note">${esc(A.cust_sub)}</p><div class="ph-setrow ph-btnrow"><span>${esc(A.cust_open)}</span>${pi('chev', 12)}</div></div>
+    <div class="ph-card">${cardHead('eyeoff', A.hidden_title)}<p class="ph-note">${esc(A.hidden_sub)}</p><p class="ph-note">${esc(A.hidden_empty)}</p><div class="ph-setrow ph-btnrow"><span>${esc(A.hidden_tags)}</span>${pi('chev', 12)}</div></div>
+    <div class="ph-card" data-spot="accent">${cardHead('palette', A.appearance)}<div class="ph-setrow ph-col"><span>${esc(A.accent_color)}</span><span class="ph-swatches">${ACCENTS.map(([h], k) => `<button type="button" data-acc="${k}" style="--sw:#${h}" aria-label="${esc(A[ACCENT_KEYS[k]])}" aria-pressed="${k === S.acc}"></button>`).join('')}</span></div></div>`,
+  player: () => `
+    <div class="ph-card">${cardHead('play', A.player_section)}
+      ${toggle(A.immersive_player, A.immersive_player_sub, 'data-opt="imm"', S.opt.imm)}
+      ${toggle(A.low_latency, A.low_latency_sub, 'data-opt="ll"', S.opt.ll)}
+    </div>
+    <div class="ph-card" data-spot="order">${cardHead('antenna', A.live_source_order)}<p class="ph-note ph-clamp">${esc(A.live_source_order_sub)}</p>
+      <ol class="ph-order">${S.order.map((k, pos) => `<li><button type="button" data-first="${k}"${pos === 0 ? ' aria-current="true"' : ''}><em>${esc(nf().format(pos + 1))}</em>${esc(P.ui.sources[k])}</button></li>`).join('')}</ol></div>`,
+  labs: () => `<div class="ph-card" data-spot="notif">${toggle(A.notif_live, A.notif_live_sub, 'data-notif', S.notif)}</div>`,
+}
+
+/** Le menu ⋯ du lecteur, et la qualité ou la source à choisir. */
 function sheet() {
   if (!S.sheet) return ''
-  const q = S.sheet === 'quality'
-  const items = q ? QUALITIES.map((n, k) => [k, k === 0 ? `${n} (${P.ui.best})` : n]) : S.order.map((k) => [k, P.ui.sources[k]])
-  const cur = q ? S.q : S.src
-  const title = q ? P.ui.quality : P.ui.source
-  return `<div class="ph-sheetwrap"><button class="ph-backdrop" type="button" data-close aria-label="${esc(P.back)}"></button><div class="ph-sheet" role="dialog" aria-label="${esc(title)}"><b>${esc(title)}</b>${items.map(([k, n]) => `<button type="button" data-pick="${k}" aria-pressed="${k === cur}">${esc(n)}${k === cur ? pi('check', 16) : ''}</button>`).join('')}</div></div>`
+  let title = ''
+  let body
+  if (S.sheet === 'menu') {
+    const vod = !!top().vod
+    const row = (icon, label, value, attrs) => `<button type="button" class="ph-mrow" ${attrs}>${pi(icon, 16)}<span>${esc(label)}</span>${value ? `<em>${esc(value)}</em>${pi('chev', 12)}` : ''}</button>`
+    body = [
+      row('hd', A.quality, QUALITIES[S.q], 'data-sheet="quality" data-spot="quality"'),
+      vod ? '' : row('antenna', A.live_source, P.ui.sources[S.src], 'data-sheet="source" data-spot="source"'),
+      row('speed', A.speed, `${nf().format(1)}×`, 'data-close'),
+      row('moon', A.sleep_timer, '', 'data-close'),
+      row('share', A.share, '', 'data-close'),
+      row('scissors', A.clip_create, '', 'data-close'),
+      vod ? row('dl', A.dl_download, '', 'data-close') : '',
+      row('flag', A.report_problem, '', 'data-close'),
+    ].join('')
+  } else {
+    const q = S.sheet === 'quality'
+    const items = q ? QUALITIES.map((n, k) => [k, k === 0 ? `${n} (${P.ui.best})` : n]) : S.order.map((k) => [k, P.ui.sources[k]])
+    const cur = q ? S.q : S.src
+    title = q ? A.quality : A.live_source
+    body = items.map(([k, n]) => `<button type="button" class="ph-pick" data-pick="${k}" aria-pressed="${k === cur}">${esc(n)}${k === cur ? pi('check', 16) : ''}</button>`).join('')
+  }
+  return `<div class="ph-sheetwrap"><button class="ph-backdrop" type="button" data-close aria-label="${esc(A.close)}"></button><div class="ph-sheet" role="dialog" aria-label="${esc(title || A.quality)}"><i class="ph-grab" aria-hidden="true"></i>${title ? `<b>${esc(title)}</b>` : ''}${body}</div></div>`
 }
 
 /** Mini-lecteur : le live en image dans l'image reste en coin quand on quitte le lecteur. */
 function mini() {
   if (S.pip == null || top().s === 'player') return ''
-  return `<div class="ph-mini"><button class="ph-thumbbtn" type="button" data-go="player" data-ch="${S.pip}" aria-label="${esc(CH[S.pip].name)}">${thumb(S.pip, `<span class="ph-badges">${live()}</span>`)}</button><button class="ph-icon ph-miniclose" type="button" data-unpip aria-label="${esc(P.ui.pip)}" aria-pressed="true">${pi('close', 12)}</button></div>`
+  return `<div class="ph-mini"><button class="ph-thumbbtn" type="button" data-go="player" data-ch="${S.pip}" aria-label="${esc(CH[S.pip].name)}">${thumb(S.pip, livePill())}</button><button class="ph-glass ph-miniclose" type="button" data-unpip aria-label="${esc(A.pb_pip)}" aria-pressed="true">${pi('close', 11)}</button></div>`
 }
 
-const tabbar = () => `<nav class="ph-tabs">${TABS.map((s, k) => `<button type="button" data-tab="${s}"${S.stack[0].s === s ? ' aria-current="page"' : ''}>${pi(s, 21)}<span>${esc(P.ui.tabs[k])}</span></button>`).join('')}</nav>`
+const tabbar = () => `<nav class="ph-tabs">${TABS.map((s, k) => `<button type="button" data-tab="${s}"${S.stack[0].s === s ? ' aria-current="page"' : ''}>${pi(s, 21)}<span>${esc(A[TAB_KEYS[k]])}</span></button>`).join('')}</nav>`
 
 function phoneHTML(nav) {
   const s = top().s
-  return `<div class="phone" style="--acc:#${ACCENTS[S.acc]}"><div class="ph-screen">
+  const [acc, accL] = ACCENTS[S.acc]
+  return `<div class="phone" style="--acc:#${acc};--acc-l:#${accL}"><div class="ph-screen">
     <div class="ph-status" aria-hidden="true"><span>20:00</span><i class="ph-island"></i><span class="ph-batt"><i></i></span></div>
     <div class="ph-view${nav ? ' ph-nav' : ''}" tabindex="-1" data-screen="${s}">${SCREENS[s]()}</div>
-    ${mini()}${s === 'player' ? '' : tabbar()}${sheet()}
+    ${mini()}${s === 'player' || s === 'settings' ? '' : tabbar()}${sheet()}
   </div></div>`
 }
 
@@ -296,6 +475,7 @@ function captionHTML() {
 export function tourSection(l, name) {
   lang = l
   P = TOUR[l] ?? TOUR.en
+  A = APP[l] ?? APP.en
   langName = name
   return `<section class="tour" aria-labelledby="tour-title">
     <h2 id="tour-title">${esc(P.title)}</h2>
@@ -361,6 +541,8 @@ function goStop(id) {
   S.lit = null
   S.sheet = null
   S.chanTab = 0
+  S.homeTab = 0
+  S.setPage = null
   S.pip = null
   S.stack = STOP_SCREENS[id].map((s) => ({ s, ch: 0 }))
   renderPhone({ nav: true })
@@ -390,7 +572,7 @@ function say() {
 }
 
 /** Où remettre le focus après avoir redessiné le téléphone. */
-const KEYS = ['data-tab', 'data-sheet', 'data-follow', 'data-bell', 'data-mute', 'data-pip', 'data-chantab', 'data-disctab', 'data-disc', 'data-vote', 'data-dl', 'data-first', 'data-acc', 'data-cat']
+const KEYS = ['data-tab', 'data-sheet', 'data-follow', 'data-bell', 'data-mute', 'data-pip', 'data-chantab', 'data-disctab', 'data-disc', 'data-vote', 'data-dl', 'data-first', 'data-acc', 'data-hometab', 'data-feed', 'data-scope', 'data-list', 'data-recenton', 'data-opt', 'data-notif', 'data-unrecent']
 function keyOf(el) {
   const a = KEYS.find((k) => el.hasAttribute(k))
   if (!a) return '.ph-view'
@@ -409,16 +591,30 @@ function onClick(e) {
   let focus = keyOf(b)
   let nav = false
   if (d.tab) { S.stack = [{ s: d.tab }]; nav = true }
-  else if (d.go) { S.stack.push({ s: d.go, ch: d.ch != null ? +d.ch : top().ch, vod: d.vod === '1' }); if (d.go === 'channel') S.chanTab = 0; nav = true }
+  else if (d.go) {
+    S.stack.push({ s: d.go, ch: d.ch != null ? +d.ch : top().ch, vod: d.vod === '1', title: d.title, cat: d.cat != null ? +d.cat : undefined })
+    if (d.go === 'channel') S.chanTab = 0
+    if (d.go === 'settings') S.setPage = null
+    if (d.go === 'channel' && d.ch != null) S.recent = [+d.ch, ...S.recent.filter((x) => x !== +d.ch)].slice(0, 4)
+    nav = true
+  }
   else if ('back' in d) { if (S.stack.length > 1) S.stack.pop(); nav = true }
-  else if (d.sheet) { S.sheet = d.sheet; focus = '[data-pick][aria-pressed="true"]' }
+  else if (d.page) { S.setPage = d.page === 'main' ? null : d.page; nav = true }
+  else if (d.sheet) { S.sheet = d.sheet; focus = S.sheet === 'menu' ? '.ph-mrow' : '[data-pick][aria-pressed="true"]' }
   else if ('close' in d || d.pick) {
     if (d.pick) S.sheet === 'quality' ? (S.q = +d.pick) : (S.src = +d.pick)
-    focus = `[data-sheet="${S.sheet}"]`
+    focus = '[data-sheet="menu"]'
     S.sheet = null
   }
+  else if (d.hometab) S.homeTab = +d.hometab
+  else if (d.feed) S.feed = +d.feed
+  else if (d.scope) S.scope = +d.scope
+  else if ('list' in d) S.list = !S.list
+  else if ('recenton' in d) S.recentOn = !S.recentOn
+  else if (d.opt) S.opt[d.opt] = !S.opt[d.opt]
+  else if ('notif' in d) S.notif = !S.notif
+  else if ('bell' in d) S.bell = !S.bell
   else if (d.follow) { const i = +d.follow; S.followed.has(i) ? S.followed.delete(i) : S.followed.add(i) }
-  else if ('bell' in d) S.notif = !S.notif
   else if ('mute' in d) S.muted = !S.muted
   else if ('pip' in d) S.pip = S.pip == null ? (top().ch ?? 0) : null
   else if ('unpip' in d) { S.pip = null; focus = '.ph-view' }
@@ -429,7 +625,11 @@ function onClick(e) {
   else if (d.dl) { const key = `${top().ch ?? 0}-${d.dl}`; S.dls.has(key) ? S.dls.delete(key) : S.dls.set(key, 100) }
   else if (d.first) { const k = +d.first; S.order = [k, ...S.order.filter((x) => x !== k)]; S.src = k }
   else if (d.acc) S.acc = +d.acc
-  else if (d.cat) { S.query = P.cats[+d.cat]; focus = '[data-query]' }
+  else if (d.del) { S.hist.splice(+d.del, 1); focus = '.ph-view' }
+  else if ('clearhist' in d) { S.hist = []; focus = '.ph-view' }
+  else if (d.unrecent) { S.recent = S.recent.filter((x) => x !== +d.unrecent); focus = '[data-query]' }
+  else if ('clearrecent' in d) { S.recent = []; focus = '[data-query]' }
+  else if ('dosearch' in d) focus = '[data-query]'
   else if ('send' in d) return say()
   else return
   if (nav) {
@@ -445,9 +645,8 @@ function onKey(e) {
   if (!t.closest?.('.tour')) return
   if (t.matches('[data-say]') && e.key === 'Enter') { e.preventDefault(); return say() }
   if (e.key === 'Escape' && S.sheet) {
-    const focus = `[data-sheet="${S.sheet}"]`
     S.sheet = null
-    return renderPhone({ focus })
+    return renderPhone({ focus: '[data-sheet="menu"]' })
   }
   const stop = t.closest('.stop')
   if (!stop) return

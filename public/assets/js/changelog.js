@@ -6,7 +6,7 @@
 
 export const CHANGELOG = [
   {
-    version: '2026.12.19f',
+    version: '2026.12.19g',
     items: {
       it: ['Nuova pagina /apps: tutto quello che fa TwitchUnblock, un telefono da toccare per fare un giro nell’app, e come installarla su iPhone, iPad, Android, Apple TV, TV LG, Mac o nel browser. In Impostazioni → Informazioni.'],
       fr: ['Nouvelle page /apps : tout ce que fait TwitchUnblock, un téléphone à toucher pour faire le tour de l’app, et comment l’installer sur iPhone, iPad, Android, Apple TV, TV LG, Mac ou dans le navigateur. Dans Réglages → À propos.'],
