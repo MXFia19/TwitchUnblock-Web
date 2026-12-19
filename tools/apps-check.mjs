@@ -47,3 +47,37 @@ test('page.js : une liste de boutons par étape et par paragraphe', () => {
     for (const a of [...d.steps, ...d.extra].flat()) if (a.link) assert.ok(TEXTS.fr.act[a.link], `${d.id} : bouton sans texte ${a.link}`)
   }
 })
+
+// Le téléphone (phone.js + tour-texts.js) : mêmes formes dans chaque langue,
+// une étape de texte par étape du tour, un libellé par endroit allumé.
+const { TOUR } = await import('../public/assets/js/apps/tour-texts.js')
+const { STOPS, STOP_SPOTS } = await import('../public/assets/js/apps/phone.js')
+
+test('tour : les 7 langues, de la même forme que le français, sans texte vide', () => {
+  assert.deepEqual(Object.keys(TOUR).sort(), [...LANGS].sort())
+  const ref = shape(TOUR.fr)
+  for (const l of LANGS) {
+    assert.deepEqual(shape(TOUR[l]), ref, `forme du tour en ${l}`)
+    const walk = (v, path) => {
+      if (typeof v === 'string') assert.ok(v.trim(), `vide : ${path}`)
+      else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, `${path}.${k}`)
+    }
+    walk(TOUR[l], `tour.${l}`)
+    assert.ok(TOUR[l].then.includes('{name}') && TOUR[l].ui.viewers.includes('{n}'), `gabarits en ${l}`)
+  }
+})
+
+test('tour : les étapes et les endroits allumés suivent phone.js', () => {
+  const fr = TOUR.fr
+  assert.equal(fr.stops.length, STOPS.length)
+  STOPS.forEach((id, k) => assert.equal(fr.stops[k].spots.length, STOP_SPOTS[id].length, `étape ${id}`))
+  assert.equal(fr.ui.tabs.length, 4)
+  assert.equal(fr.ui.sources.length, 3)
+  assert.equal(fr.ui.colors.length, 7)
+  assert.equal(fr.vods.length, 3)
+  assert.equal(fr.titles.length, 5)
+  assert.ok(fr.cats.length >= 6)
+  // Chaque endroit nommé est dessiné quelque part dans phone.js.
+  const src = readFileSync(new URL('../public/assets/js/apps/phone.js', import.meta.url), 'utf8')
+  for (const id of Object.values(STOP_SPOTS).flat()) assert.ok(src.includes(`data-spot="${id}"`), `endroit sans élément : ${id}`)
+})

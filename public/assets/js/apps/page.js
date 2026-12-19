@@ -1,9 +1,11 @@
 // ═══════════════════════════════════════════════════════════════════════
 //  Page des apps (/apps, apps.html) : ce que fait TwitchUnblock, et
 //  comment l'installer sur chaque appareil. Textes dans texts.js ; ici
-//  les adresses, les boutons de chaque étape et l'appareil choisi d'office.
+//  les adresses, les boutons de chaque étape et l'appareil choisi d'office ;
+//  le téléphone à toucher (le tour de l'app) est dans phone.js.
 // ═══════════════════════════════════════════════════════════════════════
 import { TEXTS, LANGS, CHIPS } from './texts.js'
+import { tourSection, mountTour } from './phone.js'
 
 const GH = 'https://github.com/MXFia19'
 const RAW = 'https://raw.githubusercontent.com/MXFia19'
@@ -158,6 +160,7 @@ function render() {
         <div class="panel" id="panel" role="tabpanel" aria-labelledby="tab-${device}">${panel()}</div>
       </div>
     </section>
+    ${tourSection(lang, T.langName)}
     <section class="features" aria-labelledby="features-title">
       <h2 id="features-title">${esc(T.featuresTitle)}</h2>
       <p>${rich(T.featuresLede)}</p>
@@ -176,6 +179,7 @@ function render() {
     </nav>
   </footer>
   <div class="toast" role="status" aria-live="polite"></div>`
+  mountTour()
 }
 
 function choose(id, focus) {

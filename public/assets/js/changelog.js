@@ -6,15 +6,15 @@
 
 export const CHANGELOG = [
   {
-    version: '2026.12.19e',
+    version: '2026.12.19f',
     items: {
-      it: ['Nuova pagina /apps: tutto quello che fa TwitchUnblock e come installarlo su iPhone, iPad, Android, Apple TV, TV LG, Mac o nel browser. In Impostazioni → Informazioni.'],
-      fr: ['Nouvelle page /apps : tout ce que fait TwitchUnblock, et comment l’installer sur iPhone, iPad, Android, Apple TV, TV LG, Mac ou dans le navigateur. Dans Réglages → À propos.'],
-      en: ['New /apps page: everything TwitchUnblock does, and how to install it on iPhone, iPad, Android, Apple TV, LG TV, Mac or in the browser. In Settings → About.'],
-      es: ['Nueva página /apps: todo lo que hace TwitchUnblock y cómo instalarlo en iPhone, iPad, Android, Apple TV, TV LG, Mac o en el navegador. En Ajustes → Acerca de.'],
-      ru: ['Новая страница /apps: всё, что умеет TwitchUnblock, и как установить его на iPhone, iPad, Android, Apple TV, LG TV, Mac или в браузере. В Настройки → О проекте.'],
-      'zh-Hant': ['新的 /apps 頁面：TwitchUnblock 的所有功能，以及在 iPhone、iPad、Android、Apple TV、LG 電視、Mac 或瀏覽器上的安裝方式。在「設定 → 關於」中。'],
-      ar: ['صفحة جديدة ‎/apps: كل ما يفعله TwitchUnblock، وطريقة تثبيته على iPhone وiPad وAndroid وApple TV وتلفاز LG وMac أو في المتصفح. في الإعدادات ← حول.'],
+      it: ['Nuova pagina /apps: tutto quello che fa TwitchUnblock, un telefono da toccare per fare un giro nell’app, e come installarla su iPhone, iPad, Android, Apple TV, TV LG, Mac o nel browser. In Impostazioni → Informazioni.'],
+      fr: ['Nouvelle page /apps : tout ce que fait TwitchUnblock, un téléphone à toucher pour faire le tour de l’app, et comment l’installer sur iPhone, iPad, Android, Apple TV, TV LG, Mac ou dans le navigateur. Dans Réglages → À propos.'],
+      en: ['New /apps page: everything TwitchUnblock does, a phone you can tap to tour the app, and how to install it on iPhone, iPad, Android, Apple TV, LG TV, Mac or in the browser. In Settings → About.'],
+      es: ['Nueva página /apps: todo lo que hace TwitchUnblock, un teléfono que puedes tocar para recorrer la app y cómo instalarla en iPhone, iPad, Android, Apple TV, TV LG, Mac o en el navegador. En Ajustes → Acerca de.'],
+      ru: ['Новая страница /apps: всё, что умеет TwitchUnblock, телефон, на котором можно пройтись по приложению, и как установить его на iPhone, iPad, Android, Apple TV, LG TV, Mac или в браузере. В Настройки → О проекте.'],
+      'zh-Hant': ['新的 /apps 頁面：TwitchUnblock 的所有功能、一支可以點擊逛 App 的手機，以及在 iPhone、iPad、Android、Apple TV、LG 電視、Mac 或瀏覽器上的安裝方式。在「設定 → 關於」中。'],
+      ar: ['صفحة جديدة ‎/apps: كل ما يفعله TwitchUnblock، وهاتف تلمسه لتتجول في التطبيق، وطريقة تثبيته على iPhone وiPad وAndroid وApple TV وتلفاز LG وMac أو في المتصفح. في الإعدادات ← حول.'],
     },
   },
   {

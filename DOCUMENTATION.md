@@ -165,7 +165,7 @@ Discord bot and self-hosting, in detail. The short version is the
 - **Clip links** posted in the chat play in TwitchUnblock instead of opening twitch.tv
 
 ### Everything else
-- **Apps page** (`/apps`, `apps.html`, Settings → About → *The apps and how to install them*): what TwitchUnblock does and how to install it on each device (iPhone and iPad, Android, Apple TV, LG TV, Mac, browser), with the sources to copy and the download buttons. The device that opens it is picked first (`#ios`, `#android`, `#atv`, `#lg`, `#mac` or `#web` in the link picks another), in the site's language or `?lang=`. Its texts are in `assets/js/apps/texts.js` (7 languages, checked by `tools/apps-check.mjs`), drawn by `assets/js/apps/page.js`; the service worker keeps it apart from the site's own page. 🧪
+- **Apps page** (`/apps`, `apps.html`, Settings → About → *The apps and how to install them*): what TwitchUnblock does and how to install it on each device (iPhone and iPad, Android, Apple TV, LG TV, Mac, browser), with the sources to copy and the download buttons, and a phone you can tap to tour the app: home, a live and its chat, a channel page, Discover, Search, My VODs and Settings, drawn in HTML with made-up channels (`assets/js/apps/phone.js`, texts in `tour-texts.js`, style in `assets/apps-tour.css`); each stop of the tour lights up what it talks about on the phone. The device that opens it is picked first (`#ios`, `#android`, `#atv`, `#lg`, `#mac` or `#web` in the link picks another), in the site's language or `?lang=`. Its texts are in `assets/js/apps/texts.js` (7 languages, checked by `tools/apps-check.mjs`), drawn by `assets/js/apps/page.js`; the service worker keeps it apart from the site's own page. 🧪
 - **Settings in pages**: a menu (General, Appearance, Player, Chat, Notifications, TwitchUnblock Connect, Backup and stats, Expert settings, About), then one page per section; the chat settings are grouped into Display, Filtered messages and Behavior. **While watching**, the ⚙ button at the top of the player opens them over the live, and the player bar's ⚙ menu has *Chat settings* and *All settings* — in fullscreen too: the sheet moves into the fullscreen player while it's open
 - **Ko-fi** (https://ko-fi.com/mxfia19): a cup button next to Discord in the top bar (not on phones, where the bar is already full), a row under Discord in Settings → About, and a link at the bottom of the followed channels column
 - **Top bar that fits its width**: whatever the language, the account (signed in or not) and the followed channels column (closed: its button joins the bar), when the top bar runs out of room the text of *Bug or idea* gives way to its icon, then the tabs' text, then *Log in*'s (`fitTopbar`, run when its width or its content changes)
@@ -547,7 +547,7 @@ button in the website's top bar leads there too.
 ```
 public/              The website, served as-is by Cloudflare Pages (no build step)
   index.html
-  apps.html          Apps page (/apps): features and how to install on each device
+  apps.html          Apps page (/apps): features, a phone to tour the app, install on each device
   assets/
     styles.css
     js/
