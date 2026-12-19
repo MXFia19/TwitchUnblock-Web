@@ -42,7 +42,7 @@
 
 #### ⚙️ And also
 - **Live notifications**, even with the site closed. History, progress and settings are synced with your Twitch account.
-- Themes, keyboard shortcuts, 6 languages, and you can **install it as an app** (PWA).
+- Themes, keyboard shortcuts, 7 languages (Arabic 🧪), and you can **install it as an app** (PWA).
 
 **Everything, in detail:** [DOCUMENTATION.md](DOCUMENTATION.md#features) · **every setting:** [Settings reference](DOCUMENTATION.md#settings-reference)
 

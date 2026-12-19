@@ -2613,7 +2613,8 @@ test("manifeste : origines, permissions et arrière-plan attendus", () => {
   // 0.7.0 (rétrospective de Twitch, recap.get) : rien de plus.
   // 0.7.1 (le site sur twitchunblock.tech, pages.dev reste) : une origine de
   // plus, rien d'autre.
-  assert.equal(MANIFEST.version, "0.7.1");
+  // 0.7.2 (traduction en arabe de la fenêtre) : rien de plus.
+  assert.equal(MANIFEST.version, "0.7.2");
   // 0.3.0 : plus de « tabs » — les accès d'hôte suffisent pour chercher les
   // onglets du site et de twitch.tv par leur adresse.
   // 0.6.0 (Mon proxy) : « proxy », et webRequest + webRequestAuthProvider pour

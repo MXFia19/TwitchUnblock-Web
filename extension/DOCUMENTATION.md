@@ -205,7 +205,7 @@ published one.
 | `content.js` | page ↔ background bridge, nothing else |
 | `redirect.js` | twitch.tv → site, only while *Open twitch.tv on TwitchUnblock* is on |
 | `popup.html`, `popup.js` | window: status, settings, diagnostic |
-| `_locales/*/messages.json` | texts in en, fr, es, ru, it, ja |
+| `_locales/*/messages.json` | texts in en, fr, es, ru, it, ja, ar |
 | `icons/` | PNG icons, rebuilt by `node dev/make-icons.mjs` |
 | `tests/run.mjs` | Node test suite (not in the zip) |
 | `dev/release.mjs` | published manifest: the repository's one without the test branch's preview (not in the zip) |

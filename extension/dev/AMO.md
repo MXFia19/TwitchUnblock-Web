@@ -163,6 +163,11 @@ version's release notes and the notes for reviewers.
 One per version, under a `### <version>` heading, as a quote. The CI sends the one that
 matches `manifest.json` (paragraphs joined, in English).
 
+### 0.7.2
+
+> The extension's window is now also available in Arabic, following the browser's language.
+> Nothing else changes.
+
 ### 0.7.1
 
 > The TwitchUnblock website now also has its own address, https://twitchunblock.tech (the

@@ -6,6 +6,18 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.19',
+    items: {
+      it: ['Il sito è ora disponibile in arabo: scegli «العربية» in Impostazioni → Lingua. Per ora il testo resta impaginato da sinistra a destra.'],
+      fr: ['Le site existe maintenant en arabe : choisis « العربية » dans Réglages → Langue. Pour l’instant, la mise en page reste de gauche à droite.'],
+      en: ['The website is now available in Arabic: pick “العربية” in Settings → Language. For now, the layout stays left to right.'],
+      es: ['El sitio ya está disponible en árabe: elige «العربية» en Ajustes → Idioma. Por ahora, el diseño sigue de izquierda a derecha.'],
+      ru: ['Сайт теперь доступен на арабском: выберите «العربية» в Настройки → Язык. Пока что макет остаётся слева направо.'],
+      'zh-Hant': ['網站現已提供阿拉伯文：在「設定 → 語言」中選擇「العربية」。目前版面仍維持由左至右。'],
+      ar: ['أصبح الموقع متاحاً الآن باللغة العربية: اختر «العربية» من الإعدادات ثم اللغة. يبقى اتجاه الصفحة من اليسار إلى اليمين في الوقت الحالي.'],
+    },
+  },
+  {
     version: '2026.12.17',
     items: {
       it: ['Colonna dei canali seguiti: la freccia in alto la riduce alle foto profilo. Passa il mouse su una foto per vedere nome, titolo, categoria e spettatori.', 'Pubblicità: il sito continua a cercare un flusso senza pubblicità finché dura la pausa. La schermata pubblicitaria non resta più bloccata quando il conto alla rovescia arriva a zero.', 'Audio di una diretta distorto finché non si cambiava la qualità: il lettore se ne accorge e lo corregge da solo.'],
