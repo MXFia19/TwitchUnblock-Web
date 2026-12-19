@@ -6,6 +6,7 @@
 import { RU } from './i18n-ru.js'
 import { ZH_HANT } from './i18n-zh-Hant.js'
 import { IT } from './i18n-it.js'
+import { AR } from './i18n-ar.js'
 
 const STRINGS = {
   fr: {
@@ -801,6 +802,7 @@ const STRINGS = {
 STRINGS.ru = RU
 STRINGS['zh-Hant'] = ZH_HANT
 STRINGS.it = IT
+STRINGS.ar = AR
 
 /** `ai` : traduite avec l'IA, sans relecture — dit dans les réglages. */
 export const LANGS = [
@@ -810,6 +812,7 @@ export const LANGS = [
   { id: 'it', label: 'Italiano', ai: true },
   { id: 'ru', label: 'Русский', ai: true },
   { id: 'zh-Hant', label: '繁體中文', ai: true },
+  { id: 'ar', label: 'العربية' },
 ]
 
 let current = 'en'
