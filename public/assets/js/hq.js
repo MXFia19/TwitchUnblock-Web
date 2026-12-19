@@ -544,6 +544,36 @@ export class HqLive {
     if (!keepAds) p.forgetAdBreaks?.()
     p.swapLinks(set.links, set.variants)
     p.setLiveSource?.(set === this.hq ? this.hqSource : set.source)
+    this.offerBack()
+  }
+
+  /** Menu des qualités : pendant que la source habituelle joue (pause pub,
+   *  ou abandon), une ligne pour revenir au flux du compte — le menu ne
+   *  montrait que les qualités du relais, plus moyen de remonter en 1440p
+   *  avant le retour automatique, ni du tout après un abandon (fb_mxt6skrw).
+   *  Flux du compte seulement (pas Mon proxy, de même qualité). */
+  offerBack() {
+    const p = this.o.player
+    if (typeof p.setHqBack !== 'function' || this.hqSource !== 'account') return
+    if (this.onHq || this.destroyed) {
+      if (p.hqBack?.owner === this) p.setHqBack(null)
+      return
+    }
+    p.setHqBack({ owner: this, q: `${this.hq.top}p`, go: () => this.backToHq() })
+  }
+
+  /** Retour au flux du compte demandé dans le menu : sans attendre la fin de
+   *  la pause pub, et même après un abandon (settle), qui est levé. Si le bord
+   *  du flux du compte est encore en pub, la bascule habituelle reprend. */
+  backToHq() {
+    if (this.destroyed || this.onHq) return
+    if (this.settled) {
+      this.settled = false
+      this.quickAds = 0
+      this.o.onResume?.()
+    }
+    this.checks = 0
+    this.returnToHq()
   }
 
   /** Qualité jouée, pour les avis : « 1440p » pour un original de hauteur
@@ -559,5 +589,6 @@ export class HqLive {
   destroy() {
     this.destroyed = true
     this.clearTimer()
+    this.offerBack()
   }
 }

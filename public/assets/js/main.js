@@ -155,7 +155,9 @@ setupFsChatGrip('fs-chat-vgrip', (e, { rect, pos }) => {
  *  lecteur sans toucher à prefs.chatOpen, et revient à la sortie. C ou le
  *  bouton du chat le rouvrent (toggleChat). */
 let fsChatAutoHidden = false
-const chatShown = () => Boolean(store.prefs.chatOpen) && !fsChatAutoHidden
+// « Couper le chat » (prefs.chatOff, carte du 17/12) : jamais affiché, même
+// par C ou une mention, tant que le réglage est actif.
+const chatShown = () => !store.prefs.chatOff && Boolean(store.prefs.chatOpen) && !fsChatAutoHidden
 for (const ev of ['fullscreenchange', 'webkitfullscreenchange']) {
   document.addEventListener(ev, () => {
     const fs = document.fullscreenElement || document.webkitFullscreenElement
@@ -5324,6 +5326,11 @@ function applyTheatre() {
 /** Chat ouvert ou fermé ; caché d'office en plein écran (fsChatAutoHidden),
  *  l'appui le rouvre. */
 function toggleChat(force) {
+  // Chat coupé dans les réglages : rien ne le rouvre (touche C comprise).
+  if (store.prefs.chatOff) {
+    if (force !== false) toast(t('chat_off_hint'), 'info')
+    return
+  }
   const open = typeof force === 'boolean' ? force : !chatShown()
   fsChatAutoHidden = false
   store.prefs.chatOpen = open
@@ -5334,6 +5341,7 @@ function toggleChat(force) {
 function applyChatOpen() {
   applyTheatre()
   $('#watch').classList.toggle('chat-hidden', !chatShown())
+  $('#watch').classList.toggle('chat-off', Boolean(store.prefs.chatOff))
   player.setChatOpen(chatShown())
 }
 
@@ -5498,6 +5506,8 @@ async function startHq(token, ask, { adFreeOnly = false } = {}) {
     // Flux du compte abandonné (pubs répétées, injoignable, en échec) : la
     // source habituelle pour le reste de cette lecture.
     onSettle: () => { if (token.hq === live) token.hq = null },
+    // Retour au flux du compte demandé dans le menu après un abandon.
+    onResume: () => { if (state.watch === token && !token.hq) token.hq = live },
     // Raison d'un abandon du flux du compte : au journal, joint aux signalements.
     log: (m) => logError('lecteur', m),
   })
@@ -5723,6 +5733,8 @@ async function startProxy(token, ask, { force = false } = {}) {
       return { links: l.links, variants: token.variants, source: l.source }
     }),
     onSettle: () => { if (token.hq === live) token.hq = null },
+    // Retour au flux du compte demandé dans le menu après un abandon.
+    onResume: () => { if (state.watch === token && !token.hq) token.hq = live },
     log: (m) => logError('lecteur', m),
   })
   if (!(await live.prepare({ timeoutMs: Math.max(1500, ask.deadline - Date.now()) }))) {
@@ -5816,6 +5828,11 @@ async function openLive(rawLogin, { links: ready = null, keepChat = false, stayM
       : e?.status || e?.name === 'AbortError' ? 'failed' : 'network' })),
     api.getChannelInfo(login).catch(() => null),
   ])
+  if (state.watch !== token) return
+  // Nos sources disent « rien » alors que la chaîne est en live : réservé à
+  // certains pays ? (api.liveCountryRules). Le message et les secours
+  // (Mon proxy, le compte) sont alors ceux du blocage par pays.
+  if (links?.error === 'missing' && info?.stream && await api.liveCountryRules(login)) links = { error: 'geo' }
   if (state.watch !== token) return
   // Santé du direct (/stats) : la source qui a servi, ou un échec — jamais la
   // chaîne. Aucune source n'a de direct alors que Twitch dit la chaîne en
@@ -8091,6 +8108,7 @@ function openSettings(page = 'menu') {
     <div class="sheet-section" data-cat="chat">
       <h3>${esc(t('chat_settings'))}</h3>
       <div class="setting" id="set-identity">${identitySettingInner()}</div>
+      ${toggle('set-chatoff', t('chat_off'), Boolean(p.chatOff), t('chat_off_sub'))}
       <h4>${esc(t('chat_group_display'))}</h4>
       <label class="setting">
         <span class="setting-text"><span>${esc(t('chat_size'))}</span></span>
@@ -8255,6 +8273,7 @@ function openSettings(page = 'menu') {
       p.fsChatHide = e.target.checked
       if (!p.fsChatHide && fsChatAutoHidden) { fsChatAutoHidden = false; applyChatOpen() }
     }
+    if (id === 'set-chatoff') { p.chatOff = e.target.checked; applyChatOpen() }
     if (id === 'set-sync') p.chatSync = e.target.checked
     if (id === 'set-multichat') { setMultiChat(e.target.checked); return }
     if (id === 'set-push') { togglePush(e.target); return }
@@ -8446,6 +8465,7 @@ const BACKUP_SETTINGS = {
   // Au-delà de 95 %, la feuille de style le borne de toute façon (place des commandes).
   fsChatHeight: (v) => (Number.isFinite(v) ? (v <= 0 ? 0 : Math.min(95, Math.max(5, Math.round(v * 10) / 10))) : undefined),
   fsChatHide: okBool,
+  chatOff: okBool,
   keepDeleted: okBool,
   loadHistory: okBool,
   chatSize: (v) => (Number.isFinite(v) ? Math.min(20, Math.max(12, Math.round(v))) : undefined),

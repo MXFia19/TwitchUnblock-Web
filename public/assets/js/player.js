@@ -35,7 +35,12 @@ const HIDE_AFTER = 2800
 // (« endstreaming ») suspend seulement le chargement des segments — la 1.5.17
 // arrêtait tout (requête abandonnée, démultiplexeur détruit puis recréé).
 const HLS_INTEGRITY = 'sha384-V5ruNBgmYcC3SJRUQeNykAAAgde5gOFq/Hu0CZj7bygDP0yRIhkvX8+w0u/7mRvr'
+// La copie du site d'abord (public/assets/vendor, même fichier, même
+// empreinte) : chez certains (réseau d'école, filtre, extension), les deux
+// CDN étaient bloqués, plus aucun direct ne se lisait hors de Safari — le
+// HLS natif que Firefox annonce ne lit pas Twitch. Les CDN restent en secours.
 const HLS_SOURCES = [
+  '/assets/vendor/hls.min.js',
   'https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js',
   'https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.20/hls.min.js',
 ]
@@ -954,7 +959,11 @@ export function loadHls() {
   if (window.Hls) return Promise.resolve(window.Hls)
   hlsPromise ??= new Promise((resolve) => {
     const done = (Hls) => {
-      if (!Hls) hlsPromise = null
+      if (!Hls) {
+        hlsPromise = null
+        // Visible dans les signalements : sans hls.js, rien ne se lit hors de Safari.
+        logError('lecteur', 'hls.js : aucune des copies ne s\'est chargée (site, jsDelivr, cdnjs)')
+      }
       resolve(Hls)
     }
     const next = (i) => {
@@ -1499,10 +1508,10 @@ export class Player {
     this.o.prefs.audioCompressor = on
     this.o.savePrefs()
     this.applyCompressor()
-    // Clip déjà lancé depuis son CDN : relancé par le relais, sinon le
-    // compresseur le rend muet (voir attach).
-    const src = this.video.currentSrc
-    if (on && canCompress && /\.mp4(\?|$)/i.test(src) && !src.includes('/api/proxy?')) this.attach(src)
+    // Clip déjà lancé depuis son CDN sans CORS : relancé (voir attach), sinon
+    // le compresseur le rend muet.
+    const v = this.video, src = v.currentSrc
+    if (on && canCompress && /\.mp4(\?|$)/i.test(src) && !src.includes('/api/proxy?') && v.crossOrigin !== 'anonymous') this.attach(src)
   }
 
   async attach(url, startAt = 0, { keepPaused = false } = {}) {
@@ -1561,13 +1570,27 @@ export class Player {
 
     // Clip : un simple MP4, lu tel quel. Avec le compresseur, le son passe
     // par Web Audio, qui rend du silence pour un fichier d'une autre origine
-    // sans CORS (le CDN des clips) : le clip passe alors par le relais
-    // (/api/proxy, en-tête CORS), lu en « anonymous ».
+    // sans CORS : lu en « anonymous ». Le CDN des clips de décembre 2026
+    // (CloudFront) répond avec CORS, il est lu directement ; l'ancien
+    // (twitchcdn.net) non : en cas d'échec, le clip passe par le relais
+    // (/api/proxy, en-tête CORS).
     if (/\.mp4(\?|$)/i.test(url)) {
-      const viaRelay = canCompress && Boolean(this.o.prefs.audioCompressor)
-      if (viaRelay) v.crossOrigin = 'anonymous'
+      const compress = canCompress && Boolean(this.o.prefs.audioCompressor)
+      const relay = `${playbackBase()}/api/proxy?url=${encodeURIComponent(url)}&isVod=true`
+      if (compress) v.crossOrigin = 'anonymous'
       else v.removeAttribute('crossorigin')
-      v.src = viaRelay ? `${playbackBase()}/api/proxy?url=${encodeURIComponent(url)}&isVod=true` : url
+      let host = ''
+      try { host = new URL(url).hostname } catch {}
+      const direct = !compress || !/(^|\.)twitchcdn\.net$/i.test(host)
+      v.src = direct ? url : relay
+      if (compress && direct) {
+        // Refus CORS (ou CDN inconnu) : erreur 4 dès le chargement → relais.
+        v.addEventListener('error', () => {
+          if (token !== this.attachToken || v.src !== url) return
+          v.src = relay
+          v.load()
+        }, { once: true })
+      }
       v.addEventListener('loadedmetadata', start, { once: true })
       v.load()
       return
@@ -2195,6 +2218,12 @@ export class Player {
 
   /** Qualité choisie dans le menu : elle devient la qualité préférée
    *  (en hauteur : « 720p60 » → 720p, valable sur toutes les chaînes). */
+  /** Ligne « Revenir en 1440p » du menu des qualités (hq.js, offerBack) :
+   *  `{ owner, q, go }`, ou null. */
+  setHqBack(offer) {
+    this.hqBack = offer || null
+  }
+
   setQuality(key) {
     if (!this.links[key] || key === this.quality) return
     this.autoOriginal = false
@@ -3499,6 +3528,9 @@ export class Player {
       html += `<div class="p-q-why">${icon('info', 15)}<div><p>${esc(note.text)}</p>${act}</div></div>`
       if (note.label) html += `<button type="button" class="p-q-off" disabled><span>${esc(note.label)}</span></button>`
     }
+    // Source habituelle pendant une pause pub du flux du compte (hq.js,
+    // offerBack) : sa qualité supérieure, que le menu n'a plus.
+    if (this.kind === 'live' && this.hqBack) html += `<button type="button" data-hq-back="1"><span>${esc(t('hq_back_item', { q: this.hqBack.q }))}</span></button>`
     html += keys.map((k) => `<button type="button" data-q="${esc(k)}" class="${k === this.quality ? 'on' : ''}">
       <span>${esc(this.menuLabel(k))}</span>${k === this.quality ? icon('check', 16) : ''}</button>`).join('')
     // Direct : la source (proxy) qui sert le flux, et de quoi en changer.
@@ -3656,6 +3688,12 @@ export class Player {
       // retentée (le clic était ignoré).
       const id = b.dataset.src
       if (id !== this.liveSource || id !== liveSourceOrder(this.o.prefs)[0]) this.o.onSource?.(id)
+      return
+    }
+    if (b.dataset.hqBack) {
+      const back = this.hqBack
+      this.closeMenu()
+      back?.go()
       return
     }
     if (b.dataset.q) this.setQuality(b.dataset.q)

@@ -51,6 +51,8 @@ export const DEFAULT_PREFS = {
   // dereforestationalizings) : C ou le bouton du chat le rouvrent, il
   // revient à la sortie. Comme « Chat : masqué » en paysage dans l'app.
   fsChatHide: false,
+  // « Couper le chat » : vidéo seule, ni chat ni bouton pour le rouvrir.
+  chatOff: false,
   timeFormat: 'auto', // heure du chat : 'auto' (celle de l'appareil), '12' ou '24'
   keepDeleted: true,
   loadHistory: true,
