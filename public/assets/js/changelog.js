@@ -6,6 +6,18 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.19c',
+    items: {
+      it: ['VOD: in alcuni paesi Twitch inserisce pubblicità nei VOD. Il sito ora le toglie, anche dai download.'],
+      fr: ['VODs : dans certains pays, Twitch coud des pubs dans les VODs. Le site les retire maintenant, téléchargements compris.'],
+      en: ['VODs: in some countries, Twitch stitches ads into VODs. The website now removes them, downloads included.'],
+      es: ['VODs: en algunos países, Twitch inserta anuncios en los VODs. El sitio ahora los quita, también de las descargas.'],
+      ru: ['VOD: в некоторых странах Twitch вставляет рекламу в VOD. Сайт теперь её убирает, в том числе из загрузок.'],
+      'zh-Hant': ['VOD：在部分國家，Twitch 會在 VOD 中插入廣告。網站現在會移除它們，下載的檔案也一樣。'],
+      ar: ['مقاطع VOD: في بعض الدول يُدرج Twitch إعلانات داخل مقاطع VOD. يزيلها الموقع الآن، بما في ذلك التنزيلات.'],
+    },
+  },
+  {
     version: '2026.12.19b',
     items: {
       it: ['Impostazioni → Chat → Disattiva la chat: solo video. La chat e il pulsante per riaprirla spariscono, anche il tasto C non la riapre.', 'Clip che non si avviavano più («Format error»): Twitch ha cambiato l’indirizzo dei file, il sito usa quello nuovo.', 'Lettore: il sito usa ora la propria copia del motore video. Con alcune reti o browser nessuna diretta partiva più.', 'Dirette riservate ad alcuni paesi (diritti di trasmissione): il messaggio lo dice, invece di «nessuna fonte risponde».', 'Qualità superiori: durante una pausa pubblicitaria, il menu delle qualità ha una riga «Torna a 1440p» per tornare subito al flusso del tuo account.'],

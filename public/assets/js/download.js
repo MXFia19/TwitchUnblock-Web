@@ -19,6 +19,7 @@
 import { RELAY_BASE, fixProxiedUrl, vpsRelayOf, withoutRelay, withoutSofia } from './api.js'
 import { lang, t } from './i18n.js'
 import { qualityLabel, qualityText, sortQualities } from './player.js'
+import { removeVodAds } from './vodads.js'
 import { $, esc, formatClock, icon, isMobile, toast } from './util.js'
 
 const CONCURRENCY = 4
@@ -616,7 +617,9 @@ async function fetchPlan(playlistUrl) {
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   const text = await res.text()
   if (!text.startsWith('#EXTM3U')) throw new Error('not a playlist')
-  return parsePlan(text, playlistUrl)
+  // Pubs cousues dans la VOD (certains pays) : hors du fichier, comme à la
+  // lecture (vodads.js).
+  return parsePlan(removeVodAds(text)?.text ?? text, playlistUrl)
 }
 
 /** Segments d'une playlist de VOD, avec leur instant de début. */

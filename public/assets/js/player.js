@@ -16,6 +16,7 @@ import { $, esc, formatClock, icon, isIOS, toast } from './util.js'
 import { logError } from './errlog.js'
 import { describeRequest, isDetailed, step as journalStep, trace } from './journal.js'
 import { isHqUrl } from './hq.js'
+import { removeVodAds } from './vodads.js'
 
 // Mêmes vitesses que dans l'app. Pas au-delà de 2× : Twitch ne publie pas
 // de playlist I-frame, et le débit double déjà à 2×.
@@ -881,6 +882,30 @@ function prefetchPlaylistLoader(Hls, player) {
   }
 }
 
+// VOD : pubs cousues dans la playlist (certains pays) retirées avant hls.js
+// (vodads.js). Une ligne au journal par VOD, pas une par relecture.
+function vodAdsPlaylistLoader(Hls, player) {
+  const Base = Hls.DefaultConfig.loader
+  return class VodAdsLoader extends Base {
+    load(context, config, callbacks) {
+      super.load(context, config, {
+        ...callbacks,
+        onSuccess: (response, stats, ctx, details) => {
+          const clean = typeof response?.data === 'string' ? removeVodAds(response.data) : null
+          if (clean) {
+            response.data = clean.text
+            if (!player.vodAdsLogged) {
+              player.vodAdsLogged = true
+              logError('lecteur', `VOD : ${clean.removed} segments de pub retirés`)
+            }
+          }
+          callbacks.onSuccess(response, stats, ctx, details)
+        },
+      })
+    }
+  }
+}
+
 // ── Qualités supérieures : playlists du flux du compte ───────────────────
 // Adresses « tuhq:// » (hq.js) : la playlist vient de l'extension
 // TwitchUnblock Connect (hq.master, hq.playlist), jamais du réseau — Twitch
@@ -1413,6 +1438,7 @@ export class Player {
     if (document.hidden && this.o.prefs.bgDataSaver) this.bgTimer = setTimeout(() => this.lowerForBackground(), BG_SAVER_MS)
     this.variants = variants && typeof variants === 'object' ? variants : {}
     this.kind = kind
+    this.vodAdsLogged = false
     this.keepSpeed = kind === 'vod' && !clip
     this.liveSource = null
     this.qualityNote = null
@@ -1655,8 +1681,10 @@ export class Player {
         // défaut), hls.js ne touche plus à la vitesse ; le retard se rattrape
         // par des sauts (holdLiveFloor, alignLive). Flux du compte : ses
         // playlists, « Auto » compris, par l'extension (hqPlaylistLoader).
+        // VOD : pubs cousues retirées (vodAdsPlaylistLoader).
         ...(hqSource ? { pLoader: hqPlaylistLoader(Hls, this, this.kind === 'live' && !master) }
-          : this.kind === 'live' && !master ? { pLoader: prefetchPlaylistLoader(Hls, this) } : {}),
+          : this.kind === 'live' && !master ? { pLoader: prefetchPlaylistLoader(Hls, this) }
+          : this.kind === 'vod' ? { pLoader: vodAdsPlaylistLoader(Hls, this) } : {}),
       })
       this.hls = hls
       this.directFails = 0
