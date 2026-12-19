@@ -25,7 +25,18 @@ show_recent_sub cust_title cust_sub cust_open hidden_title hidden_sub hidden_emp
 accent_twitch accent_blue accent_green accent_pink accent_orange accent_red accent_teal player_section immersive_player
 immersive_player_sub low_latency low_latency_sub live_source_order live_source_order_sub notif_live notif_live_sub
 quality live_source speed sleep_timer clip_create dl_download report_problem pb_mute pb_pip pb_refresh pb_chat pb_rotate
-chat_send_ph follow following highlights sched_tab clips`.split(/\s+/)
+chat_send_ph follow following highlights sched_tab clips
+account_api account_api_sub btn_logout switch_account switch_account_sub cfg_sync_settings cfg_sync_settings_sub
+account_web account_web_sub usage_section usage_tap_refresh usage_refresh usage_share usage_share_sub
+chat_behavior cfg_chat_off cfg_chat_off_sub cfg_chat_input cfg_chat_input_sub cfg_recent cfg_deleted cfg_deleted_sub
+hide_bots hide_gift_subs hide_gift_subs_sub muted_words muted_words_sub customize cfg_pinned cfg_pinned_sub cfg_follow
+cfg_follow_sub cfg_streak cfg_streak_sub cfg_events cfg_events_sub cfg_raids cfg_raids_sub chat_sizing cfg_timestamps
+cfg_timestamps_sub cfg_font_size cfg_emote_scale drops_progress drops_progress_sub drops_autoclaim drops_autoclaim_sub
+drops_notify drops_notify_sub drops_available drops_available_sub drops_in_progress drops_now drops_claim drops_claimed
+drops_minutes drops_ends pt_note pt_now pt_total pt_since pt_watched pt_earned pt_chests pt_channels recap_intro
+recap_hours_short recap_times recap_full about_desc vibecoded source_ios web_version discord_join kofi_support
+not_affiliated feedback ob_replay show_logs cfg_update_alerts cfg_update_alerts_sub update_check update_none
+changelog_installed expert expert_worker expert_worker_sub expert_worker_ph expert_check`.split(/\s+/)
 
 const PAIR = /"([a-z_0-9]+)":\s*"((?:[^"\\]|\\.)*)"/g
 const unescape = (v) => v.replace(/\\(["'\\n])/g, (_, c) => (c === 'n' ? ' ' : c))

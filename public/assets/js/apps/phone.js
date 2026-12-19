@@ -66,7 +66,9 @@ const HISTORY = [[2, 0, 62], [1, 2, 30], [0, 1, 85], [3, 2, 100]]
 const S = {
   stack: [{ s: 'home' }], stop: 'home', lit: null, sheet: null,
   homeTab: 0, feed: 1, scope: 0, list: false, recentOn: true, setPage: null,
-  q: 0, src: 0, order: [0, 1, 2], acc: 0, notif: true, bell: true, opt: { imm: true, ll: true },
+  q: 0, src: 0, order: [0, 1, 2], acc: 0, notif: true, bell: true,
+  opt: { imm: true, ll: true, sync: true, share: false, chatOff: false, input: true, recent: true, deleted: false, bots: false, gifts: false, pinned: true, follow: true, streak: true, events: true, raids: true, ts: false, dprog: true, dauto: true, dnotif: true, upal: true },
+  fs: 11.5, es: 1, claimed: false, upChecked: false,
   muted: true, pip: null, followed: new Set([0, 1, 3]), vote: null, mine: [], points: 2450,
   dls: new Map([['0-1', 100], ['3-2', 62]]), hist: HISTORY.map((h) => [...h]), recent: [1, 3, 4],
   disc: 0, discTab: 0, chanTab: 0, query: '',
@@ -168,6 +170,12 @@ const PI = {
   speed: '<path d="M4.5 17a8.5 8.5 0 1 1 15 0"/><path d="M12 13l4-4.5"/>',
   scissors: '<circle cx="6.5" cy="6.5" r="2.5"/><circle cx="6.5" cy="17.5" r="2.5"/><path d="M8.5 8 20 18M8.5 16 20 6"/>',
   flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+  gift: '<path d="M4 11h16v9H4zM3 7.5h18V11H3zM12 7.5V20"/><path d="M12 7.5C10.5 4 7 4 7.5 6.5S12 7.5 12 7.5zM12 7.5c1.5-3.5 5-3.5 4.5-1S12 7.5 12 7.5z"/>',
+  ext: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+  code: '<path d="M8.5 7 3.5 12l5 5M15.5 7l5 5-5 5"/>',
+  chart: '<path d="M4 19h16"/><path d="M5 15l4.5-4.5 3.5 3L19 7"/>',
+  copy: '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/>',
+  textsize: '<path d="M4 7V5h10v2M9 5v14M7 19h4"/><path d="M14 12v-1.5h6V12M17 10.5V19M15.5 19h3"/>',
 }
 /** Icônes qui pointent vers un côté : retournées en arabe. */
 const FLIP = new Set(['back', 'chev', 'send'])
@@ -202,7 +210,9 @@ const head = (title) => `<div class="ph-head"><b class="ph-title">${esc(title)}<
 const backBtn = (attr = 'data-back') => `<button class="ph-round" type="button" ${attr} aria-label="${esc(P.back)}">${pi('back', 15)}</button>`
 const bar = (title) => `<div class="ph-bar">${backBtn()}<b>${esc(title)}</b></div>`
 const utabs = (labels, attr, cur, cls = '') => `<div class="ph-utabs${cls}" role="tablist">${labels.map((n, k) => `<button type="button" role="tab" ${attr}="${k}" aria-selected="${k === cur}">${esc(n)}</button>`).join('')}</div>`
-const toggle = (label, text, attr, on) => `<button type="button" class="ph-setrow ph-toggle" role="switch" ${attr} aria-checked="${on}"><span class="ph-meta"><b>${esc(label)}</b><small>${esc(text)}</small></span><i aria-hidden="true"></i></button>`
+const toggle = (label, text, attr, on) => `<button type="button" class="ph-setrow ph-toggle" role="switch" ${attr} aria-checked="${on}"><span class="ph-meta"><b>${esc(label)}</b>${text ? `<small>${esc(text)}</small>` : ''}</span><i aria-hidden="true"></i></button>`
+/** Un interrupteur des réglages, rangé dans S.opt. */
+const opt = (key, label, text = '') => toggle(A[label], text && A[text], `data-opt="${key}"`, S.opt[key])
 
 /** Un live du top ou des suivies : vignette avec durée et spectateurs, titre, chaîne. */
 function liveCard(i) {
@@ -270,7 +280,7 @@ const SCREENS = {
     const c = CH[i]
     const vod = !!t.vod
     const msgs = [...P.chat, ...S.mine.map((m) => [P.ui.you, m])].map(([u, m], k) =>
-      `<p>${k % 3 === 0 ? '<i class="ph-badge" aria-hidden="true"></i>' : ''}<b style="color:hsl(${(k * 67 + 20) % 360} 75% 72%)">${esc(u)}</b> ${esc(m).replace(/\[e\]/g, EMOTE)}</p>`).join('')
+      `<p>${S.opt.ts ? `<time>${esc(clock(k))}</time>` : ''}${k % 3 === 0 ? '<i class="ph-badge" aria-hidden="true"></i>' : ''}<b style="color:hsl(${(k * 67 + 20) % 360} 75% 72%)">${esc(u)}</b> ${esc(m).replace(/\[e\]/g, EMOTE)}</p>`).join('')
     const pb = (key, icon, attrs = '') => `<button class="ph-glass" type="button" aria-label="${esc(A[key])}" ${attrs}>${pi(icon, 13)}</button>`
     return `<div class="ph-video">${thumb(i)}
       <div class="ph-ovtop">
@@ -288,7 +298,7 @@ const SCREENS = {
     </div>
     <div class="ph-chat">
       ${vod ? `<div class="ph-chathead">${esc(P.ui.replay)}</div>` : `<div class="ph-pred" data-spot="prediction"><small>${esc(P.ui.pred)}</small><b>${esc(P.ui.predQ)}</b><span class="ph-predbtns">${[P.ui.yes, P.ui.no].map((n, k) => `<button type="button" data-vote="${k}" aria-pressed="${S.vote === k}">${esc(n)} <em>${nf({ style: 'percent' }).format(k ? 0.38 : 0.62)}</em></button>`).join('')}</span></div>`}
-      <div class="ph-msgs" data-spot="msgs">${msgs}</div>
+      <div class="ph-msgs" data-spot="msgs" style="${chatSize()}">${msgs}</div>
       <div class="ph-input">
         ${vod ? '' : `<span class="ph-points" data-spot="points" title="${esc(P.ui.points)}">${pi('crown', 13)}${esc(nf().format(S.points))}</span>`}
         <label class="ph-field">${pi('smile', 15)}<input type="text" data-say data-spot="input" maxlength="60" placeholder="${esc(A.chat_send_ph)}" aria-label="${esc(A.chat_send_ph)}" autocomplete="off"></label>
@@ -389,6 +399,19 @@ const SCREENS = {
   },
 }
 
+/** L'heure d'un message du chat (inventée), et la taille choisie dans Chat. */
+const clock = (k) => new Intl.DateTimeFormat(lang, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(Date.UTC(2026, 11, 19, 20, 41 + k))
+const chatSize = () => `--fs:${S.fs}px;--es:${S.es}`
+const day = (y, m, d, o = { day: 'numeric', month: 'long' }) => new Intl.DateTimeFormat(lang, { ...o, timeZone: 'UTC' }).format(Date.UTC(y, m - 1, d))
+const ago = (n, unit) => new Intl.RelativeTimeFormat(lang, { numeric: 'auto' }).format(-n, unit)
+const pct = (x) => nf({ style: 'percent' }).format(x)
+const stat = (icon, label, value) => `<span class="ph-stat">${pi(icon, 13)}<b>${esc(value)}</b><small>${esc(label)}</small></span>`
+const linkRow = (icon, label) => `<div class="ph-setrow ph-link">${pi(icon, 14)}<span>${esc(label)}</span>${pi('ext', 12)}</div>`
+const btnRow = (icon, label, attr = '', cls = '') => `<${attr ? 'button type="button"' : 'div'} class="ph-setrow ph-btnrow${cls}" ${attr}>${icon ? pi(icon, 13) : ''}<span>${esc(label)}</span></${attr ? 'button' : 'div'}>`
+const slider = (key, label, min, max, step, value) => `<label class="ph-slider"><span><b>${esc(label)}</b><em data-val="${key}">${esc(pct(key === 'fs' ? value / 11.5 : value))}</em></span><input type="range" data-range="${key}" min="${min}" max="${max}" step="${step}" value="${value}"></label>`
+/** Versions affichées dans À propos et les Nouveautés, avec leur date. */
+const VERSIONS = [['1.7.5', [2026, 12, 17]], ['1.7.4', [2026, 12, 12]]]
+
 const cardHead = (icon, title) => `<h5><span class="ph-hic">${pi(icon, 13)}</span>${esc(title)}</h5>`
 /** Les pages des réglages qu'on peut ouvrir dans le téléphone. */
 const PAGES = {
@@ -410,6 +433,82 @@ const PAGES = {
     <div class="ph-card" data-spot="order">${cardHead('antenna', A.live_source_order)}<p class="ph-note ph-clamp">${esc(A.live_source_order_sub)}</p>
       <ol class="ph-order">${S.order.map((k, pos) => `<li><button type="button" data-first="${k}"${pos === 0 ? ' aria-current="true"' : ''}><em>${esc(nf().format(pos + 1))}</em>${esc(P.ui.sources[k])}</button></li>`).join('')}</ol></div>`,
   labs: () => `<div class="ph-card" data-spot="notif">${toggle(A.notif_live, A.notif_live_sub, 'data-notif', S.notif)}</div>`,
+  account: () => `
+    <div class="ph-card">${cardHead('user', A.twitch_account)}
+      <div class="ph-setrow"><span class="ph-meta"><b>${esc(A.account_api)}</b><small>${esc(A.account_api_sub)}</small></span><span class="ph-okpill">${pi('check', 11)}</span></div>
+      ${btnRow('', A.btn_logout, '', ' ph-danger')}
+      <div class="ph-setrow"><span class="ph-meta"><b>${esc(A.switch_account)}</b><small>${esc(A.switch_account_sub)}</small></span>${pi('chev', 12)}</div>
+      ${opt('sync', 'cfg_sync_settings', 'cfg_sync_settings_sub')}
+      <div class="ph-setrow"><span class="ph-meta"><b>${esc(A.account_web)}</b><small>${esc(A.account_web_sub)}</small></span><span class="ph-okpill">${pi('check', 11)}</span></div>
+    </div>
+    <div class="ph-card">${cardHead('chart', A.usage_section)}<p class="ph-note">${esc(A.usage_tap_refresh)}</p>${btnRow('refresh', A.usage_refresh)}${opt('share', 'usage_share', 'usage_share_sub')}</div>`,
+  chat: () => `
+    <div class="ph-card">${cardHead('chats', A.chat_behavior)}
+      ${opt('chatOff', 'cfg_chat_off', 'cfg_chat_off_sub')}${opt('input', 'cfg_chat_input', 'cfg_chat_input_sub')}${opt('recent', 'cfg_recent')}
+      ${opt('deleted', 'cfg_deleted', 'cfg_deleted_sub')}${opt('bots', 'hide_bots')}${opt('gifts', 'hide_gift_subs', 'hide_gift_subs_sub')}
+      <div class="ph-setrow ph-col"><span class="ph-meta"><b>${esc(A.muted_words)}</b><small>${esc(A.muted_words_sub)}</small></span><span class="ph-fieldmock"></span></div>
+    </div>
+    <div class="ph-card">${cardHead('sparkle', A.customize)}
+      ${opt('pinned', 'cfg_pinned', 'cfg_pinned_sub')}${opt('follow', 'cfg_follow', 'cfg_follow_sub')}${opt('streak', 'cfg_streak', 'cfg_streak_sub')}${opt('events', 'cfg_events', 'cfg_events_sub')}${opt('raids', 'cfg_raids', 'cfg_raids_sub')}
+    </div>
+    <div class="ph-card">${cardHead('textsize', A.chat_sizing)}
+      ${opt('ts', 'cfg_timestamps', 'cfg_timestamps_sub')}
+      ${slider('fs', A.cfg_font_size, 9.5, 15.5, 0.5, S.fs)}${slider('es', A.cfg_emote_scale, 0.5, 2, 0.1, S.es)}
+      <p class="ph-sample" style="${chatSize()}">${S.opt.ts ? `<time>${esc(clock(0))}</time>` : ''}<b style="color:hsl(20 75% 72%)">${esc(P.chat[0][0])}</b> ${esc(P.chat[0][1]).replace(/\[e\]/g, EMOTE)}</p>
+    </div>`,
+  drops: () => {
+    const row = (k, n, t) => {
+      const done = n >= t
+      const end = done ? (S.claimed ? `<span class="ph-claimed">${pi('check', 11)}${esc(A.drops_claimed)}</span>` : `<button type="button" class="ph-claim" data-claim>${esc(A.drops_claim)}</button>`) : ''
+      return `<div class="ph-drop"><span class="ph-box" style="--h:${k ? 190 : 40}"><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${ART[k + 1]}</svg></span><span class="ph-meta"><b>${esc(P.rewards[k])}</b><small>${esc(sub(sub(A.drops_minutes, 'n', nf().format(n)), 't', nf().format(t)))}</small><span class="ph-dbar"><i style="width:${Math.round((n / t) * 100)}%"></i></span></span>${end}</div>`
+    }
+    return `
+    <div class="ph-card">${opt('dprog', 'drops_progress', 'drops_progress_sub')}${opt('dauto', 'drops_autoclaim', 'drops_autoclaim_sub')}${opt('dnotif', 'drops_notify', 'drops_notify_sub')}</div>
+    <div class="ph-card">${cardHead('box', A.drops_in_progress)}
+      <div class="ph-camp"><span class="ph-box" style="--h:250"><svg viewBox="0 0 160 90" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${ART[0]}</svg></span><span class="ph-meta"><b>${esc(P.cats[0])}</b><small><i class="ph-dot ph-livedot"></i>${esc(sub(A.drops_now, 'c', CH[0].name))}</small><small>${esc(sub(A.drops_ends, 'd', day(2026, 12, 31)))}</small></span></div>
+      ${row(0, 60, 60)}${row(1, 45, 120)}
+    </div>
+    <div class="ph-card">${cardHead('calendar', A.drops_available)}<p class="ph-note ph-clamp">${esc(A.drops_available_sub)}</p></div>`
+  },
+  points: () => {
+    const ch = [[0, 5240, 860, 12, 2, 'hour'], [2, 3180, 525, 7, 1, 'day'], [1, 1410, 230, 3, 4, 'day']]
+    return `
+    <p class="ph-note ph-clamp">${esc(A.pt_note)}</p>
+    <div class="ph-card">${cardHead('points', A.pt_now)}
+      <div class="ph-prow">${avatar(0, 32)}<span class="ph-meta"><b>${esc(CH[0].name)}</b><small><i class="ph-dot ph-livedot"></i>${esc(`${dur(72)} · +${nf().format(540)}`)}</small></span></div>
+    </div>
+    <div class="ph-card">${cardHead('chart', A.pt_total)}<p class="ph-note">${esc(sub(A.pt_since, 'd', day(2026, 12, 1)))}</p>
+      <div class="ph-stats">${stat('clock', A.pt_watched, dur(1615))}${stat('points', A.pt_earned, `+${nf().format(9830)}`)}${stat('gift', A.pt_chests, nf().format(22))}</div>
+    </div>
+    <div class="ph-card">${cardHead('list', A.pt_channels)}
+      ${ch.map(([i, pts, min, chests, n, unit]) => `<div class="ph-prow">${avatar(i, 28)}<span class="ph-meta"><b>${esc(CH[i].name)}</b><small>${esc(ago(n, unit))}</small></span><span class="ph-pend"><b>+${esc(nf().format(pts))}</b><small>${esc(`${dur(min)} · 🎁 ${nf().format(chests)}`)}</small></span></div>`).join('')}
+    </div>`
+  },
+  recap: () => `
+    <p class="ph-note ph-clamp">${esc(A.recap_intro)}</p>
+    <div class="ph-card ph-recap"><span class="ph-year">${esc(nf({ useGrouping: false }).format(2026))}</span><b class="ph-big">${esc(sub(A.recap_hours_short, 'n', nf().format(312)))}</b>
+      ${[[0, 118], [2, 64], [3, 41]].map(([i, h], k) => `<div class="ph-prow"><em class="ph-rank">${esc(nf().format(k + 1))}</em>${avatar(i, 28)}<span class="ph-meta"><b>${esc(CH[i].name)}</b></span><span class="ph-pend"><b>${esc(sub(A.recap_hours_short, 'n', nf().format(h)))}</b></span></div>`).join('')}
+      <div class="ph-prow">${EMOTE}<span class="ph-meta"><b>${esc(sub(A.recap_times, 'n', nf().format(1204)))}</b></span></div>
+    </div>
+    <div class="ph-card">${linkRow('calendar', A.recap_full)}</div>`,
+  about: () => `
+    <div class="ph-card">${cardHead('info', A.about)}
+      <div class="ph-setrow"><b class="ph-appname">TwitchUnblock</b><span class="ph-vpill">${esc(VERSIONS[0][0])}${pi('copy', 11)}</span></div>
+      ${S.upChecked ? `<div class="ph-setrow ph-btnrow ph-good">${pi('check', 13)}<span>${esc(A.update_none)}</span></div>` : btnRow('refresh', A.update_check, 'data-upcheck')}
+      ${opt('upal', 'cfg_update_alerts', 'cfg_update_alerts_sub')}
+      <p class="ph-note">${esc(A.about_desc)}</p>
+      <p class="ph-note ph-vibe">${pi('sparkle', 12)}<span class="ph-clamp">${esc(A.vibecoded)}</span></p>
+      ${linkRow('code', A.source_ios)}${linkRow('globe', A.web_version)}${linkRow('chats', A.discord_join)}${linkRow('cup', A.kofi_support)}
+      <p class="ph-note">${esc(A.not_affiliated)}</p>
+      ${btnRow('bug', A.feedback)}${btnRow('play', A.ob_replay)}${btnRow('list', A.show_logs)}
+    </div>
+    <div class="ph-card">${cardHead('gear', A.expert)}
+      <div class="ph-setrow ph-col"><span class="ph-meta"><b>${esc(A.expert_worker)}</b><small>${esc(A.expert_worker_sub)}</small></span><span class="ph-fieldmock" dir="ltr">${esc(A.expert_worker_ph)}</span></div>
+      ${btnRow('check', A.expert_check)}
+    </div>`,
+  changelog: () => VERSIONS.map(([v, d], k) => `
+    <div class="ph-card ph-change"><div class="ph-chead"><b>${esc(v)}</b>${k === 0 ? `<span class="ph-inst">${esc(A.changelog_installed)}</span>` : ''}<small>${esc(day(...d, { dateStyle: 'medium' }))}</small></div>
+      <ul class="ph-bullets">${P.changes[k].map((c) => `<li>${esc(c)}</li>`).join('')}</ul></div>`).join(''),
 }
 
 /** Le menu ⋯ du lecteur, et la qualité ou la source à choisir. */
@@ -572,7 +671,7 @@ function say() {
 }
 
 /** Où remettre le focus après avoir redessiné le téléphone. */
-const KEYS = ['data-tab', 'data-sheet', 'data-follow', 'data-bell', 'data-mute', 'data-pip', 'data-chantab', 'data-disctab', 'data-disc', 'data-vote', 'data-dl', 'data-first', 'data-acc', 'data-hometab', 'data-feed', 'data-scope', 'data-list', 'data-recenton', 'data-opt', 'data-notif', 'data-unrecent']
+const KEYS = ['data-tab', 'data-sheet', 'data-follow', 'data-bell', 'data-mute', 'data-pip', 'data-chantab', 'data-disctab', 'data-disc', 'data-vote', 'data-dl', 'data-first', 'data-acc', 'data-hometab', 'data-feed', 'data-scope', 'data-list', 'data-recenton', 'data-opt', 'data-notif', 'data-unrecent', 'data-claim', 'data-upcheck']
 function keyOf(el) {
   const a = KEYS.find((k) => el.hasAttribute(k))
   if (!a) return '.ph-view'
@@ -612,6 +711,8 @@ function onClick(e) {
   else if ('list' in d) S.list = !S.list
   else if ('recenton' in d) S.recentOn = !S.recentOn
   else if (d.opt) S.opt[d.opt] = !S.opt[d.opt]
+  else if ('claim' in d) { S.claimed = true; focus = '.ph-view' }
+  else if ('upcheck' in d) { S.upChecked = true; focus = '.ph-view' }
   else if ('notif' in d) S.notif = !S.notif
   else if ('bell' in d) S.bell = !S.bell
   else if (d.follow) { const i = +d.follow; S.followed.has(i) ? S.followed.delete(i) : S.followed.add(i) }
@@ -663,6 +764,14 @@ function onKey(e) {
 }
 
 function onInput(e) {
+  const r = e.target.closest?.('.phone [data-range]')
+  if (r) {
+    const k = r.dataset.range
+    S[k] = +r.value
+    document.querySelector(`.phone [data-val="${k}"]`).textContent = pct(k === 'fs' ? S.fs / 11.5 : S.es)
+    document.querySelector('.phone .ph-sample')?.setAttribute('style', chatSize())
+    return
+  }
   if (!e.target.matches?.('.phone [data-query]')) return
   S.query = e.target.value
   const box = document.querySelector('.phone .ph-results')

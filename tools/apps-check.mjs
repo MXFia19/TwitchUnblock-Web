@@ -91,5 +91,6 @@ test('libellés repris de l’app : les 7 langues, les mêmes clés, sans texte 
   // Chaque libellé que phone.js demande existe.
   const src = readFileSync(new URL('../public/assets/js/apps/phone.js', import.meta.url), 'utf8')
   for (const m of src.matchAll(/\bA\.([a-z_0-9]+)/g)) assert.ok(m[1] in APP.en, `libellé inconnu : ${m[1]}`)
+  for (const m of src.matchAll(/\bopt\('\w+', '(\w+)'(?:, '(\w+)')?\)/g)) for (const k of m.slice(1).filter(Boolean)) assert.ok(k in APP.en, `libellé inconnu : ${k}`)
   for (const m of src.matchAll(/'((?:tab|sec|accent|pb)_[a-z_]+|twitch_account|drops(?:_sub)?|points_tracker(?:_sub)?|recap_(?:title|sub)|debug_section|about|changelog(?:_sub)?)'/g)) assert.ok(m[1] in APP.en, `libellé inconnu : ${m[1]}`)
 })

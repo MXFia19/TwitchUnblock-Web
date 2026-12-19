@@ -1,8 +1,9 @@
 // Textes du téléphone de la page des apps (phone.js), dans les 7 langues du
 // site. Chaque langue a la même forme que le français (tools/apps-check.mjs) :
 // `stops` suit l'ordre de STOPS dans phone.js, et `spots` celui de STOP_SPOTS.
-// `ui` reprend les libellés de l'app ; chaînes, titres et messages sont
-// inventés. Dans `chat`, [e] devient une emote dessinée.
+// `ui` ne garde que les textes propres au tour (les libellés de l'app sont
+// dans tour-app.js) ; chaînes, titres, messages et récompenses sont inventés.
+// `changes` : les nouveautés des deux dernières versions de l'app. Dans `chat`, [e] devient une emote dessinée.
 
 export const TOUR = {
   fr: {
@@ -26,6 +27,8 @@ export const TOUR = {
     vods: ['Record personnel battu !', 'Nuit entière sur le dernier niveau', 'Questions et réponses'],
     clips: ['Le saut impossible', 'Fou rire en plein live'],
     cats: ['Aventure', 'Art', 'Course', 'Musique', 'Discussion', 'Stratégie'],
+    rewards: ['Bannière de profil', 'Pack d’emotes'],
+    changes: [['Les sources du direct arrivent du serveur : les nouvelles, sans mise à jour de l’app', 'Pendant une pause pub, le lecteur essaie d’abord l’autre source', 'L’onglet Playlists d’une chaîne remarche'], ['Ton année sur Twitch, dans les réglages', 'Ko-fi dans les réglages']],
     chat: [['mira', 'ce saut juste avant le boss [e]'], ['tomtom', 'GG, record battu ?'], ['zed', 'la musique de ce niveau est trop bien'], ['plume', 'bonsoir le chat !'], ['kiwi', 'encore 3 secondes d’avance'], ['sasha', 'allez, allez ! [e]']],
     stops: [
       { name: 'Accueil', text: 'Tes chaînes en direct d’abord, puis le top des lives.', spots: ['Reprendre une VOD là où tu t’es arrêté', 'Tes chaînes suivies en direct, avec ou sans compte', 'Le top des lives', 'Les réglages, derrière ton avatar'] },
@@ -59,6 +62,8 @@ export const TOUR = {
     vods: ['Personal best beaten!', 'All night on the last level', 'Questions and answers'],
     clips: ['The impossible jump', 'Laughing fit mid-stream'],
     cats: ['Adventure', 'Art', 'Racing', 'Music', 'Chatting', 'Strategy'],
+    rewards: ['Profile banner', 'Emote pack'],
+    changes: [['Live sources now come from the server: new ones arrive without an app update', 'During an ad break, the player tries the other source first', 'A channel’s Playlists tab works again'], ['Your year on Twitch, in the settings', 'Ko-fi in the settings']],
     chat: [['mira', 'that jump right before the boss [e]'], ['tomtom', 'GG, new record?'], ['zed', 'the music in this level is so good'], ['plume', 'evening, chat!'], ['kiwi', 'still 3 seconds ahead'], ['sasha', 'let’s go, let’s go! [e]']],
     stops: [
       { name: 'Home', text: 'Your live channels first, then the top streams.', spots: ['Resume a VOD where you left off', 'Your followed channels that are live, with or without an account', 'The top streams', 'Settings, behind your avatar'] },
@@ -92,6 +97,8 @@ export const TOUR = {
     vods: ['¡Récord personal batido!', 'Toda la noche en el último nivel', 'Preguntas y respuestas'],
     clips: ['El salto imposible', 'Ataque de risa en pleno directo'],
     cats: ['Aventura', 'Arte', 'Carreras', 'Música', 'Charlas', 'Estrategia'],
+    rewards: ['Banner de perfil', 'Pack de emotes'],
+    changes: [['Las fuentes del directo llegan del servidor: las nuevas, sin actualizar la app', 'Durante una pausa publicitaria, el reproductor prueba primero la otra fuente', 'La pestaña Playlists de un canal vuelve a funcionar'], ['Tu año en Twitch, en los ajustes', 'Ko-fi en los ajustes']],
     chat: [['mira', 'ese salto justo antes del jefe [e]'], ['tomtom', 'GG, ¿nuevo récord?'], ['zed', 'la música de este nivel es genial'], ['plume', '¡buenas noches, chat!'], ['kiwi', 'todavía 3 segundos de ventaja'], ['sasha', '¡vamos, vamos! [e]']],
     stops: [
       { name: 'Inicio', text: 'Primero tus canales en directo, luego el top de directos.', spots: ['Reanudar un VOD donde lo dejaste', 'Tus canales seguidos en directo, con o sin cuenta', 'El top de directos', 'Los ajustes, detrás de tu avatar'] },
@@ -125,6 +132,8 @@ export const TOUR = {
     vods: ['Record personale battuto!', 'Tutta la notte sull’ultimo livello', 'Domande e risposte'],
     clips: ['Il salto impossibile', 'Risate in piena diretta'],
     cats: ['Avventura', 'Arte', 'Corse', 'Musica', 'Chiacchiere', 'Strategia'],
+    rewards: ['Banner del profilo', 'Pacchetto di emote'],
+    changes: [['Le sorgenti della diretta arrivano dal server: le nuove, senza aggiornare l’app', 'Durante una pausa pubblicitaria, il lettore prova prima l’altra sorgente', 'La scheda Playlist di un canale funziona di nuovo'], ['Il tuo anno su Twitch, nelle impostazioni', 'Ko-fi nelle impostazioni']],
     chat: [['mira', 'quel salto proprio prima del boss [e]'], ['tomtom', 'GG, nuovo record?'], ['zed', 'la musica di questo livello è bellissima'], ['plume', 'buonasera, chat!'], ['kiwi', 'ancora 3 secondi di vantaggio'], ['sasha', 'dai, dai! [e]']],
     stops: [
       { name: 'Home', text: 'Prima i tuoi canali in diretta, poi le dirette più seguite.', spots: ['Riprendi un VOD dal punto in cui l’avevi lasciato', 'I canali che segui in diretta, con o senza account', 'Le dirette più seguite', 'Le impostazioni, dietro il tuo avatar'] },
@@ -158,6 +167,8 @@ export const TOUR = {
     vods: ['Личный рекорд побит!', 'Всю ночь на последнем уровне', 'Вопросы и ответы'],
     clips: ['Невозможный прыжок', 'Хохот посреди эфира'],
     cats: ['Приключения', 'Искусство', 'Гонки', 'Музыка', 'Общение', 'Стратегии'],
+    rewards: ['Баннер профиля', 'Набор эмоутов'],
+    changes: [['Источники трансляций приходят с сервера: новые — без обновления приложения', 'Во время рекламной паузы плеер сначала пробует другой источник', 'Вкладка «Плейлисты» на канале снова работает'], ['Твой год на Twitch — в настройках', 'Ko-fi в настройках']],
     chat: [['mira', 'этот прыжок прямо перед боссом [e]'], ['tomtom', 'GG, новый рекорд?'], ['zed', 'музыка на этом уровне — огонь'], ['plume', 'всем привет, чат!'], ['kiwi', 'всё ещё 3 секунды в запасе'], ['sasha', 'давай, давай! [e]']],
     stops: [
       { name: 'Главная', text: 'Сначала ваши каналы в эфире, потом топ трансляций.', spots: ['Продолжить VOD с того места, где вы остановились', 'Отслеживаемые каналы в эфире, с аккаунтом или без', 'Топ трансляций', 'Настройки — за вашим аватаром'] },
@@ -191,6 +202,8 @@ export const TOUR = {
     vods: ['打破個人紀錄！', '整晚卡在最後一關', '問答時間'],
     clips: ['不可能的跳躍', '直播中笑到停不下來'],
     cats: ['冒險', '藝術', '競速', '音樂', '聊天', '策略'],
+    rewards: ['個人檔案橫幅', '表情符號包'],
+    changes: [['直播來源改由伺服器提供：新增來源不必更新 App', '廣告時段時，播放器會先嘗試另一個來源', '頻道的播放清單分頁恢復正常'], ['你的 Twitch 年度回顧，就在設定中', '設定中加入 Ko-fi']],
     chat: [['mira', '頭目前那一跳 [e]'], ['tomtom', 'GG，新紀錄？'], ['zed', '這關的音樂好好聽'], ['plume', '聊天室晚安！'], ['kiwi', '還領先 3 秒'], ['sasha', '衝啊！[e]']],
     stops: [
       { name: '首頁', text: '先看你追隨中正在直播的頻道，再看熱門直播。', spots: ['從上次停下的地方繼續看 VOD', '你追隨中正在直播的頻道，有沒有帳號都可以', '熱門直播', '設定在你的頭像後面'] },
@@ -224,6 +237,8 @@ export const TOUR = {
     vods: ['تحطيم الرقم الشخصي!', 'ليلة كاملة في المستوى الأخير', 'أسئلة وأجوبة'],
     clips: ['القفزة المستحيلة', 'نوبة ضحك وسط البث'],
     cats: ['مغامرة', 'فن', 'سباقات', 'موسيقى', 'دردشة', 'استراتيجية'],
+    rewards: ['لافتة الملف الشخصي', 'حزمة رموز تعبيرية'],
+    changes: [['مصادر البث المباشر تأتي الآن من الخادم: الجديدة منها دون تحديث التطبيق', 'أثناء فاصل إعلاني، يجرّب المشغّل المصدر الآخر أولًا', 'تبويب قوائم التشغيل في صفحة القناة يعمل من جديد'], ['عامك على Twitch، في الإعدادات', 'Ko-fi في الإعدادات']],
     chat: [['mira', 'تلك القفزة قبل الزعيم مباشرة [e]'], ['tomtom', 'GG، رقم قياسي جديد؟'], ['zed', 'موسيقى هذا المستوى رائعة'], ['plume', 'مساء الخير يا دردشة!'], ['kiwi', 'ما زلنا متقدمين بـ3 ثوانٍ'], ['sasha', 'هيا، هيا! [e]']],
     stops: [
       { name: 'الصفحة الرئيسية', text: 'قنواتك المباشرة أولًا، ثم البثوث الأكثر مشاهدة.', spots: ['استأنف فيديو من حيث توقفت', 'القنوات التي تتابعها وهي تبث الآن، بحساب أو بدونه', 'البثوث الأكثر مشاهدة', 'الإعدادات خلف صورتك الرمزية'] },
