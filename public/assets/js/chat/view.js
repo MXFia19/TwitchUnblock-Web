@@ -1995,7 +1995,7 @@ export class ChatView {
       this.showRules()
       return
     }
-    if (this.client.send(text, this.replyTo?.id)) {
+    if (this.client.send(text, this.replyTo)) {
       this.el.input.value = ''
       this.setReply(null)
       this.hideSuggestions()

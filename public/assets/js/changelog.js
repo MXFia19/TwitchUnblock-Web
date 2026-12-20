@@ -6,6 +6,18 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.20d',
+    items: {
+      it: ['Chat: un messaggio inviato come risposta ora appare come risposta («Risposta a …» con il messaggio originale), come per gli altri; prima sembrava un messaggio normale, anche se su Twitch era una risposta.'],
+      fr: ['Chat : un message envoyé en réponse s’affiche maintenant comme une réponse (« Réponse à … » avec le message d’origine), comme ceux des autres ; avant, il ressemblait à un message ordinaire, même s’il partait bien en réponse sur Twitch.'],
+      en: ['Chat: a message you send as a reply now shows as a reply (“Replying to …” with the original message), like everyone else’s; before, it looked like an ordinary message, even though Twitch got it as a reply.'],
+      es: ['Chat: un mensaje enviado como respuesta ahora se ve como respuesta («Respondiendo a …» con el mensaje original), como los de los demás; antes parecía un mensaje normal, aunque en Twitch sí llegaba como respuesta.'],
+      ru: ['Чат: сообщение, отправленное как ответ, теперь и выглядит как ответ («Ответ …» с исходным сообщением), как у остальных; раньше оно казалось обычным сообщением, хотя в Twitch уходило как ответ.'],
+      'zh-Hant': ['聊天室：以回覆送出的訊息現在會顯示為回覆（「回覆 …」並附上原始訊息），和其他人的一樣；之前看起來像一般訊息，雖然在 Twitch 上確實是回覆。'],
+      ar: ['الدردشة: الرسالة التي ترسلها كرد تظهر الآن كرد («رد على …» مع الرسالة الأصلية)، مثل رسائل الآخرين؛ كانت تبدو من قبل كرسالة عادية، مع أنها كانت تصل إلى Twitch كرد.'],
+    },
+  },
+  {
     version: '2026.12.20c',
     items: {
       it: ['Chat stretta (telefono, multi-live, finestra piccola): la barra in alto della chat non spinge più fuori la croce di chiusura; quando manca spazio, spariscono prima la parola «Chat», la serie di punti e il testo del messaggio fissato.'],

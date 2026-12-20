@@ -266,10 +266,18 @@ export function noticeMessages(irc, historical = false) {
  * (`me` : GLOBALUSERSTATE puis USERSTATE du salon), « /me » (ou « .me ») en
  * action, emotes (celles de Twitch seulement si le compte les a : `me.emoteSets`).
  */
-export function selfMessage(text, me) {
+export function selfMessage(text, me, parent = null) {
   const login = me.login ?? ''
   const action = /^[/.]me\s+/i.exec(text)
   const body = action ? text.slice(action[0].length) : text
+  // Réponse : les mêmes champs qu'un message reçu (fromIRC), pour le bandeau
+  // « Réponse à … » et la conversation.
+  const reply = parent ? {
+    replyTo: parent.displayName || parent.userName || null,
+    replyBody: plainText(parent).replace(/\s+/g, ' ').trim().slice(0, 300) || null,
+    replyParentId: parent.id,
+    replyThreadId: parent.replyThreadId || parent.id,
+  } : {}
   return base({
     userId: me.userId ?? '',
     userName: login,
@@ -279,6 +287,7 @@ export function selfMessage(text, me) {
     tokens: tokenizeSegment(body, me.userId, me.emoteSets ?? []),
     isAction: Boolean(action),
     isSelf: true,
+    ...reply,
   })
 }
 

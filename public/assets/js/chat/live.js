@@ -294,15 +294,19 @@ export class LiveChat {
     this.present.clear()
   }
 
-  send(text, replyParentId) {
+  /** `parent` : le message du chat auquel on répond, ou rien. */
+  send(text, parent) {
     const body = String(text).trim()
     if (!body || !this.canSend || this.ws?.readyState !== WebSocket.OPEN) return false
     // Identifiant venu des balises IRC : vérifié, un retour à la ligne y
     // ajouterait une commande IRC.
+    let replyParentId = parent?.id ?? null
     if (replyParentId && !/^[0-9a-f-]{36}$/i.test(replyParentId)) replyParentId = null
     const prefix = replyParentId ? `@reply-parent-msg-id=${replyParentId} ` : ''
     this.ws.send(`${prefix}PRIVMSG #${this.o.channel} :${body}`)
-    const msg = selfMessage(body, { ...this.me, login: this.o.login ?? '' })
+    // Twitch ne renvoie pas nos messages : la copie locale porte aussi la
+    // réponse, sinon elle s'affichait comme un message ordinaire.
+    const msg = selfMessage(body, { ...this.me, login: this.o.login ?? '' }, replyParentId ? parent : null)
     // Une commande (/… ou .…, sauf /me) peut n'avoir pour réponse qu'un
     // NOTICE qui n'est pas un refus : elle est soldée par lui (voir handle).
     this.pendingSelf.push({ id: msg.id, at: Date.now(), command: COMMAND.test(body) })
