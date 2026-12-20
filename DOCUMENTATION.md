@@ -666,7 +666,7 @@ GET  /api/pair?id=<id>
 
 ### Proxy session token
 
-*Website and Worker: in production since 20/12/2026, in **Count** mode. The official relays and the phone, Apple TV and LG TV apps get it with their next update (their test builds already have it); until then the relays ignore the `tu` added to their links, and nothing changes for viewers.*
+*Website, Worker and official relays: in production since 20/12/2026, in **Count** mode. The phone and Apple TV apps get it with their next update (their test builds already have it), the LG TV app with its package 0.4.7 🧪; nothing changes for viewers.*
 
 The proxy (`/api/proxy`, on the Worker and on the relays) is public by nature: anyone who copies an address can play through it. A **session token** tells our own players from the rest, so their use can be counted — and refused if it ever needs to be.
 
@@ -681,7 +681,7 @@ The proxy (`/api/proxy`, on the Worker and on the relays) is public by nature: a
 
 ### Outside use of the proxy
 
-*The relays do the sorting: it starts once a relay runs this version (the official relays are updated separately); until then `/dashboard#outside` has nothing to show.*
+*The relays do the sorting: on the official relays since 20/12/2026 (evening); a self-hosted relay starts once it runs this version.*
 
 Each relay sorts the clients of its proxy, in memory (`docker/clients.mjs`). A client is a fingerprint of its address and User-Agent, salted with a random value that changes every day (UTC) and with each restart: 8 characters, never the address, which is neither kept, sent nor shown. A client is **outside** when, within the hour:
 
