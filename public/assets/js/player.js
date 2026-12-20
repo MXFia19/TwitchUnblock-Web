@@ -1184,7 +1184,7 @@ export class Player {
         <div class="p-shade"></div>
         <div class="p-top" hidden>
           <img class="p-top-avatar" alt="" hidden>
-          <div class="p-top-text"><div class="p-top-line"><b class="p-top-name"></b><span class="p-top-game"></span></div><span class="p-top-title"></span></div>
+          <div class="p-top-text"><div class="p-top-line"><b class="p-top-name"></b><span class="p-top-title"></span></div><span class="p-top-game"></span></div>
         </div>
         <button class="p-big" type="button" aria-label="play">${icon('play', 30)}</button>
         <div class="p-bottom">
@@ -2430,9 +2430,9 @@ export class Player {
   /** Source qui sert le direct, affichée dans le menu ⚙. */
   setLiveSource(id) { this.liveSource = id || null }
 
-  /** Chaîne, jeu et titre en haut de l'image, avec les commandes, comme sur
-   *  twitch.tv : en plein écran et en mode théâtre, l'en-tête et les infos
-   *  sous le lecteur ne se voient plus (styles.css). Repris à chaque
+  /** Chaîne et titre côte à côte en haut de l'image, le jeu dessous, avec
+   *  les commandes : en plein écran et en mode théâtre, l'en-tête et les
+   *  infos sous le lecteur ne se voient plus (styles.css). Repris à chaque
    *  relecture des infos du direct (titre changé en cours de route). */
   setHeading({ name = '', title = '', game = '', avatar = '' } = {}) {
     const { top, topAvatar, topName, topGame, topTitle } = this.el

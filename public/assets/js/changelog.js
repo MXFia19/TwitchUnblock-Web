@@ -6,6 +6,18 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.20',
+    items: {
+      it: ['Modalità teatro e schermo intero: il titolo della diretta è ora accanto al nome del canale, in alto sull’immagine.'],
+      fr: ['Mode théâtre et plein écran : le titre du direct est maintenant à côté du nom de la chaîne, en haut de l’image.'],
+      en: ['Theatre mode and fullscreen: the stream title now sits next to the channel’s name at the top of the picture.'],
+      es: ['Modo teatro y pantalla completa: el título del directo está ahora junto al nombre del canal, arriba de la imagen.'],
+      ru: ['Режим кинотеатра и полный экран: название трансляции теперь рядом с именем канала вверху изображения.'],
+      'zh-Hant': ['劇院模式與全螢幕：直播標題現在顯示在畫面上方的頻道名稱旁邊。'],
+      ar: ['وضع المسرح وملء الشاشة: يظهر عنوان البث الآن بجانب اسم القناة أعلى الصورة.'],
+    },
+  },
+  {
     version: '2026.12.19g',
     items: {
       it: ['Nuova pagina /apps: tutto quello che fa TwitchUnblock, un telefono da toccare per fare un giro nell’app, e come installarla su iPhone, iPad, Android, Apple TV, TV LG, Mac o nel browser. In Impostazioni → Informazioni.'],

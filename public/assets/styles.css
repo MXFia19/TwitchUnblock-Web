@@ -558,6 +558,16 @@ a.card, a.cat-card { display: block; }
 .watch-id strong { display: block; font-size: 15px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .watch-sub { display: flex; align-items: center; gap: 10px; margin-top: 2px; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; }
 .watch-sub > span { display: inline-flex; align-items: center; gap: 4px; }
+/* Titre à côté du nom, jeu à côté de « En direct » : seulement en mode
+   théâtre à barre cachée (plus bas), où la barre passe sur l'image. */
+.watch-id-line { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.watch-id-line strong { flex: 0 0 auto; max-width: 60%; }
+.watch-head-title { display: none; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.watch-sub-line { display: flex; align-items: center; gap: 10px; min-width: 0; margin-top: 2px; overflow: hidden; }
+/* « En direct », spectateurs et durée passent avant le jeu, qui se coupe. */
+.watch-sub-line .watch-sub { flex: 0 0 auto; max-width: 100%; margin-top: 0; }
+.watch-head-game { display: none; flex: 0 1 auto; min-width: 0; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.watch-head-game span { overflow: hidden; text-overflow: ellipsis; }
 /* Recherche d'une chaîne pendant la lecture (fb_mxcj5431) : dans l'en-tête
    sur grand écran ; en dessous de 900 px, la loupe l'ouvre par-dessus le
    titre (.searching). Pas sur la TV (télécommande). */
@@ -725,19 +735,18 @@ html.tv .watch-search, html.tv .watch-search-btn { display: none !important; }
 .p-shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(to top, rgba(0, 0, 0, 0.78), transparent 38%), linear-gradient(to bottom, rgba(0, 0, 0, 0.35), transparent 22%); }
 /* Chaîne, jeu et titre en haut de l'image, avec les commandes (setHeading),
    comme sur twitch.tv : en plein écran et en mode théâtre seulement, où
-   l'en-tête du lecteur ou les infos dessous ne se voient plus. Le titre
-   tient sur deux lignes ; le chat posé sur l'image en plein écran garde sa
-   place. Les avis du haut (« Activer le son », pause pub, son coupé)
+   l'en-tête du lecteur ou les infos dessous ne se voient plus. Le chat
+   posé sur l'image en plein écran garde sa place. Les avis du haut (« Activer le son », pause pub, son coupé)
    descendent de sa hauteur (--p-top-h, lue par le lecteur) tant que les
-   commandes sont là. */
+   commandes sont là. Le titre est à côté du nom, sur une ligne. */
 .p-top { display: none; position: absolute; top: 0; left: 0; right: 0; align-items: center; gap: 10px; padding: 12px 16px 0; color: #fff; pointer-events: none; isolation: isolate; }
 .p-top::before { content: ''; position: absolute; inset: 0 0 -36px; z-index: -1; background: linear-gradient(to bottom, rgba(0, 0, 0, 0.62), transparent); }
 .p-top-avatar { flex: none; width: 36px; height: 36px; border-radius: 50%; object-fit: cover; }
 .p-top-text { min-width: 0; display: flex; flex-direction: column; gap: 1px; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
-.p-top-line { display: flex; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap; }
+.p-top-line { display: flex; align-items: baseline; gap: 10px; min-width: 0; white-space: nowrap; }
 .p-top-name { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; font-size: 15px; font-weight: 800; }
-.p-top-game { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 13px; color: rgba(255, 255, 255, 0.75); }
-.p-top-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; font-size: 13.5px; line-height: 1.35; overflow-wrap: anywhere; }
+.p-top-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
+.p-top-game { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: rgba(255, 255, 255, 0.75); }
 .p-top-game[hidden], .p-top-title[hidden] { display: none; }
 :is(.watch-body:fullscreen, .watch-body:-webkit-full-screen) .p-top:not([hidden]) { display: flex; }
 @media (min-width: 901px) { .watch.theatre .p-top:not([hidden]) { display: flex; } }
@@ -1874,8 +1883,9 @@ button.rc-cat:hover span { color: var(--purple); }
 /* … et la barre du haut passe sur l'image, cachée avec les commandes
    (réglage « Mode théâtre : cacher la barre du haut », fb_mxm490c5) :
    là pendant un chargement, une erreur ou la fin du direct, et tant que la
-   souris ou le clavier est dessus. Le nom de la chaîne y est déjà : en haut
-   de l'image, il ne reste que le jeu et le titre, sous elle. Un navigateur
+   souris ou le clavier est dessus. Le titre y passe à côté du nom, le jeu à
+   côté de « En direct » : le haut de l'image n'affiche plus rien d'autre,
+   mais garde la hauteur de la barre (les avis du haut descendent dessous). Un navigateur
    sans :has() la garde au-dessus. Pas sur la TV, ni sur un téléphone en
    paysage, qui a la sienne. */
 @supports selector(:has(*)) {
@@ -1890,7 +1900,9 @@ button.rc-cat:hover span { color: var(--purple); }
     html:not(.tv) .watch.theatre.bar-auto:not(.minimized):is(.error, .ended, :has(.player:is(.ui, .paused)), :has(#watch-loading:not([hidden]))) .watch-head,
     html:not(.tv) .watch.theatre.bar-auto:not(.minimized) .watch-head:is(:hover, .searching, :has(:focus-visible)) { opacity: 1; pointer-events: auto; }
     html:not(.tv) .watch.theatre.bar-auto .watch-body:not(:fullscreen) .p-top { padding-top: calc(var(--head-h) + var(--safe-t)); }
-    html:not(.tv) .watch.theatre.bar-auto .watch-body:not(:fullscreen) :is(.p-top-avatar, .p-top-name) { display: none; }
+    html:not(.tv) .watch.theatre.bar-auto .watch-body:not(:fullscreen) :is(.p-top-avatar, .p-top-text) { display: none; }
+    html:not(.tv) .watch.theatre.bar-auto:not(.minimized) .watch-head-title:not([hidden]) { display: block; }
+    html:not(.tv) .watch.theatre.bar-auto:not(.minimized) .watch-head-game:not([hidden]) { display: inline-flex; }
   }
 }
 @media (max-width: 899px) { .p-theatre { display: none; } }

@@ -4583,7 +4583,7 @@ function playRecovered(rec, links) {
   setWatchTitle(title || login)
   $('#mini-title').textContent = title || login
   setWatchChannel(login)
-  player.setHeading({ name: login, title: title || '' })
+  setHeading({ name: login, title: title || '' })
   // À télécharger avant qu'elle ne quitte le CDN.
   $('#watch-info').innerHTML = `
     <div class="wi-text"><h1 title="${esc(title || login)}">${titleHtml(title || login)}</h1></div>
@@ -5368,7 +5368,7 @@ function showWatch(kind, title) {
   $('#mini-title').textContent = title || ''
   $('#watch-info').innerHTML = ''
   // Haut de l'image (plein écran, théâtre) : rien de la vidéo précédente.
-  player?.setHeading()
+  setHeading()
   requestAnimationFrame(() => watch.classList.add('open'))
 }
 
@@ -6081,7 +6081,7 @@ function renderLiveInfo(info, links) {
   setAvatar(avatar)
   // En plein écran et en mode théâtre, en haut de l'image : suit les
   // relectures des infos (titre ou jeu changés pendant le direct).
-  player?.setHeading({ name, title, game, avatar })
+  setHeading({ name, title, game, avatar })
   $('#watch-sub').innerHTML = `
     <span class="pill live sm">${esc(t('live_now'))}</span>
     ${s ? `<span>${icon('eye', 13)} ${esc(formatViewers(s.viewersCount))}</span><span>${icon('clock', 13)} <span id="watch-uptime">${esc(uptimeSince(s.createdAt))}</span></span>` : ''}`
@@ -6781,7 +6781,7 @@ async function openClip(slug) {
   setWatchChannel(clip.broadcaster?.login || token.login)
   $('#mini-title').textContent = clip.title || t('clip')
   setAvatar(clip.broadcaster?.profileImageURL)
-  player.setHeading({ name, title: clip.title || '', game: clip.game?.displayName || '', avatar: clip.broadcaster?.profileImageURL || '' })
+  setHeading({ name, title: clip.title || '', game: clip.game?.displayName || '', avatar: clip.broadcaster?.profileImageURL || '' })
   $('#watch-sub').innerHTML = `<span class="pill vod sm">${esc(t('clip'))}</span><span>${icon('eye', 13)} ${esc(formatViewers(clip.viewCount ?? 0))}</span><span>${icon('clock', 13)} ${esc(formatClock(clip.durationSeconds ?? 0))}</span>`
   $('#watch-info').innerHTML = `
     <div class="wi-text">
@@ -7010,7 +7010,7 @@ async function openVod(id, preset, { keepPlaylist = false, at = null, fromLive =
   setWatchChannel(meta?.owner?.login)
   $('#mini-title').textContent = title
   setAvatar(meta?.owner?.profileImageURL)
-  player.setHeading({ name: streamer, title, game: meta?.game?.displayName || '', avatar: meta?.owner?.profileImageURL || '' })
+  setHeading({ name: streamer, title, game: meta?.game?.displayName || '', avatar: meta?.owner?.profileImageURL || '' })
   const date = meta?.createdAt ? new Date(meta.createdAt).toLocaleDateString(lang(), { day: 'numeric', month: 'long', year: 'numeric' }) : ''
   $('#watch-sub').innerHTML = `<span class="pill vod sm">VOD</span>${date ? `<span>${esc(date)}</span>` : ''}${length ? `<span>${icon('clock', 13)} ${esc(formatDuration(length))}</span>` : ''}`
   $('#watch-info').innerHTML = `
@@ -7107,6 +7107,23 @@ function stopPlayback({ keepChat = false } = {}) {
 function setWatchTitle(text) {
   $('#watch-title').textContent = text
   document.title = text ? `${text} - TwitchUnblock` : 'TwitchUnblock'
+}
+
+/** Chaîne, titre et jeu en haut de l'image (plein écran, théâtre : voir
+ *  Player.setHeading) et, pour le mode théâtre à barre cachée, où la barre
+ *  passe sur l'image, le titre à côté du nom et le jeu à côté de « En
+ *  direct » (styles.css). Appelé après setWatchTitle : un titre déjà affiché
+ *  à la place du nom (VOD reconstruite) n'est pas répété. */
+function setHeading(h = {}) {
+  player?.setHeading(h)
+  const title = h.title && h.title !== $('#watch-title').textContent ? h.title : ''
+  const t = $('#watch-head-title')
+  t.textContent = title
+  t.title = title
+  t.hidden = !title
+  const g = $('#watch-head-game')
+  g.innerHTML = h.game ? `${icon('gamepad', 13)}<span>${esc(h.game)}</span>` : ''
+  g.hidden = !h.game
 }
 
 /** Pseudo et avatar du lecteur cliquables : ouvrent la page de la chaîne. */

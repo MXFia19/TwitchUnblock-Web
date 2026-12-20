@@ -296,9 +296,11 @@
       <button class="icon-btn rail-open" type="button" data-action="rail-open" data-i18n-title="rail_open" data-icon="panelLeftOpen" data-size="20"></button>
       <button class="icon-btn" type="button" data-action="watch-minimize" data-i18n-title="minimize" data-icon="chevronDown" data-size="22"></button>
       <img class="avatar sm" id="watch-avatar" alt="" hidden>
+      <!-- Titre et jeu : seulement en mode théâtre à barre cachée, où la barre
+           passe sur l'image (main.js, setHeading ; styles.css). -->
       <div class="watch-id">
-        <strong id="watch-title"></strong>
-        <div class="watch-sub" id="watch-sub"></div>
+        <div class="watch-id-line"><strong id="watch-title"></strong><span class="watch-head-title" id="watch-head-title" hidden></span></div>
+        <div class="watch-sub-line"><div class="watch-sub" id="watch-sub"></div><span class="watch-head-game" id="watch-head-game" hidden></span></div>
       </div>
       <!-- Chercher une chaîne sans quitter la lecture (fb_mxcj5431) : en direct,
            elle s'ouvre à la place ; sinon sa page, le lecteur réduit. Sur
