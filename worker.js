@@ -3940,11 +3940,14 @@ function echoTeamToDiscord(env, ctx, meta, { message = '', photos = [], status =
 /** Réponse ou état du développeur (`r` : rendu par feedbackTeamUpdate)
  *  recopié dans le post Discord du retour, et dans ceux de ses doublons qui
  *  ont suivi son état — depuis /stats, l'app ou l'outil du développeur
- *  (`from`, voir echoTeamToDiscord). */
+ *  (`from`, voir echoTeamToDiscord). Rend la fin des envois (jamais en
+ *  échec), à attendre seulement pour garder l'ordre des messages. */
 function echoTeamUpdate(env, ctx, r, update, from) {
     const echo = from ? { ...update, from } : update;
-    if (!r.unchanged) echoTeamToDiscord(env, ctx, r.metadata, echo);
-    for (const dt of r.dupThreads || []) echoTeamToDiscord(env, ctx, { dt }, echo);
+    const jobs = [];
+    if (!r.unchanged) jobs.push(echoTeamToDiscord(env, ctx, r.metadata, echo));
+    for (const dt of r.dupThreads || []) jobs.push(echoTeamToDiscord(env, ctx, { dt }, echo));
+    return Promise.all(jobs);
 }
 
 /**
@@ -4996,13 +4999,13 @@ async function handleAdminFeedback(request, env, ctx) {
 // ── Retours lus (et marqués) par clé (outil du développeur) ───────────────
 // GET /api/admin/reports — les retours, pour tools/reports.mjs (l'assistant
 // de développement les lit depuis le PC du propriétaire, sans qu'il ait à
-// les recopier) ; POST : deux changements seulement, l'état d'un retour et
-// les cartes de la liste à faire du bot (voir reportsAction plus bas). Seul
-// accès : le secret REPORTS_KEY du Worker (32
+// les recopier) ; POST : trois changements seulement, une réponse écrite à
+// un retour, son état et les cartes de la liste à faire du bot (voir
+// reportsAction plus bas). Seul accès : le secret REPORTS_KEY du Worker (32
 // caractères au moins) dans `Authorization: Bearer <clé>`, comparé en temps
 // constant ; ni jeton Twitch ni secret du bot n'ouvrent cette route, et la
-// clé n'ouvre rien d'autre (ni réponse, ni suppression, ni fusion, ni les
-// outils de /stats). Sans le secret, la route
+// clé n'ouvre rien d'autre (ni suppression, ni fusion, ni photo, ni les
+// autres outils de /stats). Sans le secret, la route
 // répond comme une adresse inconnue (404). Clé fausse : 401 ; après
 // REPORTS_FAILS essais ratés en une heure depuis une adresse (/64 en IPv6),
 // 429 pour toute requête de cette adresse jusqu'à la fin de l'heure
@@ -5268,7 +5271,20 @@ async function reportsPhoto(env, ctx, url, reply) {
 }
 
 // ── Changements par la clé (POST, tools/reports.mjs --done…) ───────────────
-// La clé des retours fait aussi, et seulement, ces deux changements :
+// La clé des retours fait aussi, et seulement, ces trois changements :
+//   { action: 'reply', key: 'fb_…', message, status? }
+//     → exactement la réponse de /stats (handleAdminFeedback) :
+//       feedbackTeamUpdate, puis « 💬 Your reply (from the developer's
+//       tool) » dans le post Discord du retour ; la personne la lit dans sa
+//       discussion (app, site, message privé du bot si elle a écrit depuis
+//       Discord), comme après /stats. Texte seul (pas de photo), nettoyé
+//       comme celui de /stats, 2 000 caractères au plus comme sa case (plus
+//       long : refusé, jamais coupé). `status` en option : donné juste après
+//       la réponse, comme l'action « status » (le post Discord dit la
+//       réponse, puis l'état). Rend { ok, key, replied, n, status, previous,
+//       unchanged, kind, suggestion, title, dups, statusError? } — n : place
+//       de la réponse dans la discussion ; statusError : réponse partie,
+//       état pas changé.
 //   { action: 'status', key: 'fb_…', status: done | refused | accepted | progress | seen }
 //     → exactement le changement d'état de /stats (handleAdminFeedback) :
 //       feedbackTeamUpdate (les doublons fusionnés suivent), puis
@@ -5287,12 +5303,13 @@ async function reportsPhoto(env, ctx, url, reply) {
 //       / Reopen / In test build / Won't do. Rend { ok, done, state, cards: [{ id,
 //       known, wasDone, type, text }] (d'après la copie de la liste,
 //       `mirrorAt`), pending, oldest }.
-// Ni réponse, ni suppression, ni fusion : aucun message n'est écrit aux
-// personnes (un nouvel état leur parvient comme après /stats, rien de plus).
-// Chaque changement est noté au journal d'audit (qui : REPORTS_KEY, d'où :
-// « key » ; « report.status », « todo.done », « todo.reopen », « todo.test »
-// ou « todo.wontdo »).
+// Ni suppression, ni fusion, ni photo : seule une réponse écrite avec l'outil
+// parvient aux personnes comme un message (un nouvel état, comme après
+// /stats, rien de plus). Chaque changement est noté au journal d'audit
+// (qui : REPORTS_KEY, d'où : « key » ; « report.reply », « report.status »,
+// « todo.done », « todo.reopen », « todo.test » ou « todo.wontdo »).
 const REPORTS_SET_STATUSES = ['done', 'refused', 'accepted', 'progress', 'test', 'seen'];
+const REPORTS_REPLY_MAX = 2000;   // comme la case de réponse de /stats (maxlength) et cleanText
 const TODO_ACTIONS_KEY = `${BOT_STORE_PREFIX}todo_actions`;
 const TODO_ACTIONS_MAX = 100;     // demandes gardées pour le bot, les plus récentes
 // États qu'une demande peut donner à une carte (boutons Done, Reopen, In
@@ -5330,6 +5347,49 @@ async function queueTodoActions(env, entries) {
 async function reportsAction(request, env, ctx, reply) {
     const body = await readJsonObject(request);
     if (!body) return reply({ error: 'JSON invalide' }, 400);
+
+    if (body.action === 'reply') {
+        const key = String(body.key ?? '').trim();
+        if (!FEEDBACK_KEY_RE.test(key)) return reply({ error: 'Clé de retour invalide' }, 400);
+        // Nettoyé comme la réponse de /stats ; un caractère de plus lu pour
+        // refuser un texte trop long au lieu de le couper sans le dire.
+        if (typeof body.message !== 'string') return reply({ error: 'message : du texte' }, 400);
+        const message = cleanText(body.message, REPORTS_REPLY_MAX + 1);
+        if (!message) return reply({ error: 'Message vide' }, 400);
+        if (message.length > REPORTS_REPLY_MAX) return reply({ error: `Message trop long : ${REPORTS_REPLY_MAX} caractères au plus` }, 400);
+        const status = body.status === undefined || body.status === null || body.status === '' ? null : String(body.status).trim();
+        if (status !== null && !REPORTS_SET_STATUSES.includes(status)) return reply({ error: `status : ${REPORTS_SET_STATUSES.join(', ')}` }, 400);
+        // Lu d'abord : l'état d'avant et le titre, pour ce que l'outil affiche.
+        const { metadata: m } = await store(env).getWithMetadata(key);
+        if (!m) return reply({ error: 'Retour introuvable' }, 404);
+        const update = { message, photos: [] };
+        const r = await feedbackTeamUpdate(env, key, update);
+        if (r.error) return reply({ error: r.error }, r.code);
+        const echoed = echoTeamUpdate(env, ctx, r, update, REPORTS_TOOL);
+        await noteReportsRead(env, ctx, `${key} — ${auditExcerpt(message)}`, 'report.reply');
+        const previous = FEEDBACK_STATUSES.includes(m.s) ? m.s : 'new';
+        const out = {
+            ok: true, key, replied: true, n: Array.isArray(r.thread) ? r.thread.length - 1 : null,
+            status: previous, previous, unchanged: true, dups: 0,
+            kind: FEEDBACK_KINDS.includes(m.k) ? m.k : 'other', suggestion: Boolean(m.sg),
+            title: auditExcerpt(m.sg && m.st ? m.st : m.m, 100),
+        };
+        if (status !== null) {
+            // Réponse d'abord dans le post Discord, puis l'état.
+            await echoed;
+            const s = await feedbackTeamUpdate(env, key, { status });
+            if (s.error) out.statusError = s.error;
+            else {
+                echoTeamUpdate(env, ctx, s, { status }, REPORTS_TOOL);
+                await noteReportsRead(env, ctx, `${key} → ${status}${s.unchanged ? ' (unchanged)' : ''}`, 'report.status');
+                Object.assign(out, {
+                    status, unchanged: Boolean(s.unchanged),
+                    dups: !s.unchanged && Array.isArray(m.dups) ? Math.min(m.dups.length, 20) : 0,
+                });
+            }
+        }
+        return reply(out);
+    }
 
     if (body.action === 'status') {
         const key = String(body.key ?? '').trim();
@@ -5385,7 +5445,7 @@ async function reportsAction(request, env, ctx, reply) {
         });
     }
 
-    return reply({ error: 'action : status ou todo' }, 400);
+    return reply({ error: 'action : reply, status ou todo' }, 400);
 }
 
 async function handleAdminReports(request, env, ctx) {
@@ -5409,8 +5469,8 @@ async function handleAdminReports(request, env, ctx) {
     }
 
     await ensureSchema(env);
-    // État d'un retour, cartes de la liste à faire : mêmes clé, blocage et
-    // en-têtes que la lecture.
+    // Réponse ou état d'un retour, cartes de la liste à faire : mêmes clé,
+    // blocage et en-têtes que la lecture.
     if (request.method === 'POST') return reportsAction(request, env, ctx, reply);
     const url = new URL(request.url);
     // La liste à faire du bot et les photos : mêmes clé, blocage et en-têtes

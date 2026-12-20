@@ -4,9 +4,10 @@
 // les lit ici au lieu qu'on les lui recopie, et marque lui-même ce qui est
 // fait. Appelle /api/admin/reports du Worker avec la clé REPORTS_KEY
 // (README, « Reading reports from your computer ») : GET pour lire, POST
-// pour les deux seuls changements permis — l'état d'un retour (comme depuis
-// /stats) et les cartes de la liste à faire (faites ou rouvertes, par le
-// bot). Ni réponse, ni suppression, ni fusion ; tout va au journal d'audit.
+// pour les trois seuls changements permis — une réponse écrite à un retour
+// et son état (comme depuis /stats), et les cartes de la liste à faire
+// (faites ou rouvertes, par le bot). Ni suppression, ni fusion, ni photo
+// envoyée ; tout va au journal d'audit.
 //
 //   node tools/reports.mjs                 signalements ouverts, puis suggestions par votes
 //   node tools/reports.mjs --all           aussi les retours finis (faits, refusés, fusionnés)
@@ -44,6 +45,14 @@
 //                                          autre état : seen | accepted | progress | test | done | refused
 //                                          (ces options se combinent ; listes séparées par des
 //                                          virgules ; les cartes changent par le bot, 2 min au plus)
+//   node tools/reports.mjs --reply fb_… "texte"
+//   node tools/reports.mjs --reply fb_… --file <fichier>
+//                                          répond à un retour, comme depuis /stats (la personne
+//                                          la lit dans sa discussion, le post Discord la recopie) ;
+//                                          --file : texte UTF-8, pour plusieurs lignes ; 2 000
+//                                          caractères au plus ; --to <état> : l'état aussi, dans
+//                                          la même requête ; --dry : affiche ce qui partirait,
+//                                          sans rien envoyer
 //   autres options : --limit=N (200 au plus), --url=<adresse du Worker>
 //
 // Clé : variable d'environnement TU_REPORTS_KEY, sinon le fichier
@@ -52,7 +61,7 @@
 // les erreurs), et ne part qu'en HTTPS (http seulement vers cette machine,
 // pour les essais). Worker : https://test2.kurzmathis4.workers.dev, ou
 // TU_WORKER_URL, ou --url. Sans dépendance : Node 18 ou plus (fetch intégré).
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -91,8 +100,21 @@ Marquer ce qui est fait (POST, même clé ; listes séparées par des virgules) 
   node tools/reports.mjs --status fb_… --to <état>
                                          autre état d'un retour : seen | accepted | progress | test | done | refused
   Ces quatre-là se combinent (avec --url seulement). Une carte change par le bot du relais, dans les
-  2 min ; un retour, tout de suite (son post Discord le dit, le bot remet l'étiquette). Rien d'autre :
-  ni réponse, ni suppression, ni fusion.
+  2 min ; un retour, tout de suite (son post Discord le dit, le bot remet l'étiquette).
+
+Répondre à un retour (POST, même clé ; un retour par appel) :
+  node tools/reports.mjs --reply fb_… "texte"
+  node tools/reports.mjs --reply fb_… --file <fichier>
+                                         réponse du développeur, comme depuis /stats : la personne la
+                                         lit dans sa discussion (app, site, message privé du bot si
+                                         elle a écrit depuis Discord) et le post Discord du retour la
+                                         recopie. --file : texte UTF-8, pour plusieurs lignes. Vide
+                                         ou plus de 2 000 caractères : refusé. Texte seul, sans photo.
+  … --to <état>                          l'état aussi, juste après la réponse (même requête)
+  … --dry                                affiche la requête telle qu'elle partirait (adresse,
+                                         retour, texte, état) sans rien envoyer
+  --reply se combine seulement avec --to, --file, --dry et --url. Rien d'autre : ni suppression,
+  ni fusion.
 
 Clé : TU_REPORTS_KEY, sinon ${KEY_FILE}.`
 
@@ -125,14 +147,17 @@ function fail(text, code = 1) {
 // dans la ligne de commande ne s'afficherait pas.
 function parseArgs(argv) {
   const o = {
-    all: false, json: false, help: false, todo: false, since: '', kind: '', platform: '', id: '', limit: '', url: '', photos: '', journal: '', files: '', out: '',
-    done: '', reopen: '', test: '', wontdo: '', status: '', to: '',
+    all: false, json: false, help: false, todo: false, dry: false, since: '', kind: '', platform: '', id: '', limit: '', url: '', photos: '', journal: '', files: '', out: '',
+    done: '', reopen: '', test: '', wontdo: '', status: '', to: '', reply: '', file: '',
+    // Texte de --reply tel quel (null : pas donné) ; nettoyé par replyPlan.
+    replyText: null,
   }
-  const flags = ['all', 'json', 'help', 'todo']
-  const values = ['since', 'kind', 'platform', 'id', 'limit', 'url', 'photos', 'journal', 'files', 'out', 'done', 'reopen', 'test', 'wontdo', 'status', 'to']
+  const flags = ['all', 'json', 'help', 'todo', 'dry']
+  const values = ['since', 'kind', 'platform', 'id', 'limit', 'url', 'photos', 'journal', 'files', 'out', 'done', 'reopen', 'test', 'wontdo', 'status', 'to', 'reply', 'file']
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     if (a === '-h') { o.help = true; continue }
+    if (!a.startsWith('-')) fail('Argument en trop (le texte de --reply va entre guillemets, juste après la clé ; --help pour la liste).')
     const m = /^--([a-z]+)(=([\s\S]*))?$/.exec(a)
     if (!m || ![...flags, ...values].includes(m[1])) fail('Option inconnue (--help pour la liste).')
     const [, name, withValue, inline] = m
@@ -144,30 +169,39 @@ function parseArgs(argv) {
     const v = withValue ? inline : argv[++i]
     if (v === undefined || v.trim() === '' || (!withValue && v.startsWith('--'))) fail(`--${name} attend une valeur.`)
     o[name] = v.trim()
+    // --reply <clé> "texte" : le texte suit la clé, s'il n'est pas une option
+    // (un texte qui commence par « -- » : --file).
+    if (name === 'reply' && i + 1 < argv.length && !argv[i + 1].startsWith('--')) o.replyText = argv[++i]
   }
   return o
 }
 
 // ── Clé ──────────────────────────────────────────────────────────────────
-function loadKey() {
+/** { key }, ou { why } : pourquoi il n'y en a pas (rien d'affiché ici). */
+function findKey() {
   let key = process.env.TU_REPORTS_KEY || ''
   let from = 'la variable TU_REPORTS_KEY'
   if (!key.trim()) {
     from = KEY_FILE
     let raw
     try { raw = readFileSync(KEY_FILE) } catch (e) {
-      if (e?.code === 'ENOENT') fail(MISSING_KEY)
-      fail(`Fichier de clé illisible (${KEY_FILE}) : ${e?.code || 'erreur'}.`)
+      return { why: e?.code === 'ENOENT' ? MISSING_KEY : `Fichier de clé illisible (${KEY_FILE}) : ${e?.code || 'erreur'}.` }
     }
     // Écrit par PowerShell (UTF-16) ou le Bloc-notes (BOM UTF-8) : lu quand même.
     key = raw[0] === 0xff && raw[1] === 0xfe ? raw.toString('utf16le', 2)
       : raw[0] === 0xef && raw[1] === 0xbb && raw[2] === 0xbf ? raw.toString('utf8', 3) : raw.toString('utf8')
   }
   key = key.trim()
-  if (!key) fail(MISSING_KEY)
+  if (!key) return { why: MISSING_KEY }
   if (!/^[\x21-\x7e]{32,512}$/.test(key)) {
-    fail(`La clé lue dans ${from} n'a pas le bon format : 32 à 512 caractères visibles, sur une seule ligne, sans espace. Recrée-la (node tools/reports.mjs --help).`)
+    return { why: `La clé lue dans ${from} n'a pas le bon format : 32 à 512 caractères visibles, sur une seule ligne, sans espace. Recrée-la (node tools/reports.mjs --help).` }
   }
+  return { key }
+}
+
+function loadKey() {
+  const { key, why } = findKey()
+  if (why) fail(why)
   return key
 }
 
@@ -841,11 +875,150 @@ async function applyChanges(base, plan) {
   if (failures) process.exitCode = 2
 }
 
+// ── Répondre à un retour (--reply) ───────────────────────────────────────
+// POST /api/admin/reports { action: 'reply', key, message, status? }, même
+// clé : exactement la réponse de /stats — la personne la lit dans sa
+// discussion (app, site, message privé du bot si elle a écrit depuis
+// Discord), le post Discord du retour la recopie (« from the developer's
+// tool »). Texte seul, nettoyé comme le fait le Worker (caractères de
+// contrôle retirés, espaces du début et de la fin), fins de ligne Windows
+// ramenées à \n comme dans la case de /stats ; 2 000 caractères au plus
+// comme cette case : vide ou plus long, refusé avant toute requête.
+// --to <état> : l'état donné juste après la réponse, dans la même requête.
+// --dry : la requête telle qu'elle partirait, affichée sans être envoyée.
+const REPLY_MAX = 2000              // REPORTS_REPLY_MAX du Worker
+const REPLY_FILE_MAX = 64 * 1024    // octets : bien plus que 2 000 caractères
+const cleanReply = (s) => String(s ?? '').replace(/\r\n?/g, '\n')
+  .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim()
+
+/** Texte d'un fichier : UTF-8 (BOM accepté), ou UTF-16 avec BOM (écrit par
+ *  PowerShell). Jamais son chemin ni son contenu dans une erreur. */
+function readReplyFile(path) {
+  let raw
+  try {
+    if (statSync(path).size > REPLY_FILE_MAX) fail(`--file : fichier trop gros (${REPLY_FILE_MAX / 1024} Ko au plus ; la réponse, ${REPLY_MAX} caractères).`)
+    raw = readFileSync(path)
+  } catch (e) {
+    if (e instanceof Stop) throw e
+    fail(`--file : fichier illisible (${e?.code || 'erreur'}).`)
+  }
+  if (raw[0] === 0xff && raw[1] === 0xfe) return raw.toString('utf16le', 2)
+  const bytes = raw[0] === 0xef && raw[1] === 0xbb && raw[2] === 0xbf ? raw.subarray(3) : raw
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
+  } catch {
+    fail('--file : texte qui n\'est pas en UTF-8 (l\'enregistrer en UTF-8).')
+  }
+}
+
+/** { key, message, status } vérifiés, ou arrêt — avant toute requête. */
+function replyPlan(opt) {
+  if (!FEEDBACK_KEY_RE.test(opt.reply)) {
+    fail('--reply attend la clé d\'un retour (fb_…, comme dans la liste), puis le texte entre guillemets ou --file <fichier>.')
+  }
+  if (opt.replyText !== null && opt.file) fail('--reply : le texte ou --file, pas les deux.')
+  if (opt.replyText === null && !opt.file) {
+    fail('--reply fb_… "texte", ou --reply fb_… --file <fichier> (UTF-8, pour plusieurs lignes ; un texte qui commence par « -- » aussi).')
+  }
+  const message = cleanReply(opt.file ? readReplyFile(opt.file) : opt.replyText)
+  if (!message) fail('Réponse vide : rien n\'est envoyé.')
+  if (message.length > REPLY_MAX) fail(`Réponse trop longue : ${message.length} caractères, ${REPLY_MAX} au plus (comme sur /stats). Rien n'est envoyé.`)
+  let status = null
+  if (opt.to) {
+    status = opt.to.toLowerCase()
+    if (!SET_STATUSES.includes(status)) fail(`--to : ${SET_STATUSES.join(', ')}.`)
+  }
+  return { key: opt.reply, message, status }
+}
+
+const replyBody = (plan) => ({ action: 'reply', key: plan.key, message: plan.message, ...(plan.status ? { status: plan.status } : {}) })
+
+/** Une clé collée par mégarde dans la réponse partirait chez la personne. */
+function keepKeyOut(plan) {
+  if (secretKey && plan.message.includes(secretKey)) fail('La réponse contient la clé des retours : rien n\'est envoyé.')
+}
+
+const REPLY_EFFECT = 'la personne lit la réponse dans sa discussion (app, site ; message privé du bot si elle a écrit depuis Discord) et le post Discord du retour la recopie (« from the developer\'s tool »).'
+
+/** --dry : ce qui partirait, sans réseau. */
+function showReply(base, plan) {
+  out('# Essai (--dry) : rien n\'est envoyé')
+  out()
+  out('Requête qui partirait :')
+  out()
+  out(codeBlock([
+    `POST ${base}/api/admin/reports`,
+    'Authorization: Bearer <clé des retours, jamais affichée>',
+    'Content-Type: application/json',
+    'Accept: application/json',
+    '',
+    JSON.stringify(replyBody(plan)),
+  ].join('\n')))
+  out()
+  out(`- Retour : ${plan.key}`)
+  out(`- État : ${plan.status ? `passé à « ${statusLabel(plan.status)} » (${plan.status}) juste après la réponse` : 'inchangé (--to <état> pour le changer dans la même requête)'}`)
+  out(`- Texte : ${plural(plan.message.length, 'caractère')} sur ${REPLY_MAX} au plus, tel que la personne le lira :`)
+  out()
+  out(quote(plan.message))
+  out()
+  out(`Sans --dry, comme depuis /stats : ${REPLY_EFFECT}`)
+}
+
+async function sendReply(base, plan) {
+  const r = await postChange(base, replyBody(plan))
+  out(`# Réponse — ${when(new Date().toISOString())} (${new URL(base).host})`)
+  out()
+  if (r.error) {
+    // Worker d'avant les réponses par la clé.
+    const why = /action : status ou todo/.test(r.error)
+      ? 'le Worker ne connaît pas encore les réponses par la clé (à déployer depuis main avec cette version)'
+      : r.error
+    out(`- ${plan.key} : pas envoyée, ${why}.`)
+    process.exitCode = 2
+    return
+  }
+  const d = r.data
+  const what = `${d.suggestion ? 'Suggestion' : KINDS[d.kind] || d.kind} « ${clip(oneLine(d.title), 80)} »`
+  const text = oneLine(plan.message)
+  out(`- ${plan.key} — ${what} : réponse envoyée${Number.isInteger(d.n) && d.n > 0 ? ` (réponse ${d.n} de la discussion)` : ''} : « ${text.length > 80 ? `${text.slice(0, 80)}…` : text} »`)
+  const dups = d.dups ? ` (${d.dups} ${d.dups > 1 ? 'doublons suivent' : 'doublon suit'})` : ''
+  if (d.statusError) {
+    out(`- État : pas changé, ${String(d.statusError).slice(0, 200)} (toujours ${statusLabel(d.status)}).`)
+    process.exitCode = 2
+  } else if (!plan.status) out(`- État : ${statusLabel(d.status)} (inchangé).`)
+  else {
+    out(d.unchanged ? `- État : déjà ${statusLabel(d.status)}, rien n'a changé.`
+      : `- État : ${statusLabel(d.previous)} → **${statusLabel(d.status)}**${dups}.`)
+  }
+  out()
+  out(`Comme depuis /stats : ${REPLY_EFFECT}`)
+}
+
 // ── Programme ────────────────────────────────────────────────────────────
 async function main() {
   const opt = parseArgs(process.argv.slice(2))
   if (opt.help) return out(HELP)
   if (typeof fetch !== 'function') fail('Node 18 ou plus est nécessaire (fetch intégré).')
+  if (opt.reply || opt.file || opt.dry) {
+    if (!opt.reply) fail(`--${opt.file ? 'file' : 'dry'} ne sert qu'avec --reply.`)
+    if (opt.done || opt.reopen || opt.test || opt.wontdo || opt.status || opt.todo || opt.id || opt.kind || opt.platform || opt.since
+      || opt.limit || opt.all || opt.json || opt.photos || opt.journal || opt.files || opt.out) {
+      fail('--reply se combine seulement avec --to, --file, --dry et --url (un retour par appel).')
+    }
+    // Tout est vérifié avant la moindre requête.
+    const plan = replyPlan(opt)
+    const base = workerUrl(opt)
+    if (opt.dry) {
+      // Lue (si elle est là) seulement pour la masquer et la refuser dans le
+      // texte : rien ne part, une clé absente ne gêne pas l'essai.
+      secretKey = findKey().key || ''
+      keepKeyOut(plan)
+      return showReply(base, plan)
+    }
+    secretKey = loadKey()
+    keepKeyOut(plan)
+    return sendReply(base, plan)
+  }
   if (opt.done || opt.reopen || opt.test || opt.wontdo || opt.status || opt.to) {
     if (opt.todo || opt.id || opt.kind || opt.platform || opt.since || opt.limit || opt.all || opt.json || opt.photos || opt.journal || opt.files || opt.out) {
       fail('--done, --reopen, --test, --wontdo et --status … --to … se combinent seulement entre eux et avec --url.')

@@ -581,7 +581,7 @@ docker/live-share.mjs   One live opening per channel, shared by its viewers (rel
 docker/minutes.mjs   The relay's minute-by-minute counters, for the owner's dashboard
 docker/healthcheck.mjs  Container health check (site or relay)
 relay/               Its docker-compose.yml and Caddyfile (HTTPS)
-tools/reports.mjs    Reads bug reports (and their screenshots), suggestions and the bot's to-do list from the owner's computer, and marks them done (reports key)
+tools/reports.mjs    Reads bug reports (and their screenshots), suggestions and the bot's to-do list from the owner's computer, marks them done and replies to reports (reports key)
 tools/apps-labels.mjs  Rebuilds the apps page phone's labels (assets/js/apps/tour-app.js) from the iPhone app's texts
 tools/connect-check.mjs  Checks of the extension bridge (Node, no browser or network)
 tools/build-webos.mjs    Builds the LG TV app: one script with the website's modules, hls.js, the .ipk and its Homebrew Channel manifest
@@ -656,7 +656,7 @@ GET  /api/pair?id=<id>
 - The Discord bot's actions on the Worker all carry the shared secret (`FEEDBACK_BOT_SECRET`); `/live` and `/top` go through at most 120 Twitch lookups a minute, `/my-reports` and `/suggestions` 30 a minute per member — and as each of those two reads every report in D1, the bot keeps their answers 60 seconds (`/suggestions top` the same for everyone, `/my-reports` per member; read again once that member sends something or votes). `/api/open/live` (the **Open in the app** button) only takes a valid Twitch name and only redirects to `twitchunblock://live/<name>`.
 - The developer tools only accept Twitch tokens issued to the official website and apps (or to `TWITCH_CLIENT_ID`): a token of the owner's account issued to another Twitch app doesn't open them.
 - **Admin log**: every admin action — from `/stats`, the apps or Discord: deleting, closing or merging a report, replies and statuses, announcements, polls, erasing someone's data… — and everything done with the reports key (reading the reports or the bot's to-do list, a report's new status, to-do cards marked done or reopened) is kept 90 days (who, what, when, from where) and listed at the bottom of the developer tools on `/stats`.
-- **Reports on the developer's computer** (`/api/admin/reports`, `tools/reports.mjs`): opened only by the `REPORTS_KEY` secret (constant-time check, 10 wrong keys an hour per address); it reads, and makes two changes only — a report's status (exactly as in `/stats`) and marking the Discord bot's to-do cards done or open again —: no reply, no deletion, no merge (a new status reaches the person just as after `/stats`). It never returns contacts, install IDs, addresses or tokens (only the name a person chose to sign with: their Twitch account — and whether Twitch confirmed it — or a nickname), and screenshots only one at a time, as a download checked to be a JPEG, PNG or WebP image; the same route and key (and nothing else but the bot's own secret) read the Discord bot's copy of its to-do list, with the Discord links of its cards' attachments (the files themselves never go through the Worker) — see [Reading reports from your computer](#reading-reports-from-your-computer).
+- **Reports on the developer's computer** (`/api/admin/reports`, `tools/reports.mjs`): opened only by the `REPORTS_KEY` secret (constant-time check, 10 wrong keys an hour per address); it reads, and makes three changes only — a written reply to a report and its status (exactly as in `/stats`), and marking the Discord bot's to-do cards done or open again —: no deletion, no merge, no picture (a reply or a new status reaches the person just as after `/stats`). It never returns contacts, install IDs, addresses or tokens (only the name a person chose to sign with: their Twitch account — and whether Twitch confirmed it — or a nickname), and screenshots only one at a time, as a download checked to be a JPEG, PNG or WebP image; the same route and key (and nothing else but the bot's own secret) read the Discord bot's copy of its to-do list, with the Discord links of its cards' attachments (the files themselves never go through the Worker) — see [Reading reports from your computer](#reading-reports-from-your-computer).
 - **Erasing someone's data** (`/stats` → developer tools, or `/forget-user` on Discord): shows what will go first — with the Twitch account found, ID and current username —, then erases exactly that; the admin log only notes what kind of data went and how much, nothing that identifies the person — see [Discord bot](#discord-bot-feedback-alerts-releases), *Operations*.
 
 ---
@@ -750,7 +750,7 @@ Optional settings, in the Cloudflare dashboard under *Workers & Pages → your W
 |---|---|---|
 | `FEEDBACK_WEBHOOK` | Secret | Discord webhook address: each bug report, idea and reply is posted there, screenshots attached. In a **forum** channel, each report gets its own post, where its replies land too. `/stats` shows whether the last delivery worked and has a **Test Discord delivery** button. |
 | `FEEDBACK_BOT_SECRET` | Secret | Optional. Shared secret (32+ random characters) of the [Discord bot](#discord-bot-feedback-alerts-releases): the same value goes in the relay's `.env`. Without it, the bot's route is off. |
-| `REPORTS_KEY` | Secret | Optional. Key (32+ characters: `openssl rand -hex 32`) for [reading reports from your computer](#reading-reports-from-your-computer) with `tools/reports.mjs` — and marking them done: a report's status, the bot's to-do cards; nothing else. Without it, `/api/admin/reports` doesn't exist (404). |
+| `REPORTS_KEY` | Secret | Optional. Key (32+ characters: `openssl rand -hex 32`) for [reading reports from your computer](#reading-reports-from-your-computer) with `tools/reports.mjs` — marking them done (a report's status, the bot's to-do cards) and replying to a report in writing; nothing else. Without it, `/api/admin/reports` doesn't exist (404). |
 | `ALERT_WEBHOOK` | Secret | Optional. Webhook of a private Discord channel: every 5 minutes the Worker checks the [video relay](#video-relay-on-your-own-server-vps) (`NTFY_RELAY`) and the Discord bot, and posts there when one goes down or comes back. |
 | `QUOTA_RESERVE`, `QUOTA_PLAYBACK_RESERVE`, `QUOTA_DAILY_LIMIT` | Text | Optional. The [daily quota reserve](#daily-quota-reserve): share kept from 80% (`20` by default) and from 95% (`5`), and the daily limit (`100000`). `0` turns a step off. |
 | `AI_DAILY_NEURONS` | Text | Optional. Daily cap of the Discord bot's [assistant](#discord-bot-feedback-alerts-releases) on Workers AI, in "neurons": `9000` by default, just under the 10,000 a day Cloudflare gives each account for free. Raise it only on a paid plan (beyond the free ones, $0.011 per 1,000 neurons). |
@@ -1604,8 +1604,8 @@ it downloads a report's screenshots, and with `--files`, the attachments of a
 to-do card's original message —, so the coding assistant reads (and sees)
 them directly instead of having them copied by hand, and marks what it fixed
 as done itself. It calls `/api/admin/reports` on the Worker with a dedicated
-key, `REPORTS_KEY`, which reads them and makes two changes only: a report's
-status, and to-do cards marked done or open again.
+key, `REPORTS_KEY`, which reads them and makes three changes only: a written
+reply to a report, its status, and to-do cards marked done or open again.
 
 Setup, once:
 
@@ -1641,6 +1641,9 @@ node tools/reports.mjs --done fb_…,<id>  # marks done: reports (fb_…, status
 node tools/reports.mjs --reopen <id>   # to-do cards open again
 node tools/reports.mjs --wontdo <id>   # to-do cards set to "⛔ Won't do" (a duplicate, a refusal; for a report: --status fb_… --to refused)
 node tools/reports.mjs --status fb_… --to progress  # another status: seen | accepted | progress | done | refused
+node tools/reports.mjs --reply fb_… "text"       # the developer's reply, exactly as from /stats (the person reads it in their conversation, the report's Discord post copies it)
+node tools/reports.mjs --reply fb_… --file <path>  # … from a UTF-8 text file (several lines); 2,000 characters at most, empty or longer: refused
+node tools/reports.mjs --reply fb_… "text" --to done --dry  # --to: the status too, right after the reply; --dry: prints the request without sending it
 ```
 
 Also `--limit=N` (200 at most) and `--url=<Worker>` (or `TU_WORKER_URL`;
@@ -1764,24 +1767,25 @@ typed in — neither is checked). Never: the contact (e-mail, Discord account), 
 address, token or its hash, Discord links (only the to-do list has some: its
 cards and the messages they quote, which open only for the server's members).
 
-`POST /api/admin/reports`, same key, JSON body — the only two changes:
+`POST /api/admin/reports`, same key, JSON body — the only three changes:
 
 | Body | What it does |
 |---|---|
+| `{ "action": "reply", "key": "fb_…", "message": "…", "status": "done" }` | The reply of `/stats` (above): added to the conversation, copied to the report's Discord post (*from the developer's tool*), delivered by the bot to whoever wrote from Discord. Text only, cleaned like `/stats`, 2,000 characters at most (longer: `400`, never cut). `status` is optional: set right after the reply, like the `status` action. Answers `{ ok, key, replied, n, status, previous, unchanged, kind, suggestion, title, dups }` (`statusError` if the reply went out but the status didn't change); `404` for an unknown report |
 | `{ "action": "status", "key": "fb_…", "status": "done" }` | `done`, `refused`, `accepted`, `progress` or `seen` (not `new`): the status change of `/stats` (above). Answers `{ ok, key, status, previous, unchanged, kind, suggestion, title, dups }`; `404` for an unknown report. One D1 read before the change |
 | `{ "action": "todo", "ids": ["<card id>", …], "done": true }` | 1 to 100 card ids (digits), `done: false` to reopen: queued for the bot (one D1 write, in place: a request arriving meanwhile, or one the bot is removing, is never lost). Answers `{ ok, done, cards: [{ id, known, wasDone, type, text }], mirrorAt, pending, oldest }` — what the bot's copy says of each card (one D1 read) and how many requests are waiting |
 
-Any other action (reply, delete, merge…) gets `400`.
+Any other action (delete, merge…) gets `400`.
 
 The key is checked in constant time; a wrong one gets `401`, and after 10
 wrong keys within an hour from one address (a `/64` in IPv6), that address
-gets `429` until the hour is over. Besides those two changes it opens
-nothing — no reply, deletion or merge, not the `/stats` tools — and neither
+gets `429` until the hour is over. Besides those three changes it opens
+nothing — no deletion, merge or picture, not the other `/stats` tools — and neither
 a Twitch token nor the bot's secret opens this route. Everything goes to the
 admin log, from *feedback key* (in `/stats`): `reports.read` (filters and number of
 reports, nothing personal), `todo.read` for the to-do list (number of
 items), `reports.photo` for a screenshot (the report and the number),
-`report.status` for a status (the report and its new status), `todo.done` /
+`report.reply` for a reply (the report and the start of the text), `report.status` for a status (the report and its new status), `todo.done` /
 `todo.reopen` for cards (their ids). One D1 query per read, stopped at
 `limit`; votes are only counted for the suggestions returned. Outside this
 route, only the bot reads its copy of the to-do list and its requests (with
