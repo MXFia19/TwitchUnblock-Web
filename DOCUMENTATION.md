@@ -556,6 +556,7 @@ public/              The website, served as-is by Cloudflare Pages (no build ste
       multi.js       Multi-live: up to four lives and VODs side by side
       download.js    Download a VOD or a part of it
       api.js         Worker, Helix and GQL access — configuration at the top
+      proxytoken.js  🧪 Proxy session token: added to our servers' /api/proxy addresses, kept on the device, renewed before it expires
       usage.js       Anonymous usage count
       i18n.js        Translations (Russian in i18n-ru.js, Traditional Chinese in i18n-zh-Hant.js, Italian in i18n-it.js, Arabic in i18n-ar.js)
       store.js       History, progress, preferences (localStorage)
@@ -569,7 +570,7 @@ public/              The website, served as-is by Cloudflare Pages (no build ste
       tv.js          TV mode: remote control, focus, player keys (styles in assets/tv.css)
       chat/          Chat: IRC, emotes, badges, pinned message, hype train, VOD replay,
                      the extension's points, rewards, bets, polls, raids and drops (connect-live.js)
-      dashboard/     The owner's dashboard: charts (charts.js), minutes (page.js), hours and days (history.js), live sources (sources.js), shared parts (base.js)
+      dashboard/     The owner's dashboard: charts (charts.js), minutes (page.js), hours and days (history.js), live sources (sources.js), outside use of the proxy (outside.js), shared parts (base.js)
   dashboard.html     The owner's dashboard (/dashboard)
 extension/           TwitchUnblock Connect, the browser extension (README.md, PROTOCOL.md)
 webos/               LG TV app (webOS): appinfo.json, icons, its interface for the remote (src/)
@@ -579,6 +580,7 @@ docker/relay.mjs     Video relay for your own server (same proxy as the Worker)
 docker/discord-bot.mjs  Discord bot (feedback, alerts, releases), run by the relay
 docker/live-share.mjs   One live opening per channel, shared by its viewers (relay with LIVE_SOURCE=twitch)
 docker/minutes.mjs   The relay's minute-by-minute counters, for the owner's dashboard
+docker/clients.mjs   The proxy's clients by hour and the outside ones (salted fingerprints, never an address), for the owner's dashboard
 docker/healthcheck.mjs  Container health check (site or relay)
 relay/               Its docker-compose.yml and Caddyfile (HTTPS)
 tools/reports.mjs    Reads bug reports (and their screenshots), suggestions and the bot's to-do list from the owner's computer, marks them done and replies to reports (reports key)
@@ -591,6 +593,8 @@ tools/live-breaks-check.mjs  Checks of a live's ad breaks (search that goes on, 
 tools/live-share-check.mjs  Checks of the shared live openings on the relay (one per channel, replaced when the stream ends, restarts or freezes), with a simulated Twitch and the real worker.js
 tools/sources-check.mjs  Checks of the live source list: the order rules shared with the apps, the Worker's route (in-memory D1), who can change it, refused addresses
 tools/dashboard-check.mjs  Checks of the owner's dashboard: the relay's counters, their signed collection by the Worker (in-memory D1), who can read them
+tools/proxy-token-check.mjs  🧪 Checks of the proxy session token on the website and the LG TV app (Node, no browser or network)
+tools/proxy-token-server-check.mjs  🧪 Checks of the proxy session token on the Worker and the real relay (issue, check, expiry, modes, 403, key sent with the counters), of the outside clients' sorting and of their Discord alert
 tools/slow-relay-check.mjs  Checks of the relay fallbacks: slow-relay detection (logged, no switch), the second relay when the main relay fails, back to the main relay when it returns, the Worker as the safety net
 tools/retours-2111-check.mjs  Checks of the 21 November changes: relays blocked on the device, Moldova (then Bulgaria) segments through the relay, delay added by the channel, the LG TV's accounts and web session check, hidden tags and the texts in every language
 tools/quota-reserve-check.mjs  Checks of the daily quota reserve: the Worker's thresholds and answers (in-memory D1), the bot sending the day's count, the website's pause and the LG TV's channel points
@@ -659,6 +663,37 @@ GET  /api/pair?id=<id>
 - **Reports on the developer's computer** (`/api/admin/reports`, `tools/reports.mjs`): opened only by the `REPORTS_KEY` secret (constant-time check, 10 wrong keys an hour per address); it reads, and makes three changes only — a written reply to a report and its status (exactly as in `/stats`), and marking the Discord bot's to-do cards done or open again —: no deletion, no merge, no picture (a reply or a new status reaches the person just as after `/stats`). It never returns contacts, install IDs, addresses or tokens (only the name a person chose to sign with: their Twitch account — and whether Twitch confirmed it — or a nickname), and screenshots only one at a time, as a download checked to be a JPEG, PNG or WebP image; the same route and key (and nothing else but the bot's own secret) read the Discord bot's copy of its to-do list, with the Discord links of its cards' attachments (the files themselves never go through the Worker) — see [Reading reports from your computer](#reading-reports-from-your-computer).
 - **Erasing someone's data** (`/stats` → developer tools, or `/forget-user` on Discord): shows what will go first — with the Twitch account found, ID and current username —, then erases exactly that; the admin log only notes what kind of data went and how much, nothing that identifies the person — see [Discord bot](#discord-bot-feedback-alerts-releases), *Operations*.
 
+### Proxy session token 🧪
+
+🧪 *Test build only (Worker, relays, website and apps of the test branch).*
+
+The proxy (`/api/proxy`, on the Worker and on the relays) is public by nature: anyone who copies an address can play through it. A **session token** tells our own players from the rest, so their use can be counted — and refused if it ever needs to be.
+
+- **The token:** `tu=<expiry in base36>.<6 random bytes>.<HMAC-SHA256, 16 bytes>` (base64url, under 80 characters), valid 24 hours, with 5 minutes of clock tolerance. Nothing about the viewer is in it. One key for every server: derived from the Worker's VAPID private key (`HMAC-SHA256(key, "tu-proxy-token-v1")`, so nothing new to store), or from the `PROXY_TOKEN_KEY` secret when set (32 characters at least). No key, no token: everything works as before. Changing the key makes every token in use wrong at once.
+- **Getting one:** the JSON answers of `/api/get-live`, `/api/get-m3u8` and `/api/recover-resolve` carry `tu` and `tuExp` (milliseconds) at the top, and their links to that server's `/api/proxy` (and, for a live, to the live-source relays) already end with `&tu=…`. `GET /api/token` answers `200 {"tu": "…", "tuExp": …}`, or `404` when the token is off or there is no key yet; no database read per call (the key and the mode are kept a minute in memory). A playlist rewritten by the proxy copies a valid `tu` into each of its `/api/proxy` links, so segments carry it too; a wrong or expired one is never copied.
+- **On the website, the LG TV app and the phone apps:** the latest token is kept per group of servers sharing a key (official servers, a self-hosted instance, your own Worker — never sent from one group to another) and added to the `/api/proxy` addresses the app builds or moves itself (relative init segments, relay switches, segments through the relay, clips, storyboards, the VOD sound probe, downloads, the ad-break backup, **Open in…**); the website swaps an expired one for a fresher one during sessions over 24 hours (`proxytoken.js`). With no token known, `/api/token` is asked once in the background (4 s at most; not again for 10 minutes on that server, 1 hour after a `404`) and the request leaves without it: nothing changes when servers hand out no token. On the website, a `403` with `X-TU-Token` is not counted as a relay failure: another token is asked for and the retry carries it. The LG TV app gets the token with its next package; for the ad-free live through the account, it asks for the token while Twitch is asked for the account's playback token.
+- **Modes** (`/dashboard#outside`, the owner only, written to the admin log): **Off** — nothing issued nor checked; **Count** (default) — issued, checked and counted, everything served exactly as before; **Block** — any `/api/proxy` request without a valid token gets `403`, body `Token required`, CORS headers and `X-TU-Token: none | bad | expired` (exposed to scripts). The Worker applies a change within a minute, the relays at once (the page triggers a collection) or at the next one (5 minutes at most).
+- **Relays:** they receive the key and the mode from the Worker with the minute counters (`POST /minutes`, signed with the Worker's key; only over HTTPS or on the same machine), keep them in memory, never log the key, and answer `GET /api/token` themselves. A relay that hasn't received a key yet (just restarted, or not listed in the Worker's `STATS_RELAYS`) checks nothing. Internally the proxy tells the relay the token's status in an `x-tu-token` header that the relay removes before answering.
+- **Fallback Worker:** without a database it has no key, so it issues nothing and blocks nothing — unless both Workers get the same `PROXY_TOKEN_KEY` (then its mode is `PROXY_TOKEN_MODE`, `count` by default).
+- **Self-hosting:** a relay without a Worker, or whose Worker never sends it a key, works exactly as before. A self-hosted Worker (Docker image) counts tokens with its own key and only refuses anything if its owner picks **Block**.
+- **What Block refuses:** app and website versions from before the token, VLC and other external players fed a copied link, and a player that stays more than 24 hours on the same live without renewing its token (the website renews it before it expires; reopening the live gets a new one).
+
+### Outside use of the proxy 🧪
+
+🧪 *Test build only.*
+
+Each relay sorts the clients of its proxy, in memory (`docker/clients.mjs`). A client is a fingerprint of its address and User-Agent, salted with a random value that changes every day (UTC) and with each restart: 8 characters, never the address, which is neither kept, sent nor shown. A client is **outside** when, within the hour:
+
+- it sent wrong tokens (3 or more), or kept coming back with an expired one (60 requests or more);
+- the token it uses came from more than 4 networks (a `/24` in IPv4, a `/48` in IPv6): a **shared** token, every client using it is outside;
+- or its agent is unknown, without one of our origins, with volume (120 requests or more). Known agents without an origin: the iPhone and Apple TV players (`AppleCoreMedia`, `TwitchUnblock/… CFNetwork/… Darwin/…`), the Android app's player and requests (its fixed desktop User-Agent and `okhttp/…`, Media3/ExoPlayer), Safari, the LG TV (`Web0S`) and VLC. In **Count** mode, a known client without a token is never outside: older app versions don't have one.
+
+A known client asking again and again for the same playlist that Twitch refuses (120 refusals or more, 90% of its requests, on one or two playlists: typically a player left on a live that ended) is shown apart as **loop on a dead playlist** — not outside, no alert.
+
+- **Counters:** the minute counters get `tok`, `tnone`, `tbad`, `texp` (requests with a valid, no, wrong or expired token) and `ext` (requests from outside clients). Each hour also keeps the requests per kind of device and token status, and the 20 busiest outside (or looping) clients: fingerprint, User-Agent (120 characters), Origin (60), reasons, requests by token status, refusals, what they asked for (live playlist, segments, usher, VOD), first and last minute, and how many different channels (counted by salted fingerprint, never named). The Worker stores them with the minutes (`stats_clients`, kept 30 days).
+- **Alert:** with `ALERT_WEBHOOK`, the Worker posts in that private channel one message per notable outside client — 300 requests in the hour, or 20 wrong tokens — at most once a day per relay and client (3 per collection), in English: relay, fingerprint, agent, reasons, requests, period, a link to `/dashboard#outside`. Never an address, no mention pings.
+- **On the dashboard** (`/dashboard#outside`, *Utilisation extérieure*): the token mode and its switch (with a confirmation before **Block** that says what will be refused and the current share of requests without a valid token), requests per token status minute by minute, requests from outside clients, the share without a valid token per kind of device (once it's zero everywhere, **Block** breaks nothing), the table of outside clients over the period, the loops apart, and both in *What happened*.
+
 ---
 
 ## Usage count
@@ -699,6 +734,7 @@ To add a country: set up the second relay's server as in *Live source from the r
 
 - **Minute by minute**, over 1, 6, 24 or 48 hours or any of the last 30 days: people watching through the video relays (by relay, by kind of device, lives or VODs), the share of them in an ad, data sent, Twitch's response time, errors, lives opened or shared, processor. Drag on a chart to zoom, click a box to open its hour; the page refreshes every minute.
 - **What happened**: ad waves, relay restarts, Worker errors, reports received and admin actions, each opening the minutes around it.
+- 🧪 **Outside use** (`#outside`): the [proxy session token](#proxy-session-token-)'s mode and the clients of the proxy that aren't ours — see [Outside use of the proxy](#outside-use-of-the-proxy-).
 - **Hour by hour**: days in boxes (active devices, lives started, peak on the relays, ad breaks), lives opened per hour against the limit seen on Twitch's side, their link with ads, the typical day.
 - **Day by day**: the numbers of `/stats` in other charts (new people against those never seen again, ad breaks per 100 lives by source, failed starts, who comes back, versions…). Every chart has its **Table**.
 
@@ -751,7 +787,9 @@ Optional settings, in the Cloudflare dashboard under *Workers & Pages → your W
 | `FEEDBACK_WEBHOOK` | Secret | Discord webhook address: each bug report, idea and reply is posted there, screenshots attached. In a **forum** channel, each report gets its own post, where its replies land too. `/stats` shows whether the last delivery worked and has a **Test Discord delivery** button. |
 | `FEEDBACK_BOT_SECRET` | Secret | Optional. Shared secret (32+ random characters) of the [Discord bot](#discord-bot-feedback-alerts-releases): the same value goes in the relay's `.env`. Without it, the bot's route is off. |
 | `REPORTS_KEY` | Secret | Optional. Key (32+ characters: `openssl rand -hex 32`) for [reading reports from your computer](#reading-reports-from-your-computer) with `tools/reports.mjs` — marking them done (a report's status, the bot's to-do cards) and replying to a report in writing; nothing else. Without it, `/api/admin/reports` doesn't exist (404). |
-| `ALERT_WEBHOOK` | Secret | Optional. Webhook of a private Discord channel: every 5 minutes the Worker checks the [video relay](#video-relay-on-your-own-server-vps) (`NTFY_RELAY`) and the Discord bot, and posts there when one goes down or comes back. |
+| `ALERT_WEBHOOK` | Secret | Optional. Webhook of a private Discord channel: every 5 minutes the Worker checks the [video relay](#video-relay-on-your-own-server-vps) (`NTFY_RELAY`) and the Discord bot, and posts there when one goes down or comes back. 🧪 Also where [outside use of the proxy](#outside-use-of-the-proxy-) is reported. |
+| `PROXY_TOKEN_KEY` | Secret | 🧪 Optional. Key of the [proxy session token](#proxy-session-token-) (32+ characters: `openssl rand -hex 32`). Without it, the Worker derives one from its VAPID key. Set the same value on the main and the fallback Worker so their tokens are valid on both; changing it makes every token in use wrong. |
+| `PROXY_TOKEN_MODE` | Text | 🧪 Optional, for a Worker without a database (the fallback Worker): `off`, `count` (default) or `enforce`. The main Worker keeps its mode in D1, set from `/dashboard#outside`. |
 | `QUOTA_RESERVE`, `QUOTA_PLAYBACK_RESERVE`, `QUOTA_DAILY_LIMIT` | Text | Optional. The [daily quota reserve](#daily-quota-reserve): share kept from 80% (`20` by default) and from 95% (`5`), and the daily limit (`100000`). `0` turns a step off. |
 | `AI_DAILY_NEURONS` | Text | Optional. Daily cap of the Discord bot's [assistant](#discord-bot-feedback-alerts-releases) on Workers AI, in "neurons": `9000` by default, just under the 10,000 a day Cloudflare gives each account for free. Raise it only on a paid plan (beyond the free ones, $0.011 per 1,000 neurons). |
 | `ADMIN_TWITCH_IDS` | Text | Twitch user ID(s) of the site owner, comma-separated, for the developer tools on `/stats`. Optional: without it, the Worker uses `OFFICIAL_ADMIN_TWITCH_IDS` from `wrangler.toml` (the official Worker's owner; a different name, so a dashboard variable or secret never clashes with it on deploy). For your own Worker, set this or change `OFFICIAL_ADMIN_TWITCH_IDS`. With neither, nobody gets the tools. |
@@ -1067,7 +1105,10 @@ counts, minute by minute and in memory (26 hours; a restart loses them), what
 goes through it: numbers only, see [Usage count](#usage-count). They are given
 only to the Worker whose address is in `STATS_WORKER` (default: the official
 Worker), on a request signed with its key (`POST /minutes`). An empty
-`STATS_WORKER=` in `.env` turns that answer off.
+`STATS_WORKER=` in `.env` turns that answer off. 🧪 The same request brings
+the [proxy session token](#proxy-session-token-)'s key and mode, and the
+answer also carries the hour's [outside clients](#outside-use-of-the-proxy-)
+(`docker/clients.mjs`); a relay that never gets a key checks no token.
 
 **Master playlist by channel (`LIVE_SOURCE=twitch`, test):** the relay
 then also answers `GET /ping` and `GET /playlist/<channel>.m3u8?…` (the part

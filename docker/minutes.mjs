@@ -28,9 +28,15 @@ export const KEEP_HOURS = 26
  *   p50,p95    attente de Twitch pour une playlist de direct, en ms
  *   e4,e5      réponses 4xx et 5xx
  *   cpu,load   processeur du relais et charge du serveur, en %
- *   ram,lag    mémoire du relais (Mo), retard de la boucle de Node (ms, p99) */
+ *   ram,lag    mémoire du relais (Mo), retard de la boucle de Node (ms, p99)
+ *   tok,tnone,tbad,texp
+ *              requêtes de /api/proxy par statut du jeton de séance (valable,
+ *              sans, faux, expiré ; rien tant que le relais n'a pas de clé)
+ *   ext        requêtes de clients jugés extérieurs à ce moment (clients.mjs) */
 export const FIELDS = ['v', 'web', 'ios', 'tv', 'android', 'other', 'live', 'vod', 'ad', 'chans', 'open', 'share',
-  'req', 'kb', 'p50', 'p95', 'e4', 'e5', 'cpu', 'load', 'ram', 'lag']
+  'req', 'kb', 'p50', 'p95', 'e4', 'e5', 'cpu', 'load', 'ram', 'lag', 'tok', 'tnone', 'tbad', 'texp', 'ext']
+/** Statut du jeton (worker.js, checkProxyToken) → mesure. */
+const TOKEN_FIELD = { ok: 'tok', none: 'tnone', bad: 'tbad', expired: 'texp' }
 
 /** Lecteur de l'app Android (Config.USER_AGENT) : un agent de navigateur sans
  *  « Chrome », qu'aucun vrai navigateur n'envoie. */
@@ -81,7 +87,7 @@ export function createMinutes({ now = Date.now, system = systemProbe() } = {}) {
 
   const open = (m) => ({
     m, salt: randomBytes(16), who: new Map(), chans: new Set(), waits: [],
-    n: { open: 0, share: 0, req: 0, kb: 0, e4: 0, e5: 0 },
+    n: { open: 0, share: 0, req: 0, kb: 0, e4: 0, e5: 0, tok: 0, tnone: 0, tbad: 0, texp: 0, ext: 0 },
   })
 
   function close(c) {
@@ -112,13 +118,17 @@ export function createMinutes({ now = Date.now, system = systemProbe() } = {}) {
 
   /** Une réponse du relais. `live` : playlist d'un direct ; `vod` : playlist ou
    *  segment d'une VOD ; `ad` : direct dans une pub ; `chan` : de quoi compter
-   *  les directs différents (jamais gardé) ; `wait` : attente de Twitch (ms). */
-  function hit({ ip = '', ua = '', origin = '', live = false, vod = false, ad = false, chan = null, bytes = 0, wait = null, status = 200 }) {
+   *  les directs différents (jamais gardé) ; `wait` : attente de Twitch (ms) ;
+   *  `token` : statut du jeton de séance (null : pas vérifié) ; `outside` :
+   *  client jugé extérieur (clients.mjs). */
+  function hit({ ip = '', ua = '', origin = '', live = false, vod = false, ad = false, chan = null, bytes = 0, wait = null, status = 200, token = null, outside = false }) {
     const c = tick()
     c.n.req++
     c.n.kb += bytes
     if (status >= 500) c.n.e5++
     else if (status >= 400) c.n.e4++
+    if (TOKEN_FIELD[token]) c.n[TOKEN_FIELD[token]]++
+    if (outside) c.n.ext++
     if (!live && !vod) return
     const id = createHash('sha256').update(c.salt).update(`${ip}|${ua}`).digest('base64').slice(0, 16)
     let p = c.who.get(id)

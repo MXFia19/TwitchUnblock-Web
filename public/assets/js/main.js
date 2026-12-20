@@ -8,7 +8,7 @@ import { DEFAULT_PREFS, qualityPrefOf, store } from './store.js'
 import { LANGS, applyStatic, deviceLang, initLang, setLang, sourceName, t, lang } from './i18n.js'
 import { Player, QUALITY_PREFS, blockHintKey, loadHls, pickQuality, qualityText, segmentProxyOn, validQualityPref, validSpeed } from './player.js'
 import { HqLive, browserCodecs, buildHq, codecLabel, hqAvailable, hqCanAsk, hqMissing } from './hq.js'
-import { AdBackup } from './adbackup.js'
+import { AdBackup, fetchPlaylist } from './adbackup.js'
 import { CHAT_ALT_COLORS, ChatView, FAVORITE_EMOTES_MAX, HIDDEN_EMOTES_MAX, timeLabel, validEmoteCode } from './chat/view.js'
 import { linkifyHtml } from './chat/message.js'
 import { copyBotCommand, showBotCommands } from './chat/botcmds.js'
@@ -5401,6 +5401,9 @@ function makeAdBackup(token) {
     main: () => ({ links: token.links ?? {}, variants: token.variants ?? {}, source: token.source }),
     fetchAlternate: () => api.alternateLive(token.login, token.source),
     fetchBackup: () => api.autoplayLive(token.login),
+    // Bord des playlists lu avec un jeton du proxy valable (direct ouvert
+    // depuis plus de 24 h).
+    playlist: (url) => fetchPlaylist(api.withProxyToken(url)),
     // Pubs de /stats comptées à la source vraiment lue.
     onSource: (id) => player.setLiveSource(id),
     sourceText: sourceName,
@@ -7821,8 +7824,10 @@ function currentStreamUrl() {
   const links = state.watch?.links
   if (!links) return ''
   const link = links[streamKey(links)] ?? Object.values(links)[0] ?? ''
-  // Proxy coupé : l'appli externe reçoit l'adresse directe de Twitch.
-  return api.EXTERNAL_LINKS_VIA_PROXY ? link : api.directUrl(link)
+  // Proxy coupé : l'appli externe reçoit l'adresse directe de Twitch. Par le
+  // proxy : avec un jeton valable (celui du lien, ou un plus frais s'il a
+  // expiré) ; l'appli suit ensuite les playlists, qui le portent.
+  return api.EXTERNAL_LINKS_VIA_PROXY ? api.withProxyToken(link) : api.directUrl(link)
 }
 
 function openInSheet() {

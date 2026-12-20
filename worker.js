@@ -64,7 +64,7 @@ const QUOTA_FRESH_MS = 30 * 60 * 1000;
 // Relu dans D1 au plus une fois par minute et par instance.
 const QUOTA_MEM_MS = 60 * 1000;
 const QUOTA_HINT_ROUTES = new Set(['/api/ping', '/api/stats', '/api/announcement', '/api/poll', '/api/bot-commands/moobot']);
-const QUOTA_PLAYBACK_ROUTES = new Set(['/api/get-live', '/api/get-channel-videos', '/api/get-m3u8', '/api/proxy', '/api/recover-list', '/api/recover-resolve']);
+const QUOTA_PLAYBACK_ROUTES = new Set(['/api/get-live', '/api/get-channel-videos', '/api/get-m3u8', '/api/proxy', '/api/recover-list', '/api/recover-resolve', '/api/token']);
 let quotaMem = null;   // { until, value: { day, requests, at } | null }
 
 const quotaPct = (v, def) => {
@@ -171,15 +171,17 @@ export default {
             if (level >= 1 && url.pathname === '/api/spade') return quotaSpadeRefusal();
             switch (url.pathname) {
                 case '/': return new Response("Twitch Proxy - Anti 403 Ready", { headers: RESPONSE_HEADERS });
-                case '/api/get-live': return await handleGetLive(url, workerOrigin, env);
+                // Liens du proxy avec le jeton de séance (withProxyToken).
+                case '/api/get-live': return await withProxyToken(await handleGetLive(url, workerOrigin, env), env, async () => [workerOrigin, ...await liveRelayOrigins(env)]);
                 case '/api/get-channel-videos': return await handleGetVideos(url);
-                case '/api/get-m3u8': return await handleGetM3U8(url, workerOrigin);
+                case '/api/get-m3u8': return await withProxyToken(await handleGetM3U8(url, workerOrigin), env, [workerOrigin]);
                 case '/api/proxy': return await handleProxy(url, request, env);
+                case '/api/token': return await handleProxyTokenGet(request, env);
 
                 // Récupération de VODs supprimées (le navigateur ne peut joindre
                 // ni la source externe ni le CDN de Twitch : CORS). Voir plus bas.
                 case '/api/recover-list': return await handleRecoverList(url);
-                case '/api/recover-resolve': return await handleRecoverResolve(url, workerOrigin);
+                case '/api/recover-resolve': return await withProxyToken(await handleRecoverResolve(url, workerOrigin), env, [workerOrigin]);
                 
                 // Routes Sync (Sauvegarde Cloud)
                 case '/api/sync/get': return await handleSyncGet(url, request, env);
@@ -214,6 +216,8 @@ export default {
                 // Sources du direct (apps et site au démarrage ; réglées dans /dashboard)
                 case '/api/sources': return await handleSourcesGet(request, env);
                 case '/api/admin/sources': return await audited(request, env, ctx, (r) => handleAdminSources(r, env));
+                // Mode du jeton de séance du proxy (réglé dans /dashboard)
+                case '/api/admin/proxy-token': return await audited(request, env, ctx, (r) => handleAdminProxyToken(r, env, ctx));
                 case '/api/announcement/react': return await handleAnnouncementReact(request, env);
                 // Sondages (lecture et vote publics, création admin ou bot)
                 case '/api/poll': return quotaHint(await handlePollState(request, env), level);
@@ -1318,7 +1322,195 @@ function proxyResponseHeaders(res, type, sameBody) {
     return out;
 }
 
+// ── Jeton de séance du proxy ───────────────────────────────────────────────
+// Les liens /api/proxy?url=… (ce Worker et les relais des VPS) se
+// fabriquaient à la main et resservaient indéfiniment, à n'importe quel
+// programme. Les réponses qui en donnent (get-live, get-m3u8,
+// recover-resolve) portent maintenant un jeton `tu`, valable 24 h, à leur
+// racine (`tu`, `tuExp`) et dans leurs liens ; une playlist réécrite le
+// recopie dans les siens ; GET /api/token en donne un seul. Le site et les
+// apps restent anonymes : le jeton ne prouve pas « c'est notre app », il
+// borne l'usage dans le temps, permet de compter et de repérer les clients
+// extérieurs (docker/clients.mjs), et pourra être exigé.
+//   <expiration en base 36>.<6 octets au hasard>.<HMAC-SHA256 tronqué à 16 octets>
+// tout en base64url (une quarantaine de caractères).
+// Une seule clé pour tous les serveurs : HMAC-SHA256(secret,
+// « tu-proxy-token-v1 »), le secret étant PROXY_TOKEN_KEY (32 caractères au
+// moins) ou, sans lui, la clé privée VAPID gardée dans D1 (la même pour
+// toutes les instances, vapidKeys). Les relais la reçoivent avec le relevé de
+// leurs compteurs (collectMinutes, corps signé), jamais autrement. Une clé
+// qui change (secret posé ou changé) rend faux tous les jetons en cours :
+// passer en « count » avant.
+// Modes, réglés dans /dashboard et gardés dans la table kv :
+//   off      rien n'est délivré ni vérifié ;
+//   count    délivré, vérifié et compté ; tout est servi comme avant (défaut) ;
+//   enforce  /api/proxy sans jeton valable : 403 « Token required », en-tête
+//            X-TU-Token: none | bad | expired.
+// Sans clé (Worker de secours sans base ni PROXY_TOKEN_KEY, relais pas encore
+// relevé, auto-hébergé sans Worker) : coupé, rien ne change.
+// Clé et mode gardés 60 s en mémoire de l'instance : ni lecture D1 par
+// requête du proxy, ni par /api/token.
+const PROXY_TOKEN_INFO = 'tu-proxy-token-v1';
+const PROXY_TOKEN_TTL = 24 * 3600 * 1000;
+const PROXY_TOKEN_SKEW = 5 * 60 * 1000;   // horloges des relais un peu décalées
+const PROXY_TOKEN_MODES = ['off', 'count', 'enforce'];
+const PROXY_TOKEN_MODE_KEY = 'proxy_token_mode';
+const PROXY_TOKEN_MEM_MS = 60 * 1000;
+const PROXY_TOKEN_FORM = /^([0-9a-z]{1,11})\.([A-Za-z0-9_-]{8})\.([A-Za-z0-9_-]{22})$/;
+// Clé dérivée (32 octets) en base64url, telle que les relais la reçoivent.
+const PROXY_TOKEN_RAW = /^[A-Za-z0-9_-]{43}$/;
+const PROXY_TOKEN_OFF = Object.freeze({ key: null, raw: null, mode: 'off', from: null });
+let proxyTokenMem = null;        // { until, value } (Worker)
+let proxyTokenDerived = null;    // { raw, from } : une fois par instance
+const proxyTokenKeys = new Map();   // clé brute → CryptoKey HMAC
+
+/** Clé brute (base64url) dérivée du secret de ce Worker, ou null. */
+async function proxyTokenRaw(env) {
+    const own = String(env?.PROXY_TOKEN_KEY || '');
+    let secret = null, from = null;
+    if (own.length >= 32) { secret = new TextEncoder().encode(own); from = 'secret'; }
+    else if (env?.DB) {
+        const d = (await vapidKeys(env))?.jwk?.d;
+        if (d) { secret = b64u.dec(d); from = 'vapid'; }
+    }
+    if (!secret) return null;
+    const k = await crypto.subtle.importKey('raw', secret, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    return { raw: b64u.enc(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(PROXY_TOKEN_INFO))), from };
+}
+
+async function proxyTokenKey(raw) {
+    let k = proxyTokenKeys.get(raw);
+    if (!k) {
+        k = await crypto.subtle.importKey('raw', b64u.dec(raw), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+        if (proxyTokenKeys.size >= 4) proxyTokenKeys.clear();
+        proxyTokenKeys.set(raw, k);
+    }
+    return k;
+}
+
+/** { key, raw, mode, from } : clé HMAC (null : pas de clé), clé brute, mode,
+ *  et d'où vient la clé (secret, vapid, worker sur un relais). Ne lève pas. */
+async function proxyTokenState(env, now = Date.now()) {
+    // Relais (docker/relay.mjs) : clé et mode reçus du Worker, ou rien.
+    const given = env?.PROXY_TOKEN;
+    if (given) {
+        if (!PROXY_TOKEN_RAW.test(String(given.key || '')) || !PROXY_TOKEN_MODES.includes(given.mode)) return PROXY_TOKEN_OFF;
+        try { return { key: await proxyTokenKey(given.key), raw: given.key, mode: given.mode, from: 'worker' }; } catch (e) { return PROXY_TOKEN_OFF; }
+    }
+    if (proxyTokenMem && proxyTokenMem.until > now) return proxyTokenMem.value;
+    const prev = proxyTokenMem?.value;
+    let value = PROXY_TOKEN_OFF;
+    try {
+        proxyTokenDerived ??= await proxyTokenRaw(env);
+        if (proxyTokenDerived) {
+            let mode = 'count';
+            if (env.DB) {
+                try { mode = (await store(env).get(PROXY_TOKEN_MODE_KEY)) || 'count'; } catch (e) { logCaught('token/mode', e); mode = prev?.mode || 'count'; }
+            } else if (env.PROXY_TOKEN_MODE) mode = String(env.PROXY_TOKEN_MODE).trim();
+            if (!PROXY_TOKEN_MODES.includes(mode)) mode = 'count';
+            value = { key: await proxyTokenKey(proxyTokenDerived.raw), raw: proxyTokenDerived.raw, mode, from: proxyTokenDerived.from };
+        }
+    } catch (e) { logCaught('token/key', e); value = prev || PROXY_TOKEN_OFF; }
+    proxyTokenMem = { until: now + PROXY_TOKEN_MEM_MS, value };
+    return value;
+}
+
+async function proxyTokenMac(key, body) {
+    return b64u.enc(new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(body))).subarray(0, 16));
+}
+
+/** Nouveau jeton { tu, tuExp }, ou null (coupé, pas de clé). */
+async function issueProxyToken(st, now = Date.now()) {
+    if (!st?.key || st.mode === 'off') return null;
+    const exp = now + PROXY_TOKEN_TTL;
+    const body = `${exp.toString(36)}.${b64u.enc(crypto.getRandomValues(new Uint8Array(6)))}`;
+    return { tu: `${body}.${await proxyTokenMac(st.key, body)}`, tuExp: exp };
+}
+
+/** 'ok', 'none', 'bad' ou 'expired' ; null : rien à vérifier (coupé, pas de
+ *  clé). Signature comparée en entier, sans s'arrêter au premier écart. */
+async function checkProxyToken(st, value, now = Date.now()) {
+    if (!st?.key || st.mode === 'off') return null;
+    if (!value) return 'none';
+    const m = PROXY_TOKEN_FORM.exec(String(value));
+    if (!m) return 'bad';
+    const want = await proxyTokenMac(st.key, `${m[1]}.${m[2]}`);
+    let diff = want.length ^ m[3].length;
+    for (let i = 0; i < want.length; i++) diff |= want.charCodeAt(i) ^ m[3].charCodeAt(i);
+    if (diff) return 'bad';
+    const exp = parseInt(m[1], 36);
+    // Plus long qu'un jeton délivré d'ici : pas de nous.
+    if (!(exp <= now + PROXY_TOKEN_TTL + PROXY_TOKEN_SKEW)) return 'bad';
+    return exp + PROXY_TOKEN_SKEW < now ? 'expired' : 'ok';
+}
+
+/** /api/proxy en mode « enforce », sans jeton valable. */
+function proxyTokenRefusal(status) {
+    return new Response('Token required', {
+        status: 403,
+        headers: { ...RESPONSE_HEADERS, 'Access-Control-Expose-Headers': `${RESPONSE_HEADERS['Access-Control-Expose-Headers']}, X-TU-Token`,
+                   'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', 'X-TU-Token': status },
+    });
+}
+
+/** Réponse JSON d'une route qui donne des liens du proxy : un jeton à sa
+ *  racine (`tu`, `tuExp`), et dans chaque lien vers le /api/proxy d'une des
+ *  `origins` qui n'en a pas (un seul parcours, où que le lien ait été
+ *  fabriqué). Le reste de la réponse ne change pas. */
+async function withProxyToken(res, env, origins) {
+    if (!res?.ok || !/json/i.test(res.headers.get('content-type') || '')) return res;
+    const tok = await issueProxyToken(await proxyTokenState(env));
+    if (!tok) return res;
+    let data;
+    try { data = await res.clone().json(); } catch (e) { return res; }
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return res;
+    // `origins` : liste, ou fonction qui la donne (lue seulement quand un jeton part).
+    const list = typeof origins === 'function' ? await origins().catch(() => []) : origins;
+    const heads = [...new Set(list)].filter(Boolean).map((o) => `${o}/api/proxy?`);
+    const param = `tu=${encodeURIComponent(tok.tu)}`;
+    const mark = (v, depth) => {
+        if (typeof v === 'string') return heads.some((p) => v.startsWith(p)) && !/[?&]tu=/.test(v) ? `${v}&${param}` : v;
+        if (!v || typeof v !== 'object' || depth > 6) return v;
+        if (Array.isArray(v)) return v.map((x) => mark(x, depth + 1));
+        return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, mark(x, depth + 1)]));
+    };
+    const headers = new Headers(res.headers);
+    headers.delete('content-length');
+    return new Response(JSON.stringify({ ...mark(data, 0), tu: tok.tu, tuExp: tok.tuExp }), { status: res.status, headers });
+}
+
+/** Relais des sources du direct : leurs liens reçoivent aussi le jeton (la
+ *  même clé partout). */
+async function liveRelayOrigins(env) {
+    const list = await readSources(env).catch(() => sourcesCache?.value ?? DEFAULT_SOURCES);
+    return list.filter((s) => s.url).map((s) => s.url);
+}
+
+// GET /api/token → { tu, tuExp } ; 404 quand la fonction est coupée ou sans clé.
+async function handleProxyTokenGet(request, env) {
+    if (request.method !== 'GET') return jsonError('Method Not Allowed', 405);
+    const tok = await issueProxyToken(await proxyTokenState(env));
+    const headers = { ...RESPONSE_HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' };
+    if (!tok) return new Response(JSON.stringify({ error: 'No token here' }), { status: 404, headers });
+    return new Response(JSON.stringify(tok), { headers });
+}
+
+/** /api/proxy : jeton vérifié d'abord (refus en « enforce »), puis le relais
+ *  de l'adresse ; un jeton valable est recopié dans la playlist réécrite. */
 async function handleProxy(url, request, env) {
+    const st = await proxyTokenState(env);
+    const given = url.searchParams.get('tu');
+    const token = await checkProxyToken(st, given);
+    const res = token && token !== 'ok' && st.mode === 'enforce'
+        ? proxyTokenRefusal(token)
+        : await proxyRelayed(url, request, env, token === 'ok' ? given : null);
+    // Relais du VPS seulement : le statut pour ses compteurs (clients
+    // extérieurs), par un en-tête interne que relay.mjs retire de la réponse.
+    if (token && env?.PROXY_TOKEN) res.headers.set('x-tu-token', token);
+    return res;
+}
+
+async function proxyRelayed(url, request, env, tu) {
     const target = url.searchParams.get('url'); if (!target) return new Response("URL manquante", { status: 400, headers: RESPONSE_HEADERS });
     // Adresse du spectateur pour la part de questions GQL (twitchVouches) ;
     // vide sur le relais du VPS, qui n'en transmet pas.
@@ -1344,7 +1536,10 @@ async function handleProxy(url, request, env) {
     if (target.includes('.m3u8') || /mpegurl/i.test(type)) {
         const newHeaders = proxyResponseHeaders(res, 'application/vnd.apple.mpegurl', false);
         const finalUrl = up.url, base = finalUrl.substring(0, finalUrl.lastIndexOf('/') + 1);
-        const proxyUrl = (full) => `${workerOrigin}/api/proxy?url=${encodeURIComponent(full)}&isVod=${isVod}`;
+        // Jeton valable de la requête : recopié dans chaque lien du proxy,
+        // pour qu'un lecteur qui les suit n'ait rien à faire.
+        const tuParam = tu ? `&tu=${encodeURIComponent(tu)}` : '';
+        const proxyUrl = (full) => `${workerOrigin}/api/proxy?url=${encodeURIComponent(full)}&isVod=${isVod}${tuParam}`;
         // Une sous-playlist passe TOUJOURS par le proxy : demandée par le
         // navigateur, elle était refusée (403). La cause est l'en-tête Origin
         // qu'il ajoute (mesuré par deux enquêtes du 14/10), pas un lien avec
@@ -2629,12 +2824,16 @@ function hourTotals(v) {
     return { n, s, m };
 }
 
-/** Relève les compteurs de chaque relais. Rend { src: { ok, boot, version } }. */
+/** Relève les compteurs de chaque relais. Rend { src: { ok, boot, version } }.
+ *  Le corps signé confie aussi au relais la clé et le mode du jeton de séance
+ *  du proxy (`tk`, `tm`) : en https seulement (ou sur la machine même, pour
+ *  les essais), jamais en clair sur le réseau. */
 async function collectMinutes(env, now = Date.now()) {
     const relays = env.DB ? statsRelays(env) : [];
     if (!relays.length) return {};
     await ensureSchema(env);
     const keys = await vapidKeys(env);
+    const tok = await proxyTokenState(env, now);
     const state = {};
     const boots = [];
     await Promise.all(relays.map(async ({ src, url }) => {
@@ -2643,9 +2842,11 @@ async function collectMinutes(env, now = Date.now()) {
         const lastKnown = await env.DB.prepare(`SELECT MAX(h) AS h FROM stats_minute WHERE src = ?1`).bind(src).first('h');
         const oldest = statsHour(now - 24 * 3600000);
         const from = lastKnown && lastKnown > oldest ? lastKnown : oldest;
+        const safe = /^https:\/\//.test(url) || /^http:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?$/.test(url);
+        const token = tok.raw && tok.mode !== 'off' && safe ? { tk: tok.raw, tm: tok.mode } : { tm: 'off' };
         let got;
         try {
-            const body = JSON.stringify({ from });
+            const body = JSON.stringify({ from, ...token });
             const sha = b64u.enc(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body)));
             const jwt = await vapidJwt(keys, { exp: Math.floor(now / 1000) + 300, sha, jti: crypto.randomUUID() });
             const res = await fetch(`${url}/minutes`, {
@@ -2659,23 +2860,168 @@ async function collectMinutes(env, now = Date.now()) {
         const version = /^[0-9a-f]{7,40}$/.test(String(got?.version || '')) ? got.version.slice(0, 7) : null;
         state[src] = { ok: true, boot: Number(got?.boot) || 0, version };
         if (state[src].boot) boots.push({ src, at: state[src].boot, version });
-        const hours = Object.entries(got?.hours || {}).filter(([h]) => STATS_HOUR_RE.test(h) && h >= from && h <= statsHour(now)).slice(-26);
-        if (!hours.length) return;
-        const { results } = await env.DB.prepare(`SELECT h, v FROM stats_minute WHERE src = ?1 AND h >= ?2`).bind(src, from).all();
+        const inRange = ([h]) => STATS_HOUR_RE.test(h) && h >= from && h <= statsHour(now);
+        const hours = Object.entries(got?.hours || {}).filter(inRange).slice(-26);
+        // Clients du proxy (docker/clients.mjs) : relais d'avant, rien.
+        const seen = Object.entries(got?.clients && typeof got.clients === 'object' ? got.clients : {}).filter(inRange).slice(-26)
+            .map(([h, v]) => [h, cleanClientHour(v)]).filter(([, v]) => v);
+        if (!hours.length && !seen.length) return;
+        const [{ results }, { results: had }] = await Promise.all([
+            env.DB.prepare(`SELECT h, v FROM stats_minute WHERE src = ?1 AND h >= ?2`).bind(src, from).all(),
+            seen.length ? env.DB.prepare(`SELECT h, v FROM stats_clients WHERE src = ?1 AND h >= ?2`).bind(src, from).all() : { results: [] },
+        ]);
         const old = Object.fromEntries((results || []).map((r) => [r.h, parseMeta(r.v)]));
-        await env.DB.batch(hours.map(([h, v]) => {
-            const all = mergeMinutes(old[h], v);
-            return env.DB.prepare(`INSERT INTO stats_minute (src, h, v, a) VALUES (?1, ?2, ?3, ?4)
-                ON CONFLICT(src, h) DO UPDATE SET v = excluded.v, a = excluded.a`)
-                .bind(src, h, JSON.stringify(all), JSON.stringify(hourTotals(all)));
-        }));
+        const oldClients = Object.fromEntries((had || []).map((r) => [r.h, parseMeta(r.v)]));
+        await env.DB.batch([
+            ...hours.map(([h, v]) => {
+                const all = mergeMinutes(old[h], v);
+                return env.DB.prepare(`INSERT INTO stats_minute (src, h, v, a) VALUES (?1, ?2, ?3, ?4)
+                    ON CONFLICT(src, h) DO UPDATE SET v = excluded.v, a = excluded.a`)
+                    .bind(src, h, JSON.stringify(all), JSON.stringify(hourTotals(all)));
+            }),
+            ...seen.map(([h, v]) => env.DB.prepare(`INSERT INTO stats_clients (src, h, v) VALUES (?1, ?2, ?3)
+                ON CONFLICT(src, h) DO UPDATE SET v = excluded.v`)
+                .bind(src, h, JSON.stringify(mergeClientHour(oldClients[h], v, state[src].boot)))),
+        ]);
+        try { await alertOutsiders(env, src, seen, now); } catch (e) { logCaught('minutes/alert', e); }
     }));
     await noteRelayBoots(env, boots);
     if (Math.random() < 0.01) {
         const old = statsHour(now - STATS_KEEP_DAYS * 86400000);
-        await env.DB.batch(['stats_minute', 'stats_hour'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE h < ?1`).bind(old)));
+        await env.DB.batch(['stats_minute', 'stats_hour', 'stats_clients'].map((t) => env.DB.prepare(`DELETE FROM ${t} WHERE h < ?1`).bind(old)));
     }
     return state;
+}
+
+// ── Clients extérieurs du proxy (docker/clients.mjs) ──────────────────────
+// Chaque heure d'un relais : les requêtes de /api/proxy par sorte d'appareil
+// et statut du jeton (`dev`), et 20 clients au plus (`list`) : extérieurs
+// (jeton faux, expiré qui revient, partagé, agent inconnu sans Origin des
+// nôtres) ou en boucle sur une playlist morte (montrés, sans alerte).
+// Gardée en D1 en deux parts : `cur`, ce que dit le relais depuis son
+// démarrage (`boot`), réécrit à chaque relevé ; `prev`, ce qu'il avait dit
+// avant de redémarrer dans la même heure, ajouté.
+const PROXY_DEVICES = ['web', 'ios', 'tv', 'android', 'other'];
+const PROXY_COUNTS = ['ok', 'none', 'bad', 'exp', 'off'];
+const PROXY_REASONS = ['bad', 'expired', 'shared', 'unknown', 'loop'];
+const PROXY_KINDS = ['live', 'seg', 'usher', 'vod', 'other'];
+const PROXY_LIST_MAX = 20;
+// Alerte Discord (ALERT_WEBHOOK) pour un client extérieur notable, une fois
+// par relais, par client et par jour ; quelques-unes au plus par relevé.
+const PROXY_ALERT_REQ = 300;
+const PROXY_ALERT_BAD = 20;
+const PROXY_ALERTS_PER_PASS = 3;
+const PROXY_ALERT_PREFIX = 'pxalert_';
+const PROXY_REASON_TEXT = { bad: 'forged token', expired: 'expired token, again and again', shared: 'token shared across networks', unknown: 'unknown agent without our Origin', loop: 'loop on a dead playlist' };
+const RELAY_NAMES = { paris: 'Paris', moldova: 'Moldova' };
+
+const proxyInt = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.min(1e9, Math.round(Number(v))) : 0);
+const proxyCounts = (o) => Object.fromEntries(PROXY_COUNTS.map((k) => [k, proxyInt(o?.[k])]));
+// Instant en ms (jusqu'en 2100) : proxyInt plafonne à 1e9.
+const proxyTime = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.min(4102444800000, Math.round(Number(v))) : 0);
+// Texte d'une ligne : agent et Origin viennent du client.
+const proxyLine = (v, max) => cleanText(String(v ?? '').replace(/\s+/g, ' '), max);
+
+/** Une heure envoyée par un relais, recopiée champ par champ (rien d'autre). */
+function cleanClientHour(v) {
+    if (!v || typeof v !== 'object') return null;
+    const dev = Object.fromEntries(PROXY_DEVICES.map((d) => [d, proxyCounts(v.dev?.[d])]));
+    const list = (Array.isArray(v.list) ? v.list : []).slice(0, PROXY_LIST_MAX).map((c) => {
+        if (!/^[A-Za-z0-9_-]{8}$/.test(String(c?.id || ''))) return null;
+        const why = PROXY_REASONS.filter((w) => Array.isArray(c.why) && c.why.includes(w));
+        if (!why.length) return null;
+        return {
+            id: c.id, ua: proxyLine(c.ua, 120), origin: proxyLine(c.origin, 60),
+            dev: PROXY_DEVICES.includes(c.dev) ? c.dev : 'other', why, ext: c.ext === true,
+            req: proxyInt(c.req), e4: proxyInt(c.e4), n: proxyCounts(c.n),
+            kinds: PROXY_KINDS.filter((k) => Array.isArray(c.kinds) && c.kinds.includes(k)),
+            chans: proxyInt(c.chans), first: proxyTime(c.first), last: proxyTime(c.last),
+        };
+    }).filter(Boolean);
+    return { dev, list };
+}
+
+/** Deux parts d'une heure réunies : compteurs ajoutés, listes mêlées (les
+ *  extérieurs d'abord, puis les plus gros). */
+function addClientHours(a, b) {
+    if (!a) return b || null;
+    if (!b) return a;
+    const dev = Object.fromEntries(PROXY_DEVICES.map((d) => [d, Object.fromEntries(PROXY_COUNTS.map((k) => [k, (a.dev?.[d]?.[k] || 0) + (b.dev?.[d]?.[k] || 0)]))]));
+    const list = [...(a.list || []), ...(b.list || [])].sort((x, y) => (y.ext - x.ext) || (y.req - x.req)).slice(0, PROXY_LIST_MAX);
+    return { dev, list };
+}
+
+/** Ligne gardée { boot, prev, cur } après un relevé (`boot` : démarrage du relais). */
+function mergeClientHour(old, fresh, boot) {
+    if (!old || typeof old !== 'object' || !old.cur) return { boot, prev: null, cur: fresh };
+    if (old.boot === boot) return { boot, prev: old.prev || null, cur: fresh };
+    return { boot, prev: addClientHours(old.prev, old.cur), cur: fresh };
+}
+const clientHourView = (row) => (row && typeof row === 'object' ? addClientHours(row.prev, row.cur) : null);
+
+/** Texte de l'alerte d'un client extérieur (anglais, comme les autres). */
+function outsiderAlertText(src, c) {
+    const tick = (s) => String(s || '').replace(/`/g, "'").replace(/\s+/g, ' ').trim();
+    const ua = tick(c.ua) || '(none)';
+    const at = (t) => `<t:${Math.floor(t / 1000)}:t>`;
+    return [
+        `🛰️ **Outside use of the proxy** on the ${RELAY_NAMES[src] || src} relay`,
+        `Client \`${c.id}\` · agent \`${ua}\` · ${c.origin ? `origin \`${tick(c.origin)}\`` : 'no Origin'}`,
+        `Why: ${c.why.map((w) => PROXY_REASON_TEXT[w] || w).join(', ')}`,
+        `Requests in the hour: ${c.req} (valid token ${c.n.ok}, none ${c.n.none}, forged ${c.n.bad}, expired ${c.n.exp}) · ${c.chans} channel(s) or VOD(s) · ${c.kinds.join(', ') || '—'}`,
+        c.first ? `Seen ${at(c.first)} → ${at(c.last || c.first)}` : '',
+        `Dashboard: <${USAGE_ORIGINS[0]}/dashboard#outside>`,
+    ].filter(Boolean).join('\n');
+}
+
+/** Alerte Discord pour les clients extérieurs notables des heures relevées
+ *  (l'heure en cours et la précédente), une fois par relais, client et jour. */
+async function alertOutsiders(env, src, hours, now = Date.now()) {
+    const hook = String(env.ALERT_WEBHOOK || '').trim();
+    if (!hook || !env.DB) return;
+    const recent = statsHour(now - 3600000), day = new Date(now).toISOString().slice(0, 10);
+    const picked = new Map();
+    for (const [h, v] of hours) {
+        if (h < recent) continue;
+        for (const c of v.list) {
+            if (c.ext && !picked.has(c.id) && (c.req >= PROXY_ALERT_REQ || c.n.bad >= PROXY_ALERT_BAD)) picked.set(c.id, c);
+        }
+    }
+    let sent = 0;
+    for (const c of picked.values()) {
+        if (sent >= PROXY_ALERTS_PER_PASS) break;
+        const key = `${PROXY_ALERT_PREFIX}${src}_${day}_${c.id}`;
+        if ((await store(env).get(key)) !== null) continue;
+        await store(env).put(key, '1', { expirationTtl: 2 * 86400 });
+        await discordHook(hook, { username: 'TwitchUnblock', allowed_mentions: { parse: [] }, content: outsiderAlertText(src, c) });
+        sent++;
+    }
+}
+
+/** Ce que montre /dashboard du jeton : mode, clé présente, d'où elle vient. */
+async function proxyTokenView(env) {
+    const st = await proxyTokenState(env);
+    return { mode: st.mode, key: Boolean(st.key), from: st.from };
+}
+
+// GET  /api/admin/proxy-token — { mode, key, from }
+// POST /api/admin/proxy-token { mode: 'off' | 'count' | 'enforce' } — les
+// relais l'apprennent tout de suite (relevé lancé à côté), les autres
+// instances du Worker dans la minute.
+async function handleAdminProxyToken(request, env, ctx) {
+    const { denied } = await requireAdmin(request);
+    if (denied) return denied;
+    if (!env.DB) return jsonError("Base D1 'DB' non liée au Worker.", 500);
+    if (request.method === 'GET') return jsonResponse(await proxyTokenView(env));
+    if (request.method !== 'POST') return jsonError('Method Not Allowed', 405);
+    const body = await readJsonObject(request);
+    if (!body || !PROXY_TOKEN_MODES.includes(body.mode)) return jsonError('Mode inconnu (off, count ou enforce)', 400);
+    await store(env).put(PROXY_TOKEN_MODE_KEY, body.mode);
+    proxyTokenMem = null;
+    const view = await proxyTokenView(env);
+    const push = collectMinutes(env).catch((e) => logCaught('token/push', e));
+    if (ctx?.waitUntil) ctx.waitUntil(push); else await push;
+    return jsonResponse({ ok: true, ...view });
 }
 
 /** Démarrages des relais (mise à jour, panne), pour le fil du tableau. */
@@ -2718,26 +3064,34 @@ async function handleAdminDashboard(url, request, env) {
     const fromAt = Date.parse(`${from}:00:00Z`), end = toAt + 3600000;
     const range = (prefix) => env.DB.prepare(`SELECT key, meta FROM kv WHERE key >= ?1 AND key < ?2 AND ${alive(now)} ORDER BY key DESC LIMIT 200`)
         .bind(prefix + fromAt.toString(36), prefix + end.toString(36)).all().then((r) => r.results || []);
-    const [minutes, hourly, active, reports, audit, errors, boots] = await Promise.all([
+    const [minutes, hourly, active, reports, audit, errors, boots, clientRows, token] = await Promise.all([
         env.DB.prepare(`SELECT src, h, v FROM stats_minute WHERE h >= ?1 AND h <= ?2`).bind(from, to).all().then((r) => r.results || []),
         days ? env.DB.prepare(`SELECT src, h, a FROM stats_minute WHERE h >= ?1`).bind(since).all().then((r) => r.results || []) : [],
         days ? env.DB.prepare(`SELECT h, metric, n FROM stats_hour WHERE h >= ?1`).bind(since).all().then((r) => r.results || []) : [],
         range(FEEDBACK_PREFIX), range(AUDIT_PREFIX), readServerErrors(env),
         store(env).get(STATS_RELAY_EVENTS_KEY).then((t) => JSON.parse(t || '[]')).catch(() => []),
+        env.DB.prepare(`SELECT src, h, v FROM stats_clients WHERE h >= ?1 AND h <= ?2`).bind(from, to).all().then((r) => r.results || []),
+        proxyTokenView(env),
     ]);
     const inside = (at) => at >= fromAt && at < end;
+    // Clients du proxy : chaque heure en une part (clientHourView).
+    const clients = clientRows.map((r) => ({ src: r.src, h: r.h, ...(clientHourView(parseMeta(r.v)) || { dev: {}, list: [] }) }));
     const events = [
         ...reports.map((r) => ({ key: r.key, m: parseMeta(r.meta) || {} })).filter((r) => FEEDBACK_KEY_RE.test(r.key) && r.m.at)
             .map(({ m }) => ({ at: m.at, type: 'report', kind: m.k || 'other', text: String(m.m || '').slice(0, 140), platform: m.p || '?', version: m.v || '?' })),
         ...audit.map((r) => parseMeta(r.meta)).filter((m) => m?.at).map((m) => ({ at: m.at, type: 'admin', text: String(m.what || '').slice(0, 140), from: m.from })),
         ...errors.map((e) => ({ at: e.at, type: 'error', text: `${e.where} : ${String(e.msg || '').slice(0, 200)}` })),
         ...(Array.isArray(boots) ? boots : []).map((b) => ({ at: b.at, type: 'relay', src: b.src, version: b.version })),
+        // Clients extérieurs (et boucles sur une playlist morte), à leur première minute de l'heure.
+        ...clients.flatMap((r) => r.list.filter((c) => c.first).map((c) => ({ at: c.first, type: c.ext ? 'outside' : 'loop', src: r.src, why: c.why,
+            text: `${c.id} · ${c.ua || 'sans agent'} · ${c.req} requêtes` }))),
     ].filter((e) => inside(e.at)).sort((a, b) => b.at - a.at).slice(0, 300);
 
     const rows = (list, col) => `[${list.map((r) => `{"src":${JSON.stringify(r.src)},"h":${JSON.stringify(r.h)},"${col}":${r[col]}}`).join(',')}]`;
     const body = `{"generatedAt":${now},"from":${JSON.stringify(from)},"to":${JSON.stringify(to)},`
         + `"relays":${JSON.stringify(state)},"minutes":${rows(minutes, 'v')},"hourly":${rows(hourly, 'a')},`
-        + `"active":${JSON.stringify(active.map((r) => [r.h, r.metric, r.n]))},"events":${JSON.stringify(events)}}`;
+        + `"active":${JSON.stringify(active.map((r) => [r.h, r.metric, r.n]))},"events":${JSON.stringify(events)},`
+        + `"clients":${JSON.stringify(clients)},"token":${JSON.stringify(token)}}`;
     return new Response(body, { headers: { ...RESPONSE_HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 }
 
@@ -5949,6 +6303,15 @@ const SCHEMA = [
         n      INTEGER NOT NULL DEFAULT 0,
         PRIMARY KEY (h, metric)
     )`,
+    // Clients du proxy des relais (docker/clients.mjs), une ligne par relais
+    // et par heure UTC : requêtes par appareil et statut du jeton, clients
+    // extérieurs (empreintes, jamais d'adresse) ; voir collectMinutes.
+    `CREATE TABLE IF NOT EXISTS stats_clients (
+        src TEXT NOT NULL,
+        h   TEXT NOT NULL,
+        v   TEXT NOT NULL,
+        PRIMARY KEY (src, h)
+    )`,
     // Notifications de live (Web Push) : abonnements, chaînes suivies par
     // chacun, dernier live vu par chaîne (« ? » : pas encore lu), file d'envoi.
     `CREATE TABLE IF NOT EXISTS push_subs (
@@ -7505,6 +7868,8 @@ function describeAdminAction(path, b, out) {
             return { what: b.edit === true ? 'announce.edit' : 'announce.publish', detail: auditExcerpt(out.announcement?.title || out.announcement?.message) };
         case '/api/admin/sources':
             return { what: b.reset === true ? 'sources.reset' : 'sources.save', detail: (out.sources || []).map((s) => `${s.id}${s.on ? '' : ' (off)'}`).join(', ') };
+        case '/api/admin/proxy-token':
+            return { what: 'proxy.mode', detail: cleanText(out.mode, 10) };
         case '/api/admin/poll':
             if (b.clear === true) return { what: 'poll.clear' };
             return { what: b.end === true ? 'poll.end' : 'poll.start', detail: auditExcerpt(out.poll?.question) };

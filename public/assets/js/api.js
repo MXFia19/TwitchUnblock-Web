@@ -8,6 +8,7 @@ import { logError } from './errlog.js'
 import { browserCodecs, videoFamily } from './hq.js'
 import { setSourceNames } from './i18n.js'
 import { cleanSources, completeOrder, orderToSave, storeSources, storedSources } from './sources.js'
+import { createProxyTokens } from './proxytoken.js'
 
 // Auto-hébergement : public/config.js peut remplacer l'adresse du Worker
 // (« same-origin » = le site et le Worker servis ensemble, comme sous Docker)
@@ -114,6 +115,44 @@ const backupRelay = () => (RELAY_BASE && RELAY_BASE === originOf(DEFAULT_RELAY_U
 export let SOFIA_BASE = backupRelay()
 /** Relais d'un autre pays (secours compris), derrière le relais officiel. */
 const isSofia = (base) => Boolean(SOFIA_BASE) && seenRelays.has(base)
+
+// ── Jeton de séance du proxy (proxytoken.js) ───────────────────────────────
+// Les liens /api/proxy portent un jeton de 24 h (`&tu=`), donné avec les
+// réponses JSON des Workers et des relais. Les serveurs qui partagent une
+// clé forment un groupe : les officiels (Workers, secours, relais
+// principal et relais des autres pays) ; une instance avec sa propre adresse
+// (config.js), pour ses Workers et son relais — les relais des autres pays
+// restent officiels ; un Worker personnel, seul. Le jeton d'un groupe ne
+// part jamais chez un autre.
+/** Groupe et base d'une adresse de nos serveurs (une base, ou une adresse
+ *  /api/proxy) ; null pour toute autre. */
+function proxyTokenGroup(url) {
+  let u
+  try { u = new URL(url) } catch { return null }
+  const base = u.origin + u.pathname.replace(/\/api\/proxy$/, '').replace(/\/+$/, '')
+  if (CUSTOM && base === CUSTOM) return { group: `custom ${CUSTOM}`, base }
+  if (base !== u.origin) return null
+  if (seenRelays.has(base)) return { group: 'official', base }
+  if (base === RELAY_BASE || WORKER_BASES.includes(base)) return { group: CFG.apiUrl ? `own ${OFFICIAL_URL}` : 'official', base }
+  return null
+}
+let tokenStorage = null
+try { tokenStorage = typeof localStorage === 'undefined' ? null : localStorage } catch {}
+const proxyTokens = createProxyTokens({ groupOf: proxyTokenGroup, storage: tokenStorage })
+/** Jeton d'une réponse JSON de `base` ({ tu, tuExp }), gardé s'il y en a un. */
+const noteProxyToken = (base, data) => proxyTokens.note(base, data)
+/** Adresse prête à partir : une adresse /api/proxy de nos serveurs reçoit le
+ *  jeton valable s'il lui en manque un ou si le sien a expiré ; toute autre
+ *  reste telle quelle. Sans jeton connu, partie sans (un jeton est demandé
+ *  en fond pour les suivantes). */
+export const withProxyToken = (url) => proxyTokens.add(url)
+/** Adresse /api/proxy de `base` pour `target`, avec le jeton s'il est connu. */
+export const proxyLink = (base, target, isVod = false) => proxyTokens.link(base, target, isVod)
+/** Jeton valable pour `base`, demandé (4 s au plus) s'il n'y en a pas ; null
+ *  sans jeton. Pour ce qui peut attendre un peu, jamais pour la lecture. */
+export const proxyTokenReady = (base) => proxyTokens.ready(base)
+/** Jeton refusé par un serveur pour cette adresse (403, en-tête X-TU-Token). */
+export const proxyTokenRefused = (url) => proxyTokens.refused(url)
 
 // Worker mis de côté sur cet appareil, pour ne pas le retenter à chaque
 // requête. La page d'erreur de Cloudflare n'a pas d'en-tête CORS : le
@@ -224,14 +263,16 @@ export function proxyBaseOf(url) {
 }
 
 /** Liens de lecture d'un relais à l'autre (même route /api/proxy des deux
- *  côtés) : vers le relais vidéo s'il répond, vers le Worker sinon. */
+ *  côtés) : vers le relais vidéo s'il répond, vers le Worker sinon. Le
+ *  jeton suit (même clé), ou est ajouté s'il manquait ; vers un serveur d'un
+ *  autre groupe (Worker personnel ↔ officiels), celui de ce groupe. */
 function moveLinks(links, from, to) {
   const out = {}
   for (const [q, link] of Object.entries(links ?? {})) {
     let moved = link
     try {
       const u = new URL(link)
-      if (from(u.origin) && u.pathname === '/api/proxy') moved = `${to}${u.pathname}${u.search}`
+      if (from(u.origin) && u.pathname === '/api/proxy') moved = proxyTokens.add(`${to}${u.pathname}${u.search}`)
     } catch {}
     out[q] = moved
   }
@@ -423,7 +464,10 @@ export async function workerJson(path, { timeout = 0, avoid = null } = {}) {
       err.code = await res.json().then((j) => (typeof j?.code === 'string' ? j.code : null), () => null)
       throw err
     }
-    return res.json()
+    // Jeton du proxy donné avec les liens (direct, VOD, VOD récupérée).
+    const data = await res.json()
+    noteProxyToken(base, data)
+    return data
   }
   // Aucun Worker joignable : erreur sans statut, affichée comme un problème
   // de réseau, pas comme une vidéo introuvable.
@@ -1036,6 +1080,7 @@ async function relayLive(id, login) {
       return j?.code === 'geo_blocked' ? { geo: true } : null
     }
     const data = await r.json()
+    noteProxyToken(relay, data)
     return data?.links && typeof data.links === 'object' && Object.keys(data.links).length ? { ...data, source: id } : null
   } catch {
     // Peut-être un relais remplacé depuis : la liste est relue (2 min au moins
@@ -1077,6 +1122,9 @@ export async function alternateLive(login, current) {
  *  /api/get-live (links, variants) ; null sans jeton, sans réponse en 5 s
  *  ou sans qualité vidéo. */
 export async function autoplayLive(login) {
+  // Jeton du proxy, demandé pendant celui de Twitch s'il n'est pas connu
+  // (déjà là d'habitude : donné avec les liens du direct).
+  const proxyReady = proxyTokenReady(playbackBase())
   let tok = null
   try {
     const data = await gqlRaw('query($login: String!) { streamPlaybackAccessToken(channelName: $login, params: {platform: "android", playerBackend: "mediaplayer", playerType: "autoplay"}) { value signature } }', { login })
@@ -1085,12 +1133,13 @@ export async function autoplayLive(login) {
     return null
   }
   if (!tok?.value || !tok?.signature) return null
+  await proxyReady
   const q = new URLSearchParams({
     allow_source: 'true', allow_audio_only: 'true', allow_spectre: 'true', fast_bread: 'true', player: 'twitchweb',
     playlist_include_framerate: 'true', segment_preference: '4', sig: tok.signature, token: tok.value,
   })
   const usher = `https://usher.ttvnw.net/api/channel/hls/${encodeURIComponent(login)}.m3u8?${q}`
-  const auto = viaRelay({ links: { Auto: `${API_URL}/api/proxy?url=${encodeURIComponent(usher)}&isVod=false` } }).links.Auto
+  const auto = viaRelay({ links: { Auto: proxyLink(API_URL, usher) } }).links.Auto
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), 5000)
   let text = ''
@@ -1294,6 +1343,7 @@ async function vpsVodLinks(path, avoid = null) {
       }
       if (!res.ok) continue
       const data = await res.json()
+      noteProxyToken(base, data)
       if (!data?.links || !Object.keys(data.links).length) continue
       console.info(`[TwitchUnblock] Workers injoignables : liens de la VOD par le relais ${base === SOFIA_BASE ? 'de Sofia' : 'principal'}`)
       return data
@@ -1339,14 +1389,14 @@ export function fixProxiedUrl(url, playlistUrl) {
       // Liste maîtresse lue sans proxy (« Auto » d'une source perso) : par le
       // relais vidéo, comme les autres playlists, s'il répond.
       const via = proxyBaseOf(playlistUrl) ?? (RELAY_BASE && !isDown(RELAY_BASE) ? RELAY_BASE : base)
-      return `${via}/api/proxy?url=${encodeURIComponent(url)}&isVod=false`
+      return proxyLink(via, url)
     }
     if (u.origin !== base || u.pathname === '/api/proxy') return url
     const source = new URL(playlistUrl).searchParams.get('url')
     if (!source) return url
     const name = u.pathname.replace(/^\/api\//, '').replace(/^\//, '')
     const target = new URL(name + u.search, source).href
-    return `${base}/api/proxy?url=${encodeURIComponent(target)}&isVod=true`
+    return proxyLink(base, target, true)
   } catch {
     return url
   }
@@ -2178,9 +2228,12 @@ async function loadStoryboard(id) {
     // quota, réponse qui n’est pas du JSON (page d’erreur) : le suivant. Sans
     // ça, un relais saturé faisait attendre la vignette sans fin, et une page
     // d’erreur laissait la VOD sans vignettes 5 min sans essayer le suivant.
+    // Jeton du proxy demandé d'abord s'il n'est pas connu (survol d'une
+    // carte avant toute lecture), 4 s au plus.
     let list
     try {
-      const res = await fetch(`${base}/api/proxy?url=${encodeURIComponent(info.href)}&isVod=false`, { signal: AbortSignal.timeout?.(8000) })
+      await proxyTokenReady(base)
+      const res = await fetch(proxyLink(base, info.href), { signal: AbortSignal.timeout?.(8000) })
       if (!res.ok) continue
       list = JSON.parse(await res.text())
     } catch {

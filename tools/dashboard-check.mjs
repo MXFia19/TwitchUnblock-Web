@@ -24,7 +24,7 @@ const { DatabaseSync } = await import('node:sqlite')
 
 const dir = mkdtempSync(join(tmpdir(), 'tu-dash-'))
 copyFileSync(new URL('worker.js', ROOT), join(dir, 'worker.mjs'))
-for (const f of ['relay', 'live-share', 'minutes']) copyFileSync(new URL(`docker/${f}.mjs`, ROOT), join(dir, `${f}.mjs`))
+for (const f of ['relay', 'live-share', 'minutes', 'clients']) copyFileSync(new URL(`docker/${f}.mjs`, ROOT), join(dir, `${f}.mjs`))
 const worker = (await import(pathToFileURL(join(dir, 'worker.mjs')))).default
 
 const LIVE = (title = 'live', extra = '') => `#EXTM3U\n#EXT-X-TWITCH-ELAPSED-SECS:1\n#EXT-X-MEDIA-SEQUENCE:5\n${extra}#EXTINF:2.000,live\nhttps://a/1.ts\n#EXTINF:2.000,${title}\nhttps://a/2.ts\n`
@@ -61,7 +61,7 @@ test('une minute : personnes distinctes, pubs, attente, erreurs ; jamais la minu
   const h = m.since()['2026-12-16T13']
   const at = Object.fromEntries(FIELDS.map((f) => [f, h[f][59]]))
   assert.deepEqual(at, { v: 3, web: 2, ios: 1, tv: 0, android: 0, other: 0, live: 2, vod: 1, ad: 1, chans: 2, open: 1, share: 1,
-    req: 34, kb: 32, p50: 25, p95: 39, e4: 1, e5: 1, cpu: 5, load: 10, ram: 60, lag: 2 })
+    req: 34, kb: 32, p50: 25, p95: 39, e4: 1, e5: 1, cpu: 5, load: 10, ram: 60, lag: 2, tok: 0, tnone: 0, tbad: 0, texp: 0, ext: 0 })
   assert.equal(h.v[58], null)
   // Minute sans personne : zéro, pas un trou.
   t += 60_000
@@ -189,6 +189,7 @@ test('signal : appareils actifs et lectures comptés par heure', async () => {
 
 test('image, variables et cache hors ligne', () => {
   assert.match(read('Dockerfile'), /COPY docker\/minutes\.mjs \.\/minutes\.mjs/)
+  assert.match(read('Dockerfile'), /COPY docker\/clients\.mjs \.\/clients\.mjs/)
   const toml = read('wrangler.toml')
   assert.equal(toml.match(/^STATS_RELAYS = /gm)?.length, 1)
   assert.ok(toml.indexOf('STATS_RELAYS') < toml.indexOf('[env.fallback]'))

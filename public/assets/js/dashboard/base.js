@@ -41,8 +41,9 @@ try {
 } catch {}
 export const keep = () => { try { localStorage.setItem('tu_dashboard', JSON.stringify(Object.fromEntries(KEPT.map((k) => [k, st[k]])))) } catch {} }
 
-/** Données reçues ; `ok` : le Worker connaît /api/admin/dashboard. */
-export const data = { stats: null, hourly: [], active: [], events: [], relays: {}, ok: null, at: 0 }
+/** Données reçues ; `ok` : le Worker connaît /api/admin/dashboard ; `token` :
+ *  mode du jeton de séance du proxy (outside.js), null d'un Worker d'avant. */
+export const data = { stats: null, hourly: [], active: [], events: [], relays: {}, ok: null, at: 0, token: null }
 
 /** Posées par page.js : redessiner la page, montrer un instant. */
 export const ui = { render() {}, goTo() {} }

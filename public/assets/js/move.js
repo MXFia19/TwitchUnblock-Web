@@ -30,6 +30,8 @@ export const SITES = ['https://twitchunblock.tech', 'https://twitchunblock-web.p
 export const SKIP_KEYS = new Set([
   'tu_worker_down', 'tu_relay_slow', 'tu_quota_pause', 'tu_segment_proxy', 'tu_probe',
   'tu_oauth_state', 'tu_force_verify', 'tu_errlog', 'tu_journal', 'tu_alive',
+  // Jeton de séance du proxy (proxytoken.js) : propre à cet appareil.
+  'tu_proxy_token',
 ])
 const KEY_RE = /^[A-Za-z0-9_.:-]{1,100}$/
 /** Taille maximale reçue (caractères) : le stockage local tient ~5 Mo. */

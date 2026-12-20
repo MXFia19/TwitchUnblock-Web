@@ -51,6 +51,7 @@ COPY worker.js ./worker.mjs
 COPY docker/relay.mjs ./relay.mjs
 COPY docker/live-share.mjs ./live-share.mjs
 COPY docker/minutes.mjs ./minutes.mjs
+COPY docker/clients.mjs ./clients.mjs
 COPY docker/discord-bot.mjs ./discord-bot.mjs
 COPY docker/healthcheck.mjs ./healthcheck.mjs
 COPY public ./public

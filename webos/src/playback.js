@@ -61,7 +61,8 @@ export function usherLiveUrl(login, token, { lowLatency = true } = {}) {
 }
 
 /** Lien du proxy (relais vidéo ou Worker, même route /api/proxy) pour une
- *  playlist de direct. */
+ *  playlist de direct. Sans le jeton du proxy : websession.js l'ajoute
+ *  (api.js, withProxyToken). */
 export const proxyLink = (base, url) => `${base}/api/proxy?url=${encodeURIComponent(url)}&isVod=false`
 
 // ── Noms des qualités (worker.js : variantName et voisines) ────────────────

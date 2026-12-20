@@ -7,12 +7,14 @@
 //     jeton Twitch vérifié par le Worker ;
 //   - /api/stats : les mêmes chiffres que la page publique /stats.
 //  En français seulement : une seule personne l'ouvre.
-//  Heures et jours : history.js ; sources du direct : sources.js ; couleurs, réglages et cartes : base.js.
+//  Heures et jours : history.js ; sources du direct : sources.js ; utilisation
+//  extérieure du proxy (jeton de séance) : outside.js ; couleurs, réglages et cartes : base.js.
 // ═══════════════════════════════════════════════════════════════════════════
 import { C, DAY, DEVICES, HOUR, LIMIT, MIN, RAMP, RAMP_AD, RELAYS, add, card, data, dec, dec1, hourAt, hourKey, keep, mbit, midnight, ms, num, pc, redraw, seg, st, ui, ymd } from './base.js'
 import { createBus, dayName, h, heatmap, hm, meter, spark, timeChart, tipOff } from './charts.js'
 import { daySection, hourSection } from './history.js'
 import { sourcesSection } from './sources.js'
+import { clientHours, outsideSection, WHY } from './outside.js'
 
 const CFG = window.TU_CONFIG ?? {}
 const BASE = CFG.apiUrl === 'same-origin' ? location.origin : (CFG.apiUrl || 'https://test2.kurzmathis4.workers.dev')
@@ -49,6 +51,9 @@ async function load({ days = 0, all = false } = {}) {
     const d = await api(`/api/admin/dashboard?from=${from}&to=${p.to}&days=${days}`)
     data.ok = true
     for (const m of d.minutes) minutes.set(`${m.src}|${m.h}`, m.v)
+    // Clients du proxy et mode du jeton : absents d'un Worker d'avant.
+    for (const c of d.clients || []) clientHours.set(`${c.src}|${c.h}`, { dev: c.dev, list: c.list })
+    if (d.token) data.token = d.token
     if (days) Object.assign(data, { hourly: d.hourly, active: d.active })
     data.relays = d.relays
     data.events = whole ? d.events : [...d.events, ...data.events.filter((e) => e.at < hourAt(d.from))]
@@ -138,7 +143,9 @@ function tiles() {
 }
 
 // ── Minute par minute ─────────────────────────────────────────────────────
-function minuteSection() {
+/** Outils des graphiques des minutes de la période, partagés par les
+ *  sections (même zoom, même curseur) : minuteSection, outside.js. */
+function minuteKit() {
   const p = period(), t0 = hourAt(p.from), N = (hourAt(p.to) - t0) / MIN + 60
   const view = st.view || [Math.max(0, Math.round((p.a - t0) / MIN)), Math.min(N, Math.ceil((p.b - t0) / MIN))]
   const bus = createBus(), srcs = sources(), several = srcs.length > 1
@@ -161,6 +168,10 @@ function minuteSection() {
       if (note) note.textContent = `${sub}${grouped > 1 ? ` · un point = ${grouped} min` : ''}`
     },
   })
+  return { p, t0, N, view, bus, srcs, several, zoom, per, rowsOf, chart }
+}
+function minuteSection(kit) {
+  const { p, t0, N, view, srcs, several, zoom, per, rowsOf, chart } = kit
 
   const marks = [...data.events, ...waves()].filter((e) => ['relay', 'error', 'ads'].includes(e.type))
     .map((e) => ({ at: e.at, label: `${KINDS[e.type][0]} : ${line(e)}`, color: KINDS[e.type][1] }))
@@ -223,10 +234,12 @@ async function goTo(t) {
 }
 
 // ── Ce qui s'est passé ────────────────────────────────────────────────────
-const KINDS = { ads: ['Vague de pubs', C.ad], error: ['Erreur du Worker', C.warn], relay: ['Relais démarré', C.paris], report: ['Retour reçu', C.one], admin: ['Action d’admin', C.tv] }
+const KINDS = { ads: ['Vague de pubs', C.ad], error: ['Erreur du Worker', C.warn], relay: ['Relais démarré', C.paris], report: ['Retour reçu', C.one], admin: ['Action d’admin', C.tv],
+  outside: ['Client extérieur', C.ios], loop: ['Boucle (playlist morte)', C.other] }
 const REPORT = { bug: 'Bug', idea: 'Idée' }
 const line = (e) => (e.type === 'relay' ? `${RELAYS[e.src] || e.src}${e.version ? `, version ${e.version}` : ''}`
-  : e.type === 'report' ? `${REPORT[e.kind] || 'Message'} (${e.platform} ${e.version}) : ${e.text}` : e.text)
+  : e.type === 'report' ? `${REPORT[e.kind] || 'Message'} (${e.platform} ${e.version}) : ${e.text}`
+  : e.type === 'outside' || e.type === 'loop' ? `${RELAYS[e.src] || e.src} : ${e.text}${e.why?.length ? ` (${e.why.map((w) => WHY[w] || w).join(', ')})` : ''}` : e.text)
 function feed() {
   const p = period()
   const all = [...data.events, ...waves()].filter((e) => e.at >= p.a && e.at < p.b + MIN).sort((a, b) => b.at - a.at)
@@ -254,15 +267,20 @@ function render() {
   })
   app.replaceChildren(...[
     h('div', { class: 'head' }, h('h1', {}, 'Tableau de bord'), chips, h('span', { class: 'grow' }),
-      h('span', { class: 'muted' }, data.at ? `Mis à jour à ${hm(data.at)}` : ''), h('button', { class: 'btn', type: 'button', onclick: () => reload(true) }, 'Actualiser'), h('a', { href: '#sources' }, 'Sources'), h('a', { href: '/stats' }, 'Page publique')),
+      h('span', { class: 'muted' }, data.at ? `Mis à jour à ${hm(data.at)}` : ''), h('button', { class: 'btn', type: 'button', onclick: () => reload(true) }, 'Actualiser'), data.ok && h('a', { href: '#outside' }, 'Extérieur'), h('a', { href: '#sources' }, 'Sources'), h('a', { href: '/stats' }, 'Page publique')),
     data.ok === false && h('p', { class: 'banner' }, 'Le minute par minute n’est pas encore là : il commence quand le Worker et les relais sont mis à jour. Les graphiques par jour marchent déjà.'),
     tiles(),
-    ...(data.ok ? [
-      h('h2', { id: 'minute' }, 'Minute par minute'),
-      // Dans leur propre bloc : la barre de filtres collante s'arrête avec lui.
-      h('div', {}, minuteSection(), h('div', { class: 'grid', style: { 'margin-top': '12px' } }, feed())),
-      h('p', { class: 'sub', style: { 'margin-top': '10px' } }, 'Compte ce qui passe par les relais : les VODs et les directs du site, et la source Moldavie dans les apps. Un direct que l’app lit toute seule chez Twitch n’y est pas.'),
-    ] : []),
+    ...(data.ok ? (() => {
+      const kit = minuteKit()
+      return [
+        h('h2', { id: 'minute' }, 'Minute par minute'),
+        // Dans leur propre bloc : la barre de filtres collante s'arrête avec lui.
+        h('div', {}, minuteSection(kit), h('div', { class: 'grid', style: { 'margin-top': '12px' } }, feed())),
+        h('p', { class: 'sub', style: { 'margin-top': '10px' } }, 'Compte ce qui passe par les relais : les VODs et les directs du site, et la source Moldavie dans les apps. Un direct que l’app lit toute seule chez Twitch n’y est pas.'),
+        h('h2', { id: 'outside' }, 'Utilisation extérieure'),
+        outsideSection({ kit, total, api, rerender: render }),
+      ]
+    })() : []),
     h('h2', {}, 'Heure par heure'), hourSection(),
     ...(data.stats ? [h('h2', {}, 'Jour par jour'), ...daySection()] : []),
     h('h2', { id: 'sources' }, 'Sources du direct'), sourcesSection(api),

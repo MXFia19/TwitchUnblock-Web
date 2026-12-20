@@ -319,9 +319,10 @@ const yn = (b) => (b == null ? '?' : b ? 'oui' : 'non')
 const hostOf = (u) => { try { return new URL(u).host } catch { return '?' } }
 
 /** Liste maîtresse d'usher par le proxy (relais ou Worker) : usher refuse
- *  l'origine d'une app installée. */
+ *  l'origine d'une app installée. Avec le jeton du proxy s'il est connu
+ *  (api.js) : le proxy le recopie dans les liens des qualités. */
 async function getMaster(base, usher) {
-  const url = proxyLink(base, usher)
+  const url = api.withProxyToken(proxyLink(base, usher))
   try {
     const res = await fetchTimeout(url, { cache: 'no-store' }, 8000)
     if (!res.ok) return { ok: false, status: res.status }
@@ -343,6 +344,9 @@ async function getMaster(base, usher) {
 export async function accountLive(login, { lowLatency = true } = {}) {
   const s = webSession
   if (!s || s.expired) return null
+  // Jeton du proxy : demandé pendant celui du compte s'il n'est pas encore
+  // connu (premier direct après l'ouverture de l'app), 4 s au plus.
+  const proxyReady = api.proxyTokenReady(api.playbackBase())
   const r = await sessionGql(PAT_QUERY, { l: login }, 6000)
   if (!r.status) { note(login, 'jeton du compte sans réponse (réseau ou plus de 6 s)'); return null }
   if (r.status === 401 || r.status === 403) { note(login, `session web refusée par Twitch (HTTP ${r.status})`); return null }
@@ -356,6 +360,7 @@ export async function accountLive(login, { lowLatency = true } = {}) {
   if (info.forbidden || !info.adFree) return { adFree: false }
   const usher = usherLiveUrl(login, pat, { lowLatency })
   if (!usher) return null
+  await proxyReady
   let base = api.playbackBase()
   let got = await getMaster(base, usher)
   // Relais injoignable : écarté comme ailleurs, et le relais de Sofia à la

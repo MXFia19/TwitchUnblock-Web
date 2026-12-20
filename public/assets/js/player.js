@@ -9,7 +9,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 import { lang, sourceName, t } from './i18n.js'
-import { API_URL, RELAY_BASE, WORKER_BASES, directUrl, paintStoryboard, fixProxiedUrl, linkMoved, liveSourceOrder, playbackBase, proxyBaseOf, relayHosts, relaysBlocked, vpsRelayOf } from './api.js'
+import { API_URL, RELAY_BASE, WORKER_BASES, directUrl, paintStoryboard, fixProxiedUrl, linkMoved, liveSourceOrder, playbackBase, proxyBaseOf, proxyLink, proxyTokenRefused, relayHosts, relaysBlocked, vpsRelayOf, withProxyToken } from './api.js'
 import { probeVodSilence, silenceTargets } from './silence.js'
 import { SlowRelayWatch, fragTiming } from './slowrelay.js'
 import { $, esc, formatClock, icon, isIOS, toast } from './util.js'
@@ -146,12 +146,27 @@ export function failedProxy(data) {
   if (!base) return null
   const code = data.response?.code || 0
   if (!code) return base
+  // 403 « Token required » (jeton du proxy absent, refusé ou expiré, en-tête
+  // X-TU-Token) : le serveur répond, ce n'est pas une panne. Un autre jeton
+  // est demandé ; la relance de la requête le prendra (xhrSetup).
+  if (code === 403 && tokenRefusal(data)) {
+    proxyTokenRefused(url)
+    return null
+  }
   return vpsRelayOf(base) && (code === 403 || code === 429 || code >= 500) ? base : null
 }
 
+/** Refus du jeton du proxy (403 avec l'en-tête X-TU-Token : none, bad,
+ *  expired) dans une erreur de hls.js ? */
+function tokenRefusal(data) {
+  try { return Boolean(data?.networkDetails?.getResponseHeader?.('X-TU-Token')) } catch { return false }
+}
+
 /** Adresse à demander pour une requête de lecture : adresses relatives du
- *  proxy corrigées, et segments par le relais si le direct n'aboutit pas.
- *  Sert aussi aux tuiles du multi-live. */
+ *  proxy corrigées, segments par le relais si le direct n'aboutit pas, et
+ *  jeton du proxy (`tu`) ajouté aux adresses de nos serveurs qui n'en ont
+ *  pas, ou remplacé s'il a expiré (séance de plus de 24 h). Sert aussi aux
+ *  tuiles du multi-live et aux aperçus. */
 export function liveRequestUrl(reqUrl, playlistUrl) {
   let fixed = fixProxiedUrl(reqUrl, playlistUrl)
   // Le relais qui a servi ces liens : celui du VPS, le Worker principal, ou
@@ -164,9 +179,9 @@ export function liveRequestUrl(reqUrl, playlistUrl) {
     // relais principal (ou son secours s'il est en panne), comme ceux des
     // autres sources.
     const base = proxyBaseOf(playlistUrl) ?? (vpsRelayOf(playlistUrl) ? playbackBase() : API_URL)
-    fixed = `${base}/api/proxy?url=${encodeURIComponent(fixed)}&isVod=false`
+    fixed = proxyLink(base, fixed)
   }
-  return fixed
+  return withProxyToken(fixed)
 }
 
 // ── Son des passages coupés ─────────────────────────────────────────────
@@ -1602,18 +1617,20 @@ export class Player {
     // (/api/proxy, en-tête CORS).
     if (/\.mp4(\?|$)/i.test(url)) {
       const compress = canCompress && Boolean(this.o.prefs.audioCompressor)
-      const relay = `${playbackBase()}/api/proxy?url=${encodeURIComponent(url)}&isVod=true`
+      // Adresse du relais faite au moment de s'en servir : le jeton du proxy,
+      // demandé en fond s'il manquait, a pu arriver entre-temps.
+      const relay = () => proxyLink(playbackBase(), url, true)
       if (compress) v.crossOrigin = 'anonymous'
       else v.removeAttribute('crossorigin')
       let host = ''
       try { host = new URL(url).hostname } catch {}
       const direct = !compress || !/(^|\.)twitchcdn\.net$/i.test(host)
-      v.src = direct ? url : relay
+      v.src = direct ? url : relay()
       if (compress && direct) {
         // Refus CORS (ou CDN inconnu) : erreur 4 dès le chargement → relais.
         v.addEventListener('error', () => {
           if (token !== this.attachToken || v.src !== url) return
-          v.src = relay
+          v.src = relay()
           v.load()
         }, { once: true })
       }
@@ -3270,7 +3287,7 @@ export class Player {
     const link = Object.values(links ?? {}).find((l) => typeof l === 'string' && silenceTargets(directUrl(l)).length)
     if (!link) return
     const base = proxyBaseOf(link) ?? vpsRelayOf(link)
-    const wrap = (u) => (base ? `${base}/api/proxy?url=${encodeURIComponent(u)}&isVod=true` : u)
+    const wrap = (u) => (base ? proxyLink(base, u, true) : u)
     const verdict = await probeVodSilence({ raw: directUrl(link), wrap }).catch(() => 'unknown')
     if (token !== this.loadToken || verdict !== 'silent') return
     this.silentVod = true

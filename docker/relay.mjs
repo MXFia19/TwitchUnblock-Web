@@ -13,7 +13,9 @@
 //  l'invitation à passer aux notifications du site), que le Worker confie
 //  à ce serveur (plus bas). Avec LIVE_SOURCE=twitch, aussi
 //  /api/get-live : le direct pris depuis l'adresse de ce serveur (plus bas),
-//  et /ping + /playlist/… : le même direct, par chaîne (plus bas).
+//  et /ping + /playlist/… : le même direct, par chaîne (plus bas). Et
+//  /api/token : un jeton de séance du proxy (plus bas), dès que le Worker a
+//  confié sa clé à ce serveur.
 //
 //  Il tourne dans l'image Docker du site (même worker.js) :
 //    node /app/relay.mjs        voir relay/docker-compose.yml et le README
@@ -54,8 +56,10 @@
 //                     l'IPv4. Vide = une seule adresse.
 //    STATS_WORKER     Worker qui relève les compteurs de ce relais, minute par
 //                     minute (POST /minutes, signé par sa clé ; minutes.mjs) :
-//                     que des nombres. Par défaut le Worker officiel ; vide =
-//                     coupé.
+//                     que des nombres, et les clients extérieurs du proxy
+//                     (clients.mjs). Il y joint la clé et le mode du jeton de
+//                     séance du proxy. Par défaut le Worker officiel ; vide =
+//                     coupé (pas de jeton : tout passe, comme avant).
 //    GIT_SHA, GIT_BRANCH  posés par l'image (Dockerfile) : commit et branche
 //                     de sa construction, donnés par /health ; le bot prévient
 //                     quand GitHub a plus récent.
@@ -79,6 +83,7 @@ import { pipeline } from 'node:stream/promises'
 import worker from './worker.mjs'
 import { createLiveShare } from './live-share.mjs'
 import { adAtEnd, createMinutes } from './minutes.mjs'
+import { createClients } from './clients.mjs'
 
 const PORT = Number(process.env.RELAY_PORT) || 8788
 const PUBLIC_ORIGIN = (process.env.PUBLIC_ORIGIN || '').trim().replace(/\/+$/, '')
@@ -146,6 +151,20 @@ const tvAppOk = (o, ua) => o === TV_APP_ORIGIN || ((o === 'null' || o === 'file:
  *  la requête passe ; l'app des TV LG aussi (tvAppOk). */
 const originOk = (o, ua) => !o || !ALLOWED.length || ALLOWED.some((re) => re.test(o)) || tvAppOk(o, ua)
 
+// ── Jeton de séance du proxy (worker.js, « Jeton de séance du proxy ») ────
+// Clé et mode confiés par le Worker à chaque relevé des compteurs (POST
+// /minutes, signé ; handleMinutes), gardés en mémoire seulement, jamais au
+// journal. Sans eux (relais qui vient de démarrer, auto-hébergé sans
+// Worker) : rien n'est délivré ni vérifié, tout passe comme avant.
+let proxyToken = null           // { key, mode } : mode « count » ou « enforce »
+const TOKEN_KEY = /^[A-Za-z0-9_-]{43}$/
+const TOKEN_MODES = new Set(['count', 'enforce'])
+const TOKEN_STATUSES = new Set(['ok', 'none', 'bad', 'expired'])
+const tokenEnv = () => (proxyToken ? { PROXY_TOKEN: proxyToken } : {})
+// Clients extérieurs du proxy (clients.mjs) : « des nôtres », une origine
+// autorisée (ALLOWED_ORIGINS, l'app des TV LG) ; liste vide : toute origine.
+const clients = createClients({ ourOrigin: (o, ua) => (ALLOWED.length ? ALLOWED.some((re) => re.test(o)) || tvAppOk(o, ua) : Boolean(o)) })
+
 // ── Source du direct prise depuis ce serveur (LIVE_SOURCE=twitch) ──────────
 // GET /api/get-live?name=<chaîne> : jeton, liste maîtresse et playlists de la
 // vidéo demandés à Twitch depuis l'adresse de ce serveur (source « bg » des
@@ -173,7 +192,7 @@ const liveShare = LIVE_SOURCE ? createLiveShare(TWO_WAYS ? [proxyFetch, (u, init
   onWayDown: () => console.warn('[relais] IPv6 en échec alors que l\'IPv4 répond : directs par l\'IPv4 pendant 5 min'),
   isAd: adAtEnd,
 }) : null
-const proxyEnv = () => (liveShare ? { PROXY_FETCH: liveShare.fetch, SHARE_LIVE: liveShare.share } : { PROXY_FETCH: proxyFetch })
+const proxyEnv = () => ({ ...(liveShare ? { PROXY_FETCH: liveShare.fetch, SHARE_LIVE: liveShare.share } : { PROXY_FETCH: proxyFetch }), ...tokenEnv() })
 
 async function handleLiveSource(req, res, url) {
   if (req.method === 'OPTIONS') { res.writeHead(204, CORS); return res.end() }
@@ -248,7 +267,20 @@ async function handleVodLinks(req, res, url) {
   const ask = new URL('/api/get-m3u8', url.origin)
   ask.searchParams.set('id', url.searchParams.get('id') || '')
   ask.searchParams.set('proxy', 'true')
-  const r = await worker.fetch(new Request(ask), { PROXY_FETCH: proxyFetch }, { waitUntil() {}, passThroughOnException() {} })
+  const r = await worker.fetch(new Request(ask), { PROXY_FETCH: proxyFetch, ...tokenEnv() }, { waitUntil() {}, passThroughOnException() {} })
+  const body = await r.text()
+  res.writeHead(r.status, { ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+  res.end(body)
+}
+
+// ── Jeton de séance du proxy ───────────────────────────────────────────────
+// GET /api/token → { tu, tuExp } (handleProxyTokenGet de worker.js, avec la
+// clé reçue du Worker), ou 404 tant que ce serveur n'en a pas.
+async function handleToken(req, res, url) {
+  if (req.method === 'OPTIONS') { res.writeHead(204, CORS); return res.end() }
+  if (req.method !== 'GET') { res.writeHead(405, CORS); return res.end() }
+  if (!originOk(req.headers.origin, req.headers['user-agent'])) { res.writeHead(403); return res.end('Origin not allowed') }
+  const r = await worker.fetch(new Request(new URL('/api/token', url.origin)), tokenEnv(), { waitUntil() {}, passThroughOnException() {} })
   const body = await r.text()
   res.writeHead(r.status, { ...CORS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
   res.end(body)
@@ -423,10 +455,13 @@ async function handleNtfy(req, res) {
 }
 
 // ── Compteurs minute par minute ────────────────────────────────────────────
-// POST /minutes { from: « 2026-12-16T13 » } : les compteurs de minutes.mjs
-// depuis cette heure, pour le tableau de bord du propriétaire. Le Worker seul
-// les obtient (corps signé par sa clé, comme /ntfy) : ce ne sont que des
-// nombres, mais ils ne regardent que lui.
+// POST /minutes { from: « 2026-12-16T13 », tk, tm } : les compteurs de
+// minutes.mjs et les clients du proxy (clients.mjs) depuis cette heure, pour
+// le tableau de bord du propriétaire. Le Worker seul les obtient (corps signé
+// par sa clé, comme /ntfy) : ils ne regardent que lui. Il y joint la clé du
+// jeton de séance du proxy (`tk`, 43 caractères) et son mode (`tm` : off,
+// count, enforce), gardés ici en mémoire (~80 octets : le corps reste sous
+// 1 Ko). Un Worker d'avant n'en dit rien : rien ne change.
 const BOOT = Date.now()
 async function handleMinutes(req, res) {
   if (!STATS_WORKER) { res.writeHead(404); return res.end() }
@@ -434,14 +469,21 @@ async function handleMinutes(req, res) {
   const body = await readBody(req, 1024)
   if (!body) { res.writeHead(413); return res.end() }
   if (!(await signedByWorker(STATS_WORKER, req.headers.authorization, body))) { res.writeHead(403); return res.end('Bad signature') }
-  let from = ''
-  try { from = String(JSON.parse(body).from || '') } catch {}
+  let asked = {}
+  try { asked = JSON.parse(body) || {} } catch {}
+  const from = /^\d{4}-\d\d-\d\dT\d\d$/.test(String(asked.from || '')) ? String(asked.from) : ''
+  const before = proxyToken?.mode || 'off'
+  if (asked.tm === 'off') proxyToken = null
+  else if (TOKEN_MODES.has(asked.tm) && TOKEN_KEY.test(String(asked.tk || ''))) proxyToken = { key: asked.tk, mode: asked.tm }
+  // Le mode seulement, jamais la clé.
+  if ((proxyToken?.mode || 'off') !== before) console.log(`[relais] jeton du proxy : ${proxyToken?.mode || 'off'}`)
   res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
-  res.end(JSON.stringify({ boot: BOOT, version: VERSION || null, hours: minutes.since(/^\d{4}-\d\d-\d\dT\d\d$/.test(from) ? from : '') }))
+  res.end(JSON.stringify({ boot: BOOT, version: VERSION || null, hours: minutes.since(from), clients: clients.since(from) }))
 }
 
-/** Réponse de /api/proxy comptée (minutes.mjs) : de quel hôte, pour qui. */
-function countProxy(req, url, { status, bytes, text, wait }) {
+/** Réponse de /api/proxy comptée (minutes.mjs, clients.mjs) : de quel hôte,
+ *  pour qui, avec quel jeton (`token` : statut donné par worker.js). */
+function countProxy(req, url, { status, bytes, text, wait, token = null }) {
   let up = null
   try { up = new URL(url.searchParams.get('url')) } catch {}
   const ad = text ? adAtEnd(text) : null
@@ -452,11 +494,22 @@ function countProxy(req, url, { status, bytes, text, wait }) {
   // Segment d'un direct (réseau qui bloque Twitch : le site les fait passer
   // par ici) : ni pub ni attente à y lire.
   const live = ad !== null || (!text && host.endsWith('.hls.ttvnw.net'))
+  const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim()
+  const ua = String(req.headers['user-agent'] || ''), origin = String(req.headers.origin || '')
+  // Sorte de requête et ce qu'elle regarde (empreinte seulement, clients.mjs) :
+  // la chaîne d'un direct quand ce serveur l'a ouvert, sinon la playlist.
+  const path = up?.pathname || ''
+  const kind = !host ? 'other' : usher ? 'usher' : url.searchParams.get('isVod') === 'true' ? 'vod'
+    : ad !== null || /\.m3u8$/i.test(path) || /(^|\.)playlist\.ttvnw\.net$/.test(host) ? 'live'
+    : host.endsWith('.hls.ttvnw.net') ? 'seg' : 'other'
+  const subject = kind === 'live' ? (liveShare?.loginOf(up.href) || `p:${host}${path}`)
+    : kind === 'usher' ? `u:${path}` : kind === 'vod' ? `v:${path.split('/').filter(Boolean)[0] || ''}` : null
+  const { outside } = clients.see({ ip, ua, origin, token, tu: url.searchParams.get('tu') || '', kind, subject, status })
   minutes.hit({
-    ip: String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim(),
-    ua: req.headers['user-agent'], origin: req.headers.origin, status, bytes, wait: ad === null ? null : wait,
+    ip, ua, origin, status, bytes, wait: ad === null ? null : wait,
     live, ad: ad === true, vod: !live && !usher && status < 400 && Boolean(host),
     chan: live && liveShare ? liveShare.loginOf(up.href) : null,
+    token, outside,
   })
 }
 
@@ -600,6 +653,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname.startsWith('/playlist/') && LIVE_SOURCE) return await handleMasterPlaylist(req, res, url)
     if (url.pathname === '/api/get-m3u8') return await handleVodLinks(req, res, url)
+    if (url.pathname === '/api/token') return await handleToken(req, res, url)
     if (url.pathname !== '/api/proxy') { res.writeHead(404, CORS); return res.end() }
     if (req.method === 'OPTIONS') { res.writeHead(204, CORS); return res.end() }
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, CORS); return res.end() }
@@ -612,33 +666,38 @@ const server = http.createServer(async (req, res) => {
     const r = await worker.fetch(new Request(url, { headers }), proxyEnv(), { waitUntil() {}, passThroughOnException() {} })
     const wait = performance.now() - asked
 
+    // Statut du jeton de séance, donné par worker.js pour les compteurs par un
+    // en-tête interne : retiré de la réponse, sauf sur le refus du mode
+    // « enforce », qui le montre exprès (exposé par son nom en CORS).
+    const token = TOKEN_STATUSES.has(r.headers.get('x-tu-token')) ? r.headers.get('x-tu-token') : null
+    const shown = /(?:^|,)\s*x-tu-token\s*(?:,|$)/i.test(r.headers.get('access-control-expose-headers') || '')
     // Playlist réécrite ou corps décompressé : la longueur d'origine est fausse.
     const playlist = /mpegurl/i.test(r.headers.get('content-type') || '')
     const stale = r.headers.has('content-encoding') || playlist
     const out = {}
     r.headers.forEach((v, k) => {
-      if (SKIP.has(k) || (k === 'content-length' && stale)) return
+      if (SKIP.has(k) || (k === 'content-length' && stale) || (k === 'x-tu-token' && !shown)) return
       out[k] = v
     })
     res.writeHead(r.status, out)
     if (!r.body || req.method === 'HEAD') {
       // HEAD : rien à envoyer, la connexion vers l'amont est rendue tout de suite.
       await r.body?.cancel().catch(() => {})
-      countProxy(req, url, { status: r.status, bytes: 0, wait })
+      countProxy(req, url, { status: r.status, bytes: 0, wait, token })
       return res.end()
     }
     // Playlist : déjà du texte en mémoire (réécrite par worker.js), lue ici
     // pour savoir si le direct est dans une pub.
     if (playlist) {
       const text = await r.text()
-      countProxy(req, url, { status: r.status, bytes: Buffer.byteLength(text), text, wait })
+      countProxy(req, url, { status: r.status, bytes: Buffer.byteLength(text), text, wait, token })
       return res.end(text)
     }
     // Au fil de l'eau : un segment n'est jamais gardé en mémoire en entier.
     const before = res.socket?.bytesWritten || 0
     const socket = res.socket
     try { await pipeline(Readable.fromWeb(r.body), res) } finally {
-      countProxy(req, url, { status: r.status, bytes: Math.max(0, (socket?.bytesWritten || 0) - before), wait })
+      countProxy(req, url, { status: r.status, bytes: Math.max(0, (socket?.bytesWritten || 0) - before), wait, token })
     }
   } catch (e) {
     // Spectateur parti en cours de route : rien à dire. Sinon, une ligne au
