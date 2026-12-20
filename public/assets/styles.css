@@ -610,6 +610,8 @@ html.tv .watch-search, html.tv .watch-search-btn { display: none !important; }
 .wi-text h1 .title-mention { color: var(--purple); text-decoration: none; }
 .wi-text h1 .title-mention:hover { text-decoration: underline; }
 .wi-text .hero-game { margin-top: 6px; }
+/* Bouton pour déplier un titre coupé : petit écran seulement (plus bas). */
+.wi-more { display: none; }
 .wi-actions { display: flex; flex-wrap: wrap; gap: 8px; flex: none; }
 .watch-chat { grid-area: chat; min-height: 0; border-left: 1px solid var(--line); }
 
@@ -1466,6 +1468,19 @@ html.multi-open { overflow: hidden; }
   .watch-chat { border-left: 0; border-top: 1px solid var(--line); }
   .watch-info { align-items: center; padding: 10px 12px; gap: 10px; }
   .wi-text h1 { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* Titre coupé : un bouton ⌄ à côté (ou un toucher sur le titre) le déplie
+     (fitWatchTitle, fb_mxv0l4me) ; le jeu et les tags restent dessous. */
+  .wi-text.title-cut { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 2px; align-items: center; }
+  .wi-text.title-cut > :not(h1, .wi-more) { grid-column: 1 / -1; }
+  .wi-text.title-cut h1 { cursor: pointer; }
+  .wi-text.title-open { align-items: start; flex: 1 1 100%; }
+  .watch-info.title-open { flex-wrap: wrap; align-items: flex-start; }
+  .watch-info.title-open .wi-actions { margin-left: auto; }
+  .wi-text.title-open h1 { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+  .wi-more { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+  .wi-more:hover { color: var(--text); background: var(--surface); }
+  .wi-more svg { transition: transform 0.15s ease; }
+  .wi-text.title-open .wi-more svg { transform: rotate(180deg); }
   .wi-text .hero-game { margin-top: 2px; font-size: 12px; }
   .wi-actions { flex-wrap: nowrap; gap: 6px; }
   .wi-actions .btn { width: 36px; padding: 0; }

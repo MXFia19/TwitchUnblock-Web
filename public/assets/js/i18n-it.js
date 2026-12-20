@@ -257,6 +257,7 @@ export const IT = {
   sched_local_hint: 'Giorni e orari nel tuo fuso orario.',
   copied: 'Link copiato.',
   see_vods: 'Vedi i VOD',
+  title_full: 'Mostra il titolo completo',
   resume_at: 'Riprendi da {t}',
   push_title: 'Notifiche',
   push_live: 'Dirette dei canali seguiti',

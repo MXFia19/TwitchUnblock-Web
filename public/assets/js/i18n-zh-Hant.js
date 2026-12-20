@@ -284,6 +284,7 @@ export const ZH_HANT = {
   sched_local_hint: '日期與時間依你的時區顯示。',
   copied: '已複製連結。',
   see_vods: '查看 VOD',
+  title_full: '顯示完整標題',
   resume_at: '從 {t} 繼續播放',
   push_title: '通知',
   push_live: '追隨的頻道開台',

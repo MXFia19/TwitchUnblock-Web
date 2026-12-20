@@ -6,6 +6,18 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.20b',
+    items: {
+      it: ['Telefono e tablet: un titolo troppo lungo sotto il lettore si apre per intero toccandolo, o con la freccia accanto.'],
+      fr: ['Téléphone et tablette : un titre trop long sous le lecteur s’affiche en entier en le touchant, ou avec la flèche à côté.'],
+      en: ['Phone and tablet: a title too long for the space under the player opens in full when you tap it, or the arrow next to it.'],
+      es: ['Teléfono y tableta: un título demasiado largo bajo el reproductor se muestra entero al tocarlo, o con la flecha de al lado.'],
+      ru: ['Телефон и планшет: слишком длинное название под плеером открывается целиком по нажатию на него или на стрелку рядом.'],
+      'zh-Hant': ['手機與平板：播放器下方太長的標題，點一下標題或旁邊的箭頭即可完整顯示。'],
+      ar: ['الهاتف والجهاز اللوحي: يظهر العنوان الطويل أسفل المشغل كاملاً عند لمسه، أو بالسهم المجاور له.'],
+    },
+  },
+  {
     version: '2026.12.20',
     items: {
       it: ['Modalità teatro e schermo intero: il titolo della diretta è ora accanto al nome del canale, in alto sull’immagine.'],

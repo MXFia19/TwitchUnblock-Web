@@ -55,6 +55,8 @@ let player = null
 let chat = null
 let infoTimer = null
 let uptimeTimer = null
+/** Titre du lecteur déplié sur petit écran (fitWatchTitle), pour la vidéo en cours. */
+let watchTitleOpen = false
 let channelTimer = null
 /** Événements temps réel de la chaîne regardée (raid, fin du live…). */
 let hermes = null
@@ -1710,6 +1712,7 @@ const actions = {
   },
   'clear-channels': () => { store.clearHistory('channel'); pushSync(); renderRecentChannels() },
   'watch-minimize': () => minimizeWatch(),
+  'title-toggle': () => toggleWatchTitle(),
   'watch-search': () => openWatchSearch(),
   'watch-expand': () => expandWatch(),
   'watch-close': () => closeWatch(),
@@ -4859,6 +4862,7 @@ function setupPlayer() {
   // pause pub arrivée pendant la pause, peut avoir attendu.
   player.video.addEventListener('play', () => (state.watch?.hq ? state.watch.hq.onPlay() : state.watch?.adBackup?.onPlay()))
   initMediaSession()
+  initWatchTitle()
   // L'extension change d'état (installée, mise à jour, session) : le réglage
   // des qualités supérieures suit, si les réglages sont ouverts.
   connect.onChange(() => { refreshHqSetting(); paintFollowButton(); paintClipButton() })
@@ -5367,6 +5371,7 @@ function showWatch(kind, title) {
   $('#watch-avatar').hidden = true
   $('#mini-title').textContent = title || ''
   $('#watch-info').innerHTML = ''
+  watchTitleOpen = false
   // Haut de l'image (plein écran, théâtre) : rien de la vidéo précédente.
   setHeading()
   requestAnimationFrame(() => watch.classList.add('open'))
@@ -7124,6 +7129,55 @@ function setHeading(h = {}) {
   const g = $('#watch-head-game')
   g.innerHTML = h.game ? `${icon('gamepad', 13)}<span>${esc(h.game)}</span>` : ''
   g.hidden = !h.game
+}
+
+// ── Titre long sous le lecteur (téléphone, tablette) ──────────────────────
+// En dessous de 900 px, le titre tient sur une ligne, coupé : un bouton ⌄ à
+// côté le déplie, comme un toucher sur le titre (hors @pseudo, qui reste un
+// lien). Le bouton n'apparaît que si le titre dépasse (fb_mxv0l4me). Les
+// infos du direct sont réécrites toutes les 30 s : l'état déplié est gardé
+// pour la vidéo en cours (watchTitleOpen), remis à zéro à la suivante.
+function fitWatchTitle() {
+  const info = $('#watch-info')
+  const box = info.querySelector('.wi-text')
+  const h1 = box?.querySelector('h1')
+  // Déplié : le titre prend toute la largeur, les boutons passent dessous.
+  info.classList.toggle('title-open', Boolean(h1) && watchTitleOpen)
+  if (!h1) return
+  box.classList.toggle('title-open', watchTitleOpen)
+  let btn = box.querySelector('.wi-more')
+  const cut = watchTitleOpen || h1.scrollWidth > h1.clientWidth + 1
+  box.classList.toggle('title-cut', cut)
+  if (!cut) { btn?.remove(); return }
+  if (!btn) {
+    btn = document.createElement('button')
+    btn.type = 'button'
+    btn.className = 'wi-more'
+    btn.dataset.action = 'title-toggle'
+    btn.innerHTML = icon('chevronDown', 18)
+    h1.after(btn)
+  }
+  btn.setAttribute('aria-expanded', String(watchTitleOpen))
+  btn.setAttribute('aria-label', t('title_full'))
+  btn.title = t('title_full')
+}
+
+function toggleWatchTitle() {
+  watchTitleOpen = !watchTitleOpen
+  fitWatchTitle()
+}
+
+function initWatchTitle() {
+  const info = $('#watch-info')
+  // Infos réécrites (autre vidéo, relecture du direct) : seulement ses
+  // enfants directs, pas le bouton ajouté dans .wi-text.
+  new MutationObserver(() => requestAnimationFrame(fitWatchTitle)).observe(info, { childList: true })
+  // Largeur changée (rotation, fenêtre, chat ouvert ou fermé).
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => fitWatchTitle()).observe(info)
+  info.addEventListener('click', (e) => {
+    if (e.target.closest('a, button') || !e.target.closest('.wi-text.title-cut h1')) return
+    toggleWatchTitle()
+  })
 }
 
 /** Pseudo et avatar du lecteur cliquables : ouvrent la page de la chaîne. */
