@@ -635,7 +635,7 @@ export const IT = {
   auto_raid: 'Segui i raid',
   auto_raid_sub: 'Quando lo streamer avvia un raid, passi automaticamente al canale di destinazione.',
   cancel: 'Cancellare',
-  pinned_short: 'Fabbricato',
+  pinned_short: 'Fissato',
   just_now: 'Ora',
   minutes_ago: '{n} minuti fa',
   hours_ago: '{n} ore fa',

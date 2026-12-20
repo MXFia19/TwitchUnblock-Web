@@ -889,27 +889,23 @@ html.tv .watch-search, html.tv .watch-search-btn { display: none !important; }
   container: chat-head / inline-size;
 }
 .chat-head > * { flex-shrink: 0; }
-.chat-title { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
-.chat-title > svg { flex: none; }
-.chat-title-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Chat étroit (colonne de téléphone, multi-live, fenêtre réduite) : le mot
-   « Chat » part d'abord, puis le texte de l'épinglé, la série de points et
-   l'icône du titre. En dernier recours, le titre et le solde des points
-   rétrécissent ; boutons et croix gardent leur taille. */
+/* Pas de titre « Chat » : il ne servait à rien et prenait la place.
+   Chat étroit (colonne de téléphone, multi-live, fenêtre réduite) : le
+   texte de l'épinglé part d'abord, puis la série de points. En dernier
+   recours, le solde des points rétrécit ; boutons et croix gardent leur
+   taille. */
 @container chat-head (max-width: 460px) {
-  .chat-head .chat-title-text { display: none; }
   .chat-head .pin-chip > span { display: none; }
   .chat-head .pin-chip { padding: 0 8px; }
 }
 @container chat-head (max-width: 380px) {
   .chat-head .cx-streak { display: none; }
-  .chat-head .chat-title { display: none; }
 }
 @container chat-head (max-width: 330px) {
   .chat-head .chat-sync { padding: 0 6px; }
   .chat-head .icon-btn.sm { width: 28px; }
 }
-.chat-head > .chat-title, .chat-head > .cx-points { flex-shrink: 1; }
+.chat-head > .cx-points { flex-shrink: 1; }
 .chat-head > .cx-points { min-width: 0; overflow: hidden; }
 .chat-status { flex: 1; min-width: 0; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chat-status[data-state='disconnected'] { color: var(--danger); }
@@ -2194,6 +2190,19 @@ html.touring { overflow: hidden; }
   html.rail-off .icon-btn.rail-open { display: inline-grid; }
   /* Mode théâtre (il la recouvrirait) ou lecteur réduit : pas de bouton. */
   html.rail-off .watch:is(.theatre, .minimized) .icon-btn.rail-open { display: none; }
+}
+/* Mode théâtre : le lecteur recouvre la colonne. Son bouton, en haut à
+   gauche du lecteur, l'ouvre par-dessus la vidéo (html.rail-peek, main.js),
+   même fermée ou sur un écran trop étroit pour elle ; réduite aux photos,
+   elle le reste. */
+@media (min-width: 901px) {
+  html:not(.tv) .watch.theatre:not(.minimized) .icon-btn.rail-open { display: inline-grid; }
+  html.rail-peek .follow-rail {
+    position: fixed; z-index: 52; left: 0; top: 0; bottom: 0; width: var(--rail-w);
+    padding-top: var(--safe-t); display: flex; flex-direction: column;
+    background: var(--card); border-right: 1px solid var(--line);
+    box-shadow: 12px 0 32px rgba(0, 0, 0, 0.45);
+  }
 }
 .rail-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 6px 4px 14px; }
 .rail-title { font-size: 12px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }

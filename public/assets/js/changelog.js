@@ -6,6 +6,18 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.20e',
+    items: {
+      it: ['Modalità teatro: il pulsante in alto a sinistra apre i canali seguiti sopra il video, senza uscire dalla modalità teatro; si richiude con un clic accanto, Esc o scegliendo un canale.', 'Chat: tolto il titolo «Chat» in alto, che non serviva e prendeva spazio.', 'Italiano: il messaggio fissato si chiama ora «Fissato».'],
+      fr: ['Mode théâtre : le bouton en haut à gauche ouvre les chaînes suivies par-dessus la vidéo, sans quitter le mode théâtre ; un clic à côté, Échap ou une chaîne choisie le referme.', 'Chat : plus de titre « Chat » en haut, qui ne servait à rien et prenait de la place.', 'Italien : le message épinglé s’appelle maintenant « Fissato ».'],
+      en: ['Theatre mode: the button at the top left opens your followed channels over the video, without leaving theatre mode; a click beside it, Esc or picking a channel closes it.', 'Chat: the “Chat” title at the top is gone — it did nothing and took up room.', 'Italian: the pinned message now reads “Fissato”.'],
+      es: ['Modo teatro: el botón de arriba a la izquierda abre los canales seguidos sobre el vídeo, sin salir del modo teatro; se cierra con un clic al lado, Esc o al elegir un canal.', 'Chat: ya no está el título «Chat» arriba, que no servía y ocupaba espacio.', 'Italiano: el mensaje fijado ahora se llama «Fissato».'],
+      ru: ['Режим кинотеатра: кнопка слева вверху открывает отслеживаемые каналы поверх видео, не выходя из режима; закрывается щелчком рядом, Esc или выбором канала.', 'Чат: убран заголовок «Чат» вверху — он ничего не делал и занимал место.', 'Итальянский: закреплённое сообщение теперь называется «Fissato».'],
+      'zh-Hant': ['劇院模式：左上角的按鈕會在影片上方開啟追隨中的頻道，不必離開劇院模式；點旁邊、按 Esc 或選擇頻道即可關閉。', '聊天室：上方的「聊天室」標題已移除，它沒有作用又佔空間。', '義大利文：置頂訊息現在顯示為「Fissato」。'],
+      ar: ['وضع العرض المسرحي: الزر أعلى اليسار يفتح القنوات المتابَعة فوق الفيديو دون مغادرة وضع العرض المسرحي؛ ويُغلق بنقرة بجانبه أو بزر Esc أو باختيار قناة.', 'الدردشة: أُزيل عنوان «الدردشة» في الأعلى، فلم يكن له فائدة ويشغل مساحة.', 'الإيطالية: الرسالة المثبتة تُسمى الآن «Fissato».'],
+    },
+  },
+  {
     version: '2026.12.20d',
     items: {
       it: ['Chat: un messaggio inviato come risposta ora appare come risposta («Risposta a …» con il messaggio originale), come per gli altri; prima sembrava un messaggio normale, anche se su Twitch era una risposta.'],

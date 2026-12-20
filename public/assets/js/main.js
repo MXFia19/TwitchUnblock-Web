@@ -220,6 +220,7 @@ async function boot() {
   setupPlayer()
   setupCardPreviews()
   bindRailTip()
+  bindRailPeek()
   applyRail()
   setupTopbarFit()
   // Erreurs non rattrapées du site : dans le journal des erreurs.
@@ -1613,10 +1614,12 @@ const actions = {
   logout,
   settings: () => openSettings(),
   // Colonne des chaînes suivies (grand écran) : fermée, rouverte.
-  'rail-close': () => setRail(false),
+  // Par-dessus le mode théâtre, la croix ne referme que cette vue : la
+  // colonne garde son réglage.
+  'rail-close': () => (railPeek ? setRailPeek(false) : setRail(false)),
   'rail-mini': () => setRailMini(true),
   'rail-full': () => setRailMini(false),
-  'rail-open': () => setRail(true),
+  'rail-open': () => (theatreShown() ? setRailPeek(!railPeek) : setRail(true)),
   'refresh-discover': () => { revalidateSession(); loadFollowed(); loadTop(state.topLang) },
   revalidate: () => revalidateSession(),
   // Page d'une chaîne ou ses temps forts en échec (réseau) : on relance.
@@ -2505,8 +2508,43 @@ function setupTopbarFit() {
 // au clavier (showRailTip).
 const railWide = matchMedia('(min-width: 1200px)')
 const railOn = () => store.prefs.followRail !== false
-/** Colonne à l'écran en ce moment : grand écran, pas fermée. */
-const railShown = () => railOn() && railWide.matches
+/** Mode théâtre : le lecteur recouvre la colonne ; le bouton du haut à
+ *  gauche l'ouvre par-dessus la vidéo, le temps de choisir une chaîne
+ *  (html.rail-peek ; carte de la to-do du 20/12). Un clic à côté, Échap,
+ *  une chaîne choisie ou la fin du mode théâtre la referment. */
+let railPeek = false
+/** Colonne à l'écran en ce moment : grand écran, pas fermée, ou ouverte
+ *  par-dessus le mode théâtre. */
+const railShown = () => (railOn() && railWide.matches) || railPeek
+/** Mode théâtre à l'écran (lecteur ouvert en grand, écran large, pas la TV). */
+const theatreShown = () => Boolean(store.prefs.theatre) && !$('#watch').hidden && !$('#watch').classList.contains('minimized')
+  && !document.documentElement.classList.contains('tv') && matchMedia('(min-width: 901px)').matches
+
+function setRailPeek(open) {
+  railPeek = Boolean(open)
+  document.documentElement.classList.toggle('rail-peek', railPeek)
+  $('#watch .rail-open')?.setAttribute('aria-expanded', String(railPeek))
+  if (!railPeek) { $('#rail-tip').hidden = true; return }
+  paintRail()
+  // Liste vieille d'une minute (colonne fermée, hors de l'accueil) : relue.
+  if (Date.now() - state.loaded.followed > 60_000) loadFollowed({ silent: true })
+}
+
+function bindRailPeek() {
+  // Clic hors de la colonne (le lecteur, la barre…) : elle se referme ;
+  // son propre bouton fait l'aller-retour (action rail-open).
+  document.addEventListener('pointerdown', (e) => {
+    if (railPeek && !e.target.closest?.('#follow-rail, #rail-tip, .rail-open')) setRailPeek(false)
+  }, true)
+  // Échap la referme d'abord, sans rien faire d'autre.
+  document.addEventListener('keydown', (e) => {
+    if (railPeek && e.key === 'Escape') { e.stopPropagation(); setRailPeek(false) }
+  }, true)
+  // Une chaîne choisie (pas l'épingle) : elle s'ouvre, la colonne s'efface.
+  $('#follow-rail-list').addEventListener('click', (e) => {
+    if (railPeek && e.target.closest('.rail-row') && !e.target.closest('.rpin')) setRailPeek(false)
+  })
+}
 
 function applyRail() {
   const root = document.documentElement
@@ -2569,7 +2607,7 @@ function bindRailTip() {
 function paintRail() {
   const box = $('#follow-rail-list')
   if (!box) return
-  if (!railOn()) { $('#rail-tip').hidden = true; return }
+  if (!railOn() && !railPeek) { $('#rail-tip').hidden = true; return }
   const mini = Boolean(store.prefs.followRailMini)
   const hovered = mini && !$('#rail-tip').hidden ? box.querySelector('.rail-row:hover')?.dataset.live : null
   const v = state.followedView
@@ -5333,6 +5371,7 @@ function toggleTheatre(force) {
 function applyTheatre() {
   $('#watch').classList.toggle('theatre', Boolean(store.prefs.theatre))
   $('#watch').classList.toggle('bar-auto', store.prefs.theatreBar !== true)
+  if (railPeek && !theatreShown()) setRailPeek(false)
 }
 
 /** Chat ouvert ou fermé ; caché d'office en plein écran (fsChatAutoHidden),
@@ -7195,6 +7234,7 @@ function setWatchChannel(login) {
 /** `url` : l'adresse suit (page dessous ↔ lecteur), pour que précédent /
  *  suivant passent de l'un à l'autre. */
 function minimizeWatch({ url = true } = {}) {
+  setRailPeek(false)
   const watch = $('#watch')
   if (watch.hidden || watch.classList.contains('minimized')) return
   if (player.isFullscreen) document.exitFullscreen?.().catch(() => {})
@@ -7212,6 +7252,7 @@ function expandWatch({ url = true } = {}) {
 }
 
 function closeWatch({ url = true } = {}) {
+  setRailPeek(false)
   const watch = $('#watch')
   if (player.isFullscreen) document.exitFullscreen?.().catch(() => {})
   stopPlayback()

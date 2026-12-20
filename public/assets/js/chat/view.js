@@ -386,7 +386,6 @@ export class ChatView {
     this.root.classList.add('chat')
     this.root.innerHTML = `
       <header class="chat-head">
-        <span class="chat-title">${icon('chat', 16)}<span class="chat-title-text"></span></span>
         <span class="chat-status"></span>
         <span class="cx-points" hidden></span>
         <button class="chat-sync" type="button" hidden></button>
@@ -428,7 +427,6 @@ export class ChatView {
       <div class="user-card" hidden role="dialog"></div>`
 
     this.el = {
-      title: $('.chat-title-text', this.root),
       status: $('.chat-status', this.root),
       list: $('.chat-list', this.root),
       resume: $('.chat-resume', this.root),
@@ -730,7 +728,6 @@ export class ChatView {
     // hors ligne repartait comme un direct (hype, drops, extension).
     this.offline = offline
     this.authFailed = false
-    this.el.title.textContent = t('chat')
     this.setStatus('connecting')
     const s = this.o.session()
     this.client = new LiveChat({
@@ -1412,7 +1409,6 @@ export class ChatView {
     this.close()
     this.mode = 'vod'
     this.channel = channelLogin
-    this.el.title.textContent = t('chat_vod')
     this.el.composer.hidden = true
     this.setStatus('connecting')
     this.client = new VodChat({
