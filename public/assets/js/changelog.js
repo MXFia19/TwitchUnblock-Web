@@ -6,6 +6,18 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.20c',
+    items: {
+      it: ['Chat stretta (telefono, multi-live, finestra piccola): la barra in alto della chat non spinge più fuori la croce di chiusura; quando manca spazio, spariscono prima la parola «Chat», la serie di punti e il testo del messaggio fissato.'],
+      fr: ['Chat étroit (téléphone, multi-live, petite fenêtre) : la barre du haut du chat ne pousse plus la croix de fermeture hors de vue ; quand la place manque, le mot « Chat », la série de points et le texte de l’épinglé s’effacent d’abord.'],
+      en: ['Narrow chat (phone, multi-live, small window): the bar at the top of the chat no longer pushes the close cross out of view; when space runs short, the word “Chat”, the points streak and the pinned label step aside first.'],
+      es: ['Chat estrecho (teléfono, multidirecto, ventana pequeña): la barra superior del chat ya no saca de la vista la cruz para cerrarlo; cuando falta espacio, primero desaparecen la palabra «Chat», la racha de puntos y el texto del mensaje fijado.'],
+      ru: ['Узкий чат (телефон, мульти-трансляция, маленькое окно): верхняя панель чата больше не выталкивает крестик закрытия за край; когда места мало, первыми скрываются слово «Чат», серия баллов и подпись закреплённого сообщения.'],
+      'zh-Hant': ['窄聊天室（手機、多重直播、小視窗）：聊天室上方的列不再把關閉的叉號擠出畫面；空間不足時，會先隱藏「聊天室」字樣、點數連續紀錄與置頂訊息的文字。'],
+      ar: ['الدردشة الضيقة (الهاتف، البث المتعدد، النافذة الصغيرة): لم يعد الشريط أعلى الدردشة يدفع علامة الإغلاق خارج العرض؛ وعند ضيق المساحة تختفي أولاً كلمة «الدردشة» وسلسلة النقاط ونص الرسالة المثبتة.'],
+    },
+  },
+  {
     version: '2026.12.20b',
     items: {
       it: ['Telefono e tablet: un titolo troppo lungo sotto il lettore si apre per intero toccandolo, o con la freccia accanto.'],

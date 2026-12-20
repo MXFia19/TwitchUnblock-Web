@@ -882,8 +882,35 @@ html.tv .watch-search, html.tv .watch-search-btn { display: none !important; }
    Chat
    ═══════════════════════════════════════════════════════════════════════════ */
 .chat { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--card); font-size: var(--chat-size, 14px); }
-.chat-head { flex: none; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 6px 0 14px; border-bottom: 1px solid var(--line); }
-.chat-title { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.chat-head {
+  flex: none; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 6px 0 14px; border-bottom: 1px solid var(--line);
+  /* Sa largeur règle ce qui s'y affiche (@container plus bas) : la croix,
+     au bout, ne doit jamais sortir du chat. */
+  container: chat-head / inline-size;
+}
+.chat-head > * { flex-shrink: 0; }
+.chat-title { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.chat-title > svg { flex: none; }
+.chat-title-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Chat étroit (colonne de téléphone, multi-live, fenêtre réduite) : le mot
+   « Chat » part d'abord, puis le texte de l'épinglé, la série de points et
+   l'icône du titre. En dernier recours, le titre et le solde des points
+   rétrécissent ; boutons et croix gardent leur taille. */
+@container chat-head (max-width: 460px) {
+  .chat-head .chat-title-text { display: none; }
+  .chat-head .pin-chip > span { display: none; }
+  .chat-head .pin-chip { padding: 0 8px; }
+}
+@container chat-head (max-width: 380px) {
+  .chat-head .cx-streak { display: none; }
+  .chat-head .chat-title { display: none; }
+}
+@container chat-head (max-width: 330px) {
+  .chat-head .chat-sync { padding: 0 6px; }
+  .chat-head .icon-btn.sm { width: 28px; }
+}
+.chat-head > .chat-title, .chat-head > .cx-points { flex-shrink: 1; }
+.chat-head > .cx-points { min-width: 0; overflow: hidden; }
 .chat-status { flex: 1; min-width: 0; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chat-status[data-state='disconnected'] { color: var(--danger); }
 /* Message épinglé : bandeau compact d'une ligne, déplié au chevron. */
