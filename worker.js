@@ -1929,10 +1929,11 @@ async function storyboardHack(seekUrl, vodId) {
 // liste maîtresse : « Auto » ne pouvait être qu'une qualité fixe. Les
 // qualités H.264 trouvées (pas l'original, souvent en HEVC : changer de codec
 // en cours de route est incertain, ni le son seul) sont réunies ici, avec un
-// débit estimé — le lecteur mesure ensuite le vrai. Rien n'est demandé à
+// débit estimé (mesuré le 21/12 : 1080p60 ~7,7 Mb/s, 720p60 ~3,2, 480p30
+// ~1,3) — le lecteur mesure ensuite le vrai. Rien n'est demandé à
 // Twitch : la liste est écrite d'après l'adresse.
 const VOD_MASTER_LEVELS = {
-    '1080p60': { bw: 6500000, res: '1920x1080', fps: 60 }, '1080p30': { bw: 4500000, res: '1920x1080', fps: 30 },
+    '1080p60': { bw: 8000000, res: '1920x1080', fps: 60 }, '1080p30': { bw: 5500000, res: '1920x1080', fps: 30 },
     '720p60': { bw: 3500000, res: '1280x720', fps: 60 }, '720p30': { bw: 2500000, res: '1280x720', fps: 30 },
     '480p30': { bw: 1500000, res: '852x480', fps: 30 }, '360p30': { bw: 700000, res: '640x360', fps: 30 },
     '160p30': { bw: 250000, res: '284x160', fps: 30 },
