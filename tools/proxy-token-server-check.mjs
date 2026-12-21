@@ -308,12 +308,14 @@ test('agents : connus, appareils', () => {
   for (const ua of ['AppleCoreMedia/1.0.0.21A (iPhone; U; CPU OS 17_0 like Mac OS X; fr_fr)', 'TwitchUnblock/412 CFNetwork/1494.0.7 Darwin/23.4.0',
     ANDROID_UA, 'okhttp/4.12.0', 'VLC/3.0.20 LibVLC/3.0.20', 'Mozilla/5.0 (Web0S; Linux/SmartTV) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/87 Safari/537.36',
     'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1',
-    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15']) assert.ok(knownAgent(ua), ua)
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15',
+    'AirPlay/2.0 (App/82.105.0) MFi_AirPlay_Device (MFiModelGroup/abc)']) assert.ok(knownAgent(ua), ua)
   for (const ua of [UNKNOWN_UA, 'python-requests/2.31', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
     'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0 Mobile/15E148 Safari/604.1', '']) assert.ok(!knownAgent(ua), ua)
   assert.equal(deviceOf('', ANDROID_UA), 'android')
   assert.equal(deviceOf('', 'okhttp/4.12.0'), 'android')
   assert.equal(deviceOf('', UNKNOWN_UA), 'other')
+  assert.equal(deviceOf('', 'AirPlay/2.0 (App/82.105.0) MFi_AirPlay_Device (MFiModelGroup/abc)'), 'ios')
   assert.equal(netOf('203.0.113.77'), '203.0.113.0/24')
   assert.equal(netOf('::ffff:203.0.113.77'), '203.0.113.0/24')
   assert.equal(netOf('2001:db8:aa:1::5'), '2001:0db8:00aa::/48')

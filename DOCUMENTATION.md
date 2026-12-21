@@ -687,7 +687,7 @@ Each relay sorts the clients of its proxy, in memory (`docker/clients.mjs`). A c
 
 - it sent wrong tokens (3 or more), or kept coming back with an expired one (60 requests or more);
 - the token it uses came from more than 4 networks (a `/24` in IPv4, a `/48` in IPv6): a **shared** token, every client using it is outside;
-- or its agent is unknown, without one of our origins, with volume (120 requests or more). Known agents without an origin: the iPhone and Apple TV players (`AppleCoreMedia`, `TwitchUnblock/… CFNetwork/… Darwin/…`), the Android app's player and requests (its fixed desktop User-Agent and `okhttp/…`, Media3/ExoPlayer), Safari, the LG TV (`Web0S`) and VLC. In **Count** mode, a known client without a token is never outside: older app versions don't have one.
+- or its agent is unknown, without one of our origins, with volume (120 requests or more). Known agents without an origin: the iPhone and Apple TV players (`AppleCoreMedia`, `TwitchUnblock/… CFNetwork/… Darwin/…`), the Android app's player and requests (its fixed desktop User-Agent and `okhttp/…`, Media3/ExoPlayer), Safari, the LG TV (`Web0S`), VLC, and AirPlay receivers (`AirPlay/…`: a live sent to a TV from an iPhone, iPad or Mac, which the TV then fetches itself — counted with the iPhone) 🧪. In **Count** mode, a known client without a token is never outside: older app versions don't have one.
 
 A known client asking again and again for the same playlist that Twitch refuses (120 refusals or more, 90% of its requests, on one or two playlists: typically a player left on a live that ended) is shown apart as **loop on a dead playlist** — not outside, no alert.
 

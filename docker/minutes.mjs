@@ -48,7 +48,7 @@ export function deviceOf(origin, ua = '') {
   if (origin) return 'web'
   if (/Apple ?TV|tvOS/i.test(ua)) return 'tv'
   if (ANDROID_APP.test(ua) || /Android|ExoPlayer|Media3|okhttp|Dalvik/i.test(ua)) return 'android'
-  if (/iPhone|iPad|iPod|AppleCoreMedia|CFNetwork|Darwin/i.test(ua)) return 'ios'
+  if (/iPhone|iPad|iPod|AppleCoreMedia|CFNetwork|Darwin|^AirPlay\//i.test(ua)) return 'ios'   // AirPlay : envoyé depuis l'iPhone
   return /Mozilla/.test(ua) ? 'web' : 'other'
 }
 

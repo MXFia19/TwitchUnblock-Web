@@ -65,6 +65,9 @@ const KNOWN = [
   /^okhttp\/[\d.]+$/,
   /\b(?:ExoPlayerLib|AndroidXMedia3)\//, // lecteur Android par défaut
   /\bWeb0S\b/,                         // TV LG
+  // Récepteur AirPlay (TV) : le direct envoyé depuis l'iPhone, l'iPad ou le
+  // Mac, que la TV va chercher elle-même avec son agent (vu le 20/12/2026).
+  /^AirPlay\/[\d.]+ /,
   /^VLC\/|\bLibVLC\//,                 // VLC
   // Safari natif, agent complet (« Version/… Safari/… », ni Chrome ni autre).
   /^Mozilla\/5\.0 \((?:iPhone|iPad|iPod|Macintosh)[^)]*\) AppleWebKit\/[\d.]+ \(KHTML, like Gecko\) Version\/[\d.]+(?: Mobile\/\w+)? Safari\/[\d.]+$/,
