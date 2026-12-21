@@ -64,7 +64,7 @@ const QUOTA_FRESH_MS = 30 * 60 * 1000;
 // Relu dans D1 au plus une fois par minute et par instance.
 const QUOTA_MEM_MS = 60 * 1000;
 const QUOTA_HINT_ROUTES = new Set(['/api/ping', '/api/stats', '/api/announcement', '/api/poll', '/api/bot-commands/moobot']);
-const QUOTA_PLAYBACK_ROUTES = new Set(['/api/get-live', '/api/get-channel-videos', '/api/get-m3u8', '/api/proxy', '/api/recover-list', '/api/recover-resolve', '/api/token']);
+const QUOTA_PLAYBACK_ROUTES = new Set(['/api/get-live', '/api/get-channel-videos', '/api/get-m3u8', '/api/proxy', '/api/vod-master', '/api/recover-list', '/api/recover-resolve', '/api/token']);
 let quotaMem = null;   // { until, value: { day, requests, at } | null }
 
 const quotaPct = (v, def) => {
@@ -176,6 +176,7 @@ export default {
                 case '/api/get-channel-videos': return await handleGetVideos(url);
                 case '/api/get-m3u8': return await withProxyToken(await handleGetM3U8(url, workerOrigin), env, [workerOrigin]);
                 case '/api/proxy': return await handleProxy(url, request, env);
+                case '/api/vod-master': return await handleVodMaster(url, request, env);
                 case '/api/token': return await handleProxyTokenGet(request, env);
 
                 // Récupération de VODs supprimées (le navigateur ne peut joindre
@@ -741,8 +742,15 @@ async function handleGetM3U8(url, workerOrigin) {
             const rawLinks = await storyboardHack(seekUrl, vodId);
             if (Object.keys(rawLinks).length > 0) {
                 const proxied = (u) => useProxy ? `${workerOrigin}/api/proxy?url=${encodeURIComponent(u)}&isVod=true` : u;
-                // « Auto » = la meilleure qualité trouvée (l'ordre des réponses était aléatoire).
-                const finalLinks = { Auto: proxied(rawLinks[QUALITY_ORDER.find(q => rawLinks[q])]) };
+                // « Auto » : une liste maîtresse des qualités trouvées
+                // (/api/vod-master), pour que le lecteur puisse descendre
+                // quand le débit ne suit pas. C'était la meilleure qualité
+                // seule — souvent l'original en 1440p (~9 Mb/s) : la VOD
+                // calait toutes les 10 s sans pouvoir baisser (21/12/2026,
+                // VODs réservées aux abonnés). Sans assez de qualités, ou sans
+                // proxy, la meilleure qualité comme avant.
+                const master = useProxy ? backupMasterLink(rawLinks, vodId, workerOrigin) : null;
+                const finalLinks = { Auto: master || proxied(rawLinks[QUALITY_ORDER.find(q => rawLinks[q])]) };
                 // La version d'origine (dossier « chunked ») s'appelle « Source »,
                 // comme dans la liste maîtresse (variantName) : seuls les noms
                 // contenant un libellé connu étaient recopiés, et « chunked » n'en
@@ -1466,7 +1474,7 @@ async function withProxyToken(res, env, origins) {
     if (!data || typeof data !== 'object' || Array.isArray(data)) return res;
     // `origins` : liste, ou fonction qui la donne (lue seulement quand un jeton part).
     const list = typeof origins === 'function' ? await origins().catch(() => []) : origins;
-    const heads = [...new Set(list)].filter(Boolean).map((o) => `${o}/api/proxy?`);
+    const heads = [...new Set(list)].filter(Boolean).flatMap((o) => [`${o}/api/proxy?`, `${o}/api/vod-master?`]);
     const param = `tu=${encodeURIComponent(tok.tu)}`;
     const mark = (v, depth) => {
         if (typeof v === 'string') return heads.some((p) => v.startsWith(p)) && !/[?&]tu=/.test(v) ? `${v}&${param}` : v;
@@ -1914,6 +1922,61 @@ async function storyboardHack(seekUrl, vodId) {
         }));
         return found;
     } catch(e) { return {}; }
+}
+
+// ── Liste maîtresse du secours (VODs sans liste d'usher) ──────────────────
+// Le secours (storyboardHack) trouve des playlists par qualité, mais pas de
+// liste maîtresse : « Auto » ne pouvait être qu'une qualité fixe. Les
+// qualités H.264 trouvées (pas l'original, souvent en HEVC : changer de codec
+// en cours de route est incertain, ni le son seul) sont réunies ici, avec un
+// débit estimé — le lecteur mesure ensuite le vrai. Rien n'est demandé à
+// Twitch : la liste est écrite d'après l'adresse.
+const VOD_MASTER_LEVELS = {
+    '1080p60': { bw: 6500000, res: '1920x1080', fps: 60 }, '1080p30': { bw: 4500000, res: '1920x1080', fps: 30 },
+    '720p60': { bw: 3500000, res: '1280x720', fps: 60 }, '720p30': { bw: 2500000, res: '1280x720', fps: 30 },
+    '480p30': { bw: 1500000, res: '852x480', fps: 30 }, '360p30': { bw: 700000, res: '640x360', fps: 30 },
+    '160p30': { bw: 250000, res: '284x160', fps: 30 },
+};
+const VOD_MASTER_ROOT_RE = /^https:\/\/[a-z0-9.-]+\/[A-Za-z0-9_-]{1,200}$/;
+const vodMasterNameOk = (name, vodId) => name === 'index-dvr.m3u8' || name === `highlight-${vodId}.m3u8`;
+
+/** Lien de la liste maîtresse pour les qualités trouvées par le secours
+ *  (même dossier et même nom de playlist), ou null s'il y en a moins de 2. */
+function backupMasterLink(rawLinks, vodId, workerOrigin) {
+    const qs = Object.keys(VOD_MASTER_LEVELS).filter((q) => rawLinks[q]);
+    if (!qs.length) return null;
+    const m = /^(.*)\/[^/]+\/([^/]+)$/.exec(rawLinks[qs[0]]);
+    if (!m || !VOD_MASTER_ROOT_RE.test(m[1]) || !vodMasterNameOk(m[2], vodId)) return null;
+    const [, root, name] = m;
+    const same = qs.filter((q) => rawLinks[q] === `${root}/${q}/${name}`);
+    if (same.length < 2) return null;
+    return `${workerOrigin}/api/vod-master?id=${vodId}&root=${encodeURIComponent(root)}&name=${encodeURIComponent(name)}&q=${same.join(',')}`;
+}
+
+/** GET /api/vod-master?id&root&name&q[&tu] — la liste maîtresse, chaque
+ *  qualité par /api/proxy. Un jeton valable est recopié dans ses liens. */
+async function handleVodMaster(url, request, env) {
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: RESPONSE_HEADERS });
+    if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method Not Allowed', { status: 405, headers: RESPONSE_HEADERS });
+    const p = url.searchParams;
+    const vodId = p.get('id') || '', root = p.get('root') || '', name = p.get('name') || '';
+    const qs = [...new Set((p.get('q') || '').split(','))].filter((q) => Object.hasOwn(VOD_MASTER_LEVELS, q));
+    if (!VOD_ID_RE.test(vodId) || !VOD_MASTER_ROOT_RE.test(root) || !vodMasterNameOk(name, vodId) || !qs.length) {
+        return new Response('Paramètres invalides', { status: 400, headers: RESPONSE_HEADERS });
+    }
+    if (!(await proxyAllowed(`${root}/${qs[0]}/${name}`, clientKey48(request)))) return new Response('Hôte non autorisé', { status: 403, headers: RESPONSE_HEADERS });
+    const given = p.get('tu');
+    const tuParam = given && (await checkProxyToken(await proxyTokenState(env), given)) === 'ok' ? `&tu=${encodeURIComponent(given)}` : '';
+    const order = Object.keys(VOD_MASTER_LEVELS).filter((q) => qs.includes(q));
+    const lines = ['#EXTM3U', '#EXT-X-INDEPENDENT-SEGMENTS'];
+    for (const q of order) {
+        const l = VOD_MASTER_LEVELS[q];
+        lines.push(`#EXT-X-STREAM-INF:BANDWIDTH=${l.bw},RESOLUTION=${l.res},FRAME-RATE=${l.fps.toFixed(3)},VIDEO="${q}"`);
+        lines.push(`${url.origin}/api/proxy?url=${encodeURIComponent(`${root}/${q}/${name}`)}&isVod=true${tuParam}`);
+    }
+    return new Response(request.method === 'HEAD' ? null : lines.join('\n') + '\n', {
+        headers: { ...RESPONSE_HEADERS, 'Content-Type': 'application/vnd.apple.mpegurl', 'Cache-Control': 'private, max-age=300' },
+    });
 }
 
 // ── Original d'une VOD (dossier « chunked » du CDN) ──────────────────────

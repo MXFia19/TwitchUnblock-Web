@@ -273,6 +273,20 @@ async function handleVodLinks(req, res, url) {
   res.end(body)
 }
 
+/** GET /api/vod-master : liste maîtresse du secours des VODs (worker.js,
+ *  handleVodMaster), liens par le /api/proxy de ce serveur. */
+async function handleVodMaster(req, res, url) {
+  if (req.method === 'OPTIONS') { res.writeHead(204, CORS); return res.end() }
+  if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405, CORS); return res.end() }
+  if (!originOk(req.headers.origin, req.headers['user-agent'])) { res.writeHead(403); return res.end('Origin not allowed') }
+  const ask = new URL('/api/vod-master' + url.search, url.origin)
+  const r = await worker.fetch(new Request(ask, { method: req.method }), { PROXY_FETCH: proxyFetch, ...tokenEnv() }, { waitUntil() {}, passThroughOnException() {} })
+  const body = req.method === 'HEAD' ? '' : await r.text()
+  const out = { ...CORS, 'Content-Type': r.headers.get('content-type') || 'text/plain', 'Cache-Control': r.headers.get('cache-control') || 'no-store' }
+  res.writeHead(r.status, out)
+  res.end(body)
+}
+
 // ── Jeton de séance du proxy ───────────────────────────────────────────────
 // GET /api/token → { tu, tuExp } (handleProxyTokenGet de worker.js, avec la
 // clé reçue du Worker), ou 404 tant que ce serveur n'en a pas.
@@ -653,6 +667,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (url.pathname.startsWith('/playlist/') && LIVE_SOURCE) return await handleMasterPlaylist(req, res, url)
     if (url.pathname === '/api/get-m3u8') return await handleVodLinks(req, res, url)
+    if (url.pathname === '/api/vod-master') return await handleVodMaster(req, res, url)
     if (url.pathname === '/api/token') return await handleToken(req, res, url)
     if (url.pathname !== '/api/proxy') { res.writeHead(404, CORS); return res.end() }
     if (req.method === 'OPTIONS') { res.writeHead(204, CORS); return res.end() }

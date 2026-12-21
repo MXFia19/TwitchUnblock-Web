@@ -6,6 +6,18 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.21',
+    items: {
+      it: ['VOD riservati agli abbonati: «Automatica» può ora scendere di qualità quando la connessione non basta. Prima restava sull\'originale in 1440p e il video si bloccava ogni 10 secondi.'],
+      fr: ['VODs réservées aux abonnés : « Auto » peut maintenant baisser la qualité quand la connexion ne suit pas. Avant, il restait sur l’original en 1440p et la vidéo s’arrêtait toutes les 10 secondes.'],
+      en: ['Subscriber-only VODs: “Auto” can now lower the quality when your connection can’t keep up. Before, it stayed on the 1440p original and the video stopped every 10 seconds.'],
+      es: ['VODs solo para suscriptores: «Auto» ahora puede bajar la calidad cuando la conexión no da para más. Antes se quedaba en el original en 1440p y el vídeo se paraba cada 10 segundos.'],
+      ru: ['Записи только для подписчиков: «Авто» теперь может снижать качество, если соединение не справляется. Раньше оставался оригинал в 1440p, и видео останавливалось каждые 10 секунд.'],
+      'zh-Hant': ['訂閱者限定的 VOD：連線跟不上時，「自動」現在可以降低畫質。之前會停在 1440p 原始畫質，影片每 10 秒就卡住一次。'],
+      ar: ['مقاطع VOD المخصصة للمشتركين: يمكن لخيار «تلقائي» الآن خفض الجودة عندما لا يكفي الاتصال. في السابق كان يبقى على الأصل بدقة 1440p ويتوقف الفيديو كل 10 ثوانٍ.'],
+    },
+  },
+  {
     version: '2026.12.20e',
     items: {
       it: ['Modalità teatro: il pulsante in alto a sinistra apre i canali seguiti sopra il video, senza uscire dalla modalità teatro; si richiude con un clic accanto, Esc o scegliendo un canale.', 'Chat: tolto il titolo «Chat» in alto, che non serviva e prendeva spazio.', 'Italiano: il messaggio fissato si chiama ora «Fissato».'],
