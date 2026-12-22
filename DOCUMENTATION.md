@@ -609,7 +609,20 @@ tools/shipped-check.mjs  Checks of the Discord bot's shipped announcements: shor
 vercel.json          Website configuration on Vercel (former host, see Deployment)
 ```
 
-The website is plain JavaScript (ES modules) — no framework, no build step.
+### Interface
+
+The interface lives in `client/` (React, TypeScript, Tailwind). Everything else on the website, the player and the chat included, is plain JavaScript (ES modules) in `public/assets/js/`; the interface imports it and only talks to it through `client/src/engine.ts`, `client/src/player/engine-player.ts` and `client/src/chat/engine-chat.ts`.
+
+```sh
+cd client
+bun install
+bun run dev      # http://localhost:5173, reloads on save
+bun run build    # writes public/index.html and public/assets/app/
+```
+
+**Commit the result of `bun run build`** with the change: the host serves `public/` as it is. After a change to an inline script of a page, run `node tools/csp-check.mjs --fix` before the build. To log in on localhost with another Twitch app, put `VITE_TWITCH_CLIENT_ID=…` in `client/.env.local` (never committed).
+
+What the interface doesn't have yet opens in `public/classic.html`, at the same address: VODs, clips, a channel's other sections, multi-live, the update and install pages, and TV mode. The first script of `client/index.html` decides which one opens.
 
 ---
 
