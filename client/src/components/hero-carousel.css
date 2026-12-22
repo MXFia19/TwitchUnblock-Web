@@ -70,6 +70,10 @@
   .hero-info { inset: 0 0 0 auto; width: var(--info); height: auto; }
 }
 
+/* chanpreview.js lo muestra cuando el video arranca y lleva `aria-pressed`. */
+.hero-sound[hidden] { display: none; }
+.hero-sound[aria-pressed='true'] .is-muted, .hero-sound:not([aria-pressed='true']) .is-on { display: none; }
+
 @media (prefers-reduced-motion: reduce) {
   .hero-slide, .hero-slide::after, .hero-media, .hero-link { transition: none; }
 }

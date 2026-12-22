@@ -119,6 +119,7 @@ function Slide({ stream: s, place, onPick }: { stream: Stream; place: number; on
         <span className="absolute left-3 top-3 rounded-md bg-live px-1.5 py-0.5 text-xs font-medium text-white">{t('live_now')}</span>
         <span className="hero-info"><StreamInfo stream={s} /></span>
       </a>
+      {isCenter && <SoundButton />}
     </div>
   )
 }
@@ -141,6 +142,16 @@ function StreamInfo({ stream: s }: { stream: Stream }) {
         ))}
       </span>
     </span>
+  )
+}
+
+/** Lo maneja el motor (chanpreview.js): sale con el video y cambia el sonido. */
+function SoundButton() {
+  return (
+    <button type="button" hidden className="hero-sound press absolute left-3 top-[calc(var(--video)*9/16-3.25rem)] grid size-10 place-items-center rounded-full bg-black/60 text-white hover:bg-black/80">
+      <Icon name="volume-x" className="is-muted" />
+      <Icon name="volume" className="is-on" />
+    </button>
   )
 }
 
