@@ -5,6 +5,7 @@ import { changeLang, lang, t } from '../i18n'
 import { cn } from '../lib/cn'
 import { popoverDropdown } from '../lib/surface'
 import { Icon } from './Icon'
+import { SharedLayoutBg } from './SharedLayoutBg'
 
 const MENU_ID = 'language-menu'
 const GAP_PX = 6
@@ -58,7 +59,7 @@ export function LanguageMenu() {
         ref={trigger}
         type="button"
         popoverTarget={MENU_ID}
-        className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium hover:bg-raised"
+        className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium"
       >
         <Icon name="globe" className="size-[18px] text-muted" />
         <span className="flex-1">{t('language')}</span>
@@ -73,7 +74,7 @@ export function LanguageMenu() {
         className="t-dropdown fixed inset-auto m-0 w-48 overflow-hidden rounded-xl border border-line-strong bg-surface p-0 text-fg shadow-float"
       >
         <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-2 bg-surface [-webkit-mask-image:linear-gradient(to_bottom,black,transparent)]" />
-        <ul aria-label={t('language')} className="max-h-[inherit] overflow-y-auto overscroll-contain p-1.5">
+        <SharedLayoutBg as="ul" aria-label={t('language')} className="max-h-[inherit] overflow-y-auto overscroll-contain p-1.5">
           {options.map((o) => (
             <li key={o.id}>
               <button
@@ -81,14 +82,14 @@ export function LanguageMenu() {
                 lang={o.id || undefined}
                 aria-current={o.id === current || undefined}
                 onClick={() => pick(o.id)}
-                className="flex h-9 w-full items-center gap-3 rounded-lg px-2.5 text-left text-sm hover:bg-raised focus-visible:bg-raised focus-visible:outline-none"
+                className="flex h-9 w-full items-center gap-3 rounded-lg px-2.5 text-left text-sm focus-visible:outline-none"
               >
                 <span className={cn('flex-1 truncate', o.id === current && 'font-medium')}>{o.label}</span>
                 {o.id === current && <Icon name="check" className="size-4 text-accent-hi" />}
               </button>
             </li>
           ))}
-        </ul>
+        </SharedLayoutBg>
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-2 bg-surface [-webkit-mask-image:linear-gradient(to_top,black,transparent)]" />
       </div>
     </>
