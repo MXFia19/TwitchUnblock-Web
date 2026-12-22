@@ -26,6 +26,10 @@
   --color-accent-fg: #ffffff;
   --color-live: #eb0400;
 
+  /* Elevación de lo que flota (barra, chat, menús). shadow-lg de Tailwind
+     (negro al 10 %) no se ve sobre fondo oscuro. */
+  --shadow-float: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.35);
+
   /* Mismo giro que el spinner del reproductor (0.8 s), que aparece justo después. */
   --animate-spin: spin 0.8s linear infinite;
 }
