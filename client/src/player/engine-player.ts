@@ -1,4 +1,4 @@
-// El Player del motor (public/assets/js/player.js) con tipos mínimos.
+// the engine's player (player.js), minimally typed
 import { applyStatic as rawApplyStatic } from '../../../public/assets/js/i18n.js'
 import { Player as RawPlayer } from '../../../public/assets/js/player.js'
 import { followHidden } from '../lib/surface'
@@ -12,63 +12,59 @@ export type EnginePlayer = {
   load: (o: { links: Record<string, string>; variants?: Record<string, unknown>; kind: 'live' | 'vod'; startAt?: number }) => void
   swapLinks: (links: Record<string, string>, variants?: Record<string, unknown>) => void
   setHeading: (o: { name?: string; title?: string; game?: string; avatar?: string }) => void
-  /** Segundos de retraso de la imagen: el chat se sincroniza con esto. */
+  /** how far behind the video is, in seconds. the chat syncs to it */
   chatDelay: () => number
   seekBy: (seconds: number) => void
   togglePiP: () => void
-  /** Compresor de audio: lo guarda y lo aplica. */
+  /** saves it and applies it */
   setCompressor: (on: boolean) => void
   closeMenu: () => void
-  /** Aviso breve al centro del video. */
+  /** short message over the video */
   flash: (text: string) => void
-  /** Muestra los controles un momento. */
   showUI: () => void
-  /** Detiene la lectura (fin del directo): deja de pedir la lista. */
+  /** stops loading, once the stream ends */
   stop: () => void
-  /** Suelta el video. El motor puede volver a cargar otro después. */
+  /** the engine can load another video later */
   destroy: () => void
 }
 
 type Hooks = {
   fullscreenTarget: HTMLElement
   onError: () => void
-  /** Relay caído: true si ya se cambió a otra fuente. */
+  /** true when another source took over */
   onWorkerDown: (base: string) => boolean
   isChatOpen: () => boolean
   onToggleChat: () => void
-  /** Botón de teatro y tecla «t». */
+  /** button and the t key */
   onTheatre: () => void
 }
 
-// El JSDoc de player.js no lista todas las opciones que lee (keysActive…).
+// its JSDoc misses some of the options it reads
 const Player = RawPlayer as unknown as new (root: HTMLElement, o: Record<string, unknown>) => EnginePlayer
 
-// Su JSDoc dice `root = document`, pero acepta cualquier nodo.
+// its JSDoc says document, but it takes any node
 const applyStatic = rawApplyStatic as (root: ParentNode) => void
 
 const noop = () => {}
 const no = () => false
 
-// El Player engancha escuchas a `document` y nunca las suelta: está hecho para
-// vivir toda la visita, como en main.js. Por eso hay uno solo, que pasa de una
-// página a otra; `active` es quién lo tiene ahora.
+// the player never drops its document listeners, so one instance moves between pages. `active`
+// is who holds it now
 let shared: { root: HTMLElement; player: EnginePlayer } | null = null
 let active: Hooks | null = null
 
-/** Con el foco del teclado en un botón o enlace, Espacio lo activa a él y no
- *  pausa el video. */
+/** with a button focused, Space presses it and does not pause */
 const isSpaceForControl = () => {
   const key = (window.event as KeyboardEvent | undefined)?.key
   return key === ' ' && Boolean(document.activeElement?.matches(':is(a[href], button, select, summary, [role="button"]):focus-visible'))
 }
 
-/** Con el foco en un menú o una lista, las flechas son suyas. */
+/** in a menu or list, the arrows are its own */
 const isInMenu = () => Boolean(document.activeElement?.closest('select, [popover]'))
 
 const areKeysActive = () => active !== null && !isSpaceForControl() && !isInMenu()
 
-/** Las funciones que el motor llama sin `?.` (onFatal, onSlowRelay) llevan un
- *  valor seguro. */
+/** callbacks the engine calls without `?.` get a safe default */
 function createShared() {
   const root = document.createElement('div')
   const player = new Player(root, {
@@ -87,7 +83,6 @@ function createShared() {
   })
   const menu = root.querySelector<HTMLElement>('.p-menu')
   if (menu) settingsMenu(menu, player)
-  // El Player deja data-i18n-title en sus botones; main.js los traduce así.
   applyStatic(root)
   subscribeLang(() => { applyStatic(root); translateControls(player) })
   followHidden(menu, 'dropdown', 'bottom-right')
@@ -96,7 +91,7 @@ function createShared() {
   return { root, player }
 }
 
-/** Textos que el motor escribe según el estado: calidad, pausa y sonido. */
+/** texts the engine writes by state: quality, pause and sound */
 function translateControls(player: EnginePlayer) {
   const engine = player as EnginePlayer & Record<'updateQualityLabel' | 'syncPlay' | 'syncVolume', () => void>
   engine.updateQualityLabel()
@@ -104,14 +99,13 @@ function translateControls(player: EnginePlayer) {
   engine.syncVolume()
 }
 
-/** Ya empezado el video, un corte breve no enseña el indicador de carga
- *  (player-skin.css espera 300 ms); al abrir un directo sale enseguida. */
+/** once playing, a short drop shows no spinner. a new stream shows it at once */
 function spinnerPatience(root: HTMLElement, video: HTMLVideoElement) {
   video.addEventListener('playing', () => root.classList.add('has-played'))
   video.addEventListener('emptied', () => root.classList.remove('has-played'))
 }
 
-/** Pone el Player en `host` y lo entrega con su limpieza. */
+/** moves the player into host and returns its cleanup */
 export function mountPlayer(host: HTMLElement, hooks: Hooks): { player: EnginePlayer; release: () => void } {
   shared ??= createShared()
   const { root, player } = shared

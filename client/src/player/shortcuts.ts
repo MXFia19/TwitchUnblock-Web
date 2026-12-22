@@ -1,15 +1,14 @@
-// Teclas que el reproductor del motor no tiene, o hace distinto, siguiendo la
-// lista de Emil Kowalski sobre el reproductor de YouTube: saltos de 5 s que se
-// suman, nivel de volumen en pantalla e «i» para imagen en imagen.
+// keys the engine's player lacks, after Emil Kowalski's list: chained 5 s skips, volume level,
+// i for picture in picture
 import { icon } from '../../../public/assets/js/util.js'
 import type { EnginePlayer } from './engine-player'
 
 const SKIP_S = 5
-/** Pulsaciones más juntas que esto cuentan como un solo salto. */
+/** closer than this, presses add up to one skip */
 const CHAIN_MS = 800
 const LEVEL_MS = 900
 
-/** `isActive` es la misma condición que usa el motor para sus teclas. */
+/** isActive: the same check the engine uses for its keys */
 export function addShortcuts(root: HTMLElement, player: EnginePlayer, isActive: () => boolean) {
   const skip = chainedSkip(player)
   const showLevel = volumeLevel(root, player.video)
@@ -18,7 +17,7 @@ export function addShortcuts(root: HTMLElement, player: EnginePlayer, isActive: 
     !e.ctrlKey && !e.metaKey && !e.altKey && isActive()
     && !(e.target instanceof Element && e.target.closest('input, textarea, [contenteditable]'))
 
-  // En captura: antes que el motor, que ignora lo que ya viene atendido.
+  // capture: before the engine, which skips handled keys
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || !isOurs(e)) return
     const run = {
@@ -32,14 +31,13 @@ export function addShortcuts(root: HTMLElement, player: EnginePlayer, isActive: 
     player.showUI()
   }, true)
 
-  // Después del motor, que es quien cambia el volumen.
+  // after the engine, which changes the volume
   document.addEventListener('keydown', (e) => {
     if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && isOurs(e)) showLevel()
   })
 }
 
-/** Cada pulsación salta 5 s; seguidas y en la misma dirección, el aviso
- *  muestra la suma: 5, 10, 15… */
+/** in the same direction the message adds up: 5, 10, 15… */
 function chainedSkip(player: EnginePlayer) {
   let total = 0
   let lastAt = 0
@@ -52,7 +50,6 @@ function chainedSkip(player: EnginePlayer) {
   }
 }
 
-/** Nivel de volumen arriba del video mientras se usan las flechas. */
 function volumeLevel(root: HTMLElement, video: HTMLVideoElement) {
   const el = document.createElement('div')
   el.className = 'p-level'

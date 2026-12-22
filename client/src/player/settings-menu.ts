@@ -1,14 +1,12 @@
-// Menú de la tuerca, como el de YouTube: una fila por ajuste con su valor, y
-// cada una abre su lista. El motor escribe un panel plano (player.js,
-// toggleMenu) cada vez que se abre; aquí se reparte en páginas sin tocar sus
-// botones, que siguen siendo los que cambian el ajuste.
+// gear menu, one row per setting. the engine writes a flat panel each time it opens: this
+// splits it into pages and keeps its buttons
 import { ICONS, type IconName } from '../icons'
 import { hoverBackground } from '../lib/hoverBackground'
 import type { EnginePlayer } from './engine-player'
 
 type Section = { kind: string; label: string; value: string; hint: string; nodes: Element[] }
 
-/** De qué trata cada sección: el `data-*` que llevan sus botones. */
+/** each section, by the data-* of its buttons */
 const SECTION_ICONS: Record<string, IconName> = {
   q: 'sliders-horizontal', comp: 'audio-lines', sleep: 'moon', s: 'gauge', src: 'globe', goto: 'clock',
 }
@@ -37,7 +35,7 @@ const button = (role: string, html: string) => {
 export function settingsMenu(menu: HTMLElement, player: EnginePlayer) {
   menu.dataset.i18nLabel = 'settings'
   const observer = new MutationObserver(() => {
-    // Los capítulos usan el mismo panel, pero ya son una sola lista.
+    // chapters share the panel but are a single list
     if (menu.dataset.kind !== 'chapters') build(menu, player)
     observer.takeRecords()
   })
@@ -48,7 +46,7 @@ export function settingsMenu(menu: HTMLElement, player: EnginePlayer) {
 }
 
 function build(menu: HTMLElement, player: EnginePlayer) {
-  // Primero lo que abre una lista; el interruptor, que actúa ahí mismo, al final.
+  // rows that open a list first, the switch last
   const sections = readSections(menu).sort((a, b) => Number(a.kind === 'comp') - Number(b.kind === 'comp'))
   const pages = document.createElement('div')
   pages.className = 'p-pages t-page-slide t-resize'
@@ -87,7 +85,7 @@ function build(menu: HTMLElement, player: EnginePlayer) {
   show(root)
 }
 
-/** Las filas de una página, con el fondo que se desliza entre ellas. */
+/** the rows of a page, with the gliding background */
 function listOf(rows: Element[]) {
   const list = document.createElement('div')
   list.className = 'relative isolate'
@@ -104,7 +102,7 @@ function backRow(label: string, onBack: (byKeyboard: boolean) => void) {
   return row
 }
 
-/** Igual que los interruptores del menú de la cuenta; no cierra el menú. */
+/** does not close the menu */
 function compressorRow(s: Section, player: EnginePlayer) {
   let isOn = s.nodes.some((n) => n.matches('[data-comp="1"].on'))
   const row = button('menuitemcheckbox', svg(SECTION_ICONS.comp, 'size-[18px] text-muted'))
@@ -130,14 +128,14 @@ function compressorRow(s: Section, player: EnginePlayer) {
   return row
 }
 
-/** El panel del motor: un título y, hasta el siguiente, lo suyo. */
+/** a title, and what follows until the next one */
 function readSections(menu: HTMLElement): Section[] {
   const sections: Section[] = []
   for (const el of [...menu.children]) {
-    // Abren pantallas del sitio original que esta interfaz no tiene.
+    // opens screens this ui does not have
     if (el.matches('.p-menu-report')) continue
     if (el.matches('.p-menu-title')) {
-      // «Temporizador · 25 min»: el nombre y lo que queda.
+      // "Sleep timer · 25 min": name and what is left
       const [label = '', value = ''] = (el.textContent ?? '').split(' · ')
       sections.push({ kind: '', label, value, hint: el.getAttribute('title') ?? '', nodes: [] })
       continue
@@ -154,7 +152,7 @@ function readSections(menu: HTMLElement): Section[] {
   return sections
 }
 
-/** Un botón del motor con el aspecto de las opciones del menú de idioma. */
+/** an engine button, styled like the language options */
 function asOption(b: HTMLButtonElement) {
   const isOn = b.matches('.on')
   const label = b.textContent?.trim() ?? ''
