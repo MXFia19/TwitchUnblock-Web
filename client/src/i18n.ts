@@ -10,6 +10,7 @@ const UI = {
   signIn: ['Log in', 'Se connecter', 'Iniciar sesión', 'Accedi', 'Войти', '登入', 'تسجيل الدخول'],
   previous: ['Previous', 'Précédent', 'Anterior', 'Precedente', 'Назад', '上一個', 'السابق'],
   retry: ['Try again', 'Réessayer', 'Reintentar', 'Riprova', 'Повторить', '重試', 'إعادة المحاولة'],
+  trending: ['Trending', 'Tendances', 'Tendencias', 'Tendenze', 'В тренде', '熱門', 'الرائج'],
   explore: ['Browse', 'Explorer', 'Explorar', 'Esplora', 'Обзор', '瀏覽', 'استكشاف'],
   exploreCategories: ['Browse categories', 'Explorer les catégories', 'Explorar categorías', 'Esplora le categorie', 'Смотреть категории', '瀏覽分類', 'استكشاف الفئات'],
   channels: ['Channels', 'Chaînes', 'Canales', 'Canali', 'Каналы', '頻道', 'القنوات'],
