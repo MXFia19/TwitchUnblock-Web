@@ -85,6 +85,7 @@ function createShared() {
   const menu = root.querySelector<HTMLElement>('.p-menu')
   followHidden(menu, 'dropdown', 'bottom-right')
   addShortcuts(root, player, areKeysActive)
+  spinnerPatience(root, player.video)
   if (menu) new MutationObserver(() => compressorAsSwitch(menu)).observe(menu, { childList: true })
   return { root, player }
 }
@@ -99,6 +100,13 @@ function compressorAsSwitch(menu: HTMLElement) {
   other.setAttribute('role', 'switch')
   other.setAttribute('aria-checked', String(now.dataset.comp === '1'))
   other.setAttribute('aria-label', other.parentElement?.previousElementSibling?.textContent ?? '')
+}
+
+/** Ya empezado el video, un corte breve no enseña el indicador de carga
+ *  (player-skin.css espera 300 ms); al abrir un directo sale enseguida. */
+function spinnerPatience(root: HTMLElement, video: HTMLVideoElement) {
+  video.addEventListener('playing', () => root.classList.add('has-played'))
+  video.addEventListener('emptied', () => root.classList.remove('has-played'))
 }
 
 /** Pone el Player en `host` y lo entrega con su limpieza. */

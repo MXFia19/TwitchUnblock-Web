@@ -248,3 +248,6 @@
 .player .p-level-bar { width: 96px; height: 4px; border-radius: 999px; overflow: hidden; background: rgb(255 255 255 / 0.25); }
 .player .p-level-bar span { display: block; height: 100%; background: #fff; transform-origin: left; }
 .player .p-level-n { min-width: 3ch; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
+
+.player.has-played .p-spinner { animation: p-spinner-in 150ms ease 300ms backwards; }
+@keyframes p-spinner-in { from { opacity: 0; } }
