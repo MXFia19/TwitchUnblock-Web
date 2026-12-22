@@ -45,14 +45,8 @@
   .player .p-progress:hover .p-track { transform: scaleY(1.5); }
 }
 
-/* Volumen: el ancho queda reservado y la barra se revela con clip-path,
-   así la hora de al lado no se mueve al pasar el mouse. */
-.player .p-vol {
-  width: 76px; margin-right: 6px;
-  clip-path: inset(0 100% 0 0);
-  transition: clip-path 200ms var(--ease-out-strong), opacity 200ms ease;
-}
-.player :is(.p-volume:hover, .p-volume:focus-within) .p-vol { clip-path: inset(0); opacity: 1; }
+/* Volumen siempre a la vista: escondido dejaba un hueco en la barra. */
+.player .p-vol, .player .p-volume:hover .p-vol { width: 72px; margin: 0 8px 0 2px; opacity: 1; transition: none; }
 
 /* Cifras de ancho fijo: la hora y el retraso no bailan. */
 .player :is(.p-time, .p-latency, .p-q-label, .p-q-speed) {
