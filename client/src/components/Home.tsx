@@ -1,7 +1,8 @@
-import type { Channel, Stream } from '../engine'
-import { t, ui } from '../i18n'
+import { useCallback } from 'react'
+import { getTopStreams, type Channel, type Stream } from '../engine'
+import { lang, t, ui } from '../i18n'
 import type { IconName } from '../icons'
-import type { Async } from '../lib/useAsync'
+import { useAsync, type Async } from '../lib/useAsync'
 import { useTopCategories } from '../lib/useTopCategories'
 import { PATHS } from '../router'
 import { CategoryGrid } from './CategoryGrid'
@@ -69,9 +70,29 @@ function HeroSkeleton() {
   )
 }
 
-/** Tus canales en vivo. */
+/** Tus canales en vivo; si no hay ninguno, los más vistos en tu idioma. */
 function LiveContent({ channels }: { channels: Async<Channel[]> }) {
   const live = channels.status === 'ready' ? channels.data.flatMap((c): Stream[] => (c.stream ? [c.stream] : [])) : []
-  if (!live.length) return null
+  if (!live.length) return <TopLive />
   return <HeroCarousel label={t('home_followed')} streams={live.slice(0, MAX_LIVE_SLIDES)} />
+}
+
+function TopLive() {
+  const load = useCallback(() => getTopStreams(lang().split('-')[0]), [])
+  const top = useAsync(load)
+  if (top.status === 'loading') return <HeroSkeleton />
+  if (top.status === 'error' || !top.data.length) {
+    return (
+      <div className="mx-4 rounded-2xl bg-panel px-6 py-12 text-center md:mx-14">
+        <h2 className="text-balance font-medium">{top.status === 'error' ? ui('loadFailed') : t('no_live')}</h2>
+        <a href={PATHS.explore} className="press mt-5 inline-flex rounded-lg bg-fg px-3 py-1.5 text-sm font-medium text-bg">{ui('exploreCategories')}</a>
+      </div>
+    )
+  }
+  return (
+    <>
+      <h2 className="mb-4 px-4 text-balance text-lg font-medium md:px-14">{t('top')}</h2>
+      <HeroCarousel label={t('top')} streams={top.data.slice(0, MAX_LIVE_SLIDES)} />
+    </>
+  )
 }
