@@ -2,6 +2,7 @@
 import { ICONS } from '../icons'
 import { followHidden } from '../lib/surface'
 import { cleanCommands, refreshSpin } from './chat-panels'
+import { smoothResume } from './chat-scroll'
 import type { EngineChat } from './engine-chat'
 
 type Internals = EngineChat & {
@@ -25,6 +26,7 @@ export function chatMotion(root: HTMLElement, view: EngineChat) {
   pinnedMessage(q('.chat-pinned'))
   notices(q('.chat-events'), q('.chat-drops'), chat)
   syncChip(q('.chat-sync'), chat)
+  smoothResume(q('.chat-list'), q('.chat-resume'), chat)
   refreshSpin(q('.chat-users'), chat)
   cleanCommands(q('.bot-cmds'))
   // panels that rise from the composer stay within the list
