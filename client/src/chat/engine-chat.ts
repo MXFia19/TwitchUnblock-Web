@@ -5,11 +5,15 @@ import { playerPrefs } from '../engine'
 import { followHidden } from '../lib/surface'
 import { subscribeLang } from '../i18n'
 import { getSession, signIn } from '../session'
+import { chatLoading } from './chat-loading'
 import { chatMotion } from './chat-motion'
 
 export type EngineChat = {
   openLive: (o: { channel: string; channelId: string | null }) => void
   openOffline: (channel: string, channelId?: string | null) => void
+  /** replay: the messages follow `tick` */
+  openVod: (o: { videoId: string; channelId: string; channelLogin: string; startAt: number }) => void
+  tick: (seconds: number) => void
   close: () => void
   /** reconnects to the same channel with the new account */
   sessionChanged: () => void
@@ -27,7 +31,7 @@ const Chat = ChatView as unknown as new (root: HTMLElement, o: Record<string, un
 const applyStatic = rawApplyStatic as (root: ParentNode) => void
 
 // one for the whole visit, like the player
-let shared: { root: HTMLElement; chat: EngineChat } | null = null
+let shared: { root: HTMLElement; chat: EngineChat; startLoading: () => void } | null = null
 let active: Hooks | null = null
 
 function createShared() {
@@ -52,7 +56,7 @@ function createShared() {
   followHidden(q('.chat-resume'), 'toast')
   chatMotion(root, chat)
   subscribeLang(() => { applyStatic(root); translateOpen(chat, q('.chat-status')) })
-  return { root, chat }
+  return { root, chat, startLoading: chatLoading(root) }
 }
 
 /** what the engine already wrote in the previous language. messages stay */
@@ -72,9 +76,10 @@ function translateOpen(chat: EngineChat, status: HTMLElement | null) {
 /** moves the chat into host and returns its cleanup */
 export function mountChat(host: HTMLElement, hooks: Hooks): { chat: EngineChat; release: () => void } {
   shared ??= createShared()
-  const { root, chat } = shared
+  const { root, chat, startLoading } = shared
   active = hooks
   host.appendChild(root)
+  startLoading()
   const release = () => {
     chat.close()
     if (active === hooks) { active = null; root.remove() }

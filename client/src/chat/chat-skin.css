@@ -117,6 +117,33 @@
 /* ── messages ── */
 /* rounded rows, so hover marks a pill and not a full stripe */
 .chat .chat-list { padding: 6px 0 10px; }
+/* until the first message: skeleton reveal (14), like the lists of streams */
+.chat .chat-list, .chat .chat-skel {
+  transition:
+    opacity var(--reveal-dur) var(--reveal-ease),
+    filter  var(--reveal-dur) var(--reveal-ease);
+}
+.chat .chat-skel {
+  position: absolute;
+  inset: 44px 0 var(--composer-h, 0px);
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  overflow: hidden;
+  padding: 14px 16px;
+  opacity: 0;
+  filter: blur(var(--reveal-blur));
+  pointer-events: none;
+}
+.chat .chat-skel span { height: 12px; border-radius: 6px; background: var(--color-surface); }
+.chat.is-loading .chat-skel { opacity: 1; filter: none; }
+.chat.is-loading .chat-skel span { animation: t-skel-pulse var(--pulse-dur) ease-in-out infinite; }
+.chat.is-loading .chat-list { opacity: 0; filter: blur(var(--reveal-blur)); }
+.chat.is-loading :is(.chat-list, .chat-skel) { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .chat .chat-list, .chat .chat-skel { transition: none; }
+  .chat.is-loading .chat-skel span { animation: none; }
+}
 .chat .msg {
   margin: 0 6px; padding: 3px 10px; border-radius: 8px;
   line-height: 1.5; color: var(--text);
