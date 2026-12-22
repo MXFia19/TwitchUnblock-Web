@@ -1,3 +1,5 @@
+import { KEYLINE } from './icons-keyline.js'
+
 // ═══════════════════════════════════════════════════════════════════════════
 //  Petits outils partagés : échappement, formats, icônes, notifications.
 // ═══════════════════════════════════════════════════════════════════════════
@@ -156,7 +158,7 @@ const PATHS = {
 }
 
 export function icon(name, size = 20) {
-  return `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[name] ?? ''}</svg>`
+  return `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${KEYLINE[name] ?? PATHS[name] ?? ''}</svg>`
 }
 
 // ── Notifications ──────────────────────────────────────────────────────────
