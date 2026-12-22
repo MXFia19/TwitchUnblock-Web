@@ -5,7 +5,7 @@ import { cn } from '../lib/cn'
 import '../player/player-base.css'
 import '../player/player-skin.css'
 import { SkeletonReveal } from './SkeletonReveal'
-import { HeaderSkeleton } from './WatchParts'
+import { HeaderSkeleton, WatchLoading } from './WatchParts'
 
 export type Hosts = { frame: HTMLElement; player: HTMLElement; chat: HTMLElement }
 
@@ -19,7 +19,7 @@ type Props = {
   /** puts the engine's player and chat in place and returns its cleanup. must be stable */
   mount: (hosts: Hosts, controls: FrameControls) => () => void
   overlay: ReactNode
-  /** the header is still on its way */
+  /** nothing to play yet, and the header may still be on its way */
   isLoading: boolean
   header: ReactNode
   about: ReactNode
@@ -37,6 +37,7 @@ export function WatchFrame({ mount, overlay, isLoading, header, about }: Props) 
   const frame = useRef<HTMLDivElement>(null)
   const playerHost = useRef<HTMLDivElement>(null)
   const chatHost = useRef<HTMLElement>(null)
+  const chatSlide = useRef<HTMLDivElement>(null)
   const isChatOpenRef = useRef(true)
   const [isChatOpen, setIsChatOpen] = useState(true)
   const [isTheatre, setIsTheatre] = useState(storedTheatre)
@@ -47,7 +48,13 @@ export function WatchFrame({ mount, overlay, isLoading, header, about }: Props) 
       { frame: frame.current, player: playerHost.current, chat: chatHost.current },
       {
         isChatOpen: () => isChatOpenRef.current,
-        setChat: (open) => setIsChatOpen((v) => (isChatOpenRef.current = typeof open === 'function' ? open(v) : open)),
+        setChat: (open) => {
+          // on phones it leaves the flow to slide down, so it keeps its height
+          const slide = chatSlide.current
+          if (slide && isChatOpenRef.current) slide.style.setProperty('--chat-h', `${slide.offsetHeight}px`)
+          isChatOpenRef.current = typeof open === 'function' ? open(isChatOpenRef.current) : open
+          setIsChatOpen(isChatOpenRef.current)
+        },
         toggleTheatre: () => setIsTheatre((v) => !v),
       },
     )
@@ -73,7 +80,7 @@ export function WatchFrame({ mount, overlay, isLoading, header, about }: Props) 
 
   // 12 px to the edges and between panels, like the sidebar
   return (
-    <div className={cn('flex h-full flex-col lg:flex-row lg:gap-3 lg:p-3 lg:pt-0', isTheatre && 'lg:gap-0 lg:p-0')}>
+    <div className={cn('relative flex h-full flex-col overflow-hidden lg:flex-row lg:p-3 lg:pt-0', isTheatre && 'lg:p-0')}>
       <div className={cn('lg:min-w-0 lg:flex-1 lg:overflow-y-auto', isChatOpen ? 'shrink-0' : 'max-lg:min-h-0 max-lg:flex-1 max-lg:overflow-y-auto')}>
         <div
           ref={frame}
@@ -83,6 +90,7 @@ export function WatchFrame({ mount, overlay, isLoading, header, about }: Props) 
           )}
         >
           <div ref={playerHost} className="contents" />
+          <WatchLoading isLoading={isLoading} />
           {overlay}
         </div>
         <div className={cn(isTheatre && 'lg:hidden')}>
@@ -91,15 +99,16 @@ export function WatchFrame({ mount, overlay, isLoading, header, about }: Props) 
           <div className={cn(isChatOpen && 'max-lg:hidden')}>{about}</div>
         </div>
       </div>
-      <aside
-        ref={chatHost}
-        hidden={!isChatOpen}
-        aria-label="Chat"
-        className={cn(
-          'flex min-h-0 flex-1 flex-col overflow-hidden border-t border-line bg-panel lg:w-[340px] lg:flex-none lg:rounded-2xl lg:border-t-0 lg:shadow-float lg:ring-1 lg:ring-line',
-          isTheatre && 'lg:rounded-none lg:border-l lg:shadow-none lg:ring-0',
-        )}
-      />
+      <div ref={chatSlide} inert={!isChatOpen} data-open={isChatOpen} className="chat-slide flex min-h-0 lg:shrink-0">
+        <aside
+          ref={chatHost}
+          aria-label="Chat"
+          className={cn(
+            'flex min-h-0 flex-col overflow-hidden border-t border-line bg-panel max-lg:w-full lg:ml-3 lg:w-[340px] lg:shrink-0 lg:rounded-2xl lg:border-t-0 lg:shadow-float lg:ring-1 lg:ring-line',
+            isTheatre && 'lg:ml-0 lg:w-[352px] lg:rounded-none lg:border-l lg:shadow-none lg:ring-0',
+          )}
+        />
+      </div>
     </div>
   )
 }

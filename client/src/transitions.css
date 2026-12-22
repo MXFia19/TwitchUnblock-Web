@@ -415,3 +415,36 @@
 ::view-transition-new(channel-page) { animation: channel-page-in var(--page-slide-dur) var(--page-slide-ease) both; }
 @keyframes channel-page-out { to { opacity: 0; } }
 @keyframes channel-page-in { from { opacity: 0; transform: translateY(var(--page-slide-distance)); } }
+
+/* ── card resize (01): the chat slides out of the window ── */
+/* its slot shrinks and the chat keeps its width, so it leaves by the right edge while the
+   video takes the space */
+.chat-slide { visibility: visible; }
+.chat-slide[data-open="false"] { visibility: hidden; }
+@media (min-width: 64rem) {
+  .chat-slide {
+    width: 352px;
+    transition:
+      width      var(--resize-dur) var(--resize-ease),
+      visibility var(--resize-dur);
+  }
+  .chat-slide[data-open="false"] { width: 0; }
+}
+/* phones: it leaves by the bottom, over the text that takes its place */
+@media (max-width: 63.98rem) {
+  .chat-slide {
+    flex: 1;
+    transition:
+      transform  var(--resize-dur) var(--resize-ease),
+      visibility var(--resize-dur);
+  }
+  .chat-slide[data-open="false"] {
+    position: absolute;
+    inset: auto 0 0;
+    height: var(--chat-h);
+    transform: translateY(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-slide { transition: none !important; }
+}
