@@ -138,6 +138,15 @@ export function rememberModTools(scopes: string[]) {
   try { localStorage.setItem(api.MOD_TOOLS_KEY, '1') } catch { /* sin almacenamiento */ }
 }
 
+/** Como logout() de main.js: el próximo inicio pasa por la pantalla de Twitch
+ *  (si no, reconecta en silencio la cuenta anterior) y olvida la moderación. */
+export function markSignedOut() {
+  try {
+    localStorage.setItem(api.FORCE_VERIFY_KEY, '1')
+    localStorage.removeItem(api.MOD_TOOLS_KEY)
+  } catch { /* sin almacenamiento */ }
+}
+
 /** Pregunta a Twitch de quién es el token: null si lo rechaza, `offline` si no responde. */
 export const validateToken = (token: string) => api.validateToken(token) as Promise<TokenCheck | null>
 
@@ -153,6 +162,14 @@ export const getAccountFollows = (userId: string) => api.getFollowedLogins(userI
 export async function getAvatar(login: string): Promise<string | null> {
   const map = (await api.getAvatars([login])) as Record<string, string>
   return map[login] ?? null
+}
+
+/** Invalida el token en Twitch (no solo lo olvida aquí). */
+export function revokeToken(token: string) {
+  return fetch('https://id.twitch.tv/oauth2/revoke', {
+    method: 'POST',
+    body: new URLSearchParams({ client_id: api.HELIX_CLIENT_ID, token }),
+  }).catch(() => {})
 }
 
 // ── Búsqueda y directorio ─────────────────────────────────────────────────

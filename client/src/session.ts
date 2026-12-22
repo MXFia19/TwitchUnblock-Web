@@ -5,7 +5,7 @@ import { useSyncExternalStore } from 'react'
 import { toast } from '../../public/assets/js/util.js'
 import { t } from './i18n'
 import {
-  getAvatar, loginUrl, rememberModTools, setStoredToken, storedToken, validateToken,
+  getAvatar, loginUrl, markSignedOut, rememberModTools, revokeToken, setStoredToken, storedToken, validateToken,
   type LoginOptions,
 } from './engine'
 
@@ -88,6 +88,17 @@ export function signIn(opts?: LoginOptions) {
   if (popup) return
   try { sessionStorage.setItem('tu_login_back', location.pathname + location.search + location.hash) } catch { /* sin almacenamiento */ }
   location.href = url
+}
+
+export function signOut() {
+  // Se lee antes de borrar: si Twitch no respondió, solo está en el almacén.
+  const token = current.token ?? storedToken()
+  attempt++
+  clearTimeout(retryTimer)
+  markSignedOut()
+  setStoredToken(null)
+  update(SIGNED_OUT)
+  if (token) void revokeToken(token)
 }
 
 function onLoginMessage(e: MessageEvent) {
