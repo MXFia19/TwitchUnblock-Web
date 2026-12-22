@@ -9,7 +9,7 @@ const tabs = (): { href: string; label: string; icon: IconName }[] => [
   { href: PATHS.explore, label: ui('explore'), icon: 'grid-2x2' },
 ]
 
-/** Navegación en teléfono, donde la barra de arriba no tiene lugar para ella. */
+/** phone navigation */
 export function TabBar({ current }: { current: string }) {
   return (
     <nav className="grid shrink-0 grid-cols-3 border-t border-line bg-panel pb-[env(safe-area-inset-bottom)] sm:hidden">

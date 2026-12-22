@@ -5,8 +5,7 @@ import { COMPACT, viewersLabel } from '../lib/format'
 
 type Props = { value: number; className?: string }
 
-/** Espectadores con el punto de «en directo». Las cifras ruedan cuando el
- *  número cambia (NumberFlow, que ya respeta «reducir movimiento»). */
+/** digits roll when the count changes (NumberFlow respects reduced motion) */
 export function Viewers({ value, className }: Props) {
   return (
     <span className={cn('inline-flex items-center gap-1.5 text-xs tabular-nums', className)}>

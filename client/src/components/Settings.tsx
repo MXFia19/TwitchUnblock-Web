@@ -7,10 +7,10 @@ import { Icon } from './Icon'
 import { LanguageMenu } from './LanguageMenu'
 import { SharedLayoutBg } from './SharedLayoutBg'
 
-/** Preferencias del motor (store.js) que se pueden cambiar aquí. */
+/** engine preferences (store.js) that can change here */
 type PrefKey = 'lowLatency' | 'clickPause' | 'bgDataSaver' | 'chatSync' | 'timestamps' | 'hideBots' | 'hideGiftSubs'
 
-/** `label` y `label_sub` son claves de i18n.js. */
+/** label and label_sub are i18n.js keys */
 type Row = { key: PrefKey; label: string; icon: IconName }
 
 const GROUPS: { title: string; rows: Row[] }[] = [
@@ -33,7 +33,6 @@ const GROUPS: { title: string; rows: Row[] }[] = [
   },
 ]
 
-/** Preferencias dentro del menú de la cuenta. Se guardan y aplican al momento. */
 export function Settings() {
   return (
     <SharedLayoutBg>
@@ -51,7 +50,7 @@ const HAS_HINT: PrefKey[] = ['lowLatency', 'bgDataSaver', 'chatSync']
 function PrefSwitch({ row }: { row: Row }) {
   const { prefs, savePrefs } = playerPrefs()
   const [isOn, setIsOn] = useState(Boolean(prefs[row.key]))
-  // Sin esto, los apagados reproducen su rebote de regreso al montar.
+  // otherwise switches that are off play their bounce on mount
   const [isTouched, setIsTouched] = useState(false)
 
   const toggle = () => {

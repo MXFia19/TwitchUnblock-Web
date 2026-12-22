@@ -7,19 +7,18 @@ import { Icon } from './Icon'
 import { Viewers } from './Viewers'
 import './hero-carousel.css'
 
-/** Twitch entrega la vista previa en el tamaño que se pida. */
 const thumbAt = (url: string, size: string) => url.replace('440x248', size)
 
-/** Dos a cada lado, más un lugar invisible por donde entran y salen. */
+/** two on each side, plus one hidden slot to enter and leave */
 const REACH = 3
-/** Hasta aquí se adelanta la imagen de las que siguen. */
+/** how far ahead images load */
 const PRELOAD = 5
 const SWIPE_PX = 40
 const MAX_TAGS = 3
-/** El video espera a que la tarjeta llegue: al pasar varias, no pide ninguno. */
+/** waits for the card to settle, so skipping past several loads none */
 const PREVIEW_AFTER_MS = 500
 
-/** Lugar respecto al del centro, por el camino más corto: la lista da la vuelta. */
+/** shortest way around: the list loops */
 function placeOf(i: number, center: number, total: number) {
   const ahead = (i - center + total) % total
   return ahead > total / 2 ? ahead - total : ahead
@@ -27,11 +26,9 @@ function placeOf(i: number, center: number, total: number) {
 
 type Props = { streams: Stream[]; label: string }
 
-/** Directos como en la portada de Twitch: el del centro se reproduce sin sonido
- *  con sus datos encima, y los vecinos asoman detrás. Flechas (también las
- *  del teclado), clic en un vecino o deslizar. */
+/** the center stream plays muted, its neighbours peek out behind it */
 export function HeroCarousel({ streams, label }: Props) {
-  // Por canal y no por posición: la lista se actualiza y puede reordenarse.
+  // by channel, not index: the list refreshes and can reorder
   const [login, setLogin] = useState(streams[0].login)
   const center = Math.max(0, streams.findIndex((s) => s.login === login))
   const move = (step: number) => setLogin(streams[(center + step + streams.length) % streams.length].login)
@@ -58,7 +55,7 @@ export function HeroCarousel({ streams, label }: Props) {
   )
 }
 
-/** ← y → en toda la página, menos al escribir o con un menú abierto. */
+/** ← and → anywhere, except while typing or in an open menu */
 function useArrowKeys(section: RefObject<HTMLElement | null>, center: number, move: (step: number) => void) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -71,14 +68,14 @@ function useArrowKeys(section: RefObject<HTMLElement | null>, center: number, mo
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
   })
-  // Si el foco estaba en la tarjeta que se fue, Enter abriría la equivocada.
+  // with focus on the card that left, Enter would open the wrong one
   useEffect(() => {
     if (!section.current?.contains(document.activeElement) || !document.activeElement?.matches('.hero-link')) return
     section.current.querySelector<HTMLElement>('[data-pos="0"] .hero-link')?.focus({ preventScroll: true })
   }, [section, center])
 }
 
-/** Deslizar con el dedo; el toque que termina un deslizamiento no abre el canal. */
+/** the tap that ends a swipe does not open the channel */
 function useSwipe(move: (step: number) => void) {
   const startX = useRef<number | null>(null)
   const hasSwiped = useRef(false)
@@ -103,8 +100,7 @@ function useSwipe(move: (step: number) => void) {
   }
 }
 
-/** Reproduce sin sonido el directo de la tarjeta central, con la vista previa
- *  del motor: 360p, y se detiene sola si no se ve o la pestaña se oculta. */
+/** the engine's 360p preview. it stops by itself when out of view */
 function usePreview(login: string, isCenter: boolean) {
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -119,13 +115,13 @@ function Slide({ stream: s, place, onPick }: { stream: Stream; place: number; on
   const isCenter = place === 0
   const box = usePreview(s.login, isCenter)
   const hasImage = Boolean(s.thumb) && Math.abs(place) <= PRELOAD
-  // Un vecino no abre su canal: pasa al centro.
+  // a neighbour moves to the center instead of opening
   const pick = (e: MouseEvent) => {
     if (isCenter) return
     e.preventDefault()
     onPick()
   }
-  // `className` fijo: el motor agrega y quita `previewing` en este elemento.
+  // fixed className: the engine toggles `previewing` here
   return (
     <div ref={box} aria-hidden={!isCenter} data-pos={Math.max(-REACH, Math.min(REACH, place))} onClick={pick} className="hero-slide">
       <div className="hero-media">
@@ -169,7 +165,7 @@ function StreamInfo({ stream: s }: { stream: Stream }) {
   )
 }
 
-/** Lo maneja el motor (chanpreview.js): sale con el video y cambia el sonido. */
+/** the engine (chanpreview.js) shows it and toggles the sound */
 function SoundButton() {
   return (
     <button type="button" hidden className="hero-sound press absolute left-3 top-[calc(var(--card)*9/16-3.25rem)] grid size-10 place-items-center rounded-full bg-black/60 text-white hover:bg-black/80">
@@ -179,7 +175,6 @@ function SoundButton() {
   )
 }
 
-/** Mismas piezas y medidas que el carrusel ya cargado. */
 export function HeroSkeleton() {
   return (
     <div className="hero">

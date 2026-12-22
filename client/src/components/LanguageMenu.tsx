@@ -10,10 +10,10 @@ import { SharedLayoutBg } from './SharedLayoutBg'
 const MENU_ID = 'language-menu'
 const GAP_PX = 6
 const MARGIN_PX = 16
-/** Alto con todos los idiomas a la vista. */
+/** tall enough for every language */
 const FULL_HEIGHT_PX = 304
 
-/** Debajo del botón y alineado a su derecha; arriba si abajo no cabe. */
+/** below the button, or above when it does not fit */
 function place(menu: HTMLElement, trigger: HTMLElement) {
   const r = trigger.getBoundingClientRect()
   const below = innerHeight - r.bottom - GAP_PX - MARGIN_PX
@@ -28,7 +28,7 @@ function place(menu: HTMLElement, trigger: HTMLElement) {
   })
 }
 
-/** Idioma de toda la página, motor incluido. Es un popover dentro del menú de la cuenta, con la misma transición. */
+/** a popover inside the account menu */
 export function LanguageMenu() {
   const { prefs, savePrefs } = playerPrefs()
   const trigger = useRef<HTMLButtonElement>(null)
@@ -36,7 +36,7 @@ export function LanguageMenu() {
   const current = prefs.lang ? lang() : ''
   const options = [{ id: '', label: t('lang_auto') }, ...LANGS]
 
-  // Si los ajustes se desplazan, el menú se quedaría lejos de su botón.
+  // if the settings scroll, the menu would drift from its button
   useEffect(() => {
     const onScroll = (e: Event) => {
       if (e.target instanceof Node && e.target.contains(trigger.current) && menu.current?.matches(':popover-open')) menu.current.hidePopover()

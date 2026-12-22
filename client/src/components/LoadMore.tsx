@@ -2,13 +2,11 @@ import { useEffect, useRef } from 'react'
 import { t, ui } from '../i18n'
 import type { Pages } from '../lib/usePages'
 
-/** Scroll infinito: al acercarse al final pide la siguiente página. Si falla,
- *  queda un botón para reintentar justo donde ocurrió. */
+/** infinite scroll. on failure it leaves a retry button in place */
 export function LoadMore({ pages: c }: { pages: Pages<unknown> }) {
   const end = useRef<HTMLDivElement>(null)
   const { hasMore, hasMoreError, isLoadingMore, loadMore } = c
-  // Se vuelve a observar al terminar cada página: si el final sigue a la
-  // vista, pide otra. No en cada render, que repetía la petición.
+  // observe again after each page: if the end is still in view, load another
   useEffect(() => {
     if (!end.current || !hasMore || hasMoreError || isLoadingMore) return
     const io = new IntersectionObserver((e) => { if (e[0]?.isIntersecting) loadMore() }, { rootMargin: '800px 0px' })

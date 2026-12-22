@@ -10,7 +10,7 @@ import { HeroCarousel, HeroSkeleton } from './HeroCarousel'
 import { Icon } from './Icon'
 import { SkeletonReveal } from './SkeletonReveal'
 
-/** Más de esto no cabe en un carrusel que se recorre a mano. */
+/** more than this is too long to browse by hand */
 const MAX_LIVE_SLIDES = 20
 
 const shortcuts = (): { label: string; href: string; icon: IconName }[] => [
@@ -53,7 +53,7 @@ function LiveSection({ channels }: { channels: Async<Channel[]> }) {
   )
 }
 
-/** Tus canales en vivo; si no hay ninguno, los más vistos en tu idioma. */
+/** your live channels, or the most watched in your language */
 function LiveContent({ channels }: { channels: Async<Channel[]> }) {
   const live = channels.status === 'ready' ? channels.data.flatMap((c): Stream[] => (c.stream ? [c.stream] : [])) : []
   if (!live.length) return <TopLive />

@@ -1,6 +1,5 @@
-// Shared Layout Background de beUI (MIT, beui.dev/components/motion/shared-layout-bg):
-// una pastilla que se desliza entre las filas de una lista. Cada hijo directo es
-// una fila y debe ser un elemento simple (<li>, <div>), no un componente.
+// Shared Layout Background by beUI (MIT, beui.dev/components/motion/shared-layout-bg). each
+// direct child is a row and must be a plain element, not a component
 import { AnimatePresence, motion, useReducedMotion, type HTMLMotionProps, type Variants } from 'motion/react'
 import {
   Children, cloneElement, forwardRef, isValidElement, useId, useRef, useState,
@@ -12,13 +11,10 @@ import { SPRING_LAYOUT } from '../lib/hoverBackground'
 export interface SharedLayoutBgProps
   extends Omit<HTMLAttributes<HTMLElement>, 'children'> {
   children: ReactNode
-  /** Semantic container used for the children. */
   as?: 'div' | 'ul'
-  /** Tailwind class applied to the moving pill. Defaults to a subtle foreground tint. */
   pillClassName?: string
-  /** Horizontal inset of the pill relative to each row (px). Default 0. */
+  /** how far the pill reaches past each row, in px */
   inset?: number
-  /** Optional positioning override for the pill wrapper inside each item. */
   pillContainerClassName?: string
 }
 
@@ -53,8 +49,7 @@ export const SharedLayoutBg = forwardRef<HTMLElement, SharedLayoutBgProps>(
   const [activeId, setActiveId] = useState<string | null>(null)
   const uid = useId()
   const reduce = useReducedMotion()
-  // Focus leaving the list only clears the pill when the pointer is not
-  // still resting on an item.
+  // losing focus only clears the pill if the pointer is not on a row
   const hovering = useRef(false)
 
     const renderedChildren = Children.toArray(children)
@@ -77,8 +72,7 @@ export const SharedLayoutBg = forwardRef<HTMLElement, SharedLayoutBgProps>(
               hovering.current = true
               setActiveId(childKey)
             },
-            // Focus bubbles in React, so a link or button anywhere inside the
-            // item brings the pill to it for keyboard users too.
+            // focus bubbles in React, so the pill follows the keyboard too
             onFocus: (event: FocusEvent<HTMLElement>) => {
               el.props.onFocus?.(event)
               setActiveId(childKey)
@@ -119,7 +113,6 @@ export const SharedLayoutBg = forwardRef<HTMLElement, SharedLayoutBgProps>(
 
     const handleMouseLeave = (event: MouseEvent<HTMLElement>) => {
       hovering.current = false
-      // Keep the pill on a focused item so keyboard position stays visible.
       if (!event.currentTarget.contains(document.activeElement))
         setActiveId(null)
       onMouseLeave?.(event)
@@ -135,8 +128,7 @@ export const SharedLayoutBg = forwardRef<HTMLElement, SharedLayoutBgProps>(
       onBlur?.(event)
     }
 
-    // layoutRoot scopes the pill's layout projection to this list, so fixed or
-    // scrolled ancestors can't smear scroll offsets into its movement.
+    // keeps scrolled ancestors from smearing the pill's movement
     return as === "ul" ? (
       <motion.ul
         {...(props as HTMLMotionProps<'ul'>)}

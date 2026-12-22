@@ -3,8 +3,7 @@ import { cn } from '../lib/cn'
 
 type Props = { isLoading: boolean; skeleton: ReactNode; children: ReactNode; className?: string }
 
-/** skeleton reveal de transitions.dev (14) en su variante en flujo
- *  (transitions.css): para bloques cuyo alto depende de lo que llega. */
+/** skeleton reveal (14) in flow, for blocks whose height depends on the data */
 export function SkeletonReveal({ isLoading, skeleton, children, className }: Props) {
   return (
     <div className={cn('t-skel is-flow is-long', !isLoading && 'is-revealed', className)}>

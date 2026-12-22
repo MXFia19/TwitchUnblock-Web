@@ -9,7 +9,6 @@ import { SkeletonReveal } from './SkeletonReveal'
 
 const GRID = 'grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 md:gap-4'
 
-/** Categorías en vivo, con skeleton reveal y scroll infinito. */
 export function CategoryGrid({ categories }: { categories: Pages<Category> }) {
   return (
     <SkeletonReveal isLoading={categories.first.status === 'loading'} skeleton={<CategorySkeleton />}>
@@ -18,10 +17,10 @@ export function CategoryGrid({ categories }: { categories: Pages<Category> }) {
   )
 }
 
-/** Llena la ventana y da renglones completos con 3, 6 y 7 columnas. */
+/** fills the window with whole rows of 3, 6 and 7 columns */
 const SKELETON_CARDS = 42
 
-/** Mismas medidas que CategoryCard: portada 3:4, nombre (20 px) y cifra (16 px). */
+/** same measures as CategoryCard */
 function CategorySkeleton() {
   return (
     <ul className={GRID}>
@@ -78,7 +77,6 @@ function CategoryCard({ category: c }: { category: Category }) {
   )
 }
 
-/** Portada de categoría; si no carga, queda el fondo del mismo tamaño. */
 function Cover({ src }: { src: string }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
   if (failedSrc === src) return <span className="block aspect-[3/4] w-full" aria-hidden="true" />

@@ -1,11 +1,10 @@
-/* Carrusel del inicio: un directo al centro y dos a cada lado, detrás. Las
-   posiciones salen del ancho disponible (cqw); se animan transform y opacity. */
+/* one stream in the center, two on each side behind it. sizes come from the width (cqw) */
 .hero { container-type: inline-size; }
 .hero-stage {
-  --card: 84cqw;    /* el video ocupa todo el ancho, completo en 16:9 */
-  --below: 132px;   /* en teléfono los datos van debajo */
+  --card: 84cqw;    /* full width, 16:9 */
+  --below: 132px;   /* details go below on phones */
   --pad: 0px;
-  /* Lo que sobra a cada lado de la tarjeta central, para que asomen las otras. */
+  /* room on each side for the neighbours to peek out */
   --rest: calc(50cqw - var(--pad) - var(--card) / 2);
   position: relative; isolation: isolate; overflow: hidden;
   height: calc(var(--card) * 9 / 16 + var(--below));
@@ -15,16 +14,14 @@
   .hero-stage { --card: clamp(400px, 56cqw, 860px); --below: 0px; --pad: 56px; }
 }
 
-/* La tarjeta es rígida: el video la llena y los datos van encima, a la
-   derecha. Al llegar al centro aparecen; nada se mueve por dentro. */
+/* nothing moves inside a card: its details fade in at the center */
 .hero-slide {
   --move: 450ms var(--ease-in-out);
-  --edge: calc(var(--card) / 2 + var(--peek));  /* del centro a su orilla visible */
+  --edge: calc(var(--card) / 2 + var(--peek));  /* from the center to its visible edge */
   position: absolute; inset-block: 0; left: calc(50% - var(--card) / 2);
   width: var(--card); overflow: hidden; border-radius: 16px; background: var(--color-raised);
   transform: translateX(var(--x)) scale(var(--s));
-  /* z-index también se interpola: la que entra y la que sale se cruzan a la
-     mitad del camino, cuando miden lo mismo, y no de golpe al empezar. */
+  /* z-index transitions too: cards cross halfway, when they are the same size */
   transition: transform var(--move), opacity var(--move), z-index var(--move);
 }
 .hero-slide::after {
@@ -41,7 +38,7 @@
 
 .hero-media { position: absolute; top: 0; left: 0; width: 100%; aspect-ratio: 16 / 9; }
 .hero-media :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-/* chanpreview.js pone `previewing` cuando llega el primer cuadro. */
+/* chanpreview.js sets `previewing` on the first frame */
 .hero-media video { opacity: 0; transition: opacity 300ms ease; }
 .hero-slide.previewing .hero-media video { opacity: 1; }
 
@@ -49,22 +46,21 @@
 .hero-badge { transition: opacity var(--move); }
 .hero-slide:not([data-pos='0']) .hero-badge { opacity: 0; }
 
-/* Los datos: en teléfono, bajo el video; con espacio, encima y a la derecha,
-   sobre un degradado que oscurece el video sin desenfocarlo. */
+/* below the video on phones, over it with a gradient when there is room */
 .hero-panel { position: absolute; inset: auto 0 0; height: var(--below); overflow: hidden; background: var(--color-surface); }
 @container (min-width: 40rem) {
   .hero-panel {
     --fade: 160px;
     inset: 0 0 0 auto; width: calc(clamp(176px, 34%, 240px) + var(--fade)); height: auto;
     padding-left: calc(var(--fade) - 8px);
-    /* Varios pasos para que no se note dónde empieza. */
+    /* several stops, so the start does not show */
     background: linear-gradient(to right, transparent, rgb(15 12 22 / 0.12) 12%, rgb(15 12 22 / 0.45) 26%, rgb(15 12 22 / 0.78) 40%, rgb(15 12 22 / 0.9) 60%, rgb(15 12 22 / 0.94));
     transition: opacity var(--move);
   }
   .hero-slide:not([data-pos='0']) .hero-panel { opacity: 0; }
 }
 
-/* chanpreview.js lo muestra cuando el video arranca y lleva `aria-pressed`. */
+/* chanpreview.js shows it once the video starts */
 .hero-sound[hidden] { display: none; }
 .hero-sound[aria-pressed='true'] .is-muted, .hero-sound:not([aria-pressed='true']) .is-on { display: none; }
 

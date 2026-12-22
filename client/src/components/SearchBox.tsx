@@ -15,9 +15,7 @@ const MAX_CATEGORIES = 5
 
 type Results = { q: string; channels: ChannelHit[]; categories: Category[] } | null
 
-/** Busca canales y categorías mientras escribes. Los resultados van en un
- *  popover nativo (Esc y clic fuera lo cierran) con la transición
- *  menu-dropdown; son enlaces normales, así que Tab y Enter ya funcionan. */
+/** results are plain links in a native popover, so Tab, Enter and Esc just work */
 export function SearchBox() {
   const [q, setQ] = useState('')
   const [results, setResults] = useState<Results>(null)
@@ -27,7 +25,7 @@ export function SearchBox() {
   const query = q.trim()
   const isOpen = query.length >= 2
 
-  // Espera 250 ms sin teclear para no pedir una búsqueda por letra.
+  // one search per pause, not per letter
   useEffect(() => {
     if (query.length < 2) return
     let isCurrent = true
@@ -52,8 +50,7 @@ export function SearchBox() {
   const onType = (value: string) => {
     setQ(value)
     if (value.trim().length < 2) return void close()
-    // Búsqueda nueva: sin restos de la anterior. Si solo la afinas, los
-    // resultados siguen ahí hasta que llegan los nuevos.
+    // a new search starts clean. refining one keeps the results until the new ones land
     if (!isOpen) setResults(null)
     open()
   }
@@ -71,8 +68,7 @@ export function SearchBox() {
     <>
       <label ref={box} className="flex h-10 min-w-0 flex-1 cursor-text items-center gap-2 rounded-xl bg-surface pl-4 pr-3 text-sm text-subtle shadow-field transition-shadow duration-150 focus-within:shadow-field-focus">
         <span className="sr-only">{t('search')}</span>
-        {/* El texto de ayuda cambia con el ancho: en teléfono solo «Buscar».
-            placeholder=" " permite saber con :placeholder-shown si está vacío. */}
+        {/* placeholder=" " lets :placeholder-shown tell when it is empty */}
         <span className="relative flex min-w-0 flex-1">
           <input
             ref={input}
@@ -92,7 +88,7 @@ export function SearchBox() {
             <span className="truncate max-sm:hidden">{ui('searchPlaceholder')}</span>
           </span>
         </span>
-        {/* Siempre montada, para que también se desvanezca al irse. */}
+        {/* always mounted, so it can fade out too */}
         <button
           type="button"
           onClick={clear}

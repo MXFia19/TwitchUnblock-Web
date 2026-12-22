@@ -10,7 +10,6 @@ const GRID = 'grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 2xl
 
 type Props = { isLoading: boolean; streams: Stream[]; empty: ReactNode; footer?: ReactNode }
 
-/** Directos en tarjetas, con skeleton reveal mientras cargan. */
 export function StreamGrid({ isLoading, streams, empty, footer }: Props) {
   return (
     <SkeletonReveal isLoading={isLoading} skeleton={<StreamSkeleton />}>
@@ -26,10 +25,10 @@ export function StreamGrid({ isLoading, streams, empty, footer }: Props) {
   )
 }
 
-/** Llena la ventana y da renglones completos con 1, 2, 3 y 4 columnas. */
+/** fills the window with whole rows of 1, 2, 3 and 4 columns */
 const SKELETON_CARDS = 24
 
-/** Mismas medidas que StreamCard: miniatura 16:9, foto y tres renglones. */
+/** same measures as StreamCard */
 function StreamSkeleton() {
   return (
     <ul className={GRID}>

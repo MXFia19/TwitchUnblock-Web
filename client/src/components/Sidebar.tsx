@@ -14,10 +14,7 @@ type Props = {
   onToggle: () => void
 }
 
-/** Lista de canales seguidos, como panel flotante separado de los bordes.
- *  Colapsada muestra solo las fotos. Lo único que cambia es el ancho (card
- *  resize, transitions.dev 01), que recorta el texto: filas y rótulos miden lo
- *  mismo en los dos estados, así que las fotos no se mueven. */
+/** only the width changes and it clips the text, so photos never move */
 export function Sidebar({ channels, isCollapsed, onToggle }: Props) {
   const isLoading = channels.status === 'loading'
   return (
@@ -35,7 +32,7 @@ export function Sidebar({ channels, isCollapsed, onToggle }: Props) {
     >
       <div className="relative flex h-12 shrink-0 items-center overflow-hidden">
         <h2 className={cn('whitespace-nowrap pl-5 text-sm font-semibold', FADES_OUT)}>{t('rail_title')}</h2>
-        {/* 6 px a la izquierda al colapsar: queda centrado sobre las fotos. */}
+        {/* 6 px left when collapsed: centered over the photos */}
         <span className="absolute right-3 transition-transform duration-[var(--resize-dur)] ease-[var(--resize-ease)] motion-reduce:transition-none group-data-[collapsed=true]/side:-translate-x-1.5">
           <button
             type="button"
@@ -50,8 +47,7 @@ export function Sidebar({ channels, isCollapsed, onToggle }: Props) {
         </span>
       </div>
 
-      {/* skeleton reveal (transitions.dev 14): esqueleto y lista ocupan el mismo
-          hueco y se cruzan al llegar los datos. */}
+      {/* skeleton reveal (14): both lists share the space and crossfade */}
       <div className={cn('t-skel is-long relative min-h-0 flex-1', !isLoading && 'is-revealed')}>
         <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-4 bg-panel [-webkit-mask-image:linear-gradient(to_bottom,black,transparent)]" />
         <ul aria-hidden="true" className={cn('t-skel-skeleton overflow-hidden px-2 pt-1', isLoading && 'is-pulsing')}>
@@ -66,34 +62,30 @@ export function Sidebar({ channels, isCollapsed, onToggle }: Props) {
   )
 }
 
-// Contraída o no se decide en CSS (`data-collapsed` del <aside>), no en React:
-// así contraer no vuelve a pintar cientos de filas y el ancho empieza a
-// animarse en el siguiente cuadro (antes tardaba ~150 ms con 567 canales).
+// collapsing lives in css, not React: no repaint of hundreds of rows
 const WHEN_COLLAPSED_HIDE = 'group-data-[collapsed=true]/side:hidden'
 const FADES_OUT = 'transition-opacity duration-150 group-data-[collapsed=true]/side:opacity-0'
 const slideBackground = (list: HTMLUListElement | null) => (list ? hoverBackground(list, 'a', 'inset-x-2 rounded-lg bg-surface') : undefined)
-/** El texto conserva su ancho y la fila lo recorta: no se reacomoda al animar. */
+/** the text keeps its width and the row clips it */
 const ROW = 'relative flex h-13 items-center gap-3 overflow-hidden rounded-lg px-3'
 const ROW_TEXT = 'w-[180px] shrink-0'
 
-/** Los íconos Keyline panel-left-close y panel-left-open solo difieren en la
- *  flecha, que es la misma en espejo: se voltea y pasa por una línea recta. */
+/** the open and close icons only differ in the arrow, so it flips */
 function PanelIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" className="size-[18px]">
       <path strokeWidth="1.75" d="M6 3H18C19.6569 3 21 4.34315 21 6V18C21 19.6569 19.6569 21 18 21H6C4.34315 21 3 19.6569 3 18V6C3 4.34315 4.34315 3 6 3ZM9 3V21" />
-      {/* Grosor en px de pantalla (1.75 × 18/24): no se adelgaza al voltear. */}
+      {/* width in screen px: it does not thin out while flipping */}
       <path strokeWidth="1.3125" vectorEffect="non-scaling-stroke" d="M16 9L13 12L16 15" className="origin-[14.5px_12px] transition-transform duration-[var(--resize-dur)] ease-in-out motion-reduce:transition-none group-data-[collapsed=true]/side:-scale-x-100" />
     </svg>
   )
 }
 
-/** Filas para llenar la barra en cualquier ventana: las que caben en la
- *  pantalla entera; las que sobran se recortan. */
+/** enough rows for the whole screen, the rest is clipped */
 const ROW_PX = 52
 const SKELETON_ROWS = Math.ceil(Math.max(screen.height, innerHeight) / ROW_PX)
 
-/** Mismas medidas que ChannelRow: foto, nombre, categoría y espectadores. */
+/** same measures as ChannelRow */
 function SkeletonRows() {
   return Array.from({ length: SKELETON_ROWS }, (_, i) => (
     <li key={i} className={ROW}>
@@ -118,8 +110,7 @@ const SidebarBody = memo(function SidebarBody({ channels }: { channels: Async<Ch
   if (!channels.data.length) {
     return <li className={cn('px-3 py-2 text-pretty text-sm text-muted', WHEN_COLLAPSED_HIDE)}>{t('offline_none')}</li>
   }
-  // La lista llega con los canales en vivo primero: un rótulo marca dónde
-  // empiezan los desconectados.
+  // live channels come first: a label marks where offline ones start
   const firstOffline = channels.data.findIndex((c) => !c.stream)
   return channels.data.map((c, i) => (
     <Fragment key={c.login}>
@@ -129,7 +120,7 @@ const SidebarBody = memo(function SidebarBody({ channels }: { channels: Async<Ch
   ))
 })
 
-/** Colapsada se desvanece pero conserva su alto. */
+/** fades out but keeps its height */
 function OfflineLabel() {
   return (
     <li role="presentation" className="overflow-hidden whitespace-nowrap px-3 pb-1 pt-4 text-xs font-medium text-subtle">

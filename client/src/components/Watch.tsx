@@ -28,17 +28,17 @@ type Phase =
 
 type Props = { login: string; followed: Async<Channel[]> }
 
-/** Cada cuánto se revisa si el canal sigue en vivo (como main.js). */
+/** how often to check the channel is still live, like main.js */
 const INFO_EVERY_MS = 30_000
 
-/** Lo que Esc cierra antes de salir del modo teatro. */
+/** what Esc closes before leaving theatre mode */
 const OPEN_LAYER = ['.p-menu', '.emote-picker', '.user-card', '.bot-cmds', '.chat-suggest', '.chat-users', '.chat-info', '.chat-rewards']
   .map((s) => `${s}:not([hidden])`).join(', ')
 
 const THEATRE_KEY = 'tu_theatre'
 const storedTheatre = () => { try { return localStorage.getItem(THEATRE_KEY) === '1' } catch { return false } }
 
-/** Página de un directo: el Player y el chat del motor en nuestro marco. */
+/** the engine's player and chat in our layout */
 export function Watch({ login, followed }: Props) {
   const frame = useRef<HTMLDivElement>(null)
   const playerHost = useRef<HTMLDivElement>(null)
@@ -59,17 +59,15 @@ export function Watch({ login, followed }: Props) {
       login,
       { setPhase, isChatOpen: () => isChatOpenRef.current, setChat, toggleTheatre: () => setIsTheatre((v) => !v) },
     )
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- setChat y toggleTheatre solo usan setters estables
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- setChat and toggleTheatre only use stable setters
   }, [login, attempt])
 
-  // El teatro se recuerda entre visitas; vive en <html> mientras esta página
-  // esté abierta, para que la barra de arriba y la lateral se oculten (CSS).
+  // theatre mode lives on <html>, so css can hide both bars
   useEffect(() => {
-    try { localStorage.setItem(THEATRE_KEY, isTheatre ? '1' : '0') } catch { /* sin almacenamiento */ }
+    try { localStorage.setItem(THEATRE_KEY, isTheatre ? '1' : '0') } catch { /* no storage */ }
     if (!isTheatre) return
     document.documentElement.setAttribute('data-theatre', '')
-    // En captura: Esc cierra primero el menú o la ficha que esté abierta, y el
-    // motor los cierra antes de que el evento llegue hasta aquí.
+    // capture: Esc closes any open menu first
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || document.fullscreenElement || document.querySelector(OPEN_LAYER)) return
       if (e.target instanceof Element && e.target.closest('input, textarea')) return
@@ -87,7 +85,7 @@ export function Watch({ login, followed }: Props) {
     setAttempt((n) => n + 1)
   }
 
-  // Mismo margen que la barra lateral: 12 px a los bordes y entre paneles.
+  // 12 px to the edges and between panels, like the sidebar
   return (
     <div className={cn('flex h-full flex-col lg:flex-row lg:gap-3 lg:p-3 lg:pt-0', isTheatre && 'lg:gap-0 lg:p-0')}>
       <div className={cn('lg:min-w-0 lg:flex-1 lg:overflow-y-auto', isChatOpen ? 'shrink-0' : 'max-lg:min-h-0 max-lg:flex-1 max-lg:overflow-y-auto')}>
@@ -130,7 +128,6 @@ type Callbacks = {
   toggleTheatre: () => void
 }
 
-/** Pone reproductor y chat en esta página, abre el canal y devuelve la limpieza. */
 function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
   let isCurrent = true
   const current: LiveLinks = { links: {} }
@@ -155,7 +152,7 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     onHide: () => cb.setChat(false),
     onOpenChannel: (l) => { navigate(PATHS.channel(l)) },
   })
-  // Al entrar o salir de la cuenta el chat se reconecta; la foto sola no cuenta.
+  // reconnect the chat when the account changes. a new photo does not count
   const sessionKey = () => { const s = getSession(); return `${s.token}|${s.login}|${s.canChat}` }
   let lastKey = sessionKey()
   const stopSession = subscribeSession(() => {
@@ -170,8 +167,7 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     player.stop()
     cb.setPhase({ kind: 'ended', info })
   }
-  // El video deja de llegar por un fallo o porque el directo terminó: solo
-  // Twitch lo sabe.
+  // playback stops on a failure or when the stream ends: only Twitch knows which
   const onPlaybackError = async () => {
     const info = await getChannelInfo(login).catch(() => null)
     if (!isCurrent) return
@@ -179,7 +175,7 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     clearInterval(infoTimer)
     cb.setPhase({ kind: 'error' })
   }
-  // Dos lecturas seguidas sin directo: una sola puede ser un corte breve.
+  // two misses in a row: a single one can be a short drop
   let misses = 0
   const refreshInfo = async () => {
     if (document.hidden) return
@@ -205,9 +201,7 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
   }
 }
 
-/** Busca el canal y sus enlaces; deja los enlaces en `current` para poder
- *  cambiar de fuente si un relay se cae. null si la página ya se cerró: el
- *  reproductor puede estar en manos de otro canal. */
+/** fills `current` with the links, so a dead relay can be swapped. null if the page is gone */
 async function startLive(login: string, player: EnginePlayer, current: LiveLinks, isCurrent: () => boolean): Promise<Phase | null> {
   try {
     const info = await getChannelInfo(login)
@@ -280,11 +274,10 @@ function ChannelHeader({ info, followed }: { info: LiveInfo; followed: Async<Cha
 
 const ACTION = 'press inline-flex h-9 items-center rounded-lg bg-surface px-3 text-sm font-medium shadow-field hover:bg-raised'
 
-/** Seguir en este dispositivo, sin cuenta. Los que ya sigues con tu cuenta de
- *  Twitch no llevan botón: eso solo se cambia en Twitch. */
+/** follows on this device. channels followed on Twitch get no button */
 function FollowButton({ login, followed }: { login: string; followed: Async<Channel[]> }) {
   const isLocal = useSyncExternalStore(subscribeFollows, followedLogins).includes(login)
-  // Recién quitado de aquí, la lista tarda en enterarse: el botón se queda.
+  // just unfollowed: the list takes a moment to catch up
   const [isTouched, setIsTouched] = useState(false)
   const isOnTwitch = !isLocal && !isTouched && followed.status === 'ready' && followed.data.some((c) => c.login === login)
   if (isOnTwitch) return null

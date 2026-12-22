@@ -8,8 +8,7 @@ import { Settings } from './Settings'
 const MENU_ID = 'account-menu'
 const TEXT_BUTTON = 'press h-9 whitespace-nowrap rounded-lg bg-surface px-3 text-sm font-medium text-fg shadow-field hover:bg-raised'
 
-/** Cuenta y ajustes en la barra superior, en un solo menú. Sin sesión, el
- *  menú se abre desde una silueta y trae solo los ajustes. */
+/** account and settings in one menu. signed out, it only holds the settings */
 export function AccountButton() {
   const session = useSession()
 
@@ -38,9 +37,7 @@ export function AccountButton() {
   )
 }
 
-/** Usa el popover nativo del navegador (Esc, clic fuera y foco ya vienen
- *  resueltos) con la transición menu-dropdown de transitions.dev, que crece
- *  desde la esquina del botón. Cerrar sesión queda fijo abajo. */
+/** native popover: Esc, click outside and focus come for free */
 function AccountMenu({ login, avatar }: { login: string | null; avatar: string }) {
   return (
     <div

@@ -2,10 +2,7 @@ import { cn } from '../lib/cn'
 
 type Props = { className?: string }
 
-/** Marca de Unblock: globo de diálogo geométrico de trazo uniforme (3 u) con la
- *  cola abajo a la izquierda. Un solo path con evenodd para el hueco interior.
- *  Los bordes rectos caen en múltiplos de 1.5 para que a 16 px queden en
- *  píxeles enteros. Decorativo: el texto accesible lo pone el contenedor. */
+/** straight edges sit on multiples of 1.5, so they stay crisp at 16 px */
 export const Logo = ({ className }: Props) => (
   <svg
     viewBox="0 0 24 24"
