@@ -6,6 +6,7 @@ import { getChannelInfo, getLive, type LiveInfo, type LiveLinks } from '../engin
 import { t, ui } from '../i18n'
 import { viewersLabel, viewersShort } from '../lib/format'
 import { navigate, PATHS } from '../router'
+import { getSession, subscribeSession } from '../session'
 import { Avatar } from './Avatar'
 import { mountPlayer, type EnginePlayer } from '../player/engine-player'
 import '../player/player-base.css'
@@ -96,6 +97,16 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     onHide: () => cb.setChat(false),
     onOpenChannel: (l) => { navigate(PATHS.channel(l)) },
   })
+  // Al entrar o salir de la cuenta el chat se reconecta; la foto sola no cuenta.
+  const sessionKey = () => { const s = getSession(); return `${s.token}|${s.login}|${s.canChat}` }
+  let lastKey = sessionKey()
+  const stopSession = subscribeSession(() => {
+    const key = sessionKey()
+    if (key === lastKey) return
+    lastKey = key
+    chat.sessionChanged()
+  })
+
   startLive(login, player, current, () => isCurrent).then((p) => {
     if (!isCurrent || !p) return
     cb.setPhase(p)
@@ -104,6 +115,7 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
   })
   return () => {
     isCurrent = false
+    stopSession()
     releasePlayer()
     releaseChat()
   }
