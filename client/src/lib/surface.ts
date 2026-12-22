@@ -58,6 +58,20 @@ export function popoverDropdown(el: HTMLElement | null) {
   }
 }
 
+/** Card resize (01-card-resize): una caja `.t-resize` sigue el alto de su único
+ *  hijo. Al abrirse toma el alto de golpe (de `auto` no hay transición) y de
+ *  ahí en adelante lo anima. Va como `ref` de React. */
+export function resizeToContent(el: HTMLElement | null) {
+  const content = el?.firstElementChild
+  if (!el || !(content instanceof HTMLElement)) return
+  const observer = new ResizeObserver(() => {
+    // Cerrado mide 0: vuelve a `auto` para la próxima vez que se abra.
+    el.style.height = content.offsetHeight ? `${content.offsetHeight}px` : ''
+  })
+  observer.observe(content)
+  return () => observer.disconnect()
+}
+
 /** El aviso del motor (util.js `toast`) reescribe su `className` entero en
  *  cada aviso. Lo creamos antes para observarlo y traducir `show` a las
  *  clases de 22-toast. */

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { searchCategories, searchChannels, type Category, type ChannelHit } from '../engine'
 import { t, ui } from '../i18n'
+import { cn } from '../lib/cn'
 import { viewersShort } from '../lib/format'
-import { popoverDropdown } from '../lib/surface'
+import { popoverDropdown, resizeToContent } from '../lib/surface'
 import { navigate, PATHS } from '../router'
 import { Avatar } from './Avatar'
 import { Icon } from './Icon'
@@ -21,6 +22,7 @@ export function SearchBox() {
   const box = useRef<HTMLLabelElement>(null)
   const pop = useRef<HTMLDivElement>(null)
   const query = q.trim()
+  const isOpen = query.length >= 2
 
   // Espera 250 ms sin teclear para no pedir una búsqueda por letra.
   useEffect(() => {
@@ -41,18 +43,26 @@ export function SearchBox() {
     el.showPopover()
   }
   const close = () => pop.current?.matches(':popover-open') && pop.current.hidePopover()
-  const pick = () => { close(); setQ(''); setResults(null) }
+  const pick = () => { close(); setQ('') }
+
+  const onType = (value: string) => {
+    setQ(value)
+    if (value.trim().length < 2) return void close()
+    // Búsqueda nueva: sin restos de la anterior. Si solo la afinas, los
+    // resultados siguen ahí hasta que llegan los nuevos.
+    if (!isOpen) setResults(null)
+    open()
+  }
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); pop.current?.querySelector<HTMLAnchorElement>('a')?.focus() }
-    if (e.key !== 'Enter') return
+    if (e.key !== 'Enter' || results?.q !== query) return
     const first = pop.current?.querySelector<HTMLAnchorElement>('a')
     if (!first) return
     navigate(first.href)
     pick()
   }
 
-  const isOpen = query.length >= 2
   return (
     <>
       <label ref={box} className="flex h-10 min-w-0 flex-1 cursor-text items-center gap-2 rounded-xl bg-surface pl-4 pr-3 text-sm text-subtle ring-1 ring-line ring-inset focus-within:ring-line-strong">
@@ -67,7 +77,7 @@ export function SearchBox() {
             value={q}
             aria-controls={RESULTS_ID}
             aria-expanded={isOpen}
-            onChange={(e) => { setQ(e.target.value); if (e.target.value.trim().length >= 2) open(); else close() }}
+            onChange={(e) => onType(e.target.value)}
             onFocus={() => isOpen && open()}
             onKeyDown={onKeyDown}
             className="peer min-w-0 flex-1 cursor-text bg-transparent text-fg outline-none"
@@ -86,20 +96,24 @@ export function SearchBox() {
         data-origin="top-center"
         className="t-dropdown fixed inset-auto m-0 overflow-hidden rounded-xl border border-line-strong bg-surface p-0 text-fg shadow-float"
       >
-        <SearchResults query={query} results={results} onPick={pick} />
+        <div ref={resizeToContent} className="t-resize overflow-hidden">
+          <div aria-busy={isOpen && results?.q !== query}>
+            <SearchResults results={results} isStale={isOpen && results?.q !== query} onPick={pick} />
+          </div>
+        </div>
       </div>
     </>
   )
 }
 
-function SearchResults({ query, results, onPick }: { query: string; results: Results; onPick: () => void }) {
-  if (!results || results.q !== query) return <p className="px-4 py-3 text-sm text-muted" role="status">{t('loading')}</p>
+function SearchResults({ results, isStale, onPick }: { results: Results; isStale: boolean; onPick: () => void }) {
+  if (!results) return <p className="px-4 py-3 text-sm text-muted" role="status">{t('loading')}</p>
   const categories = results.categories.slice(0, MAX_CATEGORIES)
   if (!results.channels.length && !categories.length) {
     return <p className="text-pretty px-4 py-3 text-sm text-muted" role="status">{t('no_result')}</p>
   }
   return (
-    <div className="relative">
+    <div className={cn('relative transition-opacity duration-150', isStale && 'opacity-60')}>
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-4 bg-surface [-webkit-mask-image:linear-gradient(to_bottom,black,transparent)]" />
       <div className="max-h-[min(70dvh,480px)] overflow-y-auto overscroll-contain p-1.5">
         {results.channels.length > 0 && (
