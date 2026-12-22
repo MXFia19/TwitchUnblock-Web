@@ -1,12 +1,11 @@
-// Textos de la interfaz: primero los del motor (i18n.js, 7 idiomas); aquí solo
-// los que él no tiene, en los mismos idiomas.
+// engine texts first (i18n.js). only what it lacks lives here, in the same languages
 import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { deviceLang, lang, setLang, t as engineT } from '../../public/assets/js/i18n.js'
 
 const LANG_ORDER = ['en', 'fr', 'es', 'it', 'ru', 'zh-Hant', 'ar']
 
-/** Una entrada por idioma, en el orden de LANG_ORDER. */
+/** one per language, in LANG_ORDER */
 const UI = {
   reconnect: ['Reconnect', 'Reconnecter', 'Reconectar', 'Riconnetti', 'Подключиться снова', '重新連線', 'إعادة الاتصال'],
   signIn: ['Log in', 'Se connecter', 'Iniciar sesión', 'Accedi', 'Войти', '登入', 'تسجيل الدخول'],
@@ -31,14 +30,14 @@ const UI = {
 
 type UiKey = keyof typeof UI
 
-/** Texto propio de esta interfaz. */
+/** our own texts */
 export function ui(key: UiKey, params: Record<string, string> = {}) {
   const i = LANG_ORDER.indexOf(lang())
   const text = UI[key][i] ?? UI[key][0]
   return Object.entries(params).reduce((s, [k, v]) => s.replaceAll(`{${k}}`, () => v), text)
 }
 
-/** Texto del motor, con la clave de i18n.js. */
+/** engine texts, by i18n.js key */
 export const t = engineT as (key: string, params?: Record<string, string | number>) => string
 export { lang }
 
@@ -48,17 +47,16 @@ export function subscribeLang(fn: () => void) {
   return () => { listeners.delete(fn) }
 }
 
-// Cuenta los cambios: de «el del dispositivo» a ese mismo idioma, `lang()` no varía.
+// counts changes: from "device" to that same language, lang() stays equal
 let changes = 0
 
-/** Idioma actual. Quien lo usa se vuelve a dibujar al cambiarlo. */
+/** redraws the caller when the language changes */
 export function useLang() {
   useSyncExternalStore(subscribeLang, () => changes)
   return lang()
 }
 
-/** Cambia el idioma de todo sin recargar; '' es el del dispositivo. Los textos
- *  se funden (transitions.css); lo que queda igual no se nota. */
+/** switches everything without a reload. '' is the device language */
 export function changeLang(id: string) {
   const apply = () => {
     setLang(id || deviceLang())
