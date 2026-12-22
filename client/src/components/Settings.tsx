@@ -2,30 +2,32 @@ import { useState } from 'react'
 import { applyChatPrefs } from '../chat/engine-chat'
 import { playerPrefs } from '../engine'
 import { t } from '../i18n'
+import type { IconName } from '../icons'
+import { Icon } from './Icon'
 import { LanguageMenu } from './LanguageMenu'
 
 /** Preferencias del motor (store.js) que se pueden cambiar aquí. */
 type PrefKey = 'lowLatency' | 'clickPause' | 'bgDataSaver' | 'chatSync' | 'timestamps' | 'hideBots' | 'hideGiftSubs'
 
 /** `label` y `label_sub` son claves de i18n.js. */
-type Row = { key: PrefKey; label: string }
+type Row = { key: PrefKey; label: string; icon: IconName }
 
 const GROUPS: { title: string; rows: Row[] }[] = [
   {
     title: 'video',
     rows: [
-      { key: 'lowLatency', label: 'low_latency' },
-      { key: 'clickPause', label: 'click_pause' },
-      { key: 'bgDataSaver', label: 'bg_saver' },
+      { key: 'lowLatency', label: 'low_latency', icon: 'zap' },
+      { key: 'clickPause', label: 'click_pause', icon: 'circle-pause' },
+      { key: 'bgDataSaver', label: 'bg_saver', icon: 'leaf' },
     ],
   },
   {
     title: 'chat',
     rows: [
-      { key: 'chatSync', label: 'chat_sync' },
-      { key: 'timestamps', label: 'timestamps' },
-      { key: 'hideBots', label: 'hide_bots' },
-      { key: 'hideGiftSubs', label: 'hide_gift_subs' },
+      { key: 'chatSync', label: 'chat_sync', icon: 'refresh-cw' },
+      { key: 'timestamps', label: 'timestamps', icon: 'clock' },
+      { key: 'hideBots', label: 'hide_bots', icon: 'bot-off' },
+      { key: 'hideGiftSubs', label: 'hide_gift_subs', icon: 'gift' },
     ],
   },
 ]
@@ -69,6 +71,7 @@ function PrefSwitch({ row }: { row: Row }) {
       title={HAS_HINT.includes(row.key) ? t(`${row.label}_sub`) : undefined}
       className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-raised"
     >
+      <Icon name={row.icon} className="size-[18px] text-muted" />
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-medium">{t(row.label)}</span>
       </span>

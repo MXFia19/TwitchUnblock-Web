@@ -50,7 +50,7 @@ function AccountMenu({ login, avatar }: { login: string | null; avatar: string }
       role="dialog"
       aria-label={t('settings')}
       data-origin="top-right"
-      className="t-dropdown inset-auto right-[max(1rem,env(safe-area-inset-right))] top-16 m-0 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-line bg-surface p-0 text-fg shadow-float"
+      className="t-dropdown inset-auto right-[max(1rem,env(safe-area-inset-right))] top-16 m-0 w-88 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-line bg-surface p-0 text-fg shadow-float"
     >
       <div className="flex max-h-[calc(100dvh-5rem)] flex-col">
         {login && (
@@ -71,8 +71,9 @@ function AccountMenu({ login, avatar }: { login: string | null; avatar: string }
               popoverTarget={MENU_ID}
               popoverTargetAction="hide"
               onClick={signOut}
-              className="w-full rounded-lg px-3 py-2 text-left text-sm font-medium hover:bg-raised"
+              className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium hover:bg-raised"
             >
+              <Icon name="log-out" className="size-[18px] text-muted" />
               {t('logout')}
             </button>
           </div>
