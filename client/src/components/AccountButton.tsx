@@ -6,7 +6,7 @@ import { Icon } from './Icon'
 import { Settings } from './Settings'
 
 const MENU_ID = 'account-menu'
-const TEXT_BUTTON = 'press h-9 whitespace-nowrap rounded-lg bg-surface px-3 text-sm font-medium text-fg hover:bg-raised'
+const TEXT_BUTTON = 'press h-9 whitespace-nowrap rounded-lg bg-surface px-3 text-sm font-medium text-fg shadow-field hover:bg-raised'
 
 /** Cuenta y ajustes en la barra superior, en un solo menú. Sin sesión, el
  *  menú se abre desde una silueta y trae solo los ajustes. */

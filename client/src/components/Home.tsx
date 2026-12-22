@@ -30,7 +30,7 @@ export function Home({ channels }: Props) {
 
       <nav aria-label={t('nav_categories')} className="grid grid-cols-2 gap-3 px-4 md:px-14 lg:grid-cols-4">
         {shortcuts().map((s) => (
-          <a key={s.label} href={s.href} className="press flex h-12 items-center justify-between rounded-xl bg-accent px-4 font-medium text-accent-fg hover:bg-accent-hi">
+          <a key={s.label} href={s.href} className="press flex h-12 items-center justify-between rounded-xl bg-accent px-4 font-medium shadow-depth text-accent-fg hover:bg-accent-hi">
             {s.label}
             <Icon name={s.icon} className="opacity-80" />
           </a>

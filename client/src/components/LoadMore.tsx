@@ -19,7 +19,7 @@ export function LoadMore({ pages: c }: { pages: Pages<unknown> }) {
   return (
     <div ref={end} className="mt-6 flex justify-center">
       {hasMoreError ? (
-        <button type="button" onClick={loadMore} className="press cursor-pointer rounded-lg bg-surface px-3 py-1.5 text-sm font-medium hover:bg-raised">
+        <button type="button" onClick={loadMore} className="press cursor-pointer rounded-lg bg-surface px-3 py-1.5 text-sm font-medium shadow-field hover:bg-raised">
           {ui('retry')}
         </button>
       ) : (

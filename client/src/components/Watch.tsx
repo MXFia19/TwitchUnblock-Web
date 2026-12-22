@@ -239,7 +239,7 @@ function Overlay({ phase, login, onRetry }: { phase: Phase; login: string; onRet
         <h2 className="text-balance font-medium">{copy.title}</h2>
         <p className="mt-2 text-pretty text-sm text-muted">{copy.body}</p>
         {phase.kind === 'error'
-          ? <button type="button" onClick={onRetry} className="press mt-5 rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-accent-fg hover:bg-accent-hi">{ui('retry')}</button>
+          ? <button type="button" onClick={onRetry} className="press mt-5 rounded-lg bg-accent px-3 py-1.5 text-sm font-medium shadow-depth text-accent-fg hover:bg-accent-hi">{ui('retry')}</button>
           : <a href={phase.kind === 'missing' ? PATHS.home : `/${login}/videos`} className="press mt-5 inline-flex rounded-lg bg-fg px-3 py-1.5 text-sm font-medium text-bg">{phase.kind === 'missing' ? ui('backHome') : t('see_vods')}</a>}
       </div>
     </div>
@@ -270,7 +270,7 @@ function ChannelHeader({ info, followed }: { info: LiveInfo; followed: Async<Cha
   )
 }
 
-const ACTION = 'press inline-flex h-9 items-center rounded-lg bg-surface px-3 text-sm font-medium hover:bg-raised'
+const ACTION = 'press inline-flex h-9 items-center rounded-lg bg-surface px-3 text-sm font-medium shadow-field hover:bg-raised'
 
 /** Seguir en este dispositivo, sin cuenta. Los que ya sigues con tu cuenta de
  *  Twitch no llevan botón: eso solo se cambia en Twitch. */
@@ -281,7 +281,7 @@ function FollowButton({ login, followed }: { login: string; followed: Async<Chan
   const isOnTwitch = !isLocal && !isTouched && followed.status === 'ready' && followed.data.some((c) => c.login === login)
   if (isOnTwitch) return null
   return (
-    <button type="button" aria-pressed={isLocal} onClick={() => { setIsTouched(true); toggleFollow(login) }} className={cn(ACTION, !isLocal && 'bg-accent text-accent-fg hover:bg-accent-hi')}>
+    <button type="button" aria-pressed={isLocal} onClick={() => { setIsTouched(true); toggleFollow(login) }} className={cn(ACTION, !isLocal && 'bg-accent text-accent-fg shadow-depth hover:bg-accent-hi')}>
       {isLocal ? t('following') : t('follow')}
     </button>
   )

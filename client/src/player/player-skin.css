@@ -87,8 +87,8 @@
 .player .p-q-label:not(:empty) + .p-q-speed::before { content: none; }
 .player .p-q-speed:not(:empty) { margin-left: -4px; color: rgb(255 255 255 / 0.6); }
 
-/* Botón grande de reproducir: violeta sólido. */
-.player .p-big { background: var(--color-accent); color: #fff; }
+/* Botón grande de reproducir: violeta, con la misma profundidad que los demás. */
+.player .p-big { background: var(--color-accent); color: #fff; box-shadow: var(--shadow-depth); }
 
 /* ── Panel de ajustes (.p-menu) ─────────────────────────────────────────
    Un panel, no una lista: las calidades son mosaicos de tres por fila (la
