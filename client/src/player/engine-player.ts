@@ -83,7 +83,7 @@ function createShared() {
   applyStatic(root)
   const menu = root.querySelector<HTMLElement>('.p-menu')
   followHidden(menu, 'dropdown', 'bottom-right')
-  addShortcuts(player, areKeysActive)
+  addShortcuts(root, player, areKeysActive)
   if (menu) new MutationObserver(() => compressorAsSwitch(menu)).observe(menu, { childList: true })
   return { root, player }
 }
