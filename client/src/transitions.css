@@ -301,6 +301,49 @@
   .emote-tabs::before { transition: none !important; }
 }
 
+/* ── Tooltip open / close (17-tooltip.md) ── */
+:root {
+  --tt-in-dur: 150ms;
+  --tt-out-dur: 50ms;
+  --tt-scale: 0.98;
+  --tt-delay: 250ms;
+  --tt-in-ease: ease-out;
+  --tt-out-ease: ease-out;
+  --tt-move-dur: 160ms;
+  --tt-move-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --tt-bg: var(--color-raised);
+  --tt-fg: var(--color-fg);
+}
+.t-tt {
+  position: fixed; inset: 0 auto auto 0; margin: 0; border: 0;
+  box-sizing: border-box; overflow: hidden;
+  translate: var(--tt-x, 0px) var(--tt-y, 0px);
+  scale: var(--tt-scale);
+  padding: 6px 10px; border-radius: 8px;
+  background: var(--tt-bg); color: var(--tt-fg);
+  font-size: 12px; line-height: 16px; font-weight: 500;
+  box-shadow: inset 0 0 0 1px var(--color-line-strong), var(--shadow-float);
+  opacity: 0; pointer-events: none;
+  transition:
+    opacity   var(--tt-out-dur) var(--tt-out-ease),
+    scale     var(--tt-out-dur) var(--tt-out-ease),
+    translate var(--tt-move-dur) var(--tt-move-ease),
+    width     var(--tt-move-dur) var(--tt-move-ease);
+}
+.t-tt[data-show='true'] {
+  opacity: 1;
+  scale: 1;
+  transition:
+    opacity   var(--tt-in-dur) var(--tt-in-ease) var(--tt-delay),
+    scale     var(--tt-in-dur) var(--tt-in-ease) var(--tt-delay),
+    translate var(--tt-move-dur) var(--tt-move-ease),
+    width     var(--tt-move-dur) var(--tt-move-ease);
+}
+.t-tt-text { display: block; width: max-content; max-width: min(280px, calc(100vw - 36px)); overflow-wrap: anywhere; text-wrap: pretty; }
+@media (prefers-reduced-motion: reduce) {
+  .t-tt { transition: none !important; }
+}
+
 /* ── Pegamento con el motor y con el popover nativo ─────────────────────── */
 
 /* Mientras cierra, la superficie sigue pintada aunque ya tenga `hidden` (el

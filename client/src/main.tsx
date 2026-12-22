@@ -7,10 +7,12 @@ import './index.css'
 import './transitions.css'
 import { t } from './i18n'
 import { adoptEngineToast } from './lib/surface'
+import { startTooltips } from './lib/tooltip'
 import { navigate, startRouter } from './router'
 import { startSession } from './session'
 
 adoptEngineToast()
+startTooltips()
 startRouter()
 startSession()
 
