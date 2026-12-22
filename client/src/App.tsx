@@ -4,7 +4,9 @@ import { Sidebar } from './components/Sidebar'
 import { TabBar } from './components/TabBar'
 import { TopBar } from './components/TopBar'
 import { Watch } from './components/Watch'
+import { WatchVideo } from './components/WatchVideo'
 import { CategoryPage } from './pages/CategoryPage'
+import { ChannelPage } from './pages/ChannelPage'
 import { Explore } from './pages/Explore'
 import { Following } from './pages/Following'
 import { followedLogins, getAccountFollows, getChannels, subscribeFollows, type Channel } from './engine'
@@ -39,7 +41,7 @@ export default function App() {
   const load = useCallback(() => loadFollowed(userId, local), [userId, local])
   const channels = useAsync(session.status === 'checking' ? null : load, CHANNELS_EVERY_MS)
   const route = routeOf(new URL(href, location.origin)) ?? { page: 'home' }
-  const title = route.page === 'channel' ? `${route.login} - TwitchUnblock` : 'TwitchUnblock'
+  const title = route.page === 'channel' || route.page === 'videos' ? `${route.login} - TwitchUnblock` : 'TwitchUnblock'
   useEffect(() => { document.title = title }, [title])
   const [isCollapsed, setIsCollapsed] = useState(() => localStorage.getItem(SIDEBAR_KEY) === '1')
 
@@ -60,13 +62,15 @@ export default function App() {
           <Page route={route} channels={channels} />
         </main>
       </div>
-      {route.page !== 'channel' && <TabBar current={NAV_OF[route.page] ?? ''} />}
+      {route.page !== 'channel' && route.page !== 'video' && <TabBar current={NAV_OF[route.page] ?? ''} />}
     </div>
   )
 }
 
 function Page({ route, channels }: { route: Route; channels: Async<Channel[]> }) {
   if (route.page === 'channel') return <Watch login={route.login} followed={channels} />
+  if (route.page === 'videos') return <ChannelPage login={route.login} filter={route.filter} followed={channels} />
+  if (route.page === 'video') return <WatchVideo id={route.id} login={route.login} at={route.at} followed={channels} />
   if (route.page === 'following') return <Following channels={channels} />
   if (route.page === 'explore') return <Explore />
   if (route.page === 'category') return <CategoryPage slug={route.slug} />

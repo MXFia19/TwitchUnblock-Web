@@ -63,6 +63,9 @@
 }
 .player .p-latency { margin-left: 8px; font-size: 12px; color: rgb(255 255 255 / 0.5); }
 
+/* chapters: the list and its arrow */
+.player .p-chapters:not([hidden]) { display: flex; width: auto; gap: 4px; padding: 0 8px; }
+
 /* current quality, plain text beside the gear */
 .player .p-quality { width: auto; gap: 6px; padding: 0 8px; }
 .player .p-q-label, .player .p-q-speed {
