@@ -448,3 +448,19 @@
 @media (prefers-reduced-motion: reduce) {
   .chat-slide { transition: none !important; }
 }
+
+/* ── skeleton reveal (14) for what is not a skeleton ── */
+.watch-loading {
+  transition:
+    opacity    var(--reveal-dur) var(--reveal-ease),
+    visibility var(--reveal-dur);
+}
+.watch-loading.is-done { visibility: hidden; opacity: 0; }
+/* messages over the player, and cards from the next page */
+.watch-message, .card-grid > li { transition: opacity var(--reveal-dur) var(--reveal-ease); }
+@starting-style {
+  .watch-message, .card-grid > li { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .watch-loading, .watch-message, .card-grid > li { transition: none; }
+}

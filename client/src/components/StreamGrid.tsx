@@ -6,7 +6,7 @@ import { PATHS } from '../router'
 import { Avatar } from './Avatar'
 import { SkeletonReveal } from './SkeletonReveal'
 
-export const GRID = 'grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4'
+export const GRID = 'card-grid grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4'
 
 type Props = { isLoading: boolean; streams: Stream[]; empty: ReactNode; footer?: ReactNode }
 

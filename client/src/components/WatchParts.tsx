@@ -9,11 +9,12 @@ import { Spinner } from './Spinner'
 
 export const ACTION = 'press inline-flex h-9 items-center rounded-lg bg-surface px-3 text-sm font-medium shadow-field hover:bg-raised'
 
-export function WatchLoading({ label }: { label: string }) {
+/** always there, so it can fade out over the first frame */
+export function WatchLoading({ isLoading }: { isLoading: boolean }) {
   return (
-    <div className="absolute inset-0 grid place-items-center bg-black" role="status">
+    <div role="status" className={cn('watch-loading absolute inset-0 grid place-items-center bg-black', !isLoading && 'is-done')}>
+      {isLoading && <span className="sr-only">{t('loading')}</span>}
       <Spinner className="size-10" />
-      <span className="sr-only">{label}</span>
     </div>
   )
 }
@@ -21,7 +22,7 @@ export function WatchLoading({ label }: { label: string }) {
 /** over the player when there is nothing to play. a link out, or a retry */
 export function WatchMessage({ title, body, link, onRetry }: { title: string; body?: string; link?: { href: string; label: string }; onRetry?: () => void }) {
   return (
-    <div className="absolute inset-0 grid place-items-center bg-panel p-6 text-center">
+    <div className="watch-message absolute inset-0 grid place-items-center bg-panel p-6 text-center">
       <div className="max-w-sm">
         <h2 className="text-balance font-medium">{title}</h2>
         {body && <p className="mt-2 text-pretty text-sm text-muted">{body}</p>}

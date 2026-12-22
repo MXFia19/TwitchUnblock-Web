@@ -11,7 +11,7 @@ import { mountPlayer, type EnginePlayer } from '../player/engine-player'
 import { navigate, openClassic, PATHS } from '../router'
 import { ChannelAbout } from './ChannelAbout'
 import { WatchFrame, type FrameControls, type Hosts } from './WatchFrame'
-import { ACTION, FollowButton, WatchHeader, WatchLoading, WatchMessage } from './WatchParts'
+import { ACTION, FollowButton, WatchHeader, WatchMessage } from './WatchParts'
 
 type Status = 'loading' | 'playing' | 'missing' | 'error'
 
@@ -145,8 +145,7 @@ async function startVideo({ id, login, at }: Source, { player, chat, current, cb
 }
 
 function Overlay({ status, id, login, onRetry }: { status: Status; id: string; login: string; onRetry: () => void }) {
-  if (status === 'playing') return null
-  if (status === 'loading') return <WatchLoading label={t('loading_vod')} />
+  if (status === 'playing' || status === 'loading') return null
   if (status === 'error') return <WatchMessage title={ui('loadFailed')} onRetry={onRetry} />
   const link = login ? { href: PATHS.videos(login), label: t('see_vods') } : { href: PATHS.home, label: ui('backHome') }
   return <WatchMessage title={t(isUnlisted(id) ? 'recover_failed' : 'err_vod')} link={link} />

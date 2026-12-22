@@ -9,7 +9,7 @@ import { getSession, subscribeSession } from '../session'
 import { ChannelAbout } from './ChannelAbout'
 import { Viewers } from './Viewers'
 import { WatchFrame, type FrameControls, type Hosts } from './WatchFrame'
-import { FollowButton, WatchHeader, WatchLoading, WatchMessage } from './WatchParts'
+import { FollowButton, WatchHeader, WatchMessage } from './WatchParts'
 
 type Phase =
   | { kind: 'loading' }
@@ -146,8 +146,8 @@ async function startLive(login: string, player: EnginePlayer, current: LiveLinks
 function Overlay({ phase, login, onRetry }: { phase: Phase; login: string; onRetry: () => void }) {
   const vods = { href: PATHS.videos(login), label: t('see_vods') }
   switch (phase.kind) {
+    case 'loading':
     case 'playing': return null
-    case 'loading': return <WatchLoading label={t('loading_live')} />
     case 'offline': return <WatchMessage title={ui('offlineTitle', { c: phase.info.name })} body={t('chat_offline_hint')} link={vods} />
     case 'ended': return <WatchMessage title={t('live_ended')} body={t('chat_offline_hint')} link={vods} />
     case 'missing': return <WatchMessage title={t('not_found')} body={login} link={{ href: PATHS.home, label: ui('backHome') }} />
