@@ -1,0 +1,151 @@
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { searchCategories, searchChannels, type Category, type ChannelHit } from '../engine'
+import { t, ui } from '../i18n'
+import { viewersShort } from '../lib/format'
+import { popoverDropdown } from '../lib/surface'
+import { navigate, PATHS } from '../router'
+import { Avatar } from './Avatar'
+import { Icon } from './Icon'
+
+const RESULTS_ID = 'search-results'
+const MAX_CATEGORIES = 5
+
+type Results = { q: string; channels: ChannelHit[]; categories: Category[] } | null
+
+/** Busca canales y categorías mientras escribes. Los resultados van en un
+ *  popover nativo (Esc y clic fuera lo cierran) con la transición
+ *  menu-dropdown; son enlaces normales, así que Tab y Enter ya funcionan. */
+export function SearchBox() {
+  const [q, setQ] = useState('')
+  const [results, setResults] = useState<Results>(null)
+  const box = useRef<HTMLLabelElement>(null)
+  const pop = useRef<HTMLDivElement>(null)
+  const query = q.trim()
+
+  // Espera 250 ms sin teclear para no pedir una búsqueda por letra.
+  useEffect(() => {
+    if (query.length < 2) return
+    let isCurrent = true
+    const timer = setTimeout(() => {
+      Promise.all([searchChannels(query).catch(() => []), searchCategories(query).catch(() => [])])
+        .then(([channels, categories]) => isCurrent && setResults({ q: query, channels, categories }))
+    }, 250)
+    return () => { isCurrent = false; clearTimeout(timer) }
+  }, [query])
+
+  const open = () => {
+    const el = pop.current
+    const r = box.current?.getBoundingClientRect()
+    if (!el || !r || el.matches(':popover-open')) return
+    Object.assign(el.style, { top: `${r.bottom + 8}px`, left: `${r.left}px`, width: `${r.width}px` })
+    el.showPopover()
+  }
+  const close = () => pop.current?.matches(':popover-open') && pop.current.hidePopover()
+  const pick = () => { close(); setQ(''); setResults(null) }
+
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); pop.current?.querySelector<HTMLAnchorElement>('a')?.focus() }
+    if (e.key !== 'Enter') return
+    const first = pop.current?.querySelector<HTMLAnchorElement>('a')
+    if (!first) return
+    navigate(first.href)
+    pick()
+  }
+
+  const isOpen = query.length >= 2
+  return (
+    <>
+      <label ref={box} className="flex h-10 min-w-0 flex-1 cursor-text items-center gap-2 rounded-xl bg-surface pl-4 pr-3 text-sm text-subtle ring-1 ring-line ring-inset focus-within:ring-line-strong">
+        <span className="sr-only">{t('search')}</span>
+        {/* El texto de ayuda cambia con el ancho: en teléfono solo «Buscar».
+            placeholder=" " permite saber con :placeholder-shown si está vacío. */}
+        <span className="relative flex min-w-0 flex-1">
+          <input
+            type="search"
+            autoComplete="off"
+            placeholder=" "
+            value={q}
+            aria-controls={RESULTS_ID}
+            aria-expanded={isOpen}
+            onChange={(e) => { setQ(e.target.value); if (e.target.value.trim().length >= 2) open(); else close() }}
+            onFocus={() => isOpen && open()}
+            onKeyDown={onKeyDown}
+            className="peer min-w-0 flex-1 cursor-text bg-transparent text-fg outline-none"
+          />
+          <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 hidden max-w-full items-center truncate peer-placeholder-shown:flex">
+            <span className="sm:hidden">{t('search')}</span>
+            <span className="truncate max-sm:hidden">{ui('searchPlaceholder')}</span>
+          </span>
+        </span>
+        <Icon name="search" className="size-4" />
+      </label>
+      <div
+        id={RESULTS_ID}
+        ref={(el) => { pop.current = el; return popoverDropdown(el) }}
+        popover="auto"
+        data-origin="top-center"
+        className="t-dropdown fixed inset-auto m-0 overflow-hidden rounded-xl border border-line-strong bg-surface p-0 text-fg shadow-float"
+      >
+        <SearchResults query={query} results={results} onPick={pick} />
+      </div>
+    </>
+  )
+}
+
+function SearchResults({ query, results, onPick }: { query: string; results: Results; onPick: () => void }) {
+  if (!results || results.q !== query) return <p className="px-4 py-3 text-sm text-muted" role="status">{t('loading')}</p>
+  const categories = results.categories.slice(0, MAX_CATEGORIES)
+  if (!results.channels.length && !categories.length) {
+    return <p className="text-pretty px-4 py-3 text-sm text-muted" role="status">{t('no_result')}</p>
+  }
+  return (
+    <div className="relative">
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-4 bg-surface [-webkit-mask-image:linear-gradient(to_bottom,black,transparent)]" />
+      <div className="max-h-[min(70dvh,480px)] overflow-y-auto overscroll-contain p-1.5">
+        {results.channels.length > 0 && (
+          <Group title={ui('channels')}>
+            {results.channels.map((c) => (
+              <ResultLink key={c.login} href={PATHS.channel(c.login)} onPick={onPick}>
+                <Avatar src={c.avatar} name={c.name} className="size-8 text-sm" />
+                <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                <span className="shrink-0 font-mono text-xs tabular-nums text-muted">
+                  {c.viewers == null ? t('offline') : <><span className="mr-1.5 inline-block size-2 rounded-full bg-live" aria-hidden="true" />{viewersShort(c.viewers)}</>}
+                </span>
+              </ResultLink>
+            ))}
+          </Group>
+        )}
+        {categories.length > 0 && (
+          <Group title={t('nav_categories')}>
+            {categories.map((c) => (
+              <ResultLink key={c.id} href={PATHS.category(c.slug)} onPick={onPick}>
+                {c.box ? <img src={c.box} alt="" className="img-edge h-10 w-[30px] shrink-0 rounded object-cover" /> : <span className="h-10 w-[30px] shrink-0 rounded bg-raised" />}
+                <span className="min-w-0 flex-1 truncate">{c.name}</span>
+              </ResultLink>
+            ))}
+          </Group>
+        )}
+      </div>
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-4 bg-surface [-webkit-mask-image:linear-gradient(to_top,black,transparent)]" />
+    </div>
+  )
+}
+
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="py-1">
+      <h3 className="px-2.5 pb-1 pt-2 text-xs font-medium text-subtle">{title}</h3>
+      <ul>{children}</ul>
+    </section>
+  )
+}
+
+function ResultLink({ href, onPick, children }: { href: string; onPick: () => void; children: React.ReactNode }) {
+  return (
+    <li>
+      <a href={href} onClick={onPick} className="flex items-center gap-3 rounded-lg px-2.5 py-1.5 text-sm hover:bg-raised focus-visible:bg-raised focus-visible:outline-none">
+        {children}
+      </a>
+    </li>
+  )
+}
