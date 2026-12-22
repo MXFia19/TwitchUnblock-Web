@@ -53,3 +53,15 @@
   font-family: var(--font-mono); font-size: 11px; font-weight: 500;
 }
 .chat .chat-sync:hover { background: rgb(255 255 255 / 0.1); color: var(--text); }
+
+/* ── Tarjetas de aviso ──────────────────────────────────────────────── */
+.chat :is(.chat-drops, .chat-hype, .chat-raid, .chat-pred, .chat-tpoll) {
+  margin: 8px 8px 0; border: 0; border-radius: 12px;
+  background: var(--card-hi);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.chat .chat-drops { padding: 10px 6px 10px 10px; gap: 10px; }
+.chat .chat-drops > img { width: 32px; height: 32px; }
+.chat .chat-drops strong { font-weight: 600; }
+.chat .chat-drops .drops-meta a { color: var(--color-accent-hi); font-weight: 500; }
+.chat .chat-pinned { margin: 8px 8px 0; border: 0; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); }
