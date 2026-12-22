@@ -10,6 +10,7 @@ import type { Async } from '../lib/useAsync'
 import { navigate, PATHS } from '../router'
 import { getSession, subscribeSession } from '../session'
 import { Avatar } from './Avatar'
+import { ChannelAbout } from './ChannelAbout'
 import { Spinner } from './Spinner'
 import { Viewers } from './Viewers'
 import { cn } from '../lib/cn'
@@ -89,7 +90,7 @@ export function Watch({ login, followed }: Props) {
   // Mismo margen que la barra lateral: 12 px a los bordes y entre paneles.
   return (
     <div className={cn('flex h-full flex-col lg:flex-row lg:gap-3 lg:p-3 lg:pt-0', isTheatre && 'lg:gap-0 lg:p-0')}>
-      <div className="shrink-0 lg:min-w-0 lg:flex-1 lg:overflow-y-auto">
+      <div className={cn('lg:min-w-0 lg:flex-1 lg:overflow-y-auto', isChatOpen ? 'shrink-0' : 'max-lg:min-h-0 max-lg:flex-1 max-lg:overflow-y-auto')}>
         <div
           ref={frame}
           className={cn(
@@ -100,7 +101,13 @@ export function Watch({ login, followed }: Props) {
           <div ref={playerHost} className="contents" />
           <Overlay phase={phase} login={login} onRetry={retry} />
         </div>
-        {'info' in phase && <div className={cn(isTheatre && 'lg:hidden')}><ChannelHeader info={phase.info} followed={followed} /></div>}
+        {'info' in phase && (
+          <div className={cn(isTheatre && 'lg:hidden')}>
+            <ChannelHeader info={phase.info} followed={followed} />
+            {/* on phones the chat takes this space: it shows once the chat is closed */}
+            <div className={cn(isChatOpen && 'max-lg:hidden')}><ChannelAbout key={phase.info.login} login={phase.info.login} name={phase.info.name} /></div>
+          </div>
+        )}
       </div>
       <aside
         ref={chatHost}
