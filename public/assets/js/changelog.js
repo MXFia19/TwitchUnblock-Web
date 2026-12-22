@@ -6,6 +6,18 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.22f',
+    items: {
+      it: ['Multi-live: nuova impostazione «Una chat sotto ogni video» in Impostazioni → Chat, disattivata di default. Con due video su uno schermo più largo che alto, ognuno ha la sua chat sotto (la replica chat per un VOD), invece di una sola chat accanto al mosaico. Il pulsante a due colonne in cima al mosaico la attiva o la disattiva.'],
+      fr: ['Multi-live : nouveau réglage « Un chat sous chaque vidéo » dans Réglages → Chat, coupé par défaut. Avec deux vidéos sur un écran plus large que haut, chacune a son propre chat dessous (rejoué pour une VOD), au lieu d’un seul chat à côté de la mosaïque. Le bouton à deux colonnes en haut de la mosaïque l’allume ou le coupe.'],
+      en: ['Multi-live: new “A chat under each video” setting in Settings → Chat, off by default. With two videos on a screen wider than it is tall, each one has its own chat below it (replayed for a VOD), instead of a single chat next to the mosaic. The two-column button at the top of the mosaic turns it on or off.'],
+      es: ['Multi-live: nuevo ajuste «Un chat debajo de cada vídeo» en Ajustes → Chat, desactivado por defecto. Con dos vídeos en una pantalla más ancha que alta, cada uno tiene su propio chat debajo (repetido para un VOD), en lugar de un solo chat junto al mosaico. El botón de dos columnas, arriba del mosaico, lo activa o lo desactiva.'],
+      ru: ['Мульти-просмотр: новая настройка «Чат под каждым видео» в разделе Настройки → Чат, по умолчанию выключена. С двумя видео на экране, который шире, чем выше, у каждого видео свой чат под ним (для VOD — повтор чата) вместо одного чата рядом с мозаикой. Кнопка с двумя колонками вверху мозаики включает и выключает её.'],
+      'zh-Hant': ['多直播：「設定 → 聊天室」新增「每部影片下方各有聊天室」設定，預設關閉。在寬度大於高度的螢幕上看兩部影片時，每部影片下方各自顯示聊天室（VOD 會同步重播），而不是在拼貼畫面旁只顯示一個聊天室。拼貼畫面上方的雙欄按鈕可開啟或關閉此設定。'],
+      ar: ['البث المباشر المتعدد: إعداد جديد «دردشة تحت كل فيديو» في الإعدادات ← الدردشة، معطّل افتراضيًا. مع فيديوهين على شاشة عرضها أكبر من ارتفاعها، يحصل كل فيديو على دردشته تحته (الدردشة المعاد تشغيلها لمقطع VOD)، بدلاً من دردشة واحدة بجانب شبكة الفيديوهات. يفعّله زر العمودين أعلى شبكة الفيديوهات أو يعطّله.'],
+    },
+  },
+  {
     version: '2026.12.22e',
     items: {
       it: ['Chat: due nuove impostazioni in Impostazioni → Chat, disattivate di default: «Nascondi le trasmissioni consecutive» («X ha guardato N trasmissioni consecutive») e «Messaggi evidenziati senza colore» («Evidenzia il mio messaggio», con i Punti canale). Sincronizzate con il tuo account Twitch.', 'Barra in alto: i pulsanti Discord, Ko-fi e quello per segnalare un problema si possono nascondere uno per uno in Impostazioni → Aspetto → Intestazione. Restano in Impostazioni → Informazioni.'],

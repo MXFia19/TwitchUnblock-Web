@@ -388,6 +388,8 @@ export const IT = {
   cx_events_off: 'Punti e Drop aggiornati ogni minuto, senza eventi in tempo reale',
   multi_chat: 'Chat in multi-live',
   multi_chat_sub: 'La chat del video di cui ascolti l’audio (per i VOD, la replica chat), accanto al mosaico, o sotto su un telefono in verticale. Le sue schede mostrano la chat di un altro video.',
+  multi_split_chat: 'Una chat sotto ogni video',
+  multi_split_chat_sub: 'Multi-live con due video, in orizzontale: ogni video ha la sua chat sotto, invece di una sola chat accanto al mosaico.',
   multi_title: 'Multi-live',
   multi_add: 'Aggiungi al multi-live',
   multi_remove: 'Rimuovi dal multi-live',

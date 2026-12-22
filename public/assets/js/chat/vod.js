@@ -11,8 +11,8 @@
 
 import { gqlRaw } from '../api.js'
 import { fromVodComment } from './message.js'
-import { loadChannelBadges, loadGlobalBadges } from './badges.js'
-import { loadChannelEmotes, loadGlobalEmotes } from './emotes.js'
+import { loadChannelBadges, loadGlobalBadges, releaseChannelBadges } from './badges.js'
+import { loadChannelEmotes, loadGlobalEmotes, releaseChannelEmotes } from './emotes.js'
 
 const QUERY = `query($id: ID!, $o: Int!) {
   video(id: $id) {
@@ -74,14 +74,15 @@ export class VodChat {
     // Badges et emotes d'abord, mais pas plus de START_WAIT : une source
     // lente (réseau filtré, VPN) laissait le chat vide jusqu'à son délai, ou
     // sans fin pour les badges (GQL sans délai). Ce qui arrive ensuite sert
-    // aux pages suivantes.
+    // aux pages suivantes. Badges et emotes de la chaîne restent gardés tant
+    // que ce chat est ouvert (stop) : un autre chat peut l'être en même temps.
     let waited
     await Promise.race([
       Promise.all([
         loadGlobalBadges(),
-        loadChannelBadges(this.o.channelLogin),
+        loadChannelBadges(this.o.channelLogin, this),
         loadGlobalEmotes(),
-        loadChannelEmotes(this.o.channelId, this.o.channelLogin),
+        loadChannelEmotes(this.o.channelId, this.o.channelLogin, this),
       ]),
       new Promise((resolve) => { waited = setTimeout(resolve, START_WAIT) }),
     ])
@@ -96,6 +97,8 @@ export class VodChat {
   stop() {
     this.closed = true
     this.generation += 1
+    releaseChannelEmotes(this)
+    releaseChannelBadges(this)
   }
 
   /** Appelé à chaque mise à jour du temps de lecture. */
@@ -177,7 +180,7 @@ export class VodChat {
       pageStart = Math.min(pageStart, Number(node.contentOffsetSeconds) || 0)
       if (this.known.has(node.id)) continue
       this.known.add(node.id)
-      const msg = fromVodComment(node)
+      const msg = fromVodComment(node, this.o.channelId ?? null)
       maxOffset = Math.max(maxOffset, msg.offset)
       this.buffer.push(msg)
       added++

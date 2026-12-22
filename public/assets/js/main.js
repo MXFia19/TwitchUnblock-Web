@@ -1114,7 +1114,7 @@ function repaintPrefs() {
   applyLayout()
   applyFsChat()
   chat?.applyPrefs()
-  multiChat?.applyPrefs()
+  applyMultiChatPrefs()
   renderRecentChannels()
   renderContinue()
   paintFollowed()
@@ -1222,7 +1222,7 @@ function prefsApplied(names, topBefore) {
   store.savePrefs()
   if (names.includes('common')) {
     chat?.applyPrefs()
-    multiChat?.applyPrefs()
+    applyMultiChatPrefs()
     // Emotes masquées venues d'un autre appareil : la liste des réglages
     // ouverts suit.
     const emotesBox = $('#set-emotes')
@@ -1594,6 +1594,7 @@ const actions = {
   'multi-clear': () => multi.clear(),
   'multi-close': () => multi.close(),
   'multi-chat': () => setMultiChat(store.prefs.multiChat === false),
+  'multi-split': () => setMultiSplitChat(store.prefs.multiSplitChat !== true),
   'multi-share': () => {
     // Avec l'instant de chaque VOD (« v:<id>~<s> »).
     const url = multi.shareUrl()
@@ -5171,6 +5172,9 @@ function setupPlayer() {
 // ── Multi-live ───────────────────────────────────────────────────────────
 function setupMulti() {
   $('#multi-chat-tabs')?.addEventListener('click', pickMultiChat)
+  // Écran tourné, fenêtre redimensionnée : « Un chat sous chaque vidéo »
+  // s'applique ou non.
+  multiWide.addEventListener?.('change', () => { if (multi.isOpen()) showMultiChat(multi.audibleEntry()) })
   multi.init({
     // Un seul son à la fois : le lecteur se ferme.
     onOpen: () => { if (!$('#watch').hidden) closeWatch({ url: false }) },
@@ -5179,12 +5183,11 @@ function setupMulti() {
     onUrl: (path, replace = false) => (path ? go(path, { watch: true, replace }) : go(pagePath(), { replace: true })),
     // Autre vidéo touchée : le chat la suit de nouveau (onglets).
     onAudible: (entry) => { multiChatPick = null; showMultiChat(entry) },
-    // Vidéo ajoutée, retirée, ou chaîne d'une VOD connue : les onglets.
+    // Vidéo ajoutée, retirée ou déplacée, ou chaîne d'une VOD connue : les
+    // onglets, et « Un chat sous chaque vidéo », qui ne vaut qu'à deux.
     onList: () => {
-      if (multiChatPick && !multi.entries().some((e) => multi.keyOf(e) === multiChatPick)) {
-        multiChatPick = null
-        showMultiChat(multi.isOpen() ? multi.audibleEntry() : null)
-      } else renderMultiChatTabs()
+      if (multiChatPick && !multi.entries().some((e) => multi.keyOf(e) === multiChatPick)) multiChatPick = null
+      showMultiChat(multi.isOpen() ? multi.audibleEntry() : null)
     },
     onClose: () => { flushSync({ force: true }); renderContinue() },
     resume: (id) => store.getProgress(id),
@@ -5202,10 +5205,11 @@ function setupMulti() {
       if (meta?.lengthSeconds) store.setLength(id, meta.lengthSeconds)
       pushSync()
     },
-    // Chat rejoué de la tuile qui a le son ; progression toutes les 5 s de
-    // lecture, et à la pause, à la fin ou au retrait de la tuile.
+    // Chat rejoué de la tuile (celui qui la montre) ; progression toutes les
+    // 5 s de lecture, et à la pause, à la fin ou au retrait de la tuile.
     onVodTime: (entry, time, duration, { final = false, save = false } = {}) => {
-      if (multiChatKey === multi.keyOf(entry)) multiChat?.tick(time)
+      const key = multi.keyOf(entry)
+      for (const slot of multiChats) if (slot.key === key) slot.view?.tick(time)
       const id = entry.vod
       if (!save || !(time > 0) || (!final && Math.abs(time - (multiSaved.get(id) ?? 0)) <= 5)) return
       multiSaved.set(id, time)
@@ -5218,36 +5222,103 @@ function setupMulti() {
 
 // Chat de la vidéo qui a le son, à droite de la mosaïque (grand écran) :
 // réglage « Chat dans le multi-live », et bouton dans la mosaïque. Celui
-// d'une VOD est rejoué au rythme de sa tuile.
-let multiChat = null
-let multiChatKey = null
+// d'une VOD est rejoué au rythme de sa tuile. Avec « Un chat sous chaque
+// vidéo » (coupé par défaut ; deux vidéos, zone plus large que haute),
+// chacune a le sien dessous, sans onglets : un second chat, avec sa propre
+// connexion.
+/** Les chats du multi-live : `view` (ChatView, créé à la première
+ *  ouverture) et `key`, la vidéo qu'il montre (multi.keyOf), null s'il est
+ *  fermé. Le second ne sert qu'à « Un chat sous chaque vidéo ». */
+const multiChats = [{ sel: '#multi-chat', view: null, key: null }, { sel: '#multi-chat-b', view: null, key: null }]
 /** Onglet choisi au-dessus du chat (clé d'une vidéo) ; null : la vidéo qui a le son. */
 let multiChatPick = null
 /** Infos des VODs des tuiles (chaîne du chat rejoué). */
 const multiVodMeta = new Map()
 /** Dernière position enregistrée de chaque VOD des tuiles. */
 const multiSaved = new Map()
+/** Plus large que haut (la mosaïque couvre l'écran) : « Un chat sous chaque
+ *  vidéo » peut s'appliquer. */
+const multiWide = matchMedia('(orientation: landscape)')
+
+/** Les deux vidéos quand « Un chat sous chaque vidéo » peut s'appliquer
+ *  (chat du multi-live allumé, exactement deux vidéos, zone plus large que
+ *  haute), que le réglage soit allumé ou non ; sinon null. */
+function multiSplitPair() {
+  const list = multi.entries()
+  return multi.isOpen() && store.prefs.multiChat !== false && list.length === 2 && multiWide.matches ? list : null
+}
+
+/** Réglages du chat changés : les chats du multi-live suivent. */
+function applyMultiChatPrefs() {
+  for (const slot of multiChats) slot.view?.applyPrefs()
+}
+
 async function showMultiChat(audibleEntry) {
   const box = $('#multi')
   const on = Boolean(audibleEntry) && store.prefs.multiChat !== false
   box.classList.toggle('with-chat', on)
   box.classList.toggle('chat-ready', Boolean(audibleEntry))
   $('.multi-chat-btn', box)?.classList.toggle('on', store.prefs.multiChat !== false)
+  // « Un chat sous chaque vidéo » : son bouton là où il peut s'appliquer.
+  const pair = on ? multiSplitPair() : null
+  const split = Boolean(pair) && store.prefs.multiSplitChat === true
+  const splitBtn = $('.multi-split-btn', box)
+  if (splitBtn) {
+    splitBtn.hidden = !pair
+    splitBtn.classList.toggle('on', split)
+    splitBtn.setAttribute('aria-pressed', String(split))
+  }
+  box.classList.toggle('split', split)
+  $('.multi-chat-b', box).hidden = !split
+  // Le second chat se ferme (sa connexion avec) hors de ce mode.
+  if (!split && multiChats[1].key !== null) closeMultiChat(multiChats[1])
   if (!on) {
-    multiChat?.close()
-    multiChatKey = null
+    closeMultiChat(multiChats[0])
     renderMultiChatTabs()
+    return
+  }
+  if (split) {
+    renderMultiChatTabs()
+    showSplitChats(pair, audibleEntry)
     return
   }
   // L'onglet choisi, sinon la vidéo qui a le son.
   const entry = (multiChatPick && multi.entries().find((e) => multi.keyOf(e) === multiChatPick)) || audibleEntry
-  // Par entrée et non par chaîne : le direct et une VOD d'une même chaîne
-  // n'ont pas le même chat.
+  renderMultiChatTabs(multi.keyOf(entry))
+  openMultiChat(multiChats[0], entry)
+}
+
+/** Un chat sous chaque vidéo : un chat qui montre déjà l'une des deux la
+ *  garde (pas de reconnexion), l'autre prend la seconde ; chacun va dans la
+ *  colonne de sa vidéo (styles.css, data-col). */
+function showSplitChats(pair, audibleEntry) {
+  const [a, b] = multiChats
+  const keys = pair.map((e) => multi.keyOf(e))
+  let keyA
+  if (keys.includes(a.key)) keyA = a.key
+  else if (keys.includes(b.key)) keyA = keys.find((k) => k !== b.key)
+  else keyA = audibleEntry && keys.includes(multi.keyOf(audibleEntry)) ? multi.keyOf(audibleEntry) : keys[0]
+  const keyB = keys.find((k) => k !== keyA)
+  const cols = [[a, keyA], [b, keyB]]
+  for (const [slot, key] of cols) {
+    $(slot.sel).closest('.multi-chat').dataset.col = String(keys.indexOf(key) + 1)
+    openMultiChat(slot, pair[keys.indexOf(key)])
+  }
+}
+
+function closeMultiChat(slot) {
+  slot.view?.close()
+  slot.key = null
+}
+
+/** Le chat `slot` sur la vidéo `entry` (rien s'il la montre déjà). Par
+ *  entrée et non par chaîne : le direct et une VOD d'une même chaîne n'ont
+ *  pas le même chat. */
+async function openMultiChat(slot, entry) {
   const key = multi.keyOf(entry)
-  renderMultiChatTabs(key)
-  if (key === multiChatKey) return
-  multiChatKey = key
-  multiChat ??= new ChatView($('#multi-chat'), {
+  if (key === slot.key) return
+  slot.key = key
+  slot.view ??= new ChatView($(slot.sel), {
     prefs: store.prefs,
     getDelay: () => 0,
     onOpenChannel: (target) => { multi.close({ url: false }); openLive(target) },
@@ -5258,11 +5329,11 @@ async function showMultiChat(audibleEntry) {
     onLogin: (opts) => login(opts),
     onHide: () => setMultiChat(false),
   })
-  applyStatic($('#multi-chat'))
+  applyStatic($(slot.sel))
   if (entry.vod) {
     const meta = multiVodMeta.get(entry.vod) ?? await api.getVodMeta(entry.vod).catch(() => null)
-    if (multiChatKey !== key) return
-    multiChat.openVod({
+    if (slot.key !== key) return
+    slot.view.openVod({
       videoId: entry.vod,
       channelId: meta?.owner?.id ?? null,
       channelLogin: meta?.owner?.login ?? (entry.channel || null),
@@ -5272,19 +5343,20 @@ async function showMultiChat(audibleEntry) {
   }
   const channel = entry.login
   const info = await api.getChannelInfo(channel).catch(() => null)
-  if (multiChatKey !== key) return
-  multiChat.openLive({ channel, channelId: info?.id ?? null })
+  if (slot.key !== key) return
+  slot.view.openLive({ channel, channelId: info?.id ?? null })
 }
 
 /** Onglets au-dessus du chat de la mosaïque, dès deux vidéos : une par
  *  onglet, celle qui a le son marquée 🔊. Toucher un onglet montre son chat
  *  sans changer le son (fb_mwwd2snq, comme l'app) ; toucher une tuile y
- *  ramène le chat. */
-function renderMultiChatTabs(shownKey = multiChatKey) {
+ *  ramène le chat. Aucun avec « Un chat sous chaque vidéo » : chaque chat
+ *  est déjà visible. */
+function renderMultiChatTabs(shownKey = multiChats[0].key) {
   const bar = $('#multi-chat-tabs')
   if (!bar) return
   const list = multi.entries()
-  bar.hidden = list.length < 2
+  bar.hidden = list.length < 2 || $('#multi').classList.contains('split')
   if (bar.hidden) { bar.replaceChildren(); return }
   const audible = multi.audibleEntry()
   const audibleKey = audible ? multi.keyOf(audible) : null
@@ -5308,8 +5380,15 @@ function setMultiChat(on) {
   store.prefs.multiChat = on
   store.savePrefs()
   const entry = multi.audibleEntry()
-  multiChatKey = null
+  multiChats[0].key = null
   showMultiChat(multi.isOpen() ? entry : null)
+}
+
+/** « Un chat sous chaque vidéo » : réglage, et bouton de la mosaïque. */
+function setMultiSplitChat(on) {
+  store.prefs.multiSplitChat = on
+  store.savePrefs()
+  showMultiChat(multi.isOpen() ? multi.audibleEntry() : null)
 }
 
 /**
@@ -8520,6 +8599,7 @@ function openSettings(page = 'menu') {
       <h4>${esc(t('chat_group_behavior'))}</h4>
       ${toggle('set-sync', t('chat_sync'), p.chatSync, t('chat_sync_sub'))}
       ${toggle('set-multichat', t('multi_chat'), p.multiChat !== false, t('multi_chat_sub'))}
+      ${toggle('set-multisplit', t('multi_split_chat'), p.multiSplitChat === true, t('multi_split_chat_sub'))}
       ${toggle('set-raid', t('auto_raid'), p.autoRaid, t('auto_raid_sub'))}
       ${toggle('set-history', t('load_history'), p.loadHistory)}
     </div>
@@ -8648,6 +8728,7 @@ function openSettings(page = 'menu') {
     if (id === 'set-chatoff') { p.chatOff = e.target.checked; applyChatOpen() }
     if (id === 'set-sync') p.chatSync = e.target.checked
     if (id === 'set-multichat') { setMultiChat(e.target.checked); return }
+    if (id === 'set-multisplit') { setMultiSplitChat(e.target.checked); return }
     if (id === 'set-push') { togglePush(e.target); return }
     if (id === 'set-notifapp') p.notifApp = NOTIF_APP_SCHEMES[e.target.value] ? e.target.value : null
     if (id === 'set-raid') p.autoRaid = e.target.checked
@@ -8792,7 +8873,7 @@ function openSettings(page = 'menu') {
     }
     store.savePrefs()
     chat.applyPrefs()
-    multiChat?.applyPrefs()
+    applyMultiChatPrefs()
   }
   sheet.oninput = (e) => {
     if (e.target.id !== 'set-size') return
@@ -8861,6 +8942,7 @@ const BACKUP_SETTINGS = {
   chatSize: (v) => (Number.isFinite(v) ? Math.min(20, Math.max(12, Math.round(v))) : undefined),
   chatSync: okBool,
   multiChat: okBool,
+  multiSplitChat: okBool,
   autoRaid: okBool,
   hideBots: okBool,
   hideGiftSubs: okBool,

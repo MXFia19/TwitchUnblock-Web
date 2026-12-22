@@ -1364,6 +1364,33 @@ html.multi-open { overflow: hidden; }
 .multi-chat-tabs[hidden] { display: none; }
 .multi-chat-tab { flex: none; max-width: 170px; height: 28px; padding: 0 10px; border-radius: 999px; background: var(--card); color: var(--muted); font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .multi-chat-tab.on { background: var(--primary); color: #fff; }
+/* « Un chat sous chaque vidéo » (deux vidéos, plus large que haut ; main.js,
+   classe « split ») : deux colonnes, la vidéo en haut (16:9, au plus 60 % de
+   la hauteur), un trait, puis son chat ; pas d'onglets. La mosaïque s'efface
+   (display: contents) : ses tuiles et les deux chats se rangent dans la
+   grille de .multi-body, chaque chat dans la colonne de sa vidéo (data-col). */
+.multi-split-btn.on { color: var(--purple); }
+@media (orientation: landscape) {
+  .multi.split .multi-body {
+    container: multi-split / size;
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto minmax(0, 1fr);
+    gap: 4px; padding: 4px;
+  }
+  .multi.split .multi-grid { display: contents; }
+  .multi.split .mtile {
+    grid-row: 1;
+    height: min(calc((100vw - 12px) * 9 / 32), calc((100vh - 60px) * 0.6));
+    height: min(calc((100cqw - 4px) * 9 / 32), 60cqh);
+  }
+  /* Écran bas (téléphone tenu en largeur) : la vidéo s'arrête à la moitié,
+     le chat garde de quoi montrer quelques messages au-dessus de son champ. */
+  @container multi-split (max-height: 420px) {
+    .multi.split .mtile { height: min(calc((100cqw - 4px) * 9 / 32), 50cqh); }
+  }
+  .multi.split .multi-chat { grid-row: 2; width: auto; min-width: 0; border-left: 0; border-top: 1px solid var(--line); }
+  .multi.split .multi-chat[data-col="1"] { grid-column: 1; }
+  .multi.split .multi-chat[data-col="2"] { grid-column: 2; }
+}
 @media (max-width: 899px) { .multi-chat { width: min(300px, 38vw); } }
 @media (max-width: 899px) and (orientation: portrait) {
   .multi-body { flex-direction: column; }

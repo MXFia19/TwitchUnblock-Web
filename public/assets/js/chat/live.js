@@ -10,8 +10,8 @@
 
 import { parseIRC, prefixNick, ircText, unescapeTag } from './irc.js'
 import { fromIRC, noticeMessages, systemMessage, selfMessage } from './message.js'
-import { loadChannelBadges, loadGlobalBadges } from './badges.js'
-import { joinBttvLive, leaveBttvLive, loadChannelEmotes, loadGlobalEmotes, loadOwnEmotes } from './emotes.js'
+import { loadChannelBadges, loadGlobalBadges, releaseChannelBadges } from './badges.js'
+import { joinBttvLive, leaveBttvLive, loadChannelEmotes, loadGlobalEmotes, loadOwnEmotes, releaseChannelEmotes } from './emotes.js'
 import { isDetailed, trace } from '../journal.js'
 
 const IRC_URL = 'wss://irc-ws.chat.twitch.tv:443'
@@ -97,6 +97,9 @@ export class LiveChat {
     this.readOnly = Boolean(o.token && o.login) && READ_ONLY.has(readOnlyKey(o.login, o.channel))
     this.lastRejoin = 0
     this.rejoinTimer = null
+    /** Chaîne des emotes de ce chat : plusieurs peuvent être ouverts à la
+     *  fois (multi-live), chacun avec les siennes (emotes.js). */
+    this.scope = o.channelId ?? null
   }
 
   async start() {
@@ -106,13 +109,14 @@ export class LiveChat {
     // nu. Les requêtes sont d'ordinaire rapides et faites une fois par
     // chaîne ; mais une source lente (réseau filtré, VPN) laissait le chat
     // sur « Connexion au chat… » sans fin : au plus START_WAIT d'attente,
-    // ce qui arrive ensuite sert aux messages suivants.
+    // ce qui arrive ensuite sert aux messages suivants. Badges et emotes de
+    // la chaîne restent gardés tant que ce chat est ouvert (stop).
     let waited
     const assets = Promise.all([
       loadGlobalBadges(),
-      loadChannelBadges(this.o.channel),
+      loadChannelBadges(this.o.channel, this),
       loadGlobalEmotes(),
-      loadChannelEmotes(this.o.channelId, this.o.channel),
+      loadChannelEmotes(this.o.channelId, this.o.channel, this),
     ])
     await Promise.race([
       assets,
@@ -124,7 +128,7 @@ export class LiveChat {
     // rendu sans elles — le message épinglé, lu en même temps.
     assets.then(() => { if (gen === this.generation) this.emit('emotes') }, () => {})
     // BTTV en direct : emotes personnelles (Pro), emotes ajoutées en live.
-    joinBttvLive(this.o.channelId)
+    joinBttvLive(this.o.channelId, this)
     if (this.o.loadRecent) this.loadRecent(gen)
     // « Réessayer avec mon compte » cliqué pendant l'attente (le bandeau
     // s'affiche dès l'ouverture) : la connexion est déjà partie.
@@ -283,7 +287,9 @@ export class LiveChat {
   stop() {
     this.closed = true
     this.generation += 1
-    leaveBttvLive(this.o.channelId)
+    leaveBttvLive(this)
+    releaseChannelEmotes(this)
+    releaseChannelBadges(this)
     clearInterval(this.pingTimer)
     clearTimeout(this.retryTimer)
     clearTimeout(this.rejoinTimer)
@@ -306,7 +312,7 @@ export class LiveChat {
     this.ws.send(`${prefix}PRIVMSG #${this.o.channel} :${body}`)
     // Twitch ne renvoie pas nos messages : la copie locale porte aussi la
     // réponse, sinon elle s'affichait comme un message ordinaire.
-    const msg = selfMessage(body, { ...this.me, login: this.o.login ?? '' }, replyParentId ? parent : null)
+    const msg = selfMessage(body, { ...this.me, login: this.o.login ?? '' }, replyParentId ? parent : null, this.scope)
     // Une commande (/… ou .…, sauf /me) peut n'avoir pour réponse qu'un
     // NOTICE qui n'est pas un refus : elle est soldée par lui (voir handle).
     this.pendingSelf.push({ id: msg.id, at: Date.now(), command: COMMAND.test(body) })
@@ -412,7 +418,7 @@ export class LiveChat {
         this.ws?.close()
         break
       case 'PRIVMSG': {
-        const msg = fromIRC(irc, false)
+        const msg = fromIRC(irc, false, this.scope)
         if (msg) {
           this.noteTraffic()
           this.emit('add', msg)
@@ -422,7 +428,7 @@ export class LiveChat {
       case 'USERNOTICE': {
         // Abonnements, raids, annonces : le texte système, puis le message
         // éventuel de l'utilisateur.
-        for (const m of noticeMessages(irc, false)) this.emit('add', m)
+        for (const m of noticeMessages(irc, false, this.scope)) this.emit('add', m)
         break
       }
       case 'NOTICE': {
@@ -518,11 +524,11 @@ export class LiveChat {
         const irc = typeof line === 'string' ? parseIRC(line) : null
         if (!irc) continue
         if (irc.command === 'PRIVMSG') {
-          const msg = fromIRC(irc, true)
+          const msg = fromIRC(irc, true, this.scope)
           // Supprimé depuis par la modération : signalé par le service.
           if (msg) older.push(irc.tags['rm-deleted'] === '1' ? { ...msg, isDeleted: true } : msg)
         } else if (irc.command === 'USERNOTICE') {
-          older.push(...noticeMessages(irc, true))
+          older.push(...noticeMessages(irc, true, this.scope))
         } else if (irc.command === 'CLEARCHAT') {
           // Banni ou exclu : ses messages déjà rejoués sont retirés aussi.
           const target = irc.params[irc.params.length - 1]?.toLowerCase()

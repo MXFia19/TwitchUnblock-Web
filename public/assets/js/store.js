@@ -61,6 +61,9 @@ export const DEFAULT_PREFS = {
   shareUsage: true,
   chatSync: true,
   multiChat: true,   // multi-live : chat du direct qui a le son (grand écran)
+  // Multi-live à deux vidéos, plus large que haut : un chat sous chacune
+  // (« Un chat sous chaque vidéo »), coupé par défaut.
+  multiSplitChat: false,
   autoRaid: true,
   clickPause: true,  // un clic sur la vidéo met en pause (ordinateur)
   theatreBar: false, // mode théâtre : barre du haut toujours là (sinon avec les commandes)
