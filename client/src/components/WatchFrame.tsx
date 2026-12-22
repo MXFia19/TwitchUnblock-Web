@@ -27,7 +27,7 @@ type Props = {
 
 /** what Esc closes before leaving theatre mode */
 const OPEN_LAYER = ['.p-menu', '.emote-picker', '.user-card', '.bot-cmds', '.chat-suggest', '.chat-users', '.chat-info', '.chat-rewards']
-  .map((s) => `${s}:not([hidden])`).join(', ')
+  .map((s) => `${s}:not([hidden])`).concat('dialog[open]').join(', ')
 
 const THEATRE_KEY = 'tu_theatre'
 const storedTheatre = () => { try { return localStorage.getItem(THEATRE_KEY) === '1' } catch { return false } }

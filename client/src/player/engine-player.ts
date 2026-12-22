@@ -66,8 +66,8 @@ const isSpaceForControl = () => {
   return key === ' ' && Boolean(document.activeElement?.matches(':is(a[href], button, select, summary, [role="button"]):focus-visible'))
 }
 
-/** in a menu or list, the arrows are its own */
-const isInMenu = () => Boolean(document.activeElement?.closest('select, [popover]'))
+/** in a menu, a list or a dialog, the keys are its own */
+const isInMenu = () => Boolean(document.activeElement?.closest('select, [popover]') || document.querySelector('dialog[open]'))
 
 const areKeysActive = () => active !== null && !isSpaceForControl() && !isInMenu()
 
