@@ -48,5 +48,19 @@ initLang(store.prefs.lang as string)
 const NONE: string[] = []
 export const followedLogins = (): string[] => store.prefs.localFollows ?? NONE
 
+const followListeners = new Set<() => void>()
+export function subscribeFollows(fn: () => void) {
+  followListeners.add(fn)
+  return () => { followListeners.delete(fn) }
+}
+
+/** Seguir sin cuenta, en este dispositivo (como toggleLocalFollow de main.js). */
+export function toggleFollow(login: string) {
+  const list = followedLogins()
+  store.prefs.localFollows = list.includes(login) ? list.filter((l) => l !== login) : [login, ...list].slice(0, 300)
+  store.savePrefs()
+  for (const fn of followListeners) fn()
+}
+
 /** Canales seguidos con su directo (si lo hay), foto y fin del último directo. */
 export const getChannels = (logins: string[]) => api.getChannelsByLogins(logins) as Promise<Channel[]>
