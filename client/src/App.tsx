@@ -57,7 +57,7 @@ export default function App() {
 }
 
 function Page({ route, channels }: { route: Route; channels: Async<Channel[]> }) {
-  if (route.page === 'channel') return <Watch login={route.login} />
+  if (route.page === 'channel') return <Watch login={route.login} followed={channels} />
   if (route.page === 'following') return <Following channels={channels} />
   if (route.page === 'explore') return <Explore />
   if (route.page === 'category') return <CategoryPage slug={route.slug} />

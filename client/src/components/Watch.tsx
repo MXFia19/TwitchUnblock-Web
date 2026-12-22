@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { mountChat } from '../chat/engine-chat'
 import '../chat/chat-base.css'
 import '../chat/chat-skin.css'
-import { getChannelInfo, getLive, linksAvoiding, type LiveInfo, type LiveLinks } from '../engine'
+import {
+  followedLogins, getChannelInfo, getLive, linksAvoiding, subscribeFollows, toggleFollow, type Channel, type LiveInfo, type LiveLinks,
+} from '../engine'
 import { t, ui } from '../i18n'
 import { viewersLabel, viewersShort } from '../lib/format'
+import type { Async } from '../lib/useAsync'
 import { navigate, PATHS } from '../router'
 import { getSession, subscribeSession } from '../session'
 import { Avatar } from './Avatar'
@@ -21,7 +24,7 @@ type Phase =
   | { kind: 'missing' }
   | { kind: 'error' }
 
-type Props = { login: string }
+type Props = { login: string; followed: Async<Channel[]> }
 
 /** Cada cuánto se revisa si el canal sigue en vivo (como main.js). */
 const INFO_EVERY_MS = 30_000
@@ -34,7 +37,7 @@ const THEATRE_KEY = 'tu_theatre'
 const storedTheatre = () => { try { return localStorage.getItem(THEATRE_KEY) === '1' } catch { return false } }
 
 /** Página de un directo: el Player y el chat del motor en nuestro marco. */
-export function Watch({ login }: Props) {
+export function Watch({ login, followed }: Props) {
   const frame = useRef<HTMLDivElement>(null)
   const playerHost = useRef<HTMLDivElement>(null)
   const chatHost = useRef<HTMLElement>(null)
@@ -96,7 +99,7 @@ export function Watch({ login }: Props) {
           <div ref={playerHost} className="contents" />
           <Overlay phase={phase} login={login} onRetry={retry} />
         </div>
-        {'info' in phase && <div className={cn(isTheatre && 'lg:hidden')}><ChannelHeader info={phase.info} /></div>}
+        {'info' in phase && <div className={cn(isTheatre && 'lg:hidden')}><ChannelHeader info={phase.info} followed={followed} /></div>}
       </div>
       <aside
         ref={chatHost}
@@ -243,7 +246,7 @@ function Overlay({ phase, login, onRetry }: { phase: Phase; login: string; onRet
   )
 }
 
-function ChannelHeader({ info }: { info: LiveInfo }) {
+function ChannelHeader({ info, followed }: { info: LiveInfo; followed: Async<Channel[]> }) {
   const s = info.stream
   return (
     <header className="mx-auto flex max-w-[calc((100dvh-200px)*16/9)] flex-wrap gap-3 px-4 py-3 sm:flex-nowrap lg:px-0 lg:py-4">
@@ -265,9 +268,25 @@ function ChannelHeader({ info }: { info: LiveInfo }) {
       <div className="flex shrink-0 items-start gap-2 max-sm:w-full">
         <a href={`/${info.login}/videos`} className={ACTION}>VODs</a>
         <a href={`/${info.login}/clips`} className={ACTION}>{t('clips')}</a>
+        <FollowButton key={info.login} login={info.login} followed={followed} />
       </div>
     </header>
   )
 }
 
 const ACTION = 'press inline-flex h-9 items-center rounded-lg bg-surface px-3 text-sm font-medium hover:bg-raised'
+
+/** Seguir en este dispositivo, sin cuenta. Los que ya sigues con tu cuenta de
+ *  Twitch no llevan botón: eso solo se cambia en Twitch. */
+function FollowButton({ login, followed }: { login: string; followed: Async<Channel[]> }) {
+  const isLocal = useSyncExternalStore(subscribeFollows, followedLogins).includes(login)
+  // Recién quitado de aquí, la lista tarda en enterarse: el botón se queda.
+  const [isTouched, setIsTouched] = useState(false)
+  const isOnTwitch = !isLocal && !isTouched && followed.status === 'ready' && followed.data.some((c) => c.login === login)
+  if (isOnTwitch) return null
+  return (
+    <button type="button" aria-pressed={isLocal} onClick={() => { setIsTouched(true); toggleFollow(login) }} className={cn(ACTION, !isLocal && 'bg-accent text-accent-fg hover:bg-accent-hi')}>
+      {isLocal ? t('following') : t('follow')}
+    </button>
+  )
+}
