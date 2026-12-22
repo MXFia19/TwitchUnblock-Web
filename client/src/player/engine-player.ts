@@ -10,7 +10,7 @@ import { addShortcuts } from './shortcuts'
 
 export type EnginePlayer = {
   video: HTMLVideoElement
-  load: (o: { links: Record<string, string>; variants?: Record<string, unknown>; kind: 'live' | 'vod'; startAt?: number }) => void
+  load: (o: { links: Record<string, string>; variants?: Record<string, unknown>; kind: 'live' | 'vod'; startAt?: number; clip?: boolean }) => void
   swapLinks: (links: Record<string, string>, variants?: Record<string, unknown>) => void
   setHeading: (o: { name?: string; title?: string; game?: string; avatar?: string }) => void
   setChapters: (list: unknown[]) => void

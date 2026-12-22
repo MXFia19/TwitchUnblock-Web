@@ -3,7 +3,7 @@ import * as api from '../../public/assets/js/api.js'
 import { startChannelPreview, stopChannelPreview } from '../../public/assets/js/chanpreview.js'
 import { initLang } from '../../public/assets/js/i18n.js'
 import { store as rawStore } from '../../public/assets/js/store.js'
-export { formatClock, formatDuration, twitchTime } from '../../public/assets/js/util.js'
+export { formatClock, formatDuration, toast, twitchTime } from '../../public/assets/js/util.js'
 
 export type Stream = {
   login: string
@@ -294,6 +294,73 @@ export function saveProgress(id: string, seconds: number, length: number) {
 }
 
 export const rememberVideo = (v: VideoInfo) => store.addHistory(v.id, 'vod', v.title, { thumb: v.thumb, streamer: v.channel.name })
+
+// ── clips ──
+
+/** ?range=, as Twitch writes it */
+export const CLIP_RANGES = { '24hr': 'LAST_DAY', '7d': 'LAST_WEEK', '30d': 'LAST_MONTH', all: 'ALL_TIME' } as const
+export type ClipRange = keyof typeof CLIP_RANGES
+
+export type Clip = {
+  slug: string
+  title: string
+  /** seconds */
+  length: number
+  /** ms */
+  date: number
+  thumb: string
+  views: number
+  author: string
+}
+
+type RawClip = { slug: string; title: string; viewCount: number; durationSeconds: number; createdAt: string }
+
+const toClip = (c: RawClip) => ({ slug: c.slug, title: c.title, length: c.durationSeconds, date: Date.parse(c.createdAt), views: c.viewCount })
+
+/** 24 per page, most watched first */
+export async function getClips(login: string, range: ClipRange, cursor: unknown = null): Promise<Page<Clip>> {
+  type Raw = { items: (RawClip & { thumbnailURL: string; curator: { displayName: string } | null })[]; cursor: unknown }
+  // with an account, the last pages need the channel's id
+  const id = known.get(login)?.id ?? null
+  const from = cursor ? { ...cursor, broadcasterId: id } : null
+  const page = (await api.getClips(login, CLIP_RANGES[range], from as null, id as null)) as Raw
+  return { items: page.items.map((c) => ({ ...toClip(c), thumb: c.thumbnailURL, author: c.curator?.displayName ?? '' })), cursor: page.cursor }
+}
+
+export type ClipInfo = Omit<Clip, 'thumb' | 'author'> & {
+  game: string
+  links: Record<string, string>
+  channel: { id: string; login: string; name: string; avatar: string }
+  /** the video it was cut from, and where, in seconds. null once it is gone */
+  video: { id: string; offset: number } | null
+}
+
+/** null when Twitch no longer has it */
+export async function getClip(slug: string): Promise<ClipInfo | null> {
+  type Raw = RawClip & {
+    links: Record<string, string>; game: { displayName: string } | null; video: { id: string } | null; videoOffsetSeconds: number | null
+    broadcaster: { id: string; login: string; displayName: string; profileImageURL: string } | null
+  }
+  const c = (await api.getClip(slug)) as Raw | null
+  if (!c?.broadcaster || !Object.keys(c.links).length) return null
+  const { broadcaster: b, videoOffsetSeconds: offset } = c
+  const channel = { id: b.id, login: b.login, name: b.displayName || b.login, avatar: b.profileImageURL }
+  if (!known.has(b.login)) known.set(b.login, { ...channel, stream: null })
+  return { ...toClip(c), links: c.links, game: c.game?.displayName ?? '', channel, video: c.video && offset !== null ? { id: c.video.id, offset } : null }
+}
+
+/** saves the best quality, named after the clip */
+export async function saveClipFile({ links, title }: ClipInfo) {
+  const [best] = Object.entries(links).sort(([a], [b]) => parseInt(b) - parseInt(a))
+  if (!best) return
+  const res = await fetch(best[1])
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([await res.blob()], { type: 'video/mp4' }))
+  a.download = `${title.replace(/[\\/:*?"<>|\r\n]+/g, ' ').trim().slice(0, 80) || 'clip'}.mp4`
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 60_000)
+}
 
 // ── twitch account ──
 

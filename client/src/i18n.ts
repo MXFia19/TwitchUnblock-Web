@@ -29,6 +29,9 @@ const UI = {
   views: ['{n} views', '{n} vues', '{n} vistas', '{n} visualizzazioni', '{n} просмотров', '{n} 次觀看', '{n} مشاهدة'],
   downloadMore: ['Download and more', 'Télécharger et plus', 'Descargar y más', 'Scarica e altro', 'Скачать и другое', '下載與更多', 'التنزيل والمزيد'],
   downloadMoreHint: ['Opens in the previous version', 'S’ouvre dans l’ancienne version', 'Se abre en la versión anterior', 'Si apre nella versione precedente', 'Откроется в прежней версии', '在舊版中開啟', 'يُفتح في الإصدار السابق'],
+  seeClips: ['See clips', 'Voir les clips', 'Ver clips', 'Vedi le clip', 'Смотреть клипы', '查看剪輯', 'عرض المقاطع'],
+  clipsAllTime: ['See clips from all time', 'Voir les clips de toujours', 'Ver clips de siempre', 'Vedi le clip di sempre', 'Клипы за всё время', '查看所有時間的剪輯', 'عرض مقاطع كل الأوقات'],
+  clipRange: ['Time range', 'Période', 'Periodo', 'Periodo', 'Период', '時間範圍', 'الفترة'],
   watchLive: ['Watch live', 'Voir le live', 'Ver en directo', 'Guarda in diretta', 'Смотреть эфир', '觀看直播', 'شاهد البث المباشر'],
   extensionSample: ['Sample image. The live panel opens on Twitch.', 'Image d’exemple. Le panneau en direct s’ouvre sur Twitch.', 'Imagen de ejemplo. El panel en vivo se abre en Twitch.', 'Immagine di esempio. Il pannello dal vivo si apre su Twitch.', 'Пример изображения. Живая панель открывается на Twitch.', '範例圖片。即時面板會在 Twitch 開啟。', 'صورة توضيحية. تُفتح اللوحة المباشرة على Twitch.'],
 } satisfies Record<string, string[]>
