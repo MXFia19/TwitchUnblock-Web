@@ -114,6 +114,15 @@ export const getLive = (login: string) => api.getLive(login) as Promise<LiveLink
 /** Opciones que necesita el Player del motor (las que no usamos van vacías). */
 export const playerPrefs = () => ({ prefs: store.prefs, savePrefs: () => store.savePrefs() })
 
+/** Relay de video que no responde (p. ej. rechaza este origen por CORS):
+ *  lo marca caído y devuelve enlaces que pasan por otro lado, como hace
+ *  switchWorker en main.js. null si no hay alternativa. */
+export function linksAvoiding(base: string, links: Record<string, string>): Record<string, string> | null {
+  if (base === api.RELAY_BASE && api.markWorkerDown(base)) return api.withoutRelay(links) as Record<string, string>
+  if (base === api.SOFIA_BASE && api.markWorkerDown(base)) return api.withoutSofia(links) as Record<string, string>
+  return null
+}
+
 // ── Búsqueda y directorio ─────────────────────────────────────────────────
 
 export type Page<T> = { items: T[]; cursor: unknown }
