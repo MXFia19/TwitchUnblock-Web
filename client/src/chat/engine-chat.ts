@@ -46,7 +46,6 @@ function createShared() {
   })
   applyStatic(root)
   const q = (sel: string) => root.querySelector<HTMLElement>(sel)
-  followHidden(q('.emote-picker'), 'dropdown', 'bottom-right')
   for (const el of root.querySelectorAll<HTMLElement>('.bot-cmds')) followHidden(el, 'dropdown', 'top-right')
   followHidden(q('.user-card'), 'modal')
   followHidden(q('.chat-resume'), 'toast')

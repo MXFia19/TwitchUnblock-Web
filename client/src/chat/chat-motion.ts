@@ -5,6 +5,7 @@ import type { EngineChat } from './engine-chat'
 
 /** Lo que se envuelve del ChatView del motor. */
 type Internals = EngineChat & {
+  hidePicker: () => void
   renderDrops: (card: unknown, fromCx?: boolean) => void
 }
 
@@ -19,11 +20,47 @@ export function chatMotion(root: HTMLElement, view: EngineChat) {
   const q = (sel: string) => root.querySelector<HTMLElement>(sel)!
   followHidden(q('.chat-rules'), 'toast')
   followHidden(q('.chat-info'), 'dropdown', 'bottom-center')
+  emotePicker(q('.emote-picker'), q('.emote-tabs'), q('.emote-grid'), chat)
   pinnedMessage(q('.chat-pinned'))
   notices(q('.chat-events'), q('.chat-drops'), chat)
   // Los paneles que suben desde la redacción no pasan del alto de la lista.
   const list = q('.chat-list')
   new ResizeObserver(() => root.style.setProperty('--list-h', `${list.offsetHeight}px`)).observe(list)
+}
+
+/** Menu dropdown (05) y tabs sliding (16). */
+function emotePicker(picker: HTMLElement, tabs: HTMLElement, grid: HTMLElement, chat: Internals) {
+  followHidden(picker, 'dropdown', 'bottom-right')
+
+  // El motor rehace los botones en cada cambio; la píldora es un ::before de
+  // la barra y solo recibe a dónde ir. Recién abierto, aparece ya en su sitio.
+  let isFresh = true
+  const movePill = () => {
+    const active = tabs.querySelector<HTMLElement>('.active')
+    if (!active?.offsetWidth) return
+    tabs.classList.toggle('is-still', isFresh)
+    tabs.style.setProperty('--pill-x', `${active.offsetLeft}px`)
+    tabs.style.setProperty('--pill-w', `${active.offsetWidth}px`)
+    active.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    void tabs.offsetWidth
+    tabs.classList.remove('is-still')
+    isFresh = false
+  }
+  new MutationObserver(movePill).observe(tabs, { childList: true })
+  new ResizeObserver(movePill).observe(tabs)
+
+  // El motor vacía la cuadrícula al cerrar: se vería el panel en blanco
+  // mientras se desvanece. Se vacía cuando ya no se ve.
+  chat.hidePicker = () => {
+    picker.hidden = true
+    isFresh = true
+    setTimeout(() => { if (picker.hidden) grid.replaceChildren() }, cssMs('--dropdown-close-dur'))
+  }
+  // Clic fuera lo cierra, como a los demás menús. Al escribir sigue abierto.
+  document.addEventListener('pointerdown', (e) => {
+    if (picker.hidden || !(e.target instanceof Element)) return
+    if (!e.target.closest('.emote-picker, .chat-input-row, .chat-info')) chat.hidePicker()
+  }, true)
 }
 
 /** Card resize (01): el mensaje fijado crece y se encoge al desplegarlo. */

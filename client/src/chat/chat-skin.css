@@ -134,6 +134,34 @@
 }
 .chat .msg-sep::before, .chat .msg-sep::after { background: var(--line); }
 
+/* ── Emotes ─────────────────────────────────────────────────────────── */
+.chat .emote-picker {
+  left: 12px; right: 12px; height: min(340px, var(--list-h, 340px)); border: 0; border-radius: 16px;
+  box-shadow: inset 0 0 0 1px var(--line-strong), var(--shadow-float);
+}
+.chat .emote-picker-head { position: relative; z-index: 2; padding: 10px 10px 8px; }
+.chat .emote-search { border: 0; border-radius: 10px; background: var(--card-hi); box-shadow: var(--shadow-field); transition: box-shadow 150ms ease; }
+.chat .emote-search:focus { box-shadow: var(--shadow-field-focus); }
+/* Con «Favoritos» y nombres largos no caben: la barra se desliza. */
+.chat .emote-tabs {
+  position: relative; margin-top: 10px; gap: 0; border: 0; border-radius: 999px;
+  background: var(--color-bg); overflow-x: auto; scrollbar-width: none;
+}
+.chat .emote-tabs button {
+  position: relative; z-index: 1; flex: 1 0 auto; height: 30px; padding: 0 10px; border-radius: 999px;
+  font-size: 12.5px; font-weight: 500; transition: color var(--tabs-dur) var(--tabs-ease);
+}
+.chat .emote-tabs button.active { background: none; box-shadow: none; color: var(--text); }
+.chat .emote-section { font-size: 12px; font-weight: 500; letter-spacing: normal; text-transform: none; color: var(--color-subtle); }
+.chat .emote-grid > .emote-cells:first-child { padding-top: 0; }
+/* Desvanecido arriba y abajo de la lista. */
+.chat .emote-picker-head::after, .chat .emote-picker::after {
+  content: ''; position: absolute; left: 0; right: 0; z-index: 1; height: 12px; pointer-events: none;
+  background: linear-gradient(to bottom, var(--card-hi), transparent);
+}
+.chat .emote-picker-head::after { top: 100%; margin-top: -4px; }
+.chat .emote-picker::after { bottom: 0; transform: scaleY(-1); }
+
 /* ── Reglas del canal ───────────────────────────────────────────────── */
 /* Se aceptan antes del primer mensaje; flotan sobre la lista, como los
    emotes, y al responder se van como un aviso. */

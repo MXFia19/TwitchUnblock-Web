@@ -282,6 +282,25 @@
   .t-page-slide .t-page { transition: none !important; }
 }
 
+/* ── Tabs sliding (16-tabs-sliding.md) ── */
+/* La píldora es un ::before (chat-motion.ts): el motor rehace los botones. */
+:root {
+  --tabs-dur: 250ms;
+  --tabs-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.emote-tabs::before {
+  content: ''; position: absolute; top: 3px; bottom: 3px; left: 0; z-index: 0;
+  width: var(--pill-w, 0); border-radius: 999px; background: var(--color-raised);
+  transform: translateX(var(--pill-x, 0)); pointer-events: none;
+  transition:
+    transform var(--tabs-dur) var(--tabs-ease),
+    width     var(--tabs-dur) var(--tabs-ease);
+}
+.emote-tabs.is-still::before { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .emote-tabs::before { transition: none !important; }
+}
+
 /* ── Pegamento con el motor y con el popover nativo ─────────────────────── */
 
 /* Mientras cierra, la superficie sigue pintada aunque ya tenga `hidden` (el
