@@ -3493,7 +3493,7 @@ export class Player {
     const now = Date.now()
     const rect = this.root.getBoundingClientRect()
     const side = e.clientX - rect.left < rect.width / 2 ? -10 : 10
-    if (now - this.lastTap < 300 && this.kind === 'vod') {
+    if (now - this.lastTap < 300) {
       clearTimeout(this.tapTimer)
       this.seekBy(side)
       this.lastTap = 0
@@ -3504,7 +3504,7 @@ export class Player {
     this.tapTimer = setTimeout(() => {
       if (this.root.classList.contains('ui') && !this.video.paused) this.root.classList.remove('ui')
       else this.showUI()
-    }, this.kind === 'vod' ? 260 : 0)
+    }, 260)
   }
 
   onKey(e) {
