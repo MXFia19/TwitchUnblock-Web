@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
+import { mountChat } from '../chat/engine-chat'
+import '../chat/chat-base.css'
+import '../chat/chat-skin.css'
 import { getChannelInfo, getLive, type LiveInfo, type LiveLinks } from '../engine'
 import { t, ui } from '../i18n'
 import { viewersLabel, viewersShort } from '../lib/format'
-import { PATHS } from '../router'
+import { navigate, PATHS } from '../router'
 import { Avatar } from './Avatar'
 import { mountPlayer, type EnginePlayer } from '../player/engine-player'
 import '../player/player-base.css'
@@ -17,20 +20,27 @@ type Phase =
 
 type Props = { login: string }
 
-/** Página de un directo: el Player del motor en nuestro marco. */
+/** Página de un directo: el Player y el chat del motor en nuestro marco. */
 export function Watch({ login }: Props) {
   const frame = useRef<HTMLDivElement>(null)
   const playerHost = useRef<HTMLDivElement>(null)
+  const chatHost = useRef<HTMLElement>(null)
+  const isChatOpenRef = useRef(true)
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' })
   const [attempt, setAttempt] = useState(0)
+  const [isChatOpen, setIsChatOpen] = useState(true)
+
+  const setChat = (open: boolean | ((v: boolean) => boolean)) =>
+    setIsChatOpen((v) => (isChatOpenRef.current = typeof open === 'function' ? open(v) : open))
 
   useEffect(() => {
-    if (!frame.current || !playerHost.current) return
+    if (!frame.current || !playerHost.current || !chatHost.current) return
     return mountLive(
-      { frame: frame.current, player: playerHost.current },
+      { frame: frame.current, player: playerHost.current, chat: chatHost.current },
       login,
-      { setPhase },
+      { setPhase, isChatOpen: () => isChatOpenRef.current, setChat },
     )
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- setChat solo usa setters estables
   }, [login, attempt])
 
   const retry = () => {
@@ -51,16 +61,24 @@ export function Watch({ login }: Props) {
         </div>
         {'info' in phase && <ChannelHeader info={phase.info} />}
       </div>
+      <aside
+        ref={chatHost}
+        hidden={!isChatOpen}
+        aria-label="Chat"
+        className="flex min-h-0 flex-1 flex-col overflow-hidden border-t border-line bg-panel lg:w-[340px] lg:flex-none lg:rounded-2xl lg:border-t-0 lg:shadow-float lg:ring-1 lg:ring-line"
+      />
     </div>
   )
 }
 
-type Hosts = { frame: HTMLElement; player: HTMLElement }
+type Hosts = { frame: HTMLElement; player: HTMLElement; chat: HTMLElement }
 type Callbacks = {
   setPhase: (p: Phase) => void
+  isChatOpen: () => boolean
+  setChat: (open: boolean | ((v: boolean) => boolean)) => void
 }
 
-/** Pone el reproductor en esta página, abre el canal y devuelve la limpieza. */
+/** Pone reproductor y chat en esta página, abre el canal y devuelve la limpieza. */
 function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
   let isCurrent = true
   const current: LiveLinks = { links: {} }
@@ -68,17 +86,26 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     fullscreenTarget: hosts.frame,
     onError: () => { if (isCurrent) cb.setPhase({ kind: 'error' }) },
     onWorkerDown: () => false,
-    isChatOpen: () => false,
-    onToggleChat: () => {},
+    isChatOpen: cb.isChatOpen,
+    onToggleChat: () => cb.setChat((v) => !v),
     onTheatre: () => {},
+  })
+  const { chat, release: releaseChat } = mountChat(hosts.chat, {
+    getDelay: () => player.chatDelay(),
+    isPlaying: () => isCurrent && !player.video.paused,
+    onHide: () => cb.setChat(false),
+    onOpenChannel: (l) => { navigate(PATHS.channel(l)) },
   })
   startLive(login, player, current, () => isCurrent).then((p) => {
     if (!isCurrent || !p) return
     cb.setPhase(p)
+    if (p.kind === 'playing') chat.openLive({ channel: login, channelId: p.info.id })
+    if (p.kind === 'offline') chat.openOffline(login, p.info.id)
   })
   return () => {
     isCurrent = false
     releasePlayer()
+    releaseChat()
   }
 }
 
