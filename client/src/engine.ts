@@ -267,7 +267,7 @@ export function getVideoLinks(id: string, login: string, avoid: string | null = 
 
 export const hasOtherWorker = (base: string) => Boolean(api.hasOtherWorker(base))
 
-export type VideoMarkers = { chapters: unknown[]; muted: unknown[]; broadcastStart: number | null }
+export type VideoMarkers = { chapters: { title: string; start: number }[]; muted: unknown[]; broadcastStart: number | null }
 export const getVideoMarkers = (id: string) => api.getVodMarkers(id) as Promise<VideoMarkers>
 /** thumbnails for the progress bar */
 export const getVideoStoryboard = (id: string) => api.getVodStoryboard(id) as Promise<unknown>

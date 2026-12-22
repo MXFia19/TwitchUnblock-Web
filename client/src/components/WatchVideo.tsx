@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { mountChat, type EngineChat } from '../chat/engine-chat'
+import { openDownload, type DownloadSource } from '../download'
 import {
   formatClock, formatDuration, getVideoInfo, getVideoLinks, getVideoMarkers, getVideoStoryboard, hasOtherWorker, isUnlisted, linksAvoiding,
-  rememberVideo, resumePoint, saveProgress, type Channel, type LiveLinks, type VideoInfo,
+  rememberVideo, resumePoint, saveProgress, type Channel, type LiveLinks, type VideoInfo, type VideoMarkers,
 } from '../engine'
 import { t, ui } from '../i18n'
 import { dateLabel } from '../lib/format'
 import type { Async } from '../lib/useAsync'
 import { mountPlayer, type EnginePlayer } from '../player/engine-player'
-import { navigate, openClassic, PATHS } from '../router'
+import { navigate, PATHS } from '../router'
 import { ChannelAbout } from './ChannelAbout'
 import { WatchFrame, type FrameControls, type Hosts } from './WatchFrame'
 import { ACTION, FollowButton, WatchHeader, WatchMessage } from './WatchParts'
@@ -22,9 +23,10 @@ export function WatchVideo({ id, login, at, followed }: Props) {
   const [status, setStatus] = useState<Status>('loading')
   const [info, setInfo] = useState<VideoInfo | null>(null)
   const [attempt, setAttempt] = useState(0)
+  const playback = useRef<Playback>({ links: {}, seconds: 0, chapters: Promise.resolve([]) })
   // a new attempt mounts it all again
   const mount = useCallback(
-    (hosts: Hosts, controls: FrameControls) => mountVideo(hosts, { id, login, at }, { ...controls, setStatus, setInfo }),
+    (hosts: Hosts, controls: FrameControls) => mountVideo(hosts, { id, login, at }, { ...controls, setStatus, setInfo, playback: playback.current }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [id, login, at, attempt],
   )
@@ -32,6 +34,14 @@ export function WatchVideo({ id, login, at, followed }: Props) {
     setStatus('loading')
     setAttempt((n) => n + 1)
   }
+  // the previous page's button comes here
+  useEffect(() => {
+    const url = new URL(location.href)
+    if (!info || status !== 'playing' || !url.searchParams.has('download')) return
+    url.searchParams.delete('download')
+    history.replaceState(history.state, '', url)
+    openDownload(downloadSource(info, playback.current))
+  }, [info, status])
   const channel = info?.channel
   const title = info?.title || channel?.name
   useEffect(() => {
@@ -44,14 +54,16 @@ export function WatchVideo({ id, login, at, followed }: Props) {
       mount={mount}
       overlay={<Overlay status={status} id={id} login={channel?.login ?? login} onRetry={retry} />}
       isLoading={status === 'loading'}
-      header={info && <VideoHeader info={info} followed={followed} />}
+      header={info && <VideoHeader info={info} followed={followed} playback={playback} canDownload={status === 'playing'} />}
       about={(channel || status === 'loading') && <ChannelAbout login={channel?.login ?? null} name={channel?.name ?? ''} />}
     />
   )
 }
 
 type Source = { id: string; login: string; at: number | null }
-type Callbacks = FrameControls & { setStatus: (s: Status) => void; setInfo: (i: VideoInfo | null) => void }
+/** what is playing, for the download window */
+type Playback = LiveLinks & { seconds: number; chapters: Promise<VideoMarkers['chapters']> }
+type Callbacks = FrameControls & { setStatus: (s: Status) => void; setInfo: (i: VideoInfo | null) => void; playback: Playback }
 
 const SAVE_EVERY_S = 5
 const SWITCH_EVERY_MS = 60_000
@@ -60,7 +72,7 @@ function mountVideo(hosts: Hosts, source: Source, cb: Callbacks): () => void {
   let isCurrent = true
   let lastSave = 0
   let lastSwitch = 0
-  const current: LiveLinks = { links: {} }
+  const current = cb.playback
 
   /** links through another worker, or the same ones again so the player retries */
   const switchWorker = (base: string) => {
@@ -85,6 +97,8 @@ function mountVideo(hosts: Hosts, source: Source, cb: Callbacks): () => void {
     },
     onTime: (seconds, duration) => {
       chat.tick(seconds)
+      // still 0 before it jumps to the start
+      if (seconds > 0) current.seconds = seconds
       if (seconds <= 0 || Math.abs(seconds - lastSave) <= SAVE_EVERY_S) return
       lastSave = seconds
       saveProgress(source.id, seconds, duration)
@@ -112,7 +126,7 @@ function mountVideo(hosts: Hosts, source: Source, cb: Callbacks): () => void {
 
 const hasLinks = (l: LiveLinks | null) => Boolean(l?.links && Object.keys(l.links).length)
 
-type Stage = { player: EnginePlayer; chat: EngineChat; current: LiveLinks; cb: Callbacks; isCurrent: () => boolean }
+type Stage = { player: EnginePlayer; chat: EngineChat; current: Playback; cb: Callbacks; isCurrent: () => boolean }
 
 async function startVideo({ id, login, at }: Source, { player, chat, current, cb, isCurrent }: Stage) {
   const [links, info] = await Promise.all([
@@ -128,6 +142,7 @@ async function startVideo({ id, login, at }: Source, { player, chat, current, cb
   const length = info?.length ?? 0
   const startAt = at === null ? resumePoint(id, length) : length ? Math.min(at, length - 1) : at
   if (info) player.setHeading({ name: info.channel.name, title: info.title, game: info.game, avatar: info.channel.avatar })
+  current.seconds = startAt
   player.load({ links: links.links, variants: links.variants, kind: 'vod', startAt })
   cb.setStatus('playing')
   if (startAt && at === null) player.flash(t('resume_at', { t: formatClock(startAt) }))
@@ -135,7 +150,9 @@ async function startVideo({ id, login, at }: Source, { player, chat, current, cb
 
   chat.openVod({ videoId: id, channelId: info?.channel.id ?? '', channelLogin: info?.channel.login ?? '', startAt })
   if (info) rememberVideo(info)
-  getVideoMarkers(id).then((m) => {
+  const markers = getVideoMarkers(id)
+  current.chapters = markers.then((m) => m.chapters, () => [])
+  markers.then((m) => {
     if (!isCurrent()) return
     player.setChapters(m.chapters)
     player.setMuted(m.muted)
@@ -151,7 +168,12 @@ function Overlay({ status, id, login, onRetry }: { status: Status; id: string; l
   return <WatchMessage title={t(isUnlisted(id) ? 'recover_failed' : 'err_vod')} link={link} />
 }
 
-function VideoHeader({ info, followed }: { info: VideoInfo; followed: Async<Channel[]> }) {
+const downloadSource = (info: VideoInfo, { links, seconds, chapters }: Playback): DownloadSource =>
+  ({ title: info.title, streamer: info.channel.name, links, length: info.length, position: seconds, chapters })
+
+type HeaderProps = { info: VideoInfo; followed: Async<Channel[]>; playback: RefObject<Playback>; canDownload: boolean }
+
+function VideoHeader({ info, followed, playback, canDownload }: HeaderProps) {
   const { login } = info.channel
   return (
     <WatchHeader
@@ -166,9 +188,7 @@ function VideoHeader({ info, followed }: { info: VideoInfo; followed: Async<Chan
       )}
       actions={(
         <>
-          {!isUnlisted(info.id) && (
-            <button type="button" title={ui('downloadMoreHint')} onClick={() => openClassic(PATHS.video(info.id, login))} className={ACTION}>{ui('downloadMore')}</button>
-          )}
+          {canDownload && <button type="button" onClick={() => openDownload(downloadSource(info, playback.current))} className={ACTION}>{t('dl_download')}</button>}
           <FollowButton key={login} login={login} followed={followed} />
         </>
       )}
