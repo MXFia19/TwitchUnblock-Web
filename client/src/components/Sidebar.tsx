@@ -6,7 +6,6 @@ import { t, ui } from '../i18n'
 import { PATHS } from '../router'
 import { Avatar } from './Avatar'
 import { Viewers } from './Viewers'
-import { Icon } from './Icon'
 
 type Props = {
   channels: Async<Channel[]>
@@ -15,9 +14,9 @@ type Props = {
 }
 
 /** Lista de canales seguidos, como panel flotante separado de los bordes.
- *  Colapsada muestra solo las fotos. El ancho se anima con card resize
- *  (transitions.dev 01): las fotos quedan en la misma x en los dos anchos y
- *  el botón va pegado al borde derecho, así que nada salta mientras cambia. */
+ *  Colapsada muestra solo las fotos. Lo único que cambia es el ancho (card
+ *  resize, transitions.dev 01), que recorta el texto: filas y rótulos miden lo
+ *  mismo en los dos estados, así que las fotos no se mueven. */
 export function Sidebar({ channels, isCollapsed, onToggle }: Props) {
   const isLoading = channels.status === 'loading'
   return (
@@ -32,21 +31,20 @@ export function Sidebar({ channels, isCollapsed, onToggle }: Props) {
         isCollapsed ? 'w-[72px]' : 'w-[264px]',
       )}
     >
-      <div className={cn('flex h-12 shrink-0 items-center', isCollapsed ? 'justify-end pr-[18px]' : 'justify-between pl-5 pr-3')}>
-        {!isCollapsed && <h2 className="truncate text-sm font-semibold">{t('rail_title')}</h2>}
-        <button
-          type="button"
-          onClick={onToggle}
-          aria-label={isCollapsed ? ui('expandList') : ui('collapseList')}
-          aria-expanded={!isCollapsed}
-          className="press grid size-9 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface hover:text-fg"
-        >
-          {/* icon swap (transitions.dev 09): los dos íconos viven en la misma celda. */}
-          <span className="t-icon-swap" data-state={isCollapsed ? 'b' : 'a'}>
-            <span className="t-icon grid" data-icon="a"><Icon name="panel-left-close" className="size-[18px]" /></span>
-            <span className="t-icon grid" data-icon="b"><Icon name="panel-left-open" className="size-[18px]" /></span>
-          </span>
-        </button>
+      <div className="relative flex h-12 shrink-0 items-center overflow-hidden">
+        <h2 className={cn('whitespace-nowrap pl-5 text-sm font-semibold', FADES_OUT)}>{t('rail_title')}</h2>
+        {/* 6 px a la izquierda al colapsar: queda centrado sobre las fotos. */}
+        <span className="absolute right-3 transition-transform duration-[var(--resize-dur)] ease-[var(--resize-ease)] motion-reduce:transition-none group-data-[collapsed=true]/side:-translate-x-1.5">
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-label={isCollapsed ? ui('expandList') : ui('collapseList')}
+            aria-expanded={!isCollapsed}
+            className="grid size-9 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface hover:text-fg"
+          >
+            <PanelIcon />
+          </button>
+        </span>
       </div>
 
       {/* skeleton reveal (transitions.dev 14): esqueleto y lista ocupan el mismo
@@ -56,7 +54,7 @@ export function Sidebar({ channels, isCollapsed, onToggle }: Props) {
         <ul aria-hidden="true" className={cn('t-skel-skeleton overflow-hidden px-2', isLoading && 'is-pulsing')}>
           <SkeletonRows />
         </ul>
-        <ul aria-busy={isLoading} className="t-skel-content overflow-y-auto overscroll-contain px-2 pb-4 [scrollbar-width:none]">
+        <ul aria-busy={isLoading} className="t-skel-content overflow-y-auto overscroll-contain px-2 pb-4 pt-1 [scrollbar-width:none]">
           {!isLoading && <SidebarBody channels={channels} />}
         </ul>
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-4 bg-panel [-webkit-mask-image:linear-gradient(to_top,black,transparent)]" />
@@ -69,12 +67,28 @@ export function Sidebar({ channels, isCollapsed, onToggle }: Props) {
 // así contraer no vuelve a pintar cientos de filas y el ancho empieza a
 // animarse en el siguiente cuadro (antes tardaba ~150 ms con 567 canales).
 const WHEN_COLLAPSED_HIDE = 'group-data-[collapsed=true]/side:hidden'
+const FADES_OUT = 'transition-opacity duration-150 group-data-[collapsed=true]/side:opacity-0'
+/** El texto conserva su ancho y la fila lo recorta: no se reacomoda al animar. */
+const ROW = 'relative flex h-13 items-center gap-3 overflow-hidden rounded-lg px-3'
+const ROW_TEXT = 'w-[180px] shrink-0'
+
+/** Los íconos Keyline panel-left-close y panel-left-open solo difieren en la
+ *  flecha, que es la misma en espejo: se voltea y pasa por una línea recta. */
+function PanelIcon() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" className="size-[18px]">
+      <path strokeWidth="1.75" d="M6 3H18C19.6569 3 21 4.34315 21 6V18C21 19.6569 19.6569 21 18 21H6C4.34315 21 3 19.6569 3 18V6C3 4.34315 4.34315 3 6 3ZM9 3V21" />
+      {/* Grosor en px de pantalla (1.75 × 18/24): no se adelgaza al voltear. */}
+      <path strokeWidth="1.3125" vectorEffect="non-scaling-stroke" d="M16 9L13 12L16 15" className="origin-[14.5px_12px] transition-transform duration-[var(--resize-dur)] ease-in-out motion-reduce:transition-none group-data-[collapsed=true]/side:-scale-x-100" />
+    </svg>
+  )
+}
 
 function SkeletonRows() {
   return Array.from({ length: 8 }, (_, i) => (
-    <li key={i} className="flex items-center gap-3 px-3 py-2">
+    <li key={i} className={ROW}>
       <span className="size-8 shrink-0 rounded-full bg-surface" />
-      <span className={cn('h-3 flex-1 rounded bg-surface', WHEN_COLLAPSED_HIDE)} />
+      <span className={cn('h-3 rounded bg-surface', ROW_TEXT)} />
     </li>
   ))
 }
@@ -88,21 +102,21 @@ const SidebarBody = memo(function SidebarBody({ channels }: { channels: Async<Ch
     return <li className={cn('px-3 py-2 text-pretty text-sm text-muted', WHEN_COLLAPSED_HIDE)}>{t('offline_none')}</li>
   }
   // La lista llega con los canales en vivo primero: un rótulo marca dónde
-  // empiezan los desconectados (contraída, solo una línea).
+  // empiezan los desconectados.
   const firstOffline = channels.data.findIndex((c) => !c.stream)
   return channels.data.map((c, i) => (
     <Fragment key={c.login}>
-      {i === 0 && firstOffline !== 0 && <GroupLabel text={t('live_now')} />}
-      {i === firstOffline && <GroupLabel text={t('offline_channels')} hasRule={i > 0} />}
+      {i === firstOffline && <OfflineLabel />}
       <ChannelRow channel={c} />
     </Fragment>
   ))
 })
 
-function GroupLabel({ text, hasRule = false }: { text: string; hasRule?: boolean }) {
+/** Colapsada se desvanece pero conserva su alto. */
+function OfflineLabel() {
   return (
-    <li role="presentation" className={cn('px-3 pb-1 pt-2', hasRule && 'mt-2 border-t border-line pt-3')}>
-      <span className={cn('text-xs font-medium text-subtle', WHEN_COLLAPSED_HIDE)}>{text}</span>
+    <li role="presentation" className="overflow-hidden whitespace-nowrap px-3 pb-1 pt-4 text-xs font-medium text-subtle">
+      <span className={FADES_OUT}>{t('offline_channels')}</span>
     </li>
   )
 }
@@ -114,15 +128,13 @@ function ChannelRow({ channel: c }: { channel: Channel }) {
       <a
         href={PATHS.channel(c.login)}
         title={c.name}
-        className={cn(
-          'relative flex items-center gap-3 rounded-lg px-3 py-2 transition-colors duration-150 hover:bg-surface',
-        )}
+        className={cn(ROW, 'transition-colors duration-150 hover:bg-surface')}
       >
         <span className="relative shrink-0">
           <Avatar src={c.avatar} name={c.name} isLazy className={cn('size-8 text-sm', !isLive && 'opacity-50 grayscale')} />
           {isLive && <span className="absolute -bottom-0.5 -right-0.5 hidden size-2.5 rounded-full bg-live ring-2 ring-panel group-data-[collapsed=true]/side:block" aria-hidden="true" />}
         </span>
-        <span className="flex min-w-0 flex-1 items-center gap-3 group-data-[collapsed=true]/side:sr-only">
+        <span className={cn('flex items-center gap-3', ROW_TEXT)}>
           <RowText channel={c} />
         </span>
       </a>
