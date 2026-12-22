@@ -55,7 +55,7 @@ function LanguageSelect() {
       <select
         value={prefs.lang ? lang() : ''}
         onChange={(e) => { prefs.lang = e.target.value; savePrefs(); location.reload() }}
-        className="cursor-pointer rounded-lg bg-raised px-2 py-1.5 text-sm"
+        className="cursor-pointer rounded-lg bg-raised px-2 py-1.5 text-sm shadow-field"
       >
         <option value="">{t('lang_auto')}</option>
         {LANGS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}

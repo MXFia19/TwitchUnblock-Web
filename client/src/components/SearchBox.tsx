@@ -65,7 +65,7 @@ export function SearchBox() {
 
   return (
     <>
-      <label ref={box} className="flex h-10 min-w-0 flex-1 cursor-text items-center gap-2 rounded-xl bg-surface pl-4 pr-3 text-sm text-subtle ring-1 ring-line ring-inset focus-within:ring-line-strong">
+      <label ref={box} className="flex h-10 min-w-0 flex-1 cursor-text items-center gap-2 rounded-xl bg-surface pl-4 pr-3 text-sm text-subtle shadow-field transition-shadow duration-150 focus-within:shadow-field-focus">
         <span className="sr-only">{t('search')}</span>
         {/* El texto de ayuda cambia con el ancho: en teléfono solo «Buscar».
             placeholder=" " permite saber con :placeholder-shown si está vacío. */}

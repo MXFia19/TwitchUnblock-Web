@@ -124,10 +124,10 @@
 .chat .chat-input-row {
   min-height: 44px; padding: 4px 4px 4px 14px; border: 0; border-radius: 12px;
   background: var(--color-surface);
-  box-shadow: inset 0 0 0 1px var(--line);
+  box-shadow: var(--shadow-field);
   transition: box-shadow 150ms ease;
 }
-.chat .chat-input-row:focus-within { box-shadow: inset 0 0 0 1px var(--color-accent-hi), 0 0 0 3px rgb(124 77 223 / 0.2); }
+.chat .chat-input-row:focus-within { box-shadow: var(--shadow-field-focus); }
 .chat .chat-input { font-size: 14px; }
 .chat .chat-input::placeholder { color: var(--color-subtle); }
 /* Enviar: gris hasta que hay texto (el motor no lo desactiva vacío, por
