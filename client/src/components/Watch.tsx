@@ -257,7 +257,7 @@ function ChannelHeader({ info, followed }: { info: LiveInfo; followed: Async<Cha
         {s && (
           <p className="mt-1 flex flex-wrap items-center gap-x-3 text-sm">
             {s.game && <span className="text-accent-hi">{s.game}</span>}
-            <span className="inline-flex items-center gap-1.5 font-mono text-xs tabular-nums text-muted">
+            <span className="inline-flex items-center gap-1.5 text-xs tabular-nums text-muted">
               <span className="size-2 rounded-full bg-live" aria-hidden="true" />
               <span aria-hidden="true">{viewersShort(s.viewers)}</span>
               <span className="sr-only">{viewersLabel(s.viewers)}</span>

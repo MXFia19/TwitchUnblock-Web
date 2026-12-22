@@ -53,7 +53,7 @@ function HeroSlide({ stream: s, isLazy }: { stream: Stream; isLazy: boolean }) {
         <span className="relative block aspect-video overflow-hidden bg-raised">
           <img src={bigThumb(s.thumb)} alt="" loading={isLazy ? 'lazy' : undefined} className="size-full object-cover" />
           <span className="absolute left-3 top-3 rounded-md bg-live px-1.5 py-0.5 text-xs font-medium text-white">{t('live_now')}</span>
-          <span className="absolute right-3 top-3 rounded-md bg-black/70 px-1.5 py-0.5 font-mono text-xs tabular-nums text-white">
+          <span className="absolute right-3 top-3 rounded-md bg-black/70 px-1.5 py-0.5 text-xs tabular-nums text-white">
             <span aria-hidden="true">{viewersShort(s.viewers)}</span>
             <span className="sr-only">{viewersLabel(s.viewers)}</span>
           </span>

@@ -45,7 +45,7 @@ function CategoryHeader({ category: c }: { category: Category | null }) {
       )}
       <div className="min-w-0">
         <h1 className="text-balance text-2xl font-medium">{c?.name ?? ' '}</h1>
-        {c?.viewers != null && <p className="mt-1 font-mono text-sm tabular-nums text-muted">{viewersLabel(c.viewers)}</p>}
+        {c?.viewers != null && <p className="mt-1 text-sm tabular-nums text-muted">{viewersLabel(c.viewers)}</p>}
       </div>
     </header>
   )

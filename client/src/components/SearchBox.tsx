@@ -108,7 +108,7 @@ function SearchResults({ query, results, onPick }: { query: string; results: Res
               <ResultLink key={c.login} href={PATHS.channel(c.login)} onPick={onPick}>
                 <Avatar src={c.avatar} name={c.name} className="size-8 text-sm" />
                 <span className="min-w-0 flex-1 truncate">{c.name}</span>
-                <span className="shrink-0 font-mono text-xs tabular-nums text-muted">
+                <span className="shrink-0 text-xs tabular-nums text-muted">
                   {c.viewers == null ? t('offline') : <><span className="mr-1.5 inline-block size-2 rounded-full bg-live" aria-hidden="true" />{viewersShort(c.viewers)}</>}
                 </span>
               </ResultLink>

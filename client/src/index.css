@@ -13,7 +13,6 @@
 /* Paleta de « Twitch Remap »: negro con tinte violeta y un violeta fuerte. */
 @theme {
   --font-sans: "Allo", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Geist Mono", ui-monospace, monospace;
 
   --color-bg: #0f0c16;
   --color-panel: #17131f;

@@ -64,7 +64,7 @@ function CategoryCard({ category: c }: { category: Category }) {
         </span>
         <span title={c.name} className="mt-2 block truncate text-sm font-medium">{c.name}</span>
         {c.viewers != null && (
-          <span className="flex items-center gap-1.5 font-mono text-xs tabular-nums text-subtle">
+          <span className="flex items-center gap-1.5 text-xs tabular-nums text-subtle">
             <span className="size-2 shrink-0 rounded-full bg-live" aria-hidden="true" />
             <span aria-hidden="true">{viewersShort(c.viewers)}</span>
             <span className="sr-only">{viewersLabel(c.viewers)}</span>
