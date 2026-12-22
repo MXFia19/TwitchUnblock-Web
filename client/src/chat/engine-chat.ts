@@ -3,6 +3,7 @@ import { ChatView } from '../../../public/assets/js/chat/view.js'
 import { applyStatic as rawApplyStatic } from '../../../public/assets/js/i18n.js'
 import { playerPrefs } from '../engine'
 import { followHidden } from '../lib/surface'
+import { navigate, PATHS } from '../router'
 import { subscribeLang } from '../i18n'
 import { getSession, signIn } from '../session'
 import { chatLoading } from './chat-loading'
@@ -43,7 +44,7 @@ function createShared() {
     onPrefsChange: savePrefs,
     session: getSession,
     onLogin: signIn,
-    onOpenClip: () => {},
+    onOpenClip: (slug: string) => { navigate(PATHS.clip(slug)) },
     getDelay: () => active?.getDelay() ?? 0,
     isPlaying: () => active?.isPlaying() ?? false,
     onHide: () => active?.onHide(),
