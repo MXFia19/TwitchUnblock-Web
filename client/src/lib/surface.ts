@@ -29,3 +29,13 @@ export function closeSurface(el: HTMLElement, kind: Kind) {
   clearTimeout(timers.get(el))
   timers.set(el, window.setTimeout(() => el.classList.remove('is-closing'), closeMs(kind)))
 }
+
+/** Panel del motor que se muestra y oculta con el atributo `hidden`. */
+export function followHidden(el: HTMLElement | null, kind: Kind, origin?: string) {
+  if (!el) return
+  el.classList.add(`t-${kind}`)
+  if (origin) el.dataset.origin = origin
+  if (!el.hidden) el.classList.add('is-open')
+  const sync = () => (el.hidden ? closeSurface(el, kind) : openSurface(el))
+  new MutationObserver(sync).observe(el, { attributes: true, attributeFilter: ['hidden'] })
+}

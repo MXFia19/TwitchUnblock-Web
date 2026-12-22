@@ -273,5 +273,25 @@
   .t-toggle-thumb { animation: none !important; }
 }
 
+/* ── Pegamento con el motor y con el popover nativo ─────────────────────── */
+
+/* Mientras cierra, la superficie sigue pintada aunque ya tenga `hidden` (el
+   motor la oculta de golpe). Tailwind oculta `[hidden]` con !important en su
+   capa `base`; con !important gana la capa declarada ANTES, por eso
+   `surface-keep` se declara en index.css antes de importar Tailwind. */
+@layer surface-keep {
+  :is(.t-dropdown, .t-modal, .t-toast).is-closing[hidden] {
+    display: var(--surface-display, block) !important;
+  }
+}
+/* Paneles del motor que se maquetan en flex. */
+.emote-picker, .bot-cmds, .user-card, .chat-resume { --surface-display: flex; }
+
+/* Traían su propio `pop`; ahora los mueve la transición. */
+:is(.t-dropdown, .t-modal) { animation: none; }
+
+/* Capítulos: el menú se abre desde el botón de la izquierda. */
+.p-menu[data-kind='chapters'] { transform-origin: bottom left; }
+
 /* Pista de 36 px con pulgar de 16 y 2 de aire: recorre 16. */
 :root { --toggle-travel: 16px; --toggle-track: 150ms; }

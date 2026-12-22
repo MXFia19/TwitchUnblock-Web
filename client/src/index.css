@@ -1,3 +1,5 @@
+/* Primero: con !important gana la capa más temprana (ver transitions.css). */
+@layer surface-keep;
 @import "tailwindcss";
 @import "./engine-tokens.css";
 
