@@ -4044,6 +4044,9 @@ function setupSearchClear() {
     // l'onglet vide, avec les chaînes récentes).
     ['#channel-input', () => {
       searchSeq++
+      // Plus rien de la chaîne : son minuteur, et l'adresse (pagePath la lit).
+      clearInterval(channelTimer)
+      state.channel = null
       $('#channel-result').innerHTML = ''
       if (!$('#view-channel').hidden) setTab('channel')
     }],
