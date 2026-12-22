@@ -1,0 +1,73 @@
+import type { ReactNode } from 'react'
+import type { Stream } from '../engine'
+import { t, ui } from '../i18n'
+import { viewersLabel, viewersShort } from '../lib/format'
+import { PATHS } from '../router'
+import { Avatar } from './Avatar'
+import { SkeletonReveal } from './SkeletonReveal'
+
+const GRID = 'grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4'
+
+type Props = { isLoading: boolean; streams: Stream[]; empty: ReactNode; footer?: ReactNode }
+
+/** Directos en tarjetas, con skeleton reveal mientras cargan. */
+export function StreamGrid({ isLoading, streams, empty, footer }: Props) {
+  return (
+    <SkeletonReveal isLoading={isLoading} skeleton={<StreamSkeleton />}>
+      {streams.length ? (
+        <>
+          <ul className={GRID}>
+            {streams.map((s) => <StreamCard key={s.login} stream={s} />)}
+          </ul>
+          {footer}
+        </>
+      ) : empty}
+    </SkeletonReveal>
+  )
+}
+
+/** Mismas medidas que StreamCard: miniatura 16:9, foto y tres renglones. */
+function StreamSkeleton() {
+  return (
+    <ul className={GRID}>
+      {Array.from({ length: 8 }, (_, i) => (
+        <li key={i}>
+          <span className="block aspect-video rounded-xl bg-surface" />
+          <span className="mt-3 flex gap-3">
+            <span className="size-9 shrink-0 rounded-full bg-surface" />
+            <span className="flex-1">
+              <span className="block h-5 py-1"><span className="block h-full w-4/5 rounded bg-surface" /></span>
+              <span className="block h-4 py-1"><span className="block h-full w-1/3 rounded bg-surface" /></span>
+              <span className="block h-4 py-1"><span className="block h-full w-1/4 rounded bg-surface" /></span>
+            </span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function StreamCard({ stream: s }: { stream: Stream }) {
+  return (
+    <li>
+      <a href={PATHS.channel(s.login)} className="group block focus-visible:outline-none">
+        <span className="relative block aspect-video overflow-hidden rounded-xl bg-surface ring-2 ring-transparent transition-[box-shadow] duration-150 group-hover:ring-accent group-focus-visible:ring-accent">
+          {s.thumb && <img src={s.thumb} alt="" loading="lazy" className="img-edge size-full rounded-xl object-cover" />}
+          <span className="absolute left-2 top-2 rounded-md bg-live px-1.5 py-0.5 text-xs font-medium text-white">{t('live_now')}</span>
+          <span className="absolute bottom-2 left-2 rounded-md bg-black/70 px-1.5 py-0.5 font-mono text-xs tabular-nums text-white">
+            <span aria-hidden="true">{viewersShort(s.viewers)}</span>
+            <span className="sr-only">{viewersLabel(s.viewers)}</span>
+          </span>
+        </span>
+        <span className="mt-3 flex gap-3">
+          <Avatar src={s.avatar} name={s.name} isLazy className="size-9 text-sm" />
+          <span className="min-w-0 flex-1">
+            <span title={s.title || s.name} className="block truncate text-sm font-medium">{s.title || s.name}</span>
+            <span title={s.name} className="block truncate text-xs text-muted">{s.name}</span>
+            <span title={s.game || undefined} className="block truncate text-xs text-subtle">{s.game || ui('noCategory')}</span>
+          </span>
+        </span>
+      </a>
+    </li>
+  )
+}
