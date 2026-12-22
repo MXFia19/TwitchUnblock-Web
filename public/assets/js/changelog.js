@@ -6,6 +6,18 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.22c',
+    items: {
+      it: ['Traduzioni: sul sito e nell’estensione TwitchUnblock Connect, le funzioni di Twitch hanno ora gli stessi nomi che su Twitch, in tutte le lingue («Canali che segui», «Emoticon», «In evidenza», «Raccolte»…).'],
+      fr: ['Traductions : sur le site et dans l’extension TwitchUnblock Connect, les fonctionnalités de Twitch portent maintenant les mêmes noms que sur Twitch, dans toutes les langues (« Mode Studio », « Diffusions précédentes », « Émoticônes », « Prédictions »…).'],
+      en: ['Translations: on the website and in the TwitchUnblock Connect extension, Twitch features now use the same names as on Twitch, in every language (“Collections”, “Predictions”, “Emote-only chat”…).'],
+      es: ['Traducciones: en el sitio y en la extensión TwitchUnblock Connect, las funciones de Twitch llevan ahora los mismos nombres que en Twitch, en todos los idiomas («Emoticonos», «Emblemas», «Calendario», «Predicciones»…).'],
+      ru: ['Переводы: на сайте и в расширении TwitchUnblock Connect функции Twitch теперь называются так же, как на Twitch, на всех языках («Смайлики», «Drops», «Яркие моменты», «Коллекции»…).'],
+      'zh-Hant': ['翻譯：網站與 TwitchUnblock Connect 擴充功能中，各語言的 Twitch 功能名稱現在都與 Twitch 一致（「剪輯」、「影片選集」、「時間表」、「發言時間限制模式」…）。'],
+      ar: ['الترجمات: على الموقع وفي إضافة TwitchUnblock Connect، أصبحت ميزات Twitch تحمل الأسماء نفسها المستخدمة على Twitch، في جميع اللغات («الإيموتات»، «التصنيفات»، «وضع المسرح»، «مواعيد البث»…).'],
+    },
+  },
+  {
     version: '2026.12.22b',
     items: {
       it: ['«Canali live per te»: sotto i canali seguiti, nella colonna e nella scheda Seguiti, circa dieci live consigliati da Twitch. Con l’estensione TwitchUnblock Connect 0.7.3, quelli del tuo account Twitch.', '«Gli spettatori di … guardano anche»: durante una live o nella pagina di un canale, la colonna mostra 5 live simili.', 'Si possono nascondere in Impostazioni → Generale → Consigli.'],

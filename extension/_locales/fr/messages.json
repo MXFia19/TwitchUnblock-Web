@@ -67,13 +67,13 @@
     "message": "Le site peut lire tes points, drops, récompenses, prédictions et sondages, lire les directs en 1440p et plus par ton compte, et se servir de ta session pour les actions ci-dessous."
   },
   "setClaim": {
-    "message": "Réclamer automatiquement (coffres et drops)"
+    "message": "Obtenir automatiquement (coffres et drops)"
   },
   "setClaimHelp": {
-    "message": "Réclame les coffres bonus et les drops terminés pendant que tu regardes un direct sur le site."
+    "message": "Obtient les coffres bonus et les drops terminés pendant que tu regardes un direct sur le site."
   },
   "setSpend": {
-    "message": "Paris, votes et récompenses depuis le site"
+    "message": "Prédictions, votes et récompenses depuis le site"
   },
   "setSpendHelp": {
     "message": "Toujours après un vrai clic sur le site et sa confirmation."
@@ -198,7 +198,7 @@
     "message": "Sécurité"
   },
   "securityText": {
-    "message": "Ta session Twitch et tes jetons ne sortent jamais de l'extension. Le site ne peut demander qu'une liste fermée d'actions ; paris, votes et récompenses exigent un vrai clic. Rien n'est envoyé ailleurs que chez Twitch. Pour le 1440p, le site ne reçoit que les playlists du direct, réécrites : les adresses des morceaux de vidéo, jamais ton jeton de lecture. Avec « Mon proxy », le jeton et les playlists du direct passent par ton proxy, chiffrés de bout en bout avec Twitch."
+    "message": "Ta session Twitch et tes jetons ne sortent jamais de l'extension. Le site ne peut demander qu'une liste fermée d'actions ; prédictions, votes et récompenses exigent un vrai clic. Rien n'est envoyé ailleurs que chez Twitch. Pour le 1440p, le site ne reçoit que les playlists du direct, réécrites : les adresses des morceaux de vidéo, jamais ton jeton de lecture. Avec « Mon proxy », le jeton et les playlists du direct passent par ton proxy, chiffrés de bout en bout avec Twitch."
   },
   "versionLabel": {
     "message": "Version $VERSION$",

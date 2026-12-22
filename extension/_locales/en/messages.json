@@ -73,7 +73,7 @@
     "message": "Claims bonus chests and finished drops while you watch a live stream on the site."
   },
   "setSpend": {
-    "message": "Bets, votes and rewards from the site"
+    "message": "Predictions, votes and rewards from the site"
   },
   "setSpendHelp": {
     "message": "Always after a real click on the site and its confirmation."
@@ -198,7 +198,7 @@
     "message": "Security"
   },
   "securityText": {
-    "message": "Your Twitch session and tokens never leave the extension. The site can only ask for a closed list of actions; bets, votes and rewards need a real click. Nothing is sent anywhere but Twitch. For 1440p, the site only gets the live's playlists, rewritten: the addresses of the video pieces, never your playback token. With “My proxy”, the live’s token and playlists go through your proxy, encrypted end to end with Twitch."
+    "message": "Your Twitch session and tokens never leave the extension. The site can only ask for a closed list of actions; predictions, votes and rewards need a real click. Nothing is sent anywhere but Twitch. For 1440p, the site only gets the live's playlists, rewritten: the addresses of the video pieces, never your playback token. With “My proxy”, the live’s token and playlists go through your proxy, encrypted end to end with Twitch."
   },
   "versionLabel": {
     "message": "Version $VERSION$",
