@@ -1,6 +1,7 @@
 // the engine's player (player.js), minimally typed
 import { applyStatic as rawApplyStatic } from '../../../public/assets/js/i18n.js'
 import { Player as RawPlayer } from '../../../public/assets/js/player.js'
+import { iconSwap } from '../lib/iconSwap'
 import { followHidden } from '../lib/surface'
 import { playerPrefs } from '../engine'
 import { subscribeLang } from '../i18n'
@@ -88,6 +89,7 @@ function createShared() {
   followHidden(menu, 'dropdown', 'bottom-right')
   addShortcuts(root, player, areKeysActive)
   spinnerPatience(root, player.video)
+  for (const el of root.querySelectorAll<HTMLElement>('.p-play, .p-big, .p-mute')) iconSwap(el)
   return { root, player }
 }
 

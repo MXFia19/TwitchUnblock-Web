@@ -70,7 +70,20 @@
 }
 .player .p-q-speed:not(:empty) { color: rgb(255 255 255 / 0.6); }
 
-.player .p-big { background: var(--color-accent); color: #fff; box-shadow: var(--shadow-depth); }
+.player .p-big {
+  background: var(--color-accent); color: #fff; box-shadow: var(--shadow-depth);
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+  transition: opacity 200ms ease-out, transform 200ms var(--ease-out-strong), visibility 200ms, background-color 150ms ease;
+}
+.player .p-big:active { transform: translate(-50%, -50%) scale(0.96); }
+/* grows in on pause and shrinks away on play */
+@media (pointer: fine) {
+  .player:not(.paused) .p-big { display: grid; visibility: hidden; opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+}
+
+/* icon swap: both icons share the spot */
+.player :is(.p-play, .p-big, .p-mute) { display: grid; place-items: center; }
+.player .p-btn > svg, .player .p-big > svg { grid-area: 1 / 1; }
 
 /* ── gear menu and chapters ── */
 /* same surface as the account menu */
@@ -123,6 +136,7 @@
 @media (prefers-reduced-motion: reduce) {
   .player :is(.p-btn, .p-live):active { transform: none; }
   .player .p-progress:hover .p-track { transform: none; }
+  .player .p-big, .player:not(.paused) .p-big { transition: opacity 200ms ease-out, visibility 200ms; transform: translate(-50%, -50%); }
   @keyframes pop { from { opacity: 0; } }
   @keyframes flash {
     0% { opacity: 0; transform: translate(-50%, -50%); }
