@@ -2,6 +2,7 @@ import { t, ui } from '../i18n'
 import { cn } from '../lib/cn'
 import { PATHS } from '../router'
 import { AccountButton } from './AccountButton'
+import { DownloadStatus } from './DownloadStatus'
 import { Logo } from './Logo'
 import { SearchBox } from './SearchBox'
 
@@ -39,6 +40,7 @@ export function TopBar({ current }: Props) {
       <SearchBox />
 
       <div className="flex shrink-0 items-center justify-end gap-1">
+        <DownloadStatus />
         <AccountButton />
       </div>
     </header>

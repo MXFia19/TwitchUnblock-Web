@@ -471,10 +471,10 @@
 }
 .watch-loading.is-done { visibility: hidden; opacity: 0; }
 /* messages over the player, and cards from the next page */
-.watch-message, .card-grid > li { transition: opacity var(--reveal-dur) var(--reveal-ease); }
+.watch-message, .card-grid > li, .download-status { transition: opacity var(--reveal-dur) var(--reveal-ease); }
 @starting-style {
-  .watch-message, .card-grid > li { opacity: 0; }
+  .watch-message, .card-grid > li, .download-status { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .watch-loading, .watch-message, .card-grid > li { transition: none; }
+  .watch-loading, .watch-message, .card-grid > li, .download-status { transition: none; }
 }
