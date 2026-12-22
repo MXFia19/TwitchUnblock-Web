@@ -65,3 +65,24 @@
 .chat .chat-drops strong { font-weight: 600; }
 .chat .chat-drops .drops-meta a { color: var(--color-accent-hi); font-weight: 500; }
 .chat .chat-pinned { margin: 8px 8px 0; border: 0; border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line); }
+
+/* Tren del Hype (view.js renderHype). Un clic lo pliega (.folded): la segunda
+   línea se encoge en vez de desaparecer de golpe. */
+.chat .chat-hype { padding: 10px 12px; }
+.chat .hype-head { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--color-accent-hi); }
+.chat .hype-head > b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: 600; }
+.chat .hype-tag { flex: none; font-size: 11px; color: var(--muted); }
+.chat .hype-count { flex: none; font-family: var(--font-mono); font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.chat .hype-body {
+  display: flex; align-items: center; gap: 8px; height: 16px; margin-top: 8px; overflow: hidden;
+  transition: height var(--resize-dur) var(--resize-ease), margin-top var(--resize-dur) var(--resize-ease), opacity 150ms ease;
+}
+.chat .chat-hype.folded .hype-body { height: 0; margin-top: 0; opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .chat .hype-body { transition: none; } }
+.chat .hype-bar { flex: 1; height: 4px; border-radius: 2px; background: var(--surface); overflow: hidden; }
+.chat .hype-bar > i { display: block; height: 100%; border-radius: 2px; background: var(--color-accent-hi); }
+.chat .hype-pct { flex: none; font-family: var(--font-mono); font-size: 11px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.chat .hype-dots { display: flex; gap: 4px; }
+.chat .hype-dot { display: grid; place-items: center; width: 14px; height: 14px; border-radius: 50%; border: 1px solid var(--line-strong); color: #fff; }
+.chat .hype-dot.on { border-color: transparent; background: var(--color-accent); }
+.chat .hype-sub { min-width: 0; font-size: 11px; color: var(--muted); }
