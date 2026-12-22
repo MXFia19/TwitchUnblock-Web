@@ -3,6 +3,7 @@ import { applyStatic as rawApplyStatic } from '../../../public/assets/js/i18n.js
 import { Player as RawPlayer } from '../../../public/assets/js/player.js'
 import { followHidden } from '../lib/surface'
 import { playerPrefs } from '../engine'
+import { subscribeLang } from '../i18n'
 import { settingsMenu } from './settings-menu'
 import { addShortcuts } from './shortcuts'
 
@@ -88,10 +89,19 @@ function createShared() {
   if (menu) settingsMenu(menu, player)
   // El Player deja data-i18n-title en sus botones; main.js los traduce así.
   applyStatic(root)
+  subscribeLang(() => { applyStatic(root); translateControls(player) })
   followHidden(menu, 'dropdown', 'bottom-right')
   addShortcuts(root, player, areKeysActive)
   spinnerPatience(root, player.video)
   return { root, player }
+}
+
+/** Textos que el motor escribe según el estado: calidad, pausa y sonido. */
+function translateControls(player: EnginePlayer) {
+  const engine = player as EnginePlayer & Record<'updateQualityLabel' | 'syncPlay' | 'syncVolume', () => void>
+  engine.updateQualityLabel()
+  engine.syncPlay()
+  engine.syncVolume()
 }
 
 /** Ya empezado el video, un corte breve no enseña el indicador de carga
