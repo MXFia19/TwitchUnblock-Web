@@ -13,6 +13,9 @@ import { useAsync, type Async } from './lib/useAsync'
 import { PATHS, routeOf, useHref, type Route } from './router'
 import { useSession } from './session'
 
+/** Cada cuánto se releen los directos y espectadores de tus canales. */
+const CHANNELS_EVERY_MS = 60_000
+
 const SIDEBAR_KEY = 'unblock.sidebarCollapsed'
 
 const NAV_OF: Partial<Record<Route['page'], string>> = { home: PATHS.home, following: PATHS.following, explore: PATHS.explore }
@@ -32,7 +35,7 @@ export default function App() {
   const userId = session.status === 'in' ? session.userId : null
   const local = useSyncExternalStore(subscribeFollows, followedLogins)
   const load = useCallback(() => loadFollowed(userId, local), [userId, local])
-  const channels = useAsync(session.status === 'checking' ? null : load)
+  const channels = useAsync(session.status === 'checking' ? null : load, CHANNELS_EVERY_MS)
   const route = routeOf(new URL(href, location.origin)) ?? { page: 'home' }
   const title = route.page === 'channel' ? `${route.login} - TwitchUnblock` : 'TwitchUnblock'
   useEffect(() => { document.title = title }, [title])
