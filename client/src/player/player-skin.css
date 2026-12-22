@@ -73,6 +73,18 @@
 }
 .player .p-latency { margin-left: 8px; font-size: 12px; color: rgb(255 255 255 / 0.5); }
 
+/* Ajustes: engrane y la calidad actual en un chip, no texto suelto. */
+.player .p-quality { width: auto; gap: 8px; padding: 0 8px 0 8px; }
+.player .p-q-label, .player .p-q-speed {
+  font-size: 11px; font-weight: 500; letter-spacing: normal;
+}
+.player .p-q-label:not(:empty) {
+  padding: 2px 6px; border-radius: 6px;
+  background: rgb(255 255 255 / 0.1); color: #fff;
+}
+.player .p-q-label:not(:empty) + .p-q-speed::before { content: none; }
+.player .p-q-speed:not(:empty) { margin-left: -4px; color: rgb(255 255 255 / 0.6); }
+
 @media (prefers-reduced-motion: reduce) {
   .player .p-btn:active { transform: none; }
   .player .p-progress:hover .p-track { transform: none; }
