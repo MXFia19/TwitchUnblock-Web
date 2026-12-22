@@ -1,5 +1,6 @@
 // Movimiento de los paneles del chat del motor (view.js), que los quita de
 // golpe: transitions.dev para los emotes, el mensaje fijado y los avisos.
+import { ICONS } from '../icons'
 import { followHidden } from '../lib/surface'
 import type { EngineChat } from './engine-chat'
 
@@ -7,6 +8,7 @@ import type { EngineChat } from './engine-chat'
 type Internals = EngineChat & {
   hidePicker: () => void
   renderDrops: (card: unknown, fromCx?: boolean) => void
+  renderSync: (known: boolean, on: boolean, delay: number) => void
 }
 
 const CARDS = '.chat-raid, .chat-hype, .chat-pred, .chat-tpoll'
@@ -23,6 +25,7 @@ export function chatMotion(root: HTMLElement, view: EngineChat) {
   emotePicker(q('.emote-picker'), q('.emote-tabs'), q('.emote-grid'), chat)
   pinnedMessage(q('.chat-pinned'))
   notices(q('.chat-events'), q('.chat-drops'), chat)
+  syncChip(q('.chat-sync'), chat)
   // Los paneles que suben desde la redacción no pasan del alto de la lista.
   const list = q('.chat-list')
   new ResizeObserver(() => root.style.setProperty('--list-h', `${list.offsetHeight}px`)).observe(list)
@@ -104,6 +107,28 @@ function pinnedMessage(pin: HTMLElement) {
     isOpen = nowOpen
     animate()
   }).observe(pin, { attributes: true, attributeFilter: ['hidden', 'class'] })
+}
+
+/** delay chip: turned off, it dims and its number swaps softly (34) to zero */
+function syncChip(chip: HTMLElement, chat: Internals) {
+  const icon = document.createElement('span')
+  icon.className = 'sync-icon'
+  icon.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS.clock}</svg>`
+  const value = document.createElement('span')
+  let wasOn: boolean | null = null
+
+  const render = chat.renderSync.bind(chat)
+  chat.renderSync = (known, on, delay) => {
+    render(known, on, delay)
+    if (!known) { wasOn = null; return }
+    const s = on ? Math.round(delay) : 0
+    value.textContent = `${s > 0 ? `−${s}` : '0'} s`
+    if (!value.isConnected) chip.replaceChildren(icon, value)
+    if (wasOn !== null && wasOn !== on && !isStill()) {
+      value.animate([{ opacity: 0, filter: 'blur(2px)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 250, easing: 'ease-in-out' })
+    }
+    wasOn = on
+  }
 }
 
 /** Raid, Hype, predicciones y drops. */

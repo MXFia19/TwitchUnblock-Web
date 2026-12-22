@@ -48,11 +48,19 @@
 }
 .chat .chat-status { font-size: 12px; }
 .chat .chat-sync {
-  height: 24px; padding: 0 8px; border: 0; border-radius: 6px;
-  background: rgb(255 255 255 / 0.06); color: var(--muted);
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 26px; padding: 0 9px 0 7px; border: 0; border-radius: 999px;
+  background: rgb(255 255 255 / 0.08); color: var(--text);
   font-size: 11px; font-weight: 500;
+  transition: background-color 200ms ease, color 200ms ease, transform 160ms var(--ease-out-strong);
 }
-.chat .chat-sync:hover { background: rgb(255 255 255 / 0.1); color: var(--text); }
+.chat .chat-sync[hidden] { display: none; }
+.chat .chat-sync:active { transform: scale(0.96); }
+.chat .sync-icon { display: grid; color: var(--color-accent-hi); transition: color 200ms ease, opacity 200ms ease; }
+.chat .sync-icon svg { width: 14px; height: 14px; }
+.chat .chat-sync.off { background: rgb(255 255 255 / 0.03); color: var(--color-subtle); opacity: 1; text-decoration: none; }
+.chat .chat-sync.off .sync-icon { color: inherit; opacity: 0.7; }
+.chat .chat-sync:hover { background: rgb(255 255 255 / 0.12); }
 
 /* ── Tarjetas de aviso ──────────────────────────────────────────────── */
 .chat :is(.chat-drops, .chat-hype, .chat-raid, .chat-pred, .chat-tpoll) {
