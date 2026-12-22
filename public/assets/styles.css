@@ -1856,6 +1856,9 @@ button.rc-cat:hover span { color: var(--purple); }
 .msg.notice-sub { color: var(--purple); }
 /* Subs offerts masqués (réglage) : ceux déjà affichés aussi. */
 .chat.hide-gifts .msg.gift { display: none; }
+/* Séries de visionnage masquées (réglage) : la ligne et son message, ceux
+   déjà affichés aussi. */
+.chat.hide-streaks .msg.streak { display: none; }
 .msg.msg-announce { margin: 4px 8px; padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, var(--announce) 16%, transparent); box-shadow: inset 3px 0 var(--announce); }
 .setting.setting-col { flex-direction: column; align-items: stretch; gap: 8px; }
 .feedback-form { display: flex; flex-direction: column; gap: 10px; }
@@ -2182,6 +2185,12 @@ html.touring { overflow: hidden; }
 /* Téléphone : la barre du haut est déjà pleine (elle débordait) ; Ko-fi reste
    dans Réglages → À propos. */
 @media (max-width: 760px) { .kofi-btn { display: none; } }
+/* Boutons masqués dans Réglages → Apparence → En-tête (applyHeaderButtons,
+   et le script en ligne d'index.html avant le premier affichage) : ils
+   restent dans Réglages → À propos. */
+html.hd-no-discord .topbar .discord-btn,
+html.hd-no-kofi .topbar .kofi-btn,
+html.hd-no-feedback .topbar .feedback-btn { display: none; }
 @media (min-width: 1200px) {
   html.rail-on .follow-rail {
     position: fixed; z-index: 49; left: 0; bottom: 0;

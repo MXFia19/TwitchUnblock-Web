@@ -194,6 +194,7 @@ async function boot() {
   // Coupés avant cette version : ce qui restait de l'historique s'efface.
   if (store.hiddenTypes().size) store.forgetHidden()
   applyTheme()
+  applyHeaderButtons()
   applyFsChat()
   initLang(store.prefs.lang)
   loadHls()   // prêt avant le premier clic
@@ -948,6 +949,8 @@ window.addEventListener('pagehide', () => { flushSync({ force: true }); flushPre
 //   homeList     accueil en liste ou en grille (taille de l'écran) ;
 //   followRail, followRailMini  colonne des chaînes suivies, ouverte ou
 //                fermée, et réduite aux photos (grand écran) ;
+//   hiddenHeader boutons masqués de la barre du haut (Discord, Ko-fi,
+//                signalements) ;
 //   et ce que l'app n'a pas sous le même nom : notifications, thème,
 //   volume, taille du chat, sources du direct, Worker personnel, chat du
 //   multi-live, mode théâtre, tri des épinglées par spectateurs…
@@ -962,13 +965,13 @@ window.addEventListener('pagehide', () => { flushSync({ force: true }); flushPre
 // depuis le dernier échange : fusion pour les masqués et les épinglés (avec
 // la liste du dernier échange, un retrait fait d'un côté tient), la date la
 // plus récente pour les réglages.
-const PREFS_COMMON = ['topLang', 'showRecent', 'timestamps', 'timeFormat', 'keepDeleted', 'loadHistory', 'hideBots', 'hideCommands', 'mutedWords', 'blockedUsers', 'highlightWords', 'vodSpeed', 'hiddenEmotes', 'favoriteEmotes', 'hideGiftSubs', 'hiddenTags', 'chatAltBg']
+const PREFS_COMMON = ['topLang', 'showRecent', 'timestamps', 'timeFormat', 'keepDeleted', 'loadHistory', 'hideBots', 'hideCommands', 'mutedWords', 'blockedUsers', 'highlightWords', 'vodSpeed', 'hiddenEmotes', 'favoriteEmotes', 'hideGiftSubs', 'hiddenTags', 'chatAltBg', 'hideWatchStreaks', 'plainHighlights']
 // Clés ajoutées à `common` après coup (toujours en fin de liste) : une
 // empreinte gardée d'avant leur arrivée, calculée sans elles, n'est pas un
 // changement fait ici (notePrefsChanges). Sinon, au premier passage de la
 // nouvelle version, la section d'ici, datée du moment, écrasait celle du
 // serveur — jusqu'aux emotes masquées venues de l'app iPhone.
-const PREFS_COMMON_ADDED = ['hiddenEmotes', 'favoriteEmotes', 'hideGiftSubs', 'hiddenTags', 'chatAltBg']
+const PREFS_COMMON_ADDED = ['hiddenEmotes', 'favoriteEmotes', 'hideGiftSubs', 'hiddenTags', 'chatAltBg', 'hideWatchStreaks', 'plainHighlights']
 const PREFS_SECTIONS = ['common', 'pinned', 'hidden']
 const PREFS_STATE_KEY = 'tu_prefs_sync'
 const PREFS_DELAY = 4000
@@ -1107,6 +1110,7 @@ function repaintPrefs() {
   // Thème et grille/liste aussi : changés dans un autre onglet, ils
   // n'étaient pas réappliqués ici.
   applyTheme()
+  applyHeaderButtons()
   applyLayout()
   applyFsChat()
   chat?.applyPrefs()
@@ -2472,6 +2476,22 @@ function applyLayout() {
     b.title = t(list ? 'layout_grid' : 'layout_list')
     b.setAttribute('aria-label', b.title)
   }
+}
+
+// ── Boutons masquables de la barre du haut ──────────────────────────────
+// Demande d'un utilisateur : Discord, Ko-fi et « Bug ou idée » se masquent
+// un par un (Réglages → Apparence → En-tête), tous affichés par défaut. Ils
+// restent dans Réglages → À propos (et la carte de signalement en tête des
+// Réglages). Propre à cet appareil (hiddenHeader), comme dans l'app iPhone.
+// Le script en ligne d'index.html pose les mêmes classes avant le premier
+// affichage : pas d'éclair des boutons au chargement.
+const HEADER_BUTTONS = ['discord', 'kofi', 'feedback']
+const headerHidden = (k) => Array.isArray(store.prefs.hiddenHeader) && store.prefs.hiddenHeader.includes(k)
+function applyHeaderButtons() {
+  for (const k of HEADER_BUTTONS) document.documentElement.classList.toggle(`hd-no-${k}`, headerHidden(k))
+  // La barre a changé de contenu : le texte retiré par manque de place peut
+  // revenir (ou partir).
+  fitTopbar()
 }
 
 // ── Barre du haut qui tient sur sa largeur ───────────────────────────────
@@ -8409,6 +8429,11 @@ function openSettings(page = 'menu') {
           ${THEME_ACCENTS.map(([id, hex]) => `<button type="button" class="swatch${themeAccent() === id ? ' on' : ''}" data-accent-choice="${id}" style="--sw:#${hex}" title="${esc(t(`accent_${id}`))}" aria-label="${esc(t(`accent_${id}`))}"></button>`).join('')}
         </div>
       </div>
+      <h4>${esc(t('header_buttons'))}</h4>
+      <p class="muted small">${esc(t('header_buttons_sub'))}</p>
+      ${toggle('set-hd-discord', t('discord_join'), !headerHidden('discord'))}
+      ${toggle('set-hd-kofi', t('kofi_support'), !headerHidden('kofi'))}
+      ${toggle('set-hd-feedback', t('feedback'), !headerHidden('feedback'))}
     </div>
     <div class="sheet-section" data-cat="player">
       <h3>${esc(t('player_settings'))}</h3>
@@ -8476,6 +8501,8 @@ function openSettings(page = 'menu') {
       <h4>${esc(t('chat_group_filters'))}</h4>
       ${toggle('set-bots', t('hide_bots'), p.hideBots, t('hide_bots_sub'))}
       ${toggle('set-gifts', t('hide_gift_subs'), p.hideGiftSubs, t('hide_gift_subs_sub'))}
+      ${toggle('set-streaks', t('hide_watch_streaks'), Boolean(p.hideWatchStreaks), t('hide_watch_streaks_sub'))}
+      ${toggle('set-plainhl', t('plain_highlights'), Boolean(p.plainHighlights), t('plain_highlights_sub'))}
       ${toggle('set-cmds', t('hide_commands'), p.hideCommands, t('hide_commands_sub'))}
       <label class="setting setting-col">
         <span class="setting-text"><span>${esc(t('muted_words'))}</span><small>${esc(t('muted_words_sub'))}</small></span>
@@ -8628,6 +8655,19 @@ function openSettings(page = 'menu') {
     if (id === 'set-history') p.loadHistory = e.target.checked
     if (id === 'set-bots') p.hideBots = e.target.checked
     if (id === 'set-gifts') p.hideGiftSubs = e.target.checked
+    if (id === 'set-streaks') p.hideWatchStreaks = e.target.checked
+    if (id === 'set-plainhl') p.plainHighlights = e.target.checked
+    // Boutons de la barre du haut : affichés tant que coché.
+    const headerBtn = /^set-hd-(discord|kofi|feedback)$/.exec(id)
+    if (headerBtn) {
+      const hidden = new Set(Array.isArray(p.hiddenHeader) ? p.hiddenHeader : [])
+      if (e.target.checked) hidden.delete(headerBtn[1])
+      else hidden.add(headerBtn[1])
+      p.hiddenHeader = HEADER_BUTTONS.filter((k) => hidden.has(k))
+      store.savePrefs()
+      applyHeaderButtons()
+      return
+    }
     if (id === 'set-cmds') p.hideCommands = e.target.checked
     if (id === 'set-muted') {
       p.mutedWords = e.target.value.split(',').map((w) => w.trim().toLowerCase()).filter(Boolean).slice(0, 50)
@@ -8824,6 +8864,8 @@ const BACKUP_SETTINGS = {
   autoRaid: okBool,
   hideBots: okBool,
   hideGiftSubs: okBool,
+  hideWatchStreaks: okBool,
+  plainHighlights: okBool,
   hideCommands: okBool,
   mutedWords: okWords(50),
   highlightWords: okWords(30),
@@ -8832,6 +8874,9 @@ const BACKUP_SETTINGS = {
   hiddenTags: (v) => (Array.isArray(v) ? cleanTags(v) : undefined),
   favoriteEmotes: okEmoteCodes(FAVORITE_EMOTES_MAX),
   hideAccount: okBool,
+  // Boutons masqués de la barre du haut : ceux que le site connaît, dans son
+  // ordre (propre à l'appareil, mais gardé dans le fichier comme followRail).
+  hiddenHeader: (v) => (Array.isArray(v) ? HEADER_BUTTONS.filter((k) => v.includes(k)) : undefined),
   audioCompressor: okBool,
   clickPause: okBool,
   theatreBar: okBool,
@@ -8974,6 +9019,7 @@ async function importData(file) {
   // au prochain chargement.
   setLang(p.lang || deviceLang())
   applyTheme()
+  applyHeaderButtons()
   applyStatic()
   renderAccount()
   applyHomeTab()

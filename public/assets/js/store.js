@@ -91,6 +91,12 @@ export const DEFAULT_PREFS = {
   hideBots: false,
   // « X a offert un sub à Y » masqués (le résumé d'un lot reste). Coupé par défaut.
   hideGiftSubs: false,
+  // Séries de visionnage partagées dans le chat (USERNOTICE viewermilestone,
+  // « X a regardé N directs d'affilée ») masquées. Coupé par défaut.
+  hideWatchStreaks: false,
+  // Messages « Mettre mon message en évidence » (points de chaîne) affichés
+  // comme les autres, sans fond ni trait de couleur. Coupé par défaut.
+  plainHighlights: false,
   hideCommands: false,
   mutedWords: [],
   blockedUsers: [],
@@ -115,6 +121,11 @@ export const DEFAULT_PREFS = {
   // « Sans compte Twitch » : plus d'invitation à se connecter tant qu'aucun
   // compte ne l'est (Réglages → Général ; même idée que dans l'app).
   hideAccount: false,
+  // Boutons de la barre du haut masqués : 'discord', 'kofi', 'feedback'
+  // (Réglages → Apparence → En-tête). Tous affichés par défaut ; ils restent
+  // dans Réglages → À propos. Propre à cet appareil (pas synchronisé) ; même
+  // nom que dans l'app iPhone.
+  hiddenHeader: [],
   // Sans pub avec mon abonnement (ou Turbo) : tout le direct par le compte
   // de l'extension 0.3.0 quand Twitch ne lui sert pas de pub (hq.js).
   subAdFree: true,

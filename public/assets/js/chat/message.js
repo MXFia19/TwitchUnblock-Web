@@ -103,6 +103,13 @@ function base(overrides) {
     offset: null,
     isAction: false,
     isHighlight: false,
+    // « Mettre mon message en évidence » (points de chaîne) : mis en avant
+    // comme les autres (isHighlight), mais sans couleur si
+    // prefs.plainHighlights le demande.
+    isHighlightedMsg: false,
+    // Série de visionnage partagée (USERNOTICE viewermilestone) : sa ligne
+    // et le message qui l'accompagne, masquables (prefs.hideWatchStreaks).
+    streak: false,
     isFirstMessage: false,
     replyTo: null,
     replyBody: null,
@@ -171,6 +178,7 @@ export function fromIRC(irc, historical = false) {
     timestamp,
     isAction,
     isHighlight: irc.tags['msg-id'] === 'highlighted-message',
+    isHighlightedMsg: irc.tags['msg-id'] === 'highlighted-message',
     isFirstMessage: irc.tags['first-msg'] === '1',
     replyTo: irc.tags['reply-parent-display-name'] ? unescapeTag(irc.tags['reply-parent-display-name']) : null,
     replyBody: replyBody ? unescapeTag(replyBody) : null,
@@ -241,20 +249,25 @@ export function noticeMessages(irc, historical = false) {
     }))
     return out
   }
+  // Série de visionnage partagée (« X watched 5 consecutive streams… »,
+  // msg-param-category=watch-streak) : la ligne et le message qui
+  // l'accompagne partent ensemble quand prefs.hideWatchStreaks les masque,
+  // comme dans l'app iPhone.
+  const streak = kind === 'viewermilestone'
   if (sys && kind !== 'announcement') {
     // Sub offert à quelqu'un (« X gifted a Tier 1 sub to Y! ») : une ligne par
     // personne, des dizaines d'un coup quand quelqu'un en offre en lot —
     // masquables (prefs.hideGiftSubs, coupé par défaut). Le résumé du lot
     // (« X is gifting 50 subs… », submysterygift) reste.
     const gift = kind === 'subgift' || kind === 'anonsubgift'
-    out.push(systemMessage(sys, { notice: /sub|gift/.test(kind) ? 'sub' : 'other', gift, timestamp, isHistorical: historical }))
+    out.push(systemMessage(sys, { notice: /sub|gift/.test(kind) ? 'sub' : 'other', gift, streak, timestamp, isHistorical: historical }))
   }
   if (ircText(irc)) {
     const msg = fromIRC(irc, historical)
     if (msg) {
       out.push(kind === 'announcement'
         ? { ...msg, isHighlight: true, announce: ANNOUNCE_COLORS[irc.tags['msg-param-color']] ?? ANNOUNCE_COLORS.PRIMARY }
-        : { ...msg, isHighlight: true })
+        : { ...msg, isHighlight: true, streak })
     }
   }
   return out

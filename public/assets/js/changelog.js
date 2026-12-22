@@ -6,6 +6,18 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.22e',
+    items: {
+      it: ['Chat: due nuove impostazioni in Impostazioni → Chat, disattivate di default: «Nascondi le trasmissioni consecutive» («X ha guardato N trasmissioni consecutive») e «Messaggi evidenziati senza colore» («Evidenzia il mio messaggio», con i Punti canale). Sincronizzate con il tuo account Twitch.', 'Barra in alto: i pulsanti Discord, Ko-fi e quello per segnalare un problema si possono nascondere uno per uno in Impostazioni → Aspetto → Intestazione. Restano in Impostazioni → Informazioni.'],
+      fr: ['Chat : deux nouveaux réglages dans Réglages → Chat, coupés par défaut : « Masquer les séries de visionnage » (« X a regardé N directs d’affilée ») et « Messages mis en évidence sans couleur » (« Mettre mon message en évidence », avec les points de chaîne). Synchronisés avec ton compte Twitch.', 'Barre du haut : les boutons Discord, Ko-fi et celui pour signaler un bug se masquent un par un dans Réglages → Apparence → En-tête. Ils restent dans Réglages → À propos.'],
+      en: ['Chat: two new settings in Settings → Chat, off by default: “Hide watch streaks” (“X watched N streams in a row”) and “Plain highlighted messages” (“Highlight My Message”, with Channel Points). Synced with your Twitch account.', 'Top bar: the Discord, Ko-fi and bug report buttons can each be hidden in Settings → Appearance → Header. They stay in Settings → About.'],
+      es: ['Chat: dos ajustes nuevos en Ajustes → Chat, desactivados por defecto: «Ocultar rachas de visualizaciones» («X ha visto N directos seguidos») y «Mensajes destacados sin color» («Destacar mi mensaje», con Puntos de canal). Se sincronizan con tu cuenta de Twitch.', 'Barra superior: los botones de Discord, Ko-fi y el de informar de un error se pueden ocultar uno a uno en Ajustes → Apariencia → Encabezado. Siguen en Ajustes → Acerca de.'],
+      ru: ['Чат: две новые настройки в разделе Настройки → Чат, по умолчанию выключены: «Скрывать серии просмотров» («X посмотрел N трансляций подряд») и «Выделенные сообщения без цвета» («Выделить моё сообщение» за баллы канала). Синхронизируются с вашим аккаунтом Twitch.', 'Верхняя панель: кнопки Discord, Ko-fi и кнопку сообщения об ошибке можно скрыть по отдельности в Настройки → Оформление → Шапка. Они остаются в Настройки → О проекте.'],
+      'zh-Hant': ['聊天室：「設定 → 聊天室」新增兩個設定，預設關閉：「隱藏連續觀賞」（「X 已連續觀看 N 場直播」）和「醒目訊息不加顏色」（以忠誠點數兌換的「醒目顯示我的訊息」）。會與你的 Twitch 帳號同步。', '頂端列：Discord、Ko-fi 和回報問題的按鈕可在「設定 → 外觀 → 頁首」中逐一隱藏。它們仍保留在「設定 → 關於」中。'],
+      ar: ['الدردشة: إعدادان جديدان في الإعدادات ← الدردشة، معطّلان افتراضيًا: «إخفاء سلاسل المشاهدات» («شاهد X عدد N من البثوث على التوالي») و«الرسائل المميزة بلا لون» («تمييز رسالتي» بنقاط القناة). تتم مزامنتهما مع حسابك على Twitch.', 'الشريط العلوي: يمكن إخفاء أزرار Discord وKo-fi والإبلاغ عن خطأ واحدًا تلو الآخر من الإعدادات ← المظهر ← الشريط العلوي. وتبقى متاحة في الإعدادات ← حول.'],
+    },
+  },
+  {
     version: '2026.12.22d',
     items: {
       it: ['Italiano: corretti alcuni errori di traduzione (livello dell’Hype Train, tempo di follow richiesto in chat, notifiche).'],

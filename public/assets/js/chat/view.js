@@ -634,6 +634,14 @@ export class ChatView {
     else delete this.root.dataset.alt
     // Subs offerts masqués : ceux déjà affichés disparaissent aussi.
     this.root.classList.toggle('hide-gifts', Boolean(p.hideGiftSubs))
+    // Séries de visionnage masquées : pareil, la ligne et son message.
+    this.root.classList.toggle('hide-streaks', Boolean(p.hideWatchStreaks))
+    // « Mettre mon message en évidence » sans couleur : les messages déjà
+    // affichés perdent (ou retrouvent) leur fond et leur trait. Classe
+    // retirée plutôt que masquée en CSS : une mention ou un premier message
+    // garde alors sa propre couleur, et le fond alterné s'applique.
+    const plainHl = Boolean(p.plainHighlights)
+    for (const n of this.el.list.querySelectorAll('.msg.hl-msg')) n.classList.toggle('hl', !plainHl)
     // Synchro coupée ou rallumée dans les réglages : l'indicateur suit.
     if (this.mode === 'live') this.syncDelay()
     // Emotes masquées ailleurs (synchro des réglages, autre chat) : celles
@@ -1825,7 +1833,7 @@ export class ChatView {
       return div
     }
     if (m.systemMsg) {
-      div.className = 'msg sys' + (m.notice === 'sub' ? ' notice-sub' : '') + (m.gift ? ' gift' : '')
+      div.className = 'msg sys' + (m.notice === 'sub' ? ' notice-sub' : '') + (m.gift ? ' gift' : '') + (m.streak ? ' streak' : '')
       div.textContent = m.systemMsg
       return div
     }
@@ -1841,9 +1849,13 @@ export class ChatView {
     // « msg-announce », pas « announce » : cette classe-là est celle de la
     // bannière d'annonce du site (mise en page en colonnes, bordure) — le
     // message en héritait et le pseudo s'écrasait sur plusieurs lignes.
+    // « hl-msg » : message « Mettre mon message en évidence », sans « hl »
+    // (ni fond ni trait) quand le réglage les veut sans couleur (applyPrefs).
     div.className = 'msg'
       + (m.announce ? ' msg-announce' : '')
-      + (m.isHighlight ? ' hl' : '')
+      + (m.isHighlight && !(m.isHighlightedMsg && this.o.prefs.plainHighlights) ? ' hl' : '')
+      + (m.isHighlightedMsg ? ' hl-msg' : '')
+      + (m.streak ? ' streak' : '')
       + (m.isFirstMessage ? ' first' : '')
       + (mentionsMe ? ' me' : '')
       + (m.isHistorical && this.mode === 'live' ? ' old' : '')
@@ -2563,9 +2575,12 @@ export class ChatView {
   }
 
   /** Filtres du chat (réglages) : utilisateurs masqués, bots, commandes,
-   *  mots masqués. Nos propres messages et ceux du système passent toujours. */
+   *  mots masqués. Nos propres messages et ceux du système passent toujours,
+   *  sauf les subs offerts et les séries de visionnage, quand ils sont
+   *  masqués. */
   isFiltered(m) {
     if (m.gift && this.o.prefs.hideGiftSubs) return true
+    if (m.streak && this.o.prefs.hideWatchStreaks) return true
     if (m.isSelf || (m.userId === 'system' && !m.userName)) return false
     const p = this.o.prefs
     const login = String(m.userName || '').toLowerCase()

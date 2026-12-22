@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <!-- Scripts permis : ceux du site, hls.js, et, par empreinte, les scripts
        en ligne et gestionnaires en attribut (tools/csp-check.mjs --fix). -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-Hv0vQcp8TrRUpi/ecJHAKvoFMsFksRISRV5owPXr1sE=' 'sha256-QhNeftrEfjpf7s1+bMxndbDUZ1RMAiCFpZtzIFWDqo8=' 'unsafe-hashes' 'sha256-QmnStxqso8h8q+Lzomn4sgX3wbb3qV2kCVbXCao+LKo=' 'sha256-9f8ZK5epjuMsYtXFjPqrgJI0L4QOAUYmJdHtT+RSH/c=' 'sha256-HEtgAEnR39SNMgVKr/R3ondtleYyoCfgCR4MmOCP4KU=' https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.20/hls.min.js; worker-src 'self' blob:; object-src 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-rUfDYwJ96od0eGZ/JdWsNlcCFDeHuLW6acyTP/FcYp0=' 'sha256-QhNeftrEfjpf7s1+bMxndbDUZ1RMAiCFpZtzIFWDqo8=' 'unsafe-hashes' 'sha256-QmnStxqso8h8q+Lzomn4sgX3wbb3qV2kCVbXCao+LKo=' 'sha256-9f8ZK5epjuMsYtXFjPqrgJI0L4QOAUYmJdHtT+RSH/c=' 'sha256-HEtgAEnR39SNMgVKr/R3ondtleYyoCfgCR4MmOCP4KU=' https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.20/hls.min.js; worker-src 'self' blob:; object-src 'none'; base-uri 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0e0e10">
   <link rel="manifest" href="/manifest.webmanifest">
@@ -30,6 +30,12 @@
         if (bg === 'auto') bg = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
         document.documentElement.dataset.bg = bg
         if (p.themeAccent && p.themeAccent !== 'twitch') document.documentElement.dataset.accent = p.themeAccent
+        // Boutons masqués de la barre du haut (Réglages → Apparence → En-tête) :
+        // cachés dès le premier affichage (mêmes classes qu'applyHeaderButtons).
+        var hh = Array.isArray(p.hiddenHeader) ? p.hiddenHeader : []
+        for (var i = 0; i < hh.length; i++) {
+          if (hh[i] === 'discord' || hh[i] === 'kofi' || hh[i] === 'feedback') document.documentElement.classList.add('hd-no-' + hh[i])
+        }
         // Barre de titre de l'app installée et barre du navigateur : la
         // couleur du fond (mêmes valeurs que BG_COLORS dans main.js).
         var colors = { dark: '#0e0e10', oled: '#000000', slate: '#0f141c', light: '#f3f3f6' }
