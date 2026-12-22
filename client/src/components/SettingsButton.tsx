@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { applyChatPrefs } from '../chat/engine-chat'
 import { playerPrefs } from '../engine'
 import { t } from '../i18n'
 import { popoverDropdown } from '../lib/surface'
@@ -7,7 +8,7 @@ import { Icon } from './Icon'
 const PANEL_ID = 'settings-panel'
 
 /** Preferencias del motor (store.js) que se pueden cambiar aquí. */
-type PrefKey = 'lowLatency' | 'clickPause' | 'bgDataSaver'
+type PrefKey = 'lowLatency' | 'clickPause' | 'bgDataSaver' | 'chatSync' | 'timestamps' | 'hideBots' | 'hideGiftSubs'
 
 /** `label` y `label_sub` son claves de i18n.js. */
 type Row = { key: PrefKey; label: string }
@@ -19,6 +20,15 @@ const GROUPS: { title: string; rows: Row[] }[] = [
       { key: 'lowLatency', label: 'low_latency' },
       { key: 'clickPause', label: 'click_pause' },
       { key: 'bgDataSaver', label: 'bg_saver' },
+    ],
+  },
+  {
+    title: 'chat',
+    rows: [
+      { key: 'chatSync', label: 'chat_sync' },
+      { key: 'timestamps', label: 'timestamps' },
+      { key: 'hideBots', label: 'hide_bots' },
+      { key: 'hideGiftSubs', label: 'hide_gift_subs' },
     ],
   },
 ]
@@ -55,7 +65,7 @@ export function SettingsButton() {
   )
 }
 
-const HAS_HINT: PrefKey[] = ['lowLatency', 'bgDataSaver']
+const HAS_HINT: PrefKey[] = ['lowLatency', 'bgDataSaver', 'chatSync']
 
 function PrefSwitch({ row }: { row: Row }) {
   const { prefs, savePrefs } = playerPrefs()
@@ -66,6 +76,7 @@ function PrefSwitch({ row }: { row: Row }) {
   const toggle = () => {
     prefs[row.key] = !isOn
     savePrefs()
+    applyChatPrefs()
     setIsOn(!isOn)
     setIsTouched(true)
   }

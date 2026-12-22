@@ -64,3 +64,6 @@ export function mountChat(host: HTMLElement, hooks: Hooks): { chat: EngineChat; 
   }
   return { chat, release }
 }
+
+/** Aplica al chat abierto los ajustes que se acaban de cambiar. */
+export const applyChatPrefs = () => shared?.chat.applyPrefs()
