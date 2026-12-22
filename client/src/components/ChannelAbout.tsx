@@ -11,9 +11,10 @@ import { SkeletonReveal } from './SkeletonReveal'
 
 const isWeb = (url: string | null): url is string => /^https?:\/\//i.test(url ?? '')
 
-/** what Twitch lists under the player: bio, followers, links and panels */
-export function ChannelAbout({ login, name }: { login: string; name: string }) {
-  const about = useAsync(useCallback(() => getChannelAbout(login), [login]))
+/** what Twitch lists under the player: bio, followers, links and panels. null login: not known yet */
+export function ChannelAbout({ login, name }: { login: string | null; name: string }) {
+  const load = useCallback(() => getChannelAbout(login!), [login])
+  const about = useAsync(login ? load : null)
   if (about.status === 'error' || (about.status === 'ready' && !about.data)) return null
   const data = about.status === 'ready' ? about.data : null
   return (

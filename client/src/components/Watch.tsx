@@ -1,22 +1,15 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useState } from 'react'
 import { mountChat } from '../chat/engine-chat'
-import '../chat/chat-base.css'
-import '../chat/chat-skin.css'
-import {
-  followedLogins, getChannelInfo, getLive, linksAvoiding, subscribeFollows, toggleFollow, type Channel, type LiveInfo, type LiveLinks,
-} from '../engine'
+import { getChannelInfo, getLive, knownChannel, linksAvoiding, type Channel, type LiveInfo, type LiveLinks } from '../engine'
 import { t, ui } from '../i18n'
 import type { Async } from '../lib/useAsync'
+import { mountPlayer, type EnginePlayer } from '../player/engine-player'
 import { navigate, PATHS } from '../router'
 import { getSession, subscribeSession } from '../session'
-import { Avatar } from './Avatar'
 import { ChannelAbout } from './ChannelAbout'
-import { Spinner } from './Spinner'
 import { Viewers } from './Viewers'
-import { cn } from '../lib/cn'
-import { mountPlayer, type EnginePlayer } from '../player/engine-player'
-import '../player/player-base.css'
-import '../player/player-skin.css'
+import { WatchFrame, type FrameControls, type Hosts } from './WatchFrame'
+import { FollowButton, WatchHeader, WatchLoading, WatchMessage } from './WatchParts'
 
 type Phase =
   | { kind: 'loading' }
@@ -31,102 +24,33 @@ type Props = { login: string; followed: Async<Channel[]> }
 /** how often to check the channel is still live, like main.js */
 const INFO_EVERY_MS = 30_000
 
-/** what Esc closes before leaving theatre mode */
-const OPEN_LAYER = ['.p-menu', '.emote-picker', '.user-card', '.bot-cmds', '.chat-suggest', '.chat-users', '.chat-info', '.chat-rewards']
-  .map((s) => `${s}:not([hidden])`).join(', ')
-
-const THEATRE_KEY = 'tu_theatre'
-const storedTheatre = () => { try { return localStorage.getItem(THEATRE_KEY) === '1' } catch { return false } }
-
-/** the engine's player and chat in our layout */
+/** a channel's stream */
 export function Watch({ login, followed }: Props) {
-  const frame = useRef<HTMLDivElement>(null)
-  const playerHost = useRef<HTMLDivElement>(null)
-  const chatHost = useRef<HTMLElement>(null)
-  const isChatOpenRef = useRef(true)
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' })
   const [attempt, setAttempt] = useState(0)
-  const [isChatOpen, setIsChatOpen] = useState(true)
-  const [isTheatre, setIsTheatre] = useState(storedTheatre)
-
-  const setChat = (open: boolean | ((v: boolean) => boolean)) =>
-    setIsChatOpen((v) => (isChatOpenRef.current = typeof open === 'function' ? open(v) : open))
-
-  useEffect(() => {
-    if (!frame.current || !playerHost.current || !chatHost.current) return
-    return mountLive(
-      { frame: frame.current, player: playerHost.current, chat: chatHost.current },
-      login,
-      { setPhase, isChatOpen: () => isChatOpenRef.current, setChat, toggleTheatre: () => setIsTheatre((v) => !v) },
-    )
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- setChat and toggleTheatre only use stable setters
-  }, [login, attempt])
-
-  // theatre mode lives on <html>, so css can hide both bars
-  useEffect(() => {
-    try { localStorage.setItem(THEATRE_KEY, isTheatre ? '1' : '0') } catch { /* no storage */ }
-    if (!isTheatre) return
-    document.documentElement.setAttribute('data-theatre', '')
-    // capture: Esc closes any open menu first
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || document.fullscreenElement || document.querySelector(OPEN_LAYER)) return
-      if (e.target instanceof Element && e.target.closest('input, textarea')) return
-      setIsTheatre(false)
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => {
-      document.documentElement.removeAttribute('data-theatre')
-      window.removeEventListener('keydown', onKey, true)
-    }
-  }, [isTheatre])
-
+  // a new attempt mounts it all again
+  const mount = useCallback(
+    (hosts: Hosts, controls: FrameControls) => mountLive(hosts, login, { ...controls, setPhase }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [login, attempt],
+  )
   const retry = () => {
     setPhase({ kind: 'loading' })
     setAttempt((n) => n + 1)
   }
-
-  // 12 px to the edges and between panels, like the sidebar
+  const info = 'info' in phase ? phase.info : phase.kind === 'loading' ? knownChannel(login) : null
   return (
-    <div className={cn('flex h-full flex-col lg:flex-row lg:gap-3 lg:p-3 lg:pt-0', isTheatre && 'lg:gap-0 lg:p-0')}>
-      <div className={cn('lg:min-w-0 lg:flex-1 lg:overflow-y-auto', isChatOpen ? 'shrink-0' : 'max-lg:min-h-0 max-lg:flex-1 max-lg:overflow-y-auto')}>
-        <div
-          ref={frame}
-          className={cn(
-            'relative mx-auto aspect-video w-full overflow-hidden bg-black lg:max-w-[calc((100dvh-200px)*16/9)] lg:rounded-2xl',
-            isTheatre && 'lg:aspect-auto lg:h-full lg:max-w-none lg:rounded-none',
-          )}
-        >
-          <div ref={playerHost} className="contents" />
-          <Overlay phase={phase} login={login} onRetry={retry} />
-        </div>
-        {'info' in phase && (
-          <div className={cn(isTheatre && 'lg:hidden')}>
-            <ChannelHeader info={phase.info} followed={followed} />
-            {/* on phones the chat takes this space: it shows once the chat is closed */}
-            <div className={cn(isChatOpen && 'max-lg:hidden')}><ChannelAbout key={phase.info.login} login={phase.info.login} name={phase.info.name} /></div>
-          </div>
-        )}
-      </div>
-      <aside
-        ref={chatHost}
-        hidden={!isChatOpen}
-        aria-label="Chat"
-        className={cn(
-          'flex min-h-0 flex-1 flex-col overflow-hidden border-t border-line bg-panel lg:w-[340px] lg:flex-none lg:rounded-2xl lg:border-t-0 lg:shadow-float lg:ring-1 lg:ring-line',
-          isTheatre && 'lg:rounded-none lg:border-l lg:shadow-none lg:ring-0',
-        )}
-      />
-    </div>
+    <WatchFrame
+      mount={mount}
+      overlay={<Overlay phase={phase} login={login} onRetry={retry} />}
+      isLoading={phase.kind === 'loading'}
+      header={info && <LiveHeader info={info} followed={followed} />}
+      about={phase.kind !== 'missing' && <ChannelAbout login={login} name={info?.name ?? login} />}
+    />
   )
 }
 
-type Hosts = { frame: HTMLElement; player: HTMLElement; chat: HTMLElement }
-type Callbacks = {
-  setPhase: (p: Phase) => void
-  isChatOpen: () => boolean
-  setChat: (open: boolean | ((v: boolean) => boolean)) => void
-  toggleTheatre: () => void
-}
+type Callbacks = FrameControls & { setPhase: (p: Phase) => void }
 
 function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
   let isCurrent = true
@@ -220,70 +144,30 @@ async function startLive(login: string, player: EnginePlayer, current: LiveLinks
 }
 
 function Overlay({ phase, login, onRetry }: { phase: Phase; login: string; onRetry: () => void }) {
-  if (phase.kind === 'playing') return null
-  if (phase.kind === 'loading') {
-    return (
-      <div className="absolute inset-0 grid place-items-center" role="status">
-        <Spinner className="size-10" />
-        <span className="sr-only">{t('loading_live')}</span>
-      </div>
-    )
+  const vods = { href: PATHS.videos(login), label: t('see_vods') }
+  switch (phase.kind) {
+    case 'playing': return null
+    case 'loading': return <WatchLoading label={t('loading_live')} />
+    case 'offline': return <WatchMessage title={ui('offlineTitle', { c: phase.info.name })} body={t('chat_offline_hint')} link={vods} />
+    case 'ended': return <WatchMessage title={t('live_ended')} body={t('chat_offline_hint')} link={vods} />
+    case 'missing': return <WatchMessage title={t('not_found')} body={login} link={{ href: PATHS.home, label: ui('backHome') }} />
+    case 'error': return <WatchMessage title={t('err_live')} body={t('err_live_sources')} onRetry={onRetry} />
   }
-  const copy = {
-    offline: { title: ui('offlineTitle', { c: 'info' in phase ? phase.info.name : login }), body: t('chat_offline_hint') },
-    ended: { title: t('live_ended'), body: t('chat_offline_hint') },
-    missing: { title: t('not_found'), body: login },
-    error: { title: t('err_live'), body: t('err_live_sources') },
-  }[phase.kind]
-  return (
-    <div className="absolute inset-0 grid place-items-center bg-panel p-6 text-center">
-      <div className="max-w-sm">
-        <h2 className="text-balance font-medium">{copy.title}</h2>
-        <p className="mt-2 text-pretty text-sm text-muted">{copy.body}</p>
-        {phase.kind === 'error'
-          ? <button type="button" onClick={onRetry} className="press mt-5 rounded-lg bg-accent px-3 py-1.5 text-sm font-medium shadow-depth text-accent-fg hover:bg-accent-hi">{ui('retry')}</button>
-          : <a href={phase.kind === 'missing' ? PATHS.home : `/${login}/videos`} className="press mt-5 inline-flex rounded-lg bg-fg px-3 py-1.5 text-sm font-medium text-bg">{phase.kind === 'missing' ? ui('backHome') : t('see_vods')}</a>}
-      </div>
-    </div>
-  )
 }
 
-function ChannelHeader({ info, followed }: { info: LiveInfo; followed: Async<Channel[]> }) {
+function LiveHeader({ info, followed }: { info: LiveInfo; followed: Async<Channel[]> }) {
   const s = info.stream
   return (
-    <header className="mx-auto flex max-w-[calc((100dvh-200px)*16/9)] flex-wrap gap-3 px-4 py-3 sm:flex-nowrap lg:px-0 lg:py-4">
-      <Avatar src={info.avatar} name={info.name} className="size-12 text-lg" />
-      <div className="min-w-0 flex-1">
-        <h1 title={info.name} className="truncate font-medium">{info.name}</h1>
-        {s?.title && <p title={s.title} className="line-clamp-2 text-pretty text-sm text-muted [overflow-wrap:anywhere]">{s.title}</p>}
-        {s && (
-          <p className="mt-1 flex flex-wrap items-center gap-x-3 text-sm">
-            {s.game && <span className="text-accent-hi">{s.game}</span>}
-            <Viewers value={s.viewers} className="text-muted" />
-          </p>
-        )}
-      </div>
-      <div className="flex shrink-0 items-start gap-2 max-sm:w-full">
-        <a href={`/${info.login}/videos`} className={ACTION}>VODs</a>
-        <a href={`/${info.login}/clips`} className={ACTION}>{t('clips')}</a>
-        <FollowButton key={info.login} login={info.login} followed={followed} />
-      </div>
-    </header>
-  )
-}
-
-const ACTION = 'press inline-flex h-9 items-center rounded-lg bg-surface px-3 text-sm font-medium shadow-field hover:bg-raised'
-
-/** follows on this device. channels followed on Twitch get no button */
-function FollowButton({ login, followed }: { login: string; followed: Async<Channel[]> }) {
-  const isLocal = useSyncExternalStore(subscribeFollows, followedLogins).includes(login)
-  // just unfollowed: the list takes a moment to catch up
-  const [isTouched, setIsTouched] = useState(false)
-  const isOnTwitch = !isLocal && !isTouched && followed.status === 'ready' && followed.data.some((c) => c.login === login)
-  if (isOnTwitch) return null
-  return (
-    <button type="button" aria-pressed={isLocal} onClick={() => { setIsTouched(true); toggleFollow(login) }} className={cn(ACTION, !isLocal && 'bg-accent text-accent-fg shadow-depth hover:bg-accent-hi')}>
-      {isLocal ? t('following') : t('follow')}
-    </button>
+    <WatchHeader
+      channel={info}
+      title={s?.title}
+      meta={s && (
+        <>
+          {s.game && <span className="text-accent-hi">{s.game}</span>}
+          <Viewers value={s.viewers} className="text-muted" />
+        </>
+      )}
+      actions={<FollowButton key={info.login} login={info.login} followed={followed} />}
+    />
   )
 }
