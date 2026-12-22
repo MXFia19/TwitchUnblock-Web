@@ -123,6 +123,30 @@ export function linksAvoiding(base: string, links: Record<string, string>): Reco
   return null
 }
 
+// ── Cuenta de Twitch ───────────────────────────────────────────────────────
+
+export type TokenCheck = { userId: string | null; login: string | null; scopes: string[]; offline?: boolean }
+
+/** Como main.js: con permisos de moderación, el próximo inicio los vuelve a pedir. */
+export function rememberModTools(scopes: string[]) {
+  if (!api.hasModScopes(scopes)) return
+  try { localStorage.setItem(api.MOD_TOOLS_KEY, '1') } catch { /* sin almacenamiento */ }
+}
+
+/** Pregunta a Twitch de quién es el token: null si lo rechaza, `offline` si no responde. */
+export const validateToken = (token: string) => api.validateToken(token) as Promise<TokenCheck | null>
+
+export const storedToken = () => store.token
+export function setStoredToken(token: string | null) {
+  store.token = token
+}
+
+/** Foto de perfil de una cuenta (50 px). */
+export async function getAvatar(login: string): Promise<string | null> {
+  const map = (await api.getAvatars([login])) as Record<string, string>
+  return map[login] ?? null
+}
+
 // ── Búsqueda y directorio ─────────────────────────────────────────────────
 
 export type Page<T> = { items: T[]; cursor: unknown }
