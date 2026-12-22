@@ -1,6 +1,6 @@
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { getChannelAbout, type About, type ExtensionPanel, type TextPanel } from '../engine'
-import { t } from '../i18n'
+import { t, ui } from '../i18n'
 import { viewersShort } from '../lib/format'
 import { masonry } from '../lib/masonry'
 import { PanelText } from '../lib/panelText'
@@ -81,18 +81,34 @@ function Panel({ panel: p }: { panel: TextPanel }) {
   )
 }
 
-/** Twitch only lets its own site embed extensions, so this opens it there */
+/** Twitch only lets its own site embed extensions, so this shows the author's sample picture and opens the real one there */
 function ExtensionCard({ panel: p }: { panel: ExtensionPanel }) {
+  const [failed, setFailed] = useState(0)
+  const picture = p.screenshots[failed]
+  const hasIcon = p.icon && failed <= p.screenshots.length
+  const next = () => setFailed(failed + 1)
+  const link = { href: p.url, target: '_blank', rel: 'noopener noreferrer' }
   return (
-    <li className="absolute rounded-2xl bg-panel p-4 ring-1 ring-inset ring-line">
-      <div className="flex items-center gap-3">
-        {p.icon && <img src={p.icon} alt="" loading="lazy" decoding="async" className="img-edge size-10 shrink-0 rounded-lg" />}
-        <h3 title={p.name} className="min-w-0 truncate text-sm font-medium">{p.name}</h3>
+    <li className="absolute">
+      <h3 className="mb-2 text-balance font-medium [overflow-wrap:anywhere]">{p.name}</h3>
+      <div className="overflow-hidden rounded-2xl bg-panel ring-1 ring-line">
+        {/* the button below is the same link, with a name */}
+        <a {...link} aria-hidden="true" tabIndex={-1} className="block bg-surface">
+          {picture
+            // 4:3 is the size Twitch asks for: it holds the height until the picture loads
+            ? <img key={picture} src={picture} alt="" width={1024} height={768} loading="lazy" decoding="async" onError={next} className="w-full" />
+            : <span className="flex h-36 items-center justify-center">
+                {hasIcon ? <img src={p.icon} alt="" decoding="async" onError={next} className="img-edge size-16 rounded-xl" /> : <Icon name="grid-2x2" className="size-10 text-muted" />}
+              </span>}
+        </a>
+        <div className="p-4">
+          {p.summary && <p className="mb-3 line-clamp-2 text-pretty text-sm">{p.summary}</p>}
+          {picture && <p className="mb-3 text-pretty text-xs text-muted">{ui('extensionSample')}</p>}
+          <a {...link} className="press flex h-9 items-center justify-center rounded-lg bg-surface text-sm font-medium shadow-field hover:bg-raised">
+            {t('clip_open_twitch')}
+          </a>
+        </div>
       </div>
-      {p.summary && <p className="mt-3 line-clamp-3 text-pretty text-sm text-muted">{p.summary}</p>}
-      <a href={p.url} target="_blank" rel="noopener noreferrer" className="press mt-4 flex h-9 items-center justify-center rounded-lg bg-surface text-sm font-medium shadow-field hover:bg-raised">
-        {t('clip_open_twitch')}
-      </a>
     </li>
   )
 }

@@ -127,7 +127,7 @@ export type TextPanel = {
   type: 'DEFAULT'; id: string; title: string | null; imageURL: string | null; linkURL: string | null; description: string | null
 }
 
-export type ExtensionPanel = { type: 'EXTENSION'; id: string; name: string; summary: string; icon: string; url: string }
+export type ExtensionPanel = { type: 'EXTENSION'; id: string; name: string; summary: string; icon: string; screenshots: string[]; url: string }
 
 /** bio, followers, social links and panels, as listed under Twitch's own player */
 export async function getChannelAbout(login: string): Promise<About | null> {
@@ -147,14 +147,14 @@ async function getExtensionPanels(login: string) {
     panels: { id: string; slotID?: string }[] | null
     channel: { selfInstalledExtensions: { installation: {
       activationConfig: { slot: string; anchor: string; state: string }
-      extension: { name: string; clientID: string; summary: string; iconURLs: { square100: string | null } | null }
+      extension: { name: string; clientID: string; summary: string; iconURLs: { square100: string | null } | null; screenshotURLs: string[] | null }
     } }[] | null } | null
   }
   const data = (await api.gql(`query($l: String!) { user(login: $l) {
     panels { id ... on ExtensionPanel { slotID } }
     channel { selfInstalledExtensions { installation {
       activationConfig { slot anchor state }
-      extension { name clientID summary iconURLs { square100 } }
+      extension { name clientID summary iconURLs { square100 } screenshotURLs }
     } } }
   } }`, { l: login })) as { user: Raw | null } | null
   if (!data?.user?.panels) return null
@@ -164,7 +164,7 @@ async function getExtensionPanels(login: string) {
   const panels = new Map<string, ExtensionPanel>()
   for (const { id, slotID } of data.user.panels) {
     const e = slotID ? active.get(slotID) : undefined
-    if (e) panels.set(id, { type: 'EXTENSION', id, name: e.name, summary: e.summary, icon: e.iconURLs?.square100 ?? '', url: `https://www.twitch.tv/popout/${login}/extensions/${e.clientID}/panel` })
+    if (e) panels.set(id, { type: 'EXTENSION', id, name: e.name, summary: e.summary, icon: e.iconURLs?.square100 ?? '', screenshots: e.screenshotURLs ?? [], url: `https://www.twitch.tv/popout/${login}/extensions/${e.clientID}/panel` })
   }
   return { order: data.user.panels.map((p) => p.id), panels }
 }

@@ -30,6 +30,7 @@ const UI = {
   downloadMore: ['Download and more', 'Télécharger et plus', 'Descargar y más', 'Scarica e altro', 'Скачать и другое', '下載與更多', 'التنزيل والمزيد'],
   downloadMoreHint: ['Opens in the previous version', 'S’ouvre dans l’ancienne version', 'Se abre en la versión anterior', 'Si apre nella versione precedente', 'Откроется в прежней версии', '在舊版中開啟', 'يُفتح في الإصدار السابق'],
   watchLive: ['Watch live', 'Voir le live', 'Ver en directo', 'Guarda in diretta', 'Смотреть эфир', '觀看直播', 'شاهد البث المباشر'],
+  extensionSample: ['Sample image. The live panel opens on Twitch.', 'Image d’exemple. Le panneau en direct s’ouvre sur Twitch.', 'Imagen de ejemplo. El panel en vivo se abre en Twitch.', 'Immagine di esempio. Il pannello dal vivo si apre su Twitch.', 'Пример изображения. Живая панель открывается на Twitch.', '範例圖片。即時面板會在 Twitch 開啟。', 'صورة توضيحية. تُفتح اللوحة المباشرة على Twitch.'],
 } satisfies Record<string, string[]>
 
 type UiKey = keyof typeof UI
