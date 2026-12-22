@@ -141,6 +141,9 @@ export function setStoredToken(token: string | null) {
   store.token = token
 }
 
+/** Canales que la cuenta sigue en Twitch (Helix, hasta 1000). */
+export const getAccountFollows = (userId: string) => api.getFollowedLogins(userId) as Promise<string[]>
+
 /** Foto de perfil de una cuenta (50 px). */
 export async function getAvatar(login: string): Promise<string | null> {
   const map = (await api.getAvatars([login])) as Record<string, string>
