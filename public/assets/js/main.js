@@ -335,7 +335,7 @@ document.addEventListener('submit', userNavigates, true)
 
 /** pages that live in the new interface (client/src/router.ts). tv mode, a playlist and a running
  *  download stay here */
-const MOVED = /^\/$|^\/directory(\/|$)|^\/(?!clip$|videos$)[^/?]+$|^\/[^/]+\/videos(\?filter=highlights)?$|^\/videos\/\d{6,}$/i
+const MOVED = /^\/$|^\/directory(\/|$)|^\/(?!clip$|videos$)[^/?]+$|^\/[^/]+\/(clips|videos(\?filter=highlights)?)$|^(\/[^/]+)?\/clip\/[\w-]{3,100}$|^\/videos\/\d{6,}$/i
 const isMoved = (path) => !tvMode && !state.playlist && !dl.pending() && MOVED.test(path)
 
 /** `watch` marque l'entrée d'un lecteur : « /xqc » est la page de la chaîne,
@@ -7031,11 +7031,13 @@ async function onAccountEvent(ev) {
 
 // ── Clips ────────────────────────────────────────────────────────────────
 async function openClip(slug) {
+  const path = `/clip/${encodeURIComponent(slug)}`
+  if (!routing && isMoved(path)) return go(path, { watch: true })
   stopPlayback()
   state.watch = { kind: 'clip', id: slug, info: null, links: null, offset: null }
   const token = state.watch
   showWatch('vod', t('clip'))
-  go(`/clip/${encodeURIComponent(slug)}`, { watch: true })
+  go(path, { watch: true })
   const clip = await api.getClip(slug).catch(() => null)
   if (state.watch !== token) return
   if (!clip || !Object.keys(clip.links).length) return showWatchError(t('err_clip'))
