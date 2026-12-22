@@ -604,7 +604,7 @@ tools/slow-relay-check.mjs  Checks of the relay fallbacks: slow-relay detection 
 tools/retours-2111-check.mjs  Checks of the 21 November changes: relays blocked on the device, Moldova (then Bulgaria) segments through the relay, delay added by the channel, the LG TV's accounts and web session check, hidden tags and the texts in every language
 tools/quota-reserve-check.mjs  Checks of the daily quota reserve: the Worker's thresholds and answers (in-memory D1), the bot sending the day's count, the website's pause and the LG TV's channel points
 tools/assistant-check.mjs  Checks of the Discord bot's assistant: the Worker's Workers AI actions and daily cap (in-memory D1, fake model), and the bot answering by itself — or staying quiet — on a fake gateway with a small inline doc
-tools/shipped-check.mjs  Checks of the Discord bot's shipped announcements: short report titles, when to announce, the message and its mentions (muted people included), and the whole bot on a fake gateway (history, cards, reports, 🔕 / 🔔, /shipped-mentions) 🧪
+tools/shipped-check.mjs  Checks of the Discord bot's shipped announcements: short report titles, when to announce, the message and its mentions (muted people included), and the whole bot on a fake gateway (history, cards, reports, 🔕 / 🔔, /shipped-mentions)
 .github/workflows/   Docker image (docker.yml), extension packages and release (extension.yml), LG TV app (webos.yml), daily database backup (d1-backup.yml)
 vercel.json          Website configuration on Vercel (former host, see Deployment)
 ```
@@ -1205,7 +1205,7 @@ limited to server admins in Discord.
   `//` for a private note.
 - **Quick replies**: buttons under each new report ("Thanks, noted", "Send a
   screenshot", "More details", "Fixed next version" — which also marks it
-  In test build 🧪 —, "Already fixed", "Can't reproduce"). The server owner is pinged
+  In test build —, "Already fixed", "Can't reproduce"). The server owner is pinged
   for a new report, once every 10 minutes at most. Links in reports show no
   preview.
 - The post's **status tag** — New, Seen, Accepted, In progress, In test build (the fix or feature is in a test build; app versions from before 8 December 2026 show “In progress” instead), Done,
@@ -1530,7 +1530,7 @@ that live ("🔴 xQc · 21.5K viewers", read again every 10 minutes at most),
 
 `/forget-user` also erases what the bot keeps itself about the person: live
 alerts, earned roles given, and whether they turned off the shipped
-announcements' notifications 🧪.
+announcements' notifications.
 
 **To-do**: right-click a message (long-press on mobile) → *Apps* → **Add to
 to-do** sends a good suggestion to the to-do channel as a card: the
@@ -1566,7 +1566,7 @@ test build** button (a card it can't find in the to-do channel is dropped and
 noted once in its log; a *Won't do* card already counts as closed, an *In
 test build* one as open).
 
-**Shipped announcements** 🧪 (`/setup use: Shipped` in a channel you create,
+**Shipped announcements** (`/setup use: Shipped` in a channel you create,
 read-only for members — the bot only needs to see it, send messages and embed
 links; *Stop the shipped announcements* turns them off): every to-do card and
 every report that goes to **In test build** or **Done** — from the card's
@@ -1667,7 +1667,7 @@ Setting it up:
    stop mentioning a role* and *Test builds: stop mentioning the iPhone
    testers role* remove it. Optionally:
    the public suggestions channel (*Suggestions*), a read-only channel for
-   what ships (*Shipped*) 🧪, the welcome channel
+   what ships (*Shipped*), the welcome channel
    (*Welcome messages for new members*, once the Server Members Intent is on),
    channels where every message gets ✅ and ❌ (*Votes*), and a webhook of the private channel in the Worker's `ALERT_WEBHOOK`
    secret. The bot must be able to send messages with embeds in the
