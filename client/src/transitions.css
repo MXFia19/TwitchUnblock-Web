@@ -297,5 +297,8 @@
 /* Capítulos: el menú se abre desde el botón de la izquierda. */
 .p-menu[data-kind='chapters'] { transform-origin: bottom left; }
 
+/* Centrados sin transform: la transform la pone .t-toast. */
+.toast, .chat-resume { left: 0; right: 0; margin-inline: auto; width: max-content; }
+
 /* Pista de 36 px con pulgar de 16 y 2 de aire: recorre 16. */
 :root { --toggle-travel: 16px; --toggle-track: 150ms; }

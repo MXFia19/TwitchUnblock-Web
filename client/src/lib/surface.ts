@@ -57,3 +57,19 @@ export function popoverDropdown(el: HTMLElement | null) {
     el.removeEventListener('toggle', onToggle)
   }
 }
+
+/** El aviso del motor (util.js `toast`) reescribe su `className` entero en
+ *  cada aviso. Lo creamos antes para observarlo y traducir `show` a las
+ *  clases de 22-toast. */
+export function adoptEngineToast() {
+  const el = document.createElement('div')
+  el.id = 'toast'
+  el.setAttribute('role', 'status')
+  el.className = 'toast t-toast'
+  document.body.appendChild(el)
+  const sync = () => {
+    if (!el.classList.contains('t-toast')) el.classList.add('t-toast')
+    el.classList.toggle('is-open', el.classList.contains('show'))
+  }
+  new MutationObserver(sync).observe(el, { attributes: true, attributeFilter: ['class'] })
+}
