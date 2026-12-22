@@ -284,6 +284,10 @@
     display: var(--surface-display, block) !important;
   }
 }
+/* El popover nativo sale de la capa superior al cerrarse; lo mantenemos
+   visible (y encima) el tiempo del cierre. */
+.t-dropdown[popover].is-closing { display: block; z-index: 50; }
+
 /* Paneles del motor que se maquetan en flex. */
 .emote-picker, .bot-cmds, .user-card, .chat-resume { --surface-display: flex; }
 

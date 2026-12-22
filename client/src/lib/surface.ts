@@ -39,3 +39,21 @@ export function followHidden(el: HTMLElement | null, kind: Kind, origin?: string
   const sync = () => (el.hidden ? closeSurface(el, kind) : openSurface(el))
   new MutationObserver(sync).observe(el, { attributes: true, attributeFilter: ['hidden'] })
 }
+
+/** Menú con `popover` nativo: el navegador abre, cierra, Esc y clic fuera;
+ *  aquí solo se ponen las clases de la transición. Va como `ref` de React. */
+export function popoverDropdown(el: HTMLElement | null) {
+  if (!el) return
+  const onBefore = (e: Event) => {
+    if ((e as ToggleEvent).newState === 'closed') closeSurface(el, 'dropdown')
+  }
+  const onToggle = (e: Event) => {
+    if ((e as ToggleEvent).newState === 'open') openSurface(el)
+  }
+  el.addEventListener('beforetoggle', onBefore)
+  el.addEventListener('toggle', onToggle)
+  return () => {
+    el.removeEventListener('beforetoggle', onBefore)
+    el.removeEventListener('toggle', onToggle)
+  }
+}
