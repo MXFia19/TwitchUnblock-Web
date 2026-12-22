@@ -6,6 +6,18 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.22d',
+    items: {
+      it: ['Italiano: corretti alcuni errori di traduzione (livello dell’Hype Train, tempo di follow richiesto in chat, notifiche).'],
+      fr: ['Italien : quelques erreurs de traduction corrigées (niveau du train de la Hype, durée de follow demandée dans le chat, notifications).'],
+      en: ['Italian: a few translation mistakes fixed (Hype Train level, follow time required in chat, notifications).'],
+      es: ['Italiano: corregidos algunos errores de traducción (nivel del Tren del Hype, tiempo de seguimiento exigido en el chat, notificaciones).'],
+      ru: ['Итальянский: исправлено несколько ошибок перевода (уровень хайповоза, срок отслеживания для чата, уведомления).'],
+      'zh-Hant': ['義大利文：修正了幾處翻譯錯誤（發燒列車等級、聊天室要求的追隨時間、通知）。'],
+      ar: ['الإيطالية: تصحيح بعض أخطاء الترجمة (مستوى قطار الهايب، مدة المتابعة المطلوبة في الدردشة، الإشعارات).'],
+    },
+  },
+  {
     version: '2026.12.22c',
     items: {
       it: ['Traduzioni: sul sito e nell’estensione TwitchUnblock Connect, le funzioni di Twitch hanno ora gli stessi nomi che su Twitch, in tutte le lingue («Canali che segui», «Emoticon», «In evidenza», «Raccolte»…).'],
