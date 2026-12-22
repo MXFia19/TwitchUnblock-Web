@@ -4,6 +4,7 @@ import { Sidebar } from './components/Sidebar'
 import { TabBar } from './components/TabBar'
 import { TopBar } from './components/TopBar'
 import { Watch } from './components/Watch'
+import { WatchClip } from './components/WatchClip'
 import { WatchVideo } from './components/WatchVideo'
 import { CategoryPage } from './pages/CategoryPage'
 import { ChannelPage } from './pages/ChannelPage'
@@ -23,6 +24,9 @@ const SIDEBAR_KEY = 'unblock.sidebarCollapsed'
 
 const NAV_OF: Partial<Record<Route['page'], string>> = { home: PATHS.home, following: PATHS.following, explore: PATHS.explore }
 
+/** the player and chat take the whole height */
+const WATCH_PAGES: Route['page'][] = ['channel', 'video', 'clip']
+
 /** channels followed on Twitch first, then the ones followed on this device */
 async function loadFollowed(userId: string | null, local: string[]) {
   const account = userId ? await getAccountFollows(userId).catch(() => []) : []
@@ -41,7 +45,7 @@ export default function App() {
   const load = useCallback(() => loadFollowed(userId, local), [userId, local])
   const channels = useAsync(session.status === 'checking' ? null : load, CHANNELS_EVERY_MS)
   const route = routeOf(new URL(href, location.origin)) ?? { page: 'home' }
-  const title = route.page === 'channel' || route.page === 'videos' ? `${route.login} - TwitchUnblock` : 'TwitchUnblock'
+  const title = route.page === 'channel' || route.page === 'videos' || route.page === 'clips' ? `${route.login} - TwitchUnblock` : 'TwitchUnblock'
   useEffect(() => { document.title = title }, [title])
   const [isCollapsed, setIsCollapsed] = useState(() => localStorage.getItem(SIDEBAR_KEY) === '1')
 
@@ -57,12 +61,12 @@ export default function App() {
       <TopBar current={NAV_OF[route.page] ?? ''} />
       <div className="flex min-h-0 flex-1">
         <Sidebar channels={channels} isCollapsed={isCollapsed} onToggle={toggleSidebar} />
-        {/* key: every page starts at the top */}
-        <main key={href.split('?')[0]} className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
+        {/* key: every page starts at the top. a channel's lists are one page, so its tabs slide */}
+        <main key={route.page === 'clips' ? PATHS.videos(route.login) : href.split('?')[0]} className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
           <Page route={route} channels={channels} />
         </main>
       </div>
-      {route.page !== 'channel' && route.page !== 'video' && <TabBar current={NAV_OF[route.page] ?? ''} />}
+      {!WATCH_PAGES.includes(route.page) && <TabBar current={NAV_OF[route.page] ?? ''} />}
     </div>
   )
 }
@@ -70,6 +74,8 @@ export default function App() {
 function Page({ route, channels }: { route: Route; channels: Async<Channel[]> }) {
   if (route.page === 'channel') return <Watch login={route.login} followed={channels} />
   if (route.page === 'videos') return <ChannelPage login={route.login} filter={route.filter} followed={channels} />
+  if (route.page === 'clips') return <ChannelPage login={route.login} filter="clips" range={route.range} followed={channels} />
+  if (route.page === 'clip') return <WatchClip slug={route.slug} login={route.login} followed={channels} />
   if (route.page === 'video') return <WatchVideo id={route.id} login={route.login} at={route.at} followed={channels} />
   if (route.page === 'following') return <Following channels={channels} />
   if (route.page === 'explore') return <Explore />

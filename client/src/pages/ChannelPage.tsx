@@ -1,13 +1,14 @@
 import { useCallback, useMemo } from 'react'
 import { Avatar } from '../components/Avatar'
 import { ChannelAbout } from '../components/ChannelAbout'
+import { ClipList } from '../components/ClipList'
 import { EmptyState } from '../components/EmptyState'
 import { LoadMore } from '../components/LoadMore'
 import { Tabs } from '../components/Tabs'
 import { VideoGrid } from '../components/VideoGrid'
 import { ACTION, FollowButton } from '../components/WatchParts'
 import { Viewers } from '../components/Viewers'
-import { getChannelInfo, getHighlights, getPastStreams, getVideos, knownChannel, type Channel, type LiveInfo, type Video } from '../engine'
+import { getChannelInfo, getHighlights, getPastStreams, getVideos, knownChannel, type Channel, type ClipRange, type LiveInfo, type Video } from '../engine'
 import { t, ui } from '../i18n'
 import { cn } from '../lib/cn'
 import { unlistedVideos } from '../lib/unlisted'
@@ -15,31 +16,38 @@ import { useAsync, type Async } from '../lib/useAsync'
 import { usePages } from '../lib/usePages'
 import { PATHS, type VideoFilter } from '../router'
 
-type Props = { login: string; filter: VideoFilter; followed: Async<Channel[]> }
+type Props = { login: string; filter: VideoFilter | 'clips'; range?: ClipRange; followed: Async<Channel[]> }
 
-/** /login/videos: the channel, its videos and what it says about itself */
-export function ChannelPage({ login, filter, followed }: Props) {
+const RANGE_LABELS: [ClipRange, string][] = [['24hr', 'period_day'], ['7d', 'period_week'], ['30d', 'period_month'], ['all', 'period_all']]
+
+/** /login/videos and /login/clips: the channel, its videos and what it says about itself */
+export function ChannelPage({ login, filter, range = '7d', followed }: Props) {
   const channel = useAsync(useCallback(() => getChannelInfo(login), [login]))
   if (channel.status === 'ready' && !channel.data) return <Missing login={login} />
   const info = channel.status === 'ready' ? channel.data : knownChannel(login)
   const tabs = [
     { href: PATHS.videos(login), label: 'VODs', isCurrent: filter === 'archives' },
     { href: PATHS.videos(login, 'highlights'), label: t('highlights'), isCurrent: filter === 'highlights' },
-    // these two still open in the previous interface
+    { href: PATHS.clips(login), label: t('clips'), isCurrent: filter === 'clips' },
+    // still opens in the previous interface
     { href: `/${login}/videos?filter=collections`, label: t('playlists') },
-    { href: `/${login}/clips`, label: t('clips') },
   ]
   return (
     <div className="mx-auto max-w-[1600px] px-4 pb-10 pt-4 md:px-14 md:pt-6">
       <Header login={login} info={info} followed={followed} />
-      <div className="mb-6"><Tabs tabs={tabs} label={t('vods')} /></div>
-      <VideoList
-        key={filter}
-        login={login}
-        filter={filter}
-        isChannelLoading={channel.status === 'loading'}
-        liveSince={Date.parse(info?.stream?.startedAt ?? '')}
-      />
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <Tabs tabs={tabs} label={t('vods')} />
+        {filter === 'clips' && <Tabs tabs={RANGE_LABELS.map(([r, key]) => ({ href: PATHS.clips(login, r), label: t(key), isCurrent: r === range }))} label={ui('clipRange')} />}
+      </div>
+      {filter === 'clips' ? <ClipList key={range} login={login} range={range} /> : (
+        <VideoList
+          key={filter}
+          login={login}
+          filter={filter}
+          isChannelLoading={channel.status === 'loading'}
+          liveSince={Date.parse(info?.stream?.startedAt ?? '')}
+        />
+      )}
       <div className="mt-12"><ChannelAbout login={login} name={info?.name ?? login} /></div>
     </div>
   )
@@ -92,7 +100,7 @@ function VideoList({ login, filter, isChannelLoading, liveSince }: ListProps) {
       isLoading={isChannelLoading || pages.first.status === 'loading' || past.status === 'loading'}
       videos={videos}
       empty={isArchive
-        ? <EmptyState icon="video" title={t('no_vod')} link={{ href: `/${login}/clips`, label: t('clips') }} />
+        ? <EmptyState icon="video" title={t('no_vod')} link={{ href: PATHS.clips(login), label: ui('seeClips') }} />
         : <EmptyState icon="star" title={t('no_highlights')} link={{ href: PATHS.videos(login), label: t('see_vods') }} />}
       footer={<LoadMore pages={pages} />}
     />

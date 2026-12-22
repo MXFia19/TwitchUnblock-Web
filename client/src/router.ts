@@ -1,8 +1,8 @@
-// the site's own urls, same as Twitch's. index.html sends the rest (clips, collections, multi…)
+// the site's own urls, same as Twitch's. index.html sends the rest (collections, schedule, multi…)
 // to classic.html, and its script must match routeOf
 import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
-import { isUnlisted, twitchTime } from './engine'
+import { CLIP_RANGES, isUnlisted, twitchTime, type ClipRange } from './engine'
 
 export type Route =
   | { page: 'home' }
@@ -11,6 +11,9 @@ export type Route =
   | { page: 'category'; slug: string }
   | { page: 'channel'; login: string }
   | { page: 'videos'; login: string; filter: VideoFilter }
+  | { page: 'clips'; login: string; range: ClipRange }
+  /** `login` is '' in short links */
+  | { page: 'clip'; slug: string; login: string }
   /** `at`: seconds, from ?t=1h2m3s. `login` is only known for unlisted videos */
   | { page: 'video'; id: string; login: string; at: number | null }
 
@@ -23,7 +26,9 @@ export const PATHS = {
   category: (slug: string) => `/directory/category/${encodeURIComponent(slug)}`,
   channel: (login: string) => `/${login}`,
   videos: (login: string, filter: VideoFilter = 'archives') => `/${login}/videos${filter === 'highlights' ? '?filter=highlights' : ''}`,
-  video: (id: string, login: string) => (isUnlisted(id) ? `/${login}/videos/${id}` : `/videos/${id}`),
+  video: (id: string, login: string, at = 0) => (isUnlisted(id) ? `/${login}/videos/${id}` : `/videos/${id}`) + (at ? `?t=${Math.floor(at)}s` : ''),
+  clips: (login: string, range: ClipRange = '7d') => `/${login}/clips${range === '7d' ? '' : `?range=${range}`}`,
+  clip: (slug: string, login = '') => `${login && `/${login}`}/clip/${slug}`,
 }
 
 /** site pages, never a channel name */
@@ -31,18 +36,24 @@ const OTHER_PAGES = ['apps', 'stats', 'dashboard', 'move', 'classic', 'videos', 
 
 const VIDEO_ID = /^\d{6,}$/
 const UNLISTED_ID = /^\d+-\d+$/
+const CLIP_SLUG = /^[\w-]{3,100}$/
+
+const clipRoute = (slug: string, login = ''): Route | null => (CLIP_SLUG.test(slug) ? { page: 'clip', slug, login } : null)
 
 /** null: not ours, load it as a separate page */
 export function routeOf(url: URL): Route | null {
   const channel = url.searchParams.get('channel')
   if (channel && /^[a-z0-9_]{1,25}$/i.test(channel)) return { page: 'channel', login: channel.toLowerCase() }
-  if (['clip', 'multi', 'update', 'install', 'tv'].some((k) => url.searchParams.has(k))) return null
+  const clip = url.searchParams.get('clip')
+  if (clip !== null) return clipRoute(clip)
+  if (['multi', 'update', 'install', 'tv'].some((k) => url.searchParams.has(k))) return null
   const at = twitchTime(url.searchParams.get('t'))
   const query = url.searchParams.get('id') ?? url.searchParams.get('vod')
   if (query !== null) return VIDEO_ID.test(query) ? { page: 'video', id: query, login: '', at } : null
   const [a = '', b = '', c = ''] = url.pathname.split('/').filter(Boolean)
   const first = a.toLowerCase()
   if (first === 'videos') return VIDEO_ID.test(b) ? { page: 'video', id: b, login: '', at } : null
+  if (first === 'clip') return clipRoute(b)
   if (!first || first === 'discover' || first === 'discovery') return { page: 'home' }
   if (first === 'following') return { page: 'following' }
   if (first === 'directory') {
@@ -55,6 +66,11 @@ export function routeOf(url: URL): Route | null {
     const filter = url.searchParams.get('filter') ?? 'archives'
     return filter === 'archives' || filter === 'highlights' ? { page: 'videos', login: first, filter } : null
   }
+  if (b.toLowerCase() === 'clip') return clipRoute(c, first)
+  if (b.toLowerCase() === 'clips' && !c) {
+    const range = url.searchParams.get('range') ?? ''
+    return { page: 'clips', login: first, range: Object.hasOwn(CLIP_RANGES, range) ? (range as ClipRange) : '7d' }
+  }
   if (b) return null
   return { page: 'channel', login: first }
 }
@@ -62,15 +78,16 @@ export function routeOf(url: URL): Route | null {
 const listeners = new Set<() => void>()
 const draw = () => { for (const fn of listeners) fn() }
 
-const CHANNEL_PAGES = ['channel', 'videos', 'video']
-const here = () => routeOf(new URL(location.href))?.page ?? ''
+/** what looks the same on screen counts as one page */
+const LAYOUTS: Partial<Record<Route['page'], string>> = { channel: 'watch', video: 'recording', clip: 'recording', videos: 'channel', clips: 'channel' }
+const here = () => LAYOUTS[routeOf(new URL(location.href))?.page ?? 'home'] ?? ''
 let shown = here()
 
 /** between a channel's pages, its photo and name travel to their new place (transitions.css) */
 function notify() {
   const from = shown
   shown = here()
-  const isWithinChannel = from !== shown && CHANNEL_PAGES.includes(from) && CHANNEL_PAGES.includes(shown)
+  const isWithinChannel = from !== shown && Boolean(from && shown)
   const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches
   if (!isWithinChannel || isStill || document.hidden || !document.startViewTransition) return draw()
   const root = document.documentElement
