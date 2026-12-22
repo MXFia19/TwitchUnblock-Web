@@ -1,9 +1,11 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { toast } from '../../public/assets/js/util.js'
 import App from './App'
 import './index.css'
 // Después de App: su CSS va detrás del CSS del motor y gana en empates.
 import './transitions.css'
+import { t } from './i18n'
 import { adoptEngineToast } from './lib/surface'
 import { navigate, startRouter } from './router'
 import { startSession } from './session'
@@ -19,6 +21,13 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     if (e.data?.type === 'open') navigate(e.data.url)
   })
 }
+// Permiso negado en Twitch, sin ventana emergente: lo anota index.html.
+try {
+  if (sessionStorage.getItem('tu_login_cancelled')) {
+    sessionStorage.removeItem('tu_login_cancelled')
+    toast(t('login_cancelled'))
+  }
+} catch { /* sin almacenamiento */ }
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
