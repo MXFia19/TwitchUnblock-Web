@@ -30,6 +30,18 @@
 }
 .player .p-play { color: #fff; }
 
+/* Barra de progreso: lo reproducido en blanco; el violeta queda para lo activo. */
+.player .p-progress { height: 16px; margin: 4px 6px 0; }
+.player .p-played { background: #fff; }
+.player .p-knob { background: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.2); }
+
+/* La barra engrosa con scaleY en vez de height: no recalcula el layout. */
+.player .p-track { transition: transform 150ms var(--ease-out-strong); }
+.player .p-progress:hover .p-track { height: 4px; }
+@media (hover: hover) and (pointer: fine) {
+  .player .p-progress:hover .p-track { transform: scaleY(1.5); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .player .p-btn:active { transform: none; }
   .player .p-progress:hover .p-track { transform: none; }
