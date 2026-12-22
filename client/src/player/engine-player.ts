@@ -50,6 +50,11 @@ const isSpaceForControl = () => {
   return key === ' ' && Boolean(document.activeElement?.matches(':is(a[href], button, select, summary, [role="button"]):focus-visible'))
 }
 
+/** Con el foco en un menú o una lista, las flechas son suyas. */
+const isInMenu = () => Boolean(document.activeElement?.closest('select, [popover]'))
+
+const areKeysActive = () => active !== null && !isSpaceForControl() && !isInMenu()
+
 /** Las funciones que el motor llama sin `?.` (onFatal, onSlowRelay) llevan un
  *  valor seguro. */
 function createShared() {
@@ -57,7 +62,7 @@ function createShared() {
   const player = new Player(root, {
     ...playerPrefs(),
     get fullscreenTarget() { return active?.fullscreenTarget },
-    keysActive: () => active !== null && !isSpaceForControl(),
+    keysActive: areKeysActive,
     isChatOpen: () => active?.isChatOpen() ?? false,
     onToggleChat: () => active?.onToggleChat(),
     onTheatre: () => active?.onTheatre(),
