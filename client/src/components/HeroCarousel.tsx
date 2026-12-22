@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type RefObject } from 'react'
 import { startPreview, stopPreview, type Stream } from '../engine'
 import { t, ui } from '../i18n'
 import { PATHS } from '../router'
@@ -28,17 +28,19 @@ function placeOf(i: number, center: number, total: number) {
 type Props = { streams: Stream[]; label: string }
 
 /** Directos como en la portada de Twitch: el del centro se reproduce sin sonido
- *  con sus datos al lado, y los vecinos asoman detrás. Flechas, clic en un
- *  vecino o deslizar. */
+ *  con sus datos al lado, y los vecinos asoman detrás. Flechas (también las
+ *  del teclado), clic en un vecino o deslizar. */
 export function HeroCarousel({ streams, label }: Props) {
   // Por canal y no por posición: la lista se actualiza y puede reordenarse.
   const [login, setLogin] = useState(streams[0].login)
   const center = Math.max(0, streams.findIndex((s) => s.login === login))
   const move = (step: number) => setLogin(streams[(center + step + streams.length) % streams.length].login)
   const swipe = useSwipe(move)
+  const section = useRef<HTMLElement>(null)
+  useArrowKeys(section, center, move)
 
   return (
-    <section aria-label={label} className="hero relative">
+    <section ref={section} aria-label={label} className="hero relative">
       <div className="hero-stage" {...swipe}>
         {streams.map((s, i) => {
           const place = placeOf(i, center, streams.length)
@@ -54,6 +56,26 @@ export function HeroCarousel({ streams, label }: Props) {
       )}
     </section>
   )
+}
+
+/** ← y → en toda la página, menos al escribir o con un menú abierto. */
+function useArrowKeys(section: RefObject<HTMLElement | null>, center: number, move: (step: number) => void) {
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+      if (e.defaultPrevented || e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
+      if (document.activeElement?.closest('input, textarea') || document.querySelector(':popover-open')) return
+      e.preventDefault()
+      move(e.key === 'ArrowLeft' ? -1 : 1)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  })
+  // Si el foco estaba en la tarjeta que se fue, Enter abriría la equivocada.
+  useEffect(() => {
+    if (!section.current?.contains(document.activeElement) || !document.activeElement?.matches('.hero-link')) return
+    section.current.querySelector<HTMLElement>('[data-pos="0"] .hero-link')?.focus({ preventScroll: true })
+  }, [section, center])
 }
 
 /** Deslizar con el dedo; el toque que termina un deslizamiento no abre el canal. */
