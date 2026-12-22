@@ -194,6 +194,12 @@
 .player .p-speeds [data-comp].on { pointer-events: none; }
 .player .p-speeds:has([data-comp]:focus-visible) { outline: 2px solid var(--color-accent-hi); outline-offset: 2px; }
 
+/* «Ajustes del chat», «Todos los ajustes» e «Informar»: abren pantallas
+   del sitio original que este cliente no tiene (onSettings/onReport no se
+   pasan), así que no se muestran botones que no hacen nada. */
+.player .p-menu > button.p-menu-report,
+.player .p-q-why button[data-settings] { display: none; }
+
 @media (prefers-reduced-motion: reduce) {
   .player .p-btn:active { transform: none; }
   .player .p-progress:hover .p-track { transform: none; }
