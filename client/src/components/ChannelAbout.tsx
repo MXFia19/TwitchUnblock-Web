@@ -20,7 +20,7 @@ export function ChannelAbout({ login, name }: { login: string; name: string }) {
           <>
             <Bio about={data} name={name} />
             {data.panels.length > 0 && (
-              <ul className="mt-4 columns-[240px] gap-4">
+              <ul className="mt-6 columns-[240px] gap-6">
                 {data.panels.map((p) => <Panel key={p.id} panel={p} />)}
               </ul>
             )}
@@ -57,12 +57,12 @@ function Bio({ about, name }: { about: About; name: string }) {
 }
 
 function Panel({ panel: p }: { panel: About['panels'][number] }) {
-  const image = p.imageURL && <img src={p.imageURL} alt={p.title ?? ''} loading="lazy" decoding="async" className="w-full rounded-lg" />
+  const image = p.imageURL && <img src={p.imageURL} alt={p.title ?? ''} loading="lazy" decoding="async" className="w-full" />
   return (
-    <li className="mb-4 break-inside-avoid rounded-2xl bg-panel p-3 ring-1 ring-inset ring-line">
+    <li className="mb-8 break-inside-avoid">
+      {p.title && <h3 className="mb-2 text-balance font-medium">{p.title}</h3>}
       {image && (isWeb(p.linkURL) ? <a href={p.linkURL} target="_blank" rel="noopener noreferrer" className="block">{image}</a> : image)}
-      {p.title && <h3 className="mt-3 px-1 text-balance text-sm font-medium first:mt-1">{p.title}</h3>}
-      {p.description && <p className="mt-2 px-1 pb-1 text-sm text-muted [overflow-wrap:anywhere]"><PanelText text={p.description} /></p>}
+      {p.description && <p className="mt-3 text-sm text-muted first:mt-0 [overflow-wrap:anywhere]"><PanelText text={p.description} /></p>}
     </li>
   )
 }
