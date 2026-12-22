@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { mountChat } from '../chat/engine-chat'
 import '../chat/chat-base.css'
 import '../chat/chat-skin.css'
-import { getChannelInfo, getLive, type LiveInfo, type LiveLinks } from '../engine'
+import { getChannelInfo, getLive, linksAvoiding, type LiveInfo, type LiveLinks } from '../engine'
 import { t, ui } from '../i18n'
 import { viewersLabel, viewersShort } from '../lib/format'
 import { navigate, PATHS } from '../router'
@@ -86,7 +86,13 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
   const { player, release: releasePlayer } = mountPlayer(hosts.player, {
     fullscreenTarget: hosts.frame,
     onError: () => { if (isCurrent) cb.setPhase({ kind: 'error' }) },
-    onWorkerDown: () => false,
+    onWorkerDown: (base) => {
+      const next = linksAvoiding(base, current.links)
+      if (!next) return false
+      current.links = next
+      player.swapLinks(next, current.variants)
+      return true
+    },
     isChatOpen: cb.isChatOpen,
     onToggleChat: () => cb.setChat((v) => !v),
     onTheatre: () => {},
