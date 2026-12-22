@@ -115,8 +115,12 @@ a { color: inherit; text-decoration: none; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--line-strong); border-radius: 10px; border: 2px solid transparent; background-clip: padding-box; }
 ::-webkit-scrollbar-track { background: transparent; }
-input[type='search']::-webkit-search-cancel-button { filter: invert(1) opacity(0.5); }
-:root[data-bg="light"] input[type='search']::-webkit-search-cancel-button { filter: opacity(0.5); }
+/* × natif masqué : remplacé par .search-clear (main.js, setupSearchClear),
+   le même partout, qui vide aussi les résultats. */
+input[type='search']::-webkit-search-cancel-button { -webkit-appearance: none; display: none; }
+.search-clear { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; color: var(--muted); }
+.search-clear:hover { color: var(--text); background: var(--line-strong); }
+.search-clear[hidden] { display: none; }
 
 .muted { color: var(--muted); }
 .small { font-size: 13px; }
@@ -473,6 +477,9 @@ a.card, a.cat-card { display: block; }
 }
 .suggest-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; border-radius: 8px; text-align: left; }
 .suggest-row:hover, .suggest-row.active { background: var(--surface); }
+.suggest-head { margin: 6px 8px 2px; font-size: 12px; font-weight: 600; color: var(--muted); }
+.suggest-box { flex: none; width: 22px; height: 30px; border-radius: 4px; object-fit: cover; display: grid; place-items: center; background: var(--surface); }
+.suggest-row.cat .suggest-name { flex: 1; min-width: 0; }
 .suggest-name { flex: 1; font-weight: 700; }
 
 .recent { margin: 18px 0 6px; }

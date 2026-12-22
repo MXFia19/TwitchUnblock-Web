@@ -6,6 +6,18 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.22',
+    items: {
+      it: ['Ricerca della home: trova anche le categorie, non solo gli streamer.', 'Una × nei campi di ricerca: svuota il testo e i risultati in un colpo.', 'File di esportazione: il nome contiene la versione del sito.'],
+      fr: ['Recherche de l’accueil : elle trouve aussi les catégories, pas seulement les streamers.', 'Un × dans les champs de recherche : il vide le texte et les résultats d’un coup.', 'Fichier d’export : son nom contient la version du site.'],
+      en: ['Home search: it finds categories too, not just streamers.', 'An × in search fields: it clears the text and the results in one go.', 'Export file: its name includes the site version.'],
+      es: ['Búsqueda de inicio: también encuentra categorías, no solo streamers.', 'Una × en los campos de búsqueda: borra el texto y los resultados de una vez.', 'Archivo de exportación: su nombre incluye la versión del sitio.'],
+      ru: ['Поиск на главной: теперь находит и категории, а не только стримеров.', 'Крестик в полях поиска: очищает текст и результаты одним нажатием.', 'Файл экспорта: в его имени есть версия сайта.'],
+      'zh-Hant': ['首頁搜尋：除了實況主，也能找到分類。', '搜尋欄位多了 ×：一次清除文字和結果。', '匯出檔案：檔名包含網站版本。'],
+      ar: ['بحث الصفحة الرئيسية: يجد الفئات أيضًا، وليس منشئي المحتوى فقط.', 'علامة × في حقول البحث: تمسح النص والنتائج دفعة واحدة.', 'ملف التصدير: يتضمن اسمه إصدار الموقع.'],
+    },
+  },
+  {
     version: '2026.12.21',
     items: {
       it: ['VOD riservati agli abbonati: «Automatica» può ora scendere di qualità quando la connessione non basta. Prima restava sull\'originale in 1440p e il video si bloccava ogni 10 secondi.'],

@@ -1535,6 +1535,14 @@ function bindGlobal() {
     $(ui.input).addEventListener('keydown', (e) => { useSuggest(ui); onSuggestKey(e) })
     $(ui.input).addEventListener('blur', () => setTimeout(hideSuggest, 150))
     $(ui.box).addEventListener('mousedown', (e) => {
+      const c = e.target.closest('[data-pick-cat]')
+      if (c) {
+        e.preventDefault()
+        useSuggest(ui)
+        const s = suggestions[Number(c.dataset.pickCat)]
+        if (s?.kind === 'cat') pickCategory(s)
+        return
+      }
       const b = e.target.closest('[data-pick]')
       if (!b) return
       e.preventDefault()
@@ -1551,6 +1559,7 @@ function bindGlobal() {
     $('#watch-search-input').blur()
   }, true)
   $('#watch-search-input').addEventListener('blur', () => setTimeout(() => { if (!$('#watch-search-input').value) closeWatchSearch() }, 160))
+  setupSearchClear()
 
   // Lien / ID
   $('#link-form').addEventListener('submit', (e) => {
@@ -3952,17 +3961,28 @@ function searchFrom(ui, raw, { live = false } = {}) {
 
 async function suggestChannels(seq) {
   if (seq !== suggestSeq) return
-  const raw = $(suggestUi.input).value
-  const word = raw.trim().split(/\s+/)[0] ?? ''
-  if (!word || raw.trim().includes(' ') || word.length < 2) return hideSuggest()
-  const local = store.history
+  const ui = suggestUi
+  const raw = $(ui.input).value
+  const text = raw.trim()
+  const word = text.split(/\s+/)[0] ?? ''
+  // Champ de l'accueil : les catégories aussi (suggestion du 20/12), sur
+  // tout le texte (« just chatting » a une espace) ; les chaînes, comme
+  // ailleurs, seulement pour un mot seul (« chaîne mot-clé » sinon).
+  const chans = Boolean(word) && !text.includes(' ') && word.length >= 2
+  const cats = Boolean(ui.home) && text.length >= 2
+  if (!chans && !cats) return hideSuggest()
+  const local = chans ? store.history
     .filter((h) => h.type === 'channel' && h.term.toLowerCase().includes(word.toLowerCase()))
-    .map((h) => ({ login: h.term, displayName: h.display, profileImageURL: h.avatar, stream: null }))
-  let remote = []
-  try { remote = await api.searchChannels(word) } catch {}
+    .map((h) => ({ login: h.term, displayName: h.display, profileImageURL: h.avatar, stream: null })) : []
+  const [remote, found] = await Promise.all([
+    chans ? api.searchChannels(word).catch(() => []) : [],
+    cats ? api.searchCategories(text).catch(() => []) : [],
+  ])
   if (seq !== suggestSeq) return
   const seen = new Set()
-  suggestions = [...local, ...remote].filter((s) => s?.login && !seen.has(s.login) && seen.add(s.login)).slice(0, 7)
+  const people = [...local, ...remote].filter((s) => s?.login && !seen.has(s.login) && seen.add(s.login))
+  const games = found.filter((c) => c?.id && !isCatHidden(c.id)).slice(0, 4).map((c) => ({ kind: 'cat', ...c }))
+  suggestions = [...people.slice(0, games.length ? 5 : 7), ...games]
   suggestIndex = -1
   renderSuggest()
 }
@@ -3970,7 +3990,13 @@ async function suggestChannels(seq) {
 function renderSuggest() {
   const box = $(suggestUi.box)
   if (!suggestions.length) return hideSuggest()
-  box.innerHTML = suggestions.map((s, i) => `
+  box.innerHTML = suggestions.map((s, i) => s.kind === 'cat' ? `
+    ${i === 0 || suggestions[i - 1].kind !== 'cat' ? `<p class="suggest-head">${esc(t('nav_categories'))}</p>` : ''}
+    <button type="button" class="suggest-row cat${i === suggestIndex ? ' active' : ''}" data-pick-cat="${i}">
+      ${s.box ? `<img class="suggest-box" src="${esc(boxArt(s.box))}" alt="">` : `<span class="suggest-box placeholder">${icon('layers', 14)}</span>`}
+      <span class="suggest-name">${esc(s.name)}</span>
+      ${s.viewers != null ? `<span class="muted small">${esc(formatViewers(s.viewers))}</span>` : ''}
+    </button>` : `
     <button type="button" class="suggest-row${i === suggestIndex ? ' active' : ''}" data-pick="${esc(s.login)}">
       ${s.profileImageURL ? `<img class="avatar xs" src="${esc(s.profileImageURL)}" alt="">` : `<span class="avatar xs placeholder">${icon('user', 14)}</span>`}
       <span class="suggest-name">${esc(s.displayName || s.login)}</span>
@@ -3991,8 +4017,74 @@ function onSuggestKey(e) {
     renderSuggest()
   } else if (e.key === 'Enter' && suggestIndex >= 0) {
     e.preventDefault()
-    pickSuggestion(suggestions[suggestIndex].login)
+    const s = suggestions[suggestIndex]
+    if (s.kind === 'cat') pickCategory(s)
+    else pickSuggestion(s.login)
   } else if (e.key === 'Escape') hideSuggest()
+}
+
+/** Catégorie choisie dans les suggestions de l'accueil : sa page, le champ vidé. */
+function pickCategory(c) {
+  $(suggestUi.input).value = ''
+  hideSuggest()
+  $(suggestUi.input).blur()
+  setTab('categories', { url: false })
+  openCategory(c)
+}
+
+/** Bouton × des champs de recherche (suggestion du 20/12) : il vide le
+ *  texte et ce que la recherche affichait, d'un geste. Le × natif de Chrome
+ *  et Safari (masqué dans styles.css) ne vidait que le texte, et Firefox
+ *  n'en a pas. Le bouton suit aussi les valeurs posées par le code (lien
+ *  vers une chaîne, suggestion choisie). */
+function setupSearchClear() {
+  const fields = [
+    ['#home-input'],
+    // Onglet Streamer : la page de la chaîne affichée part aussi (retour à
+    // l'onglet vide, avec les chaînes récentes).
+    ['#channel-input', () => {
+      searchSeq++
+      $('#channel-result').innerHTML = ''
+      if (!$('#view-channel').hidden) setTab('channel')
+    }],
+    ['#watch-search-input'],
+    ['#cat-search'],
+    ['#top-tag'],
+  ]
+  const valueProp = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')
+  for (const [sel, reset] of fields) {
+    const input = $(sel)
+    if (!input || input.dataset.clear) continue
+    input.dataset.clear = '1'
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.className = 'search-clear'
+    b.innerHTML = icon('x', 15)
+    b.setAttribute('aria-label', t('search_clear'))
+    b.title = t('search_clear')
+    const sync = () => { b.hidden = !valueProp.get.call(input) }
+    Object.defineProperty(input, 'value', {
+      configurable: true,
+      get() { return valueProp.get.call(this) },
+      set(v) { valueProp.set.call(this, v); sync() },
+    })
+    input.addEventListener('input', sync)
+    input.after(b)
+    sync()
+    // Le champ garde la main (pas de blur qui replierait celui du lecteur).
+    b.addEventListener('mousedown', (e) => e.preventDefault())
+    b.addEventListener('click', (e) => {
+      e.preventDefault()
+      e.stopPropagation()
+      input.value = ''
+      // Mêmes suites qu'un champ vidé à la main : suggestions fermées,
+      // liste des catégories rechargée, tag du top retiré.
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      input.dispatchEvent(new Event('search', { bubbles: true }))
+      reset?.()
+      input.focus()
+    })
+  }
 }
 
 function pickSuggestion(login) {
@@ -8681,7 +8773,10 @@ function exportData() {
   }
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
-  a.download = `twitchunblock-${new Date().toISOString().slice(0, 10)}.json`
+  // Version du site dans le nom (suggestion du 22/12) : même forme que les
+  // apps, « twitchunblock-<plateforme>-<version>-<date>.json ». L'import lit
+  // le contenu, jamais le nom.
+  a.download = `twitchunblock-web-${usage.SITE_VERSION}-${new Date().toISOString().slice(0, 10)}.json`
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   toast(t('export_done'), 'success')

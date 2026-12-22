@@ -141,7 +141,7 @@ export const IT = {
   session_unverified: 'Twitch non risponde. La sessione non può essere verificata al momento.',
   login_cancelled: 'Accesso annullato.',
   cat_not_found: 'Categoria non trovata.',
-  search_channel_ph: 'Nome dello streamer, poi una parola chiave (es. shroud horror)',
+  search_channel_ph: 'Nome dello streamer, poi una parola chiave (es. shroud horror)', search_home_ph: 'Uno streamer o una categoria (es. shroud, just chatting)', search_clear: 'Cancella la ricerca',
   search: 'Cerca',
   not_found: 'Streamer non trovato.',
   live_now: 'In diretta',

@@ -146,7 +146,7 @@ export const AR = {
   session_unverified: "لا يستجيب Twitch حالياً، لذلك يتعذر التحقق من تسجيل الدخول.",
   login_cancelled: "تم إلغاء تسجيل الدخول.",
   cat_not_found: "لم يتم العثور على الفئة.",
-  search_channel_ph: "اسم منشئ المحتوى، ثم كلمة رئيسية (على سبيل المثال: shroud horror)",
+  search_channel_ph: "اسم منشئ المحتوى، ثم كلمة رئيسية (على سبيل المثال: shroud horror)", search_home_ph: "منشئ محتوى أو فئة (على سبيل المثال: shroud، just chatting)", search_clear: "مسح البحث",
   search: "بحث",
   not_found: "لم يتم العثور على منشئ المحتوى.",
   live_now: "مباشر",

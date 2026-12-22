@@ -131,7 +131,7 @@ export const RU = {
   session_unverified: 'Twitch не отвечает: сейчас не удаётся проверить ваш вход.',
   login_cancelled: 'Вход отменён.',
   cat_not_found: 'Категория не найдена.',
-  search_channel_ph: 'Ник стримера, затем ключевое слово (напр. shroud horror)',
+  search_channel_ph: 'Ник стримера, затем ключевое слово (напр. shroud horror)', search_home_ph: 'Стример или категория (напр. shroud, just chatting)', search_clear: 'Очистить поиск',
   search: 'Найти',
   not_found: 'Стример не найден.',
   live_now: 'В эфире',

@@ -132,7 +132,7 @@ export const ZH_HANT = {
   session_unverified: 'Twitch 沒有回應：目前無法驗證你的登入。',
   login_cancelled: '已取消登入。',
   cat_not_found: '找不到分類。',
-  search_channel_ph: '實況主名稱，然後是關鍵字（例：shroud horror）',
+  search_channel_ph: '實況主名稱，然後是關鍵字（例：shroud horror）', search_home_ph: '實況主或分類（例：shroud、just chatting）', search_clear: '清除搜尋',
   search: '搜尋',
   not_found: '找不到實況主。',
   live_now: '直播中',
