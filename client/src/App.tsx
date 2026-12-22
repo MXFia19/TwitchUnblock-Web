@@ -1,0 +1,41 @@
+import { useCallback, useSyncExternalStore } from 'react'
+import { Home } from './components/Home'
+import { TopBar } from './components/TopBar'
+import { followedLogins, getAccountFollows, getChannels, subscribeFollows } from './engine'
+import { sortFollowed } from './lib/sortFollowed'
+import { useAsync } from './lib/useAsync'
+import { PATHS, routeOf, useHref, type Route } from './router'
+import { useSession } from './session'
+
+const NAV_OF: Partial<Record<Route['page'], string>> = { home: PATHS.home, following: PATHS.following, explore: PATHS.explore }
+
+/** Como el original (main.js): los que sigues en Twitch y, detrás, los que
+ *  seguiste en este dispositivo sin cuenta. */
+async function loadFollowed(userId: string | null, local: string[]) {
+  const account = userId ? await getAccountFollows(userId).catch(() => []) : []
+  const follows = [...new Set([...account, ...local])]
+  return sortFollowed(await getChannels(follows), follows)
+}
+
+export default function App() {
+  const href = useHref()
+  const session = useSession()
+  // Mientras se revisa el token guardado no se sabe de quién es la lista.
+  const userId = session.status === 'in' ? session.userId : null
+  const local = useSyncExternalStore(subscribeFollows, followedLogins)
+  const load = useCallback(() => loadFollowed(userId, local), [userId, local])
+  const channels = useAsync(session.status === 'checking' ? null : load)
+  const route = routeOf(new URL(href, location.origin)) ?? { page: 'home' }
+
+  return (
+    <div className="flex h-dvh flex-col overflow-hidden bg-bg">
+      <TopBar current={NAV_OF[route.page] ?? ''} />
+      <div className="flex min-h-0 flex-1">
+        {/* key: cada página empieza arriba (main es el que tiene scroll). */}
+        <main key={href.split('?')[0]} className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
+          <Home channels={channels} />
+        </main>
+      </div>
+    </div>
+  )
+}
