@@ -70,3 +70,12 @@ export async function getTopStreams(language: string | null): Promise<Stream[]> 
   const page = (await api.getTopStreams(language)) as { items?: Stream[] }
   return page.items ?? []
 }
+
+/** Categorías más vistas, 40 por página. `cursor` (opaco, del motor) pide la
+ *  siguiente; null cuando ya no hay más. */
+export async function getTopCategories(cursor: unknown = null): Promise<Page<Category>> {
+  const page = (await api.getTopCategories(cursor as null)) as { items?: Category[]; cursor?: unknown }
+  return { items: page.items ?? [], cursor: page.cursor ?? null }
+}
+
+export type Page<T> = { items: T[]; cursor: unknown }
