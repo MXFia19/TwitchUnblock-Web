@@ -3,6 +3,7 @@ import { ChatView } from '../../../public/assets/js/chat/view.js'
 import { applyStatic as rawApplyStatic } from '../../../public/assets/js/i18n.js'
 import { playerPrefs } from '../engine'
 import { followHidden } from '../lib/surface'
+import { subscribeLang } from '../i18n'
 import { getSession, signIn } from '../session'
 import { chatMotion } from './chat-motion'
 
@@ -50,7 +51,22 @@ function createShared() {
   followHidden(q('.user-card'), 'modal')
   followHidden(q('.chat-resume'), 'toast')
   chatMotion(root, chat)
+  subscribeLang(() => { applyStatic(root); translateOpen(chat, q('.chat-status')) })
   return { root, chat }
+}
+
+/** Lo que el motor ya escribió en el idioma anterior. Los mensajes se quedan. */
+function translateOpen(chat: EngineChat, status: HTMLElement | null) {
+  const view = chat as EngineChat & {
+    setStatus: (state: string | undefined) => void
+    refreshComposer: () => void
+    renderModes: (modes: unknown) => void
+    modes?: unknown
+  }
+  view.setStatus(status?.dataset.state)
+  view.refreshComposer()
+  if (view.modes) view.renderModes(view.modes)
+  view.applyPrefs()
 }
 
 /** Pone el chat en `host` y lo entrega con su limpieza. */
