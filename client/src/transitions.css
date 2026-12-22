@@ -300,5 +300,12 @@
 /* Centrados sin transform: la transform la pone .t-toast. */
 .toast, .chat-resume { left: 0; right: 0; margin-inline: auto; width: max-content; }
 
+/* Variante en flujo (alto variable, como el carrusel o la cuadrícula): el
+   esqueleto ocupa el espacio mientras carga; al revelar, el contenido entra en
+   flujo y el esqueleto queda encima, recortado, desvaneciéndose. */
+.t-skel.is-flow:not(.is-revealed) > .t-skel-skeleton,
+.t-skel.is-flow.is-revealed > .t-skel-content { position: relative; inset: auto; }
+.t-skel.is-flow > .t-skel-skeleton { overflow: hidden; }
+
 /* Pista de 36 px con pulgar de 16 y 2 de aire: recorre 16. */
 :root { --toggle-travel: 16px; --toggle-track: 150ms; }
