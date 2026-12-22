@@ -6,11 +6,11 @@ import {
   followedLogins, getChannelInfo, getLive, linksAvoiding, subscribeFollows, toggleFollow, type Channel, type LiveInfo, type LiveLinks,
 } from '../engine'
 import { t, ui } from '../i18n'
-import { viewersLabel, viewersShort } from '../lib/format'
 import type { Async } from '../lib/useAsync'
 import { navigate, PATHS } from '../router'
 import { getSession, subscribeSession } from '../session'
 import { Avatar } from './Avatar'
+import { Viewers } from './Viewers'
 import { cn } from '../lib/cn'
 import { mountPlayer, type EnginePlayer } from '../player/engine-player'
 import '../player/player-base.css'
@@ -257,11 +257,7 @@ function ChannelHeader({ info, followed }: { info: LiveInfo; followed: Async<Cha
         {s && (
           <p className="mt-1 flex flex-wrap items-center gap-x-3 text-sm">
             {s.game && <span className="text-accent-hi">{s.game}</span>}
-            <span className="inline-flex items-center gap-1.5 text-xs tabular-nums text-muted">
-              <span className="size-2 rounded-full bg-live" aria-hidden="true" />
-              <span aria-hidden="true">{viewersShort(s.viewers)}</span>
-              <span className="sr-only">{viewersLabel(s.viewers)}</span>
-            </span>
+            <Viewers value={s.viewers} className="text-muted" />
           </p>
         )}
       </div>
