@@ -1,6 +1,8 @@
-// the site's own urls, same as Twitch's. index.html sends the rest (VODs, clips, multi…) to
-// classic.html
+// the site's own urls, same as Twitch's. index.html sends the rest (clips, collections, multi…)
+// to classic.html, and its script must match routeOf
 import { useSyncExternalStore } from 'react'
+import { flushSync } from 'react-dom'
+import { isUnlisted, twitchTime } from './engine'
 
 export type Route =
   | { page: 'home' }
@@ -8,6 +10,11 @@ export type Route =
   | { page: 'explore' }
   | { page: 'category'; slug: string }
   | { page: 'channel'; login: string }
+  | { page: 'videos'; login: string; filter: VideoFilter }
+  /** `at`: seconds, from ?t=1h2m3s. `login` is only known for unlisted videos */
+  | { page: 'video'; id: string; login: string; at: number | null }
+
+export type VideoFilter = 'archives' | 'highlights'
 
 export const PATHS = {
   home: '/',
@@ -15,36 +22,76 @@ export const PATHS = {
   explore: '/directory',
   category: (slug: string) => `/directory/category/${encodeURIComponent(slug)}`,
   channel: (login: string) => `/${login}`,
+  videos: (login: string, filter: VideoFilter = 'archives') => `/${login}/videos${filter === 'highlights' ? '?filter=highlights' : ''}`,
+  video: (id: string, login: string) => (isUnlisted(id) ? `/${login}/videos/${id}` : `/videos/${id}`),
 }
 
 /** site pages, never a channel name */
 const OTHER_PAGES = ['apps', 'stats', 'dashboard', 'move', 'classic', 'videos', 'clip']
 
+const VIDEO_ID = /^\d{6,}$/
+const UNLISTED_ID = /^\d+-\d+$/
+
 /** null: not ours, load it as a separate page */
 export function routeOf(url: URL): Route | null {
   const channel = url.searchParams.get('channel')
   if (channel && /^[a-z0-9_]{1,25}$/i.test(channel)) return { page: 'channel', login: channel.toLowerCase() }
-  if (['id', 'vod', 'clip', 'multi', 'update', 'install', 'tv'].some((k) => url.searchParams.has(k))) return null
+  if (['clip', 'multi', 'update', 'install', 'tv'].some((k) => url.searchParams.has(k))) return null
+  const at = twitchTime(url.searchParams.get('t'))
+  const query = url.searchParams.get('id') ?? url.searchParams.get('vod')
+  if (query !== null) return VIDEO_ID.test(query) ? { page: 'video', id: query, login: '', at } : null
   const [a = '', b = '', c = ''] = url.pathname.split('/').filter(Boolean)
   const first = a.toLowerCase()
+  if (first === 'videos') return VIDEO_ID.test(b) ? { page: 'video', id: b, login: '', at } : null
   if (!first || first === 'discover' || first === 'discovery') return { page: 'home' }
   if (first === 'following') return { page: 'following' }
   if (first === 'directory') {
     if ((b === 'category' || b === 'game') && c) return { page: 'category', slug: decodeURIComponent(c).toLowerCase() }
     return { page: b === 'following' ? 'following' : 'explore' }
   }
-  if (b || OTHER_PAGES.includes(first) || !/^[a-z0-9_]{1,25}$/.test(first)) return null
+  if (OTHER_PAGES.includes(first) || !/^[a-z0-9_]{1,25}$/.test(first)) return null
+  if (b.toLowerCase() === 'videos') {
+    if (c) return VIDEO_ID.test(c) || UNLISTED_ID.test(c) ? { page: 'video', id: c, login: first, at } : null
+    const filter = url.searchParams.get('filter') ?? 'archives'
+    return filter === 'archives' || filter === 'highlights' ? { page: 'videos', login: first, filter } : null
+  }
+  if (b) return null
   return { page: 'channel', login: first }
 }
 
 const listeners = new Set<() => void>()
-const notify = () => { for (const fn of listeners) fn() }
+const draw = () => { for (const fn of listeners) fn() }
+
+const CHANNEL_PAGES = ['channel', 'videos', 'video']
+const here = () => routeOf(new URL(location.href))?.page ?? ''
+let shown = here()
+
+/** between a channel's pages, its photo and name travel to their new place (transitions.css) */
+function notify() {
+  const from = shown
+  shown = here()
+  const isWithinChannel = from !== shown && CHANNEL_PAGES.includes(from) && CHANNEL_PAGES.includes(shown)
+  const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (!isWithinChannel || isStill || document.hidden || !document.startViewTransition) return draw()
+  const root = document.documentElement
+  root.setAttribute('data-channel-move', '')
+  const move = document.startViewTransition(() => flushSync(draw))
+  // rejects when another one interrupts it
+  move.ready.catch(() => {})
+  void move.finished.finally(() => root.removeAttribute('data-channel-move'))
+}
 const subscribe = (fn: () => void) => {
   listeners.add(fn)
   return () => { listeners.delete(fn) }
 }
 
 export const useHref = () => useSyncExternalStore(subscribe, () => location.pathname + location.search)
+
+/** opens one of our urls in the previous interface */
+export function openClassic(path: string) {
+  try { sessionStorage.setItem('tu_classic', path) } catch { /* no storage */ }
+  location.assign('/classic.html')
+}
 
 /** without a reload when the page is ours */
 export function navigate(href: string) {
