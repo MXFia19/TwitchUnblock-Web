@@ -16,10 +16,14 @@ type Phase =
   | { kind: 'loading' }
   | { kind: 'playing'; info: LiveInfo }
   | { kind: 'offline'; info: LiveInfo }
+  | { kind: 'ended'; info: LiveInfo }
   | { kind: 'missing' }
   | { kind: 'error' }
 
 type Props = { login: string }
+
+/** Cada cuánto se revisa si el canal sigue en vivo (como main.js). */
+const INFO_EVERY_MS = 30_000
 
 /** Página de un directo: el Player y el chat del motor en nuestro marco. */
 export function Watch({ login }: Props) {
@@ -83,9 +87,10 @@ type Callbacks = {
 function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
   let isCurrent = true
   const current: LiveLinks = { links: {} }
+  let infoTimer = 0
   const { player, release: releasePlayer } = mountPlayer(hosts.player, {
     fullscreenTarget: hosts.frame,
-    onError: () => { if (isCurrent) cb.setPhase({ kind: 'error' }) },
+    onError: () => void onPlaybackError(),
     onWorkerDown: (base) => {
       const next = linksAvoiding(base, current.links)
       if (!next) return false
@@ -113,14 +118,40 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     chat.sessionChanged()
   })
 
+  const endLive = (info: LiveInfo) => {
+    clearInterval(infoTimer)
+    player.stop()
+    cb.setPhase({ kind: 'ended', info })
+  }
+  // El video deja de llegar por un fallo o porque el directo terminó: solo
+  // Twitch lo sabe.
+  const onPlaybackError = async () => {
+    const info = await getChannelInfo(login).catch(() => null)
+    if (!isCurrent) return
+    if (info && !info.stream) return endLive(info)
+    clearInterval(infoTimer)
+    cb.setPhase({ kind: 'error' })
+  }
+  // Dos lecturas seguidas sin directo: una sola puede ser un corte breve.
+  let misses = 0
+  const refreshInfo = async () => {
+    if (document.hidden) return
+    const info = await getChannelInfo(login).catch(() => null)
+    if (!isCurrent || !info) return
+    if (info.stream) { misses = 0; return cb.setPhase({ kind: 'playing', info }) }
+    if (++misses >= 2) endLive(info)
+  }
+
   startLive(login, player, current, () => isCurrent).then((p) => {
     if (!isCurrent || !p) return
     cb.setPhase(p)
+    if (p.kind === 'playing') infoTimer = window.setInterval(refreshInfo, INFO_EVERY_MS)
     if (p.kind === 'playing') chat.openLive({ channel: login, channelId: p.info.id })
     if (p.kind === 'offline') chat.openOffline(login, p.info.id)
   })
   return () => {
     isCurrent = false
+    clearInterval(infoTimer)
     stopSession()
     releasePlayer()
     releaseChat()
@@ -159,6 +190,7 @@ function Overlay({ phase, login, onRetry }: { phase: Phase; login: string; onRet
   }
   const copy = {
     offline: { title: ui('offlineTitle', { c: 'info' in phase ? phase.info.name : login }), body: t('chat_offline_hint') },
+    ended: { title: t('live_ended'), body: t('chat_offline_hint') },
     missing: { title: t('not_found'), body: login },
     error: { title: t('err_live'), body: t('err_live_sources') },
   }[phase.kind]
