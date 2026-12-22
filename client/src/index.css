@@ -49,3 +49,14 @@
   button, a, [role="button"] { cursor: pointer; }
   input, textarea { cursor: text; }
 }
+
+/* Presión al hacer clic (Emil Kowalski): 0.96, nunca menos de 0.95. */
+.press {
+  transition: transform 160ms var(--ease-out-strong), color 150ms ease, background-color 150ms ease;
+}
+.press:active { transform: scale(0.96); }
+
+
+@media (prefers-reduced-motion: reduce) {
+  .press:active { transform: none; }
+}
