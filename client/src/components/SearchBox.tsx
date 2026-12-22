@@ -7,6 +7,7 @@ import { popoverDropdown, resizeToContent } from '../lib/surface'
 import { navigate, PATHS } from '../router'
 import { Avatar } from './Avatar'
 import { Icon } from './Icon'
+import { SharedLayoutBg } from './SharedLayoutBg'
 import { Spinner } from './Spinner'
 
 const RESULTS_ID = 'search-results'
@@ -137,23 +138,27 @@ function SearchResults({ results, isStale, onPick }: { results: Results; isStale
         {results.channels.length > 0 && (
           <Group title={ui('channels')}>
             {results.channels.map((c) => (
-              <ResultLink key={c.login} href={PATHS.channel(c.login)} onPick={onPick}>
-                <Avatar src={c.avatar} name={c.name} className="size-8 text-sm" />
-                <span className="min-w-0 flex-1 truncate">{c.name}</span>
-                <span className="shrink-0 text-xs tabular-nums text-muted">
-                  {c.viewers == null ? t('offline') : <><span className="mr-1.5 inline-block size-2 rounded-full bg-live" aria-hidden="true" />{viewersShort(c.viewers)}</>}
-                </span>
-              </ResultLink>
+              <li key={c.login}>
+                <ResultLink href={PATHS.channel(c.login)} onPick={onPick}>
+                  <Avatar src={c.avatar} name={c.name} className="size-8 text-sm" />
+                  <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                  <span className="shrink-0 text-xs tabular-nums text-muted">
+                    {c.viewers == null ? t('offline') : <><span className="mr-1.5 inline-block size-2 rounded-full bg-live" aria-hidden="true" />{viewersShort(c.viewers)}</>}
+                  </span>
+                </ResultLink>
+              </li>
             ))}
           </Group>
         )}
         {categories.length > 0 && (
           <Group title={t('nav_categories')}>
             {categories.map((c) => (
-              <ResultLink key={c.id} href={PATHS.category(c.slug)} onPick={onPick}>
-                {c.box ? <img src={c.box} alt="" className="img-edge h-10 w-[30px] shrink-0 rounded object-cover" /> : <span className="h-10 w-[30px] shrink-0 rounded bg-raised" />}
-                <span className="min-w-0 flex-1 truncate">{c.name}</span>
-              </ResultLink>
+              <li key={c.id}>
+                <ResultLink href={PATHS.category(c.slug)} onPick={onPick}>
+                  {c.box ? <img src={c.box} alt="" className="img-edge h-10 w-[30px] shrink-0 rounded object-cover" /> : <span className="h-10 w-[30px] shrink-0 rounded bg-raised" />}
+                  <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                </ResultLink>
+              </li>
             ))}
           </Group>
         )}
@@ -167,17 +172,15 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
   return (
     <section className="py-1">
       <h3 className="px-2.5 pb-1 pt-2 text-xs font-medium text-subtle">{title}</h3>
-      <ul>{children}</ul>
+      <SharedLayoutBg as="ul">{children}</SharedLayoutBg>
     </section>
   )
 }
 
 function ResultLink({ href, onPick, children }: { href: string; onPick: () => void; children: React.ReactNode }) {
   return (
-    <li>
-      <a href={href} onClick={onPick} className="flex items-center gap-3 rounded-lg px-2.5 py-1.5 text-sm hover:bg-raised focus-visible:bg-raised focus-visible:outline-none">
-        {children}
-      </a>
-    </li>
+    <a href={href} onClick={onPick} className="flex items-center gap-3 rounded-lg px-2.5 py-1.5 text-sm focus-visible:outline-none">
+      {children}
+    </a>
   )
 }
