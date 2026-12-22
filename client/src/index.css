@@ -5,7 +5,7 @@
 
 @font-face {
   font-family: "Allo";
-  src: url("https://allo.joshpuckett.me/assets/AlloVariable-WIjxoOIO.woff2") format("woff2");
+  src: url("/assets/vendor/AlloVariable.woff2") format("woff2");
   font-weight: 100 900;
   font-display: swap;
 }
