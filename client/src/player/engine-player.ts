@@ -72,7 +72,20 @@ function createShared() {
   applyStatic(root)
   const menu = root.querySelector<HTMLElement>('.p-menu')
   followHidden(menu, 'dropdown', 'bottom-right')
+  if (menu) new MutationObserver(() => compressorAsSwitch(menu)).observe(menu, { childList: true })
   return { root, player }
+}
+
+/** El motor pinta el compresor como dos botones, «No» y «Sí»; se ve como un
+ *  interruptor (player-skin.css) y así también lo anuncia un lector de pantalla. */
+function compressorAsSwitch(menu: HTMLElement) {
+  const now = menu.querySelector<HTMLElement>('[data-comp].on')
+  const other = menu.querySelector<HTMLElement>('[data-comp]:not(.on)')
+  if (!now || !other) return
+  now.hidden = true
+  other.setAttribute('role', 'switch')
+  other.setAttribute('aria-checked', String(now.dataset.comp === '1'))
+  other.setAttribute('aria-label', other.parentElement?.previousElementSibling?.textContent ?? '')
 }
 
 /** Pone el Player en `host` y lo entrega con su limpieza. */

@@ -166,6 +166,34 @@
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.4), inset 0 0 0 1px rgb(255 255 255 / 0.06);
 }
 
+/* Compresor: interruptor a la derecha de su título. El motor da dos
+   botones (No/Sí); solo el que cambia el estado recibe el clic, a lo ancho
+   de toda la pista, y el pulgar lee cuál está activo. El título cede 44 px
+   (margen negativo) para que su línea divisoria pase también bajo el
+   interruptor. */
+.player .p-menu-title:has(+ .p-speeds [data-comp]) {
+  flex: 1 1 auto; margin-right: -44px; padding-right: 48px; padding-bottom: 6px;
+}
+.player .p-speeds:has([data-comp]) {
+  position: relative; flex: none; align-self: flex-end;
+  width: 36px; height: 20px; margin: 0 2px 4px 0; padding: 0;
+  border-radius: 999px; background: var(--color-raised);
+  transition: background-color 150ms ease;
+}
+.player .p-speeds:has([data-comp="1"].on) { background: var(--color-accent); }
+.player .p-speeds:has([data-comp])::after {
+  content: ''; position: absolute; top: 2px; left: 2px;
+  width: 16px; height: 16px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.4); pointer-events: none;
+}
+.player .p-speeds:has([data-comp="1"].on)::after { translate: 16px 0; }
+.player .p-speeds [data-comp] {
+  position: absolute; inset: 0; height: auto; border-radius: inherit;
+  font-size: 0; background: transparent !important; box-shadow: none !important;
+}
+.player .p-speeds [data-comp].on { pointer-events: none; }
+.player .p-speeds:has([data-comp]:focus-visible) { outline: 2px solid var(--color-accent-hi); outline-offset: 2px; }
+
 @media (prefers-reduced-motion: reduce) {
   .player .p-btn:active { transform: none; }
   .player .p-progress:hover .p-track { transform: none; }
