@@ -63,17 +63,12 @@
 }
 .player .p-latency { margin-left: 8px; font-size: 12px; color: rgb(255 255 255 / 0.5); }
 
-/* current quality in a chip */
-.player .p-quality { width: auto; gap: 8px; padding: 0 8px 0 8px; }
+/* current quality, plain text beside the gear */
+.player .p-quality { width: auto; gap: 6px; padding: 0 8px; }
 .player .p-q-label, .player .p-q-speed {
-  font-size: 11px; font-weight: 500; letter-spacing: normal;
+  font-size: 12px; font-weight: 500; letter-spacing: normal;
 }
-.player .p-q-label:not(:empty) {
-  padding: 2px 6px; border-radius: 6px;
-  background: rgb(255 255 255 / 0.1); color: #fff;
-}
-.player .p-q-label:not(:empty) + .p-q-speed::before { content: none; }
-.player .p-q-speed:not(:empty) { margin-left: -4px; color: rgb(255 255 255 / 0.6); }
+.player .p-q-speed:not(:empty) { color: rgb(255 255 255 / 0.6); }
 
 .player .p-big { background: var(--color-accent); color: #fff; box-shadow: var(--shadow-depth); }
 
