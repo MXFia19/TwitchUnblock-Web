@@ -15,7 +15,6 @@ import { copyBotCommand, showBotCommands } from './chat/botcmds.js'
 import { Hermes } from './chat/hermes.js'
 import * as usage from './usage.js'
 import * as multi from './multi.js'
-import * as dl from './download.js'
 import { initTv, tvMode } from './tv.js'
 import { CHANGELOG } from './changelog.js'
 import { ACCOUNT_MIN_VERSION, EVENTS_KEEP_EVERY, PROXY_MIN_VERSION, canAccount, canIdentity, canProxy, canRecap, compareVersions, connect, extBrowser, installUrlFor, proxySlots } from './connect.js'
@@ -239,7 +238,6 @@ async function boot() {
   })
   journal.startWatch()
   setupMulti()
-  dl.init({ openSheet, closeSheet })
   renderContinue()
   renderRecentChannels()
   startLiveTicker()
@@ -333,10 +331,9 @@ function userNavigates(e) {
 document.addEventListener('click', userNavigates, true)
 document.addEventListener('submit', userNavigates, true)
 
-/** pages that live in the new interface (client/src/router.ts). tv mode, a playlist and a running
- *  download stay here */
+/** pages that live in the new interface (client/src/router.ts). tv mode and playlists stay here */
 const MOVED = /^\/$|^\/directory(\/|$)|^\/(?!clip$|videos$)[^/?]+$|^\/[^/]+\/(clips|videos(\?filter=highlights)?)$|^(\/[^/]+)?\/clip\/[\w-]{3,100}$|^\/videos\/\d{6,}$/i
-const isMoved = (path) => !tvMode && !state.playlist && !dl.pending() && MOVED.test(path)
+const isMoved = (path) => !tvMode && !state.playlist && MOVED.test(path)
 
 /** `watch` marque l'entrée d'un lecteur : « /xqc » est la page de la chaîne,
  *  ou son direct quand on l'a lancé (précédent / suivant le rouvrent). */
@@ -1617,14 +1614,9 @@ const actions = {
   'vod-download': () => {
     const w = state.watch
     if (w?.kind !== 'vod' || !w.links) return
-    dl.open({
-      id: w.id,
-      title: w.info?.title || $('#mini-title').textContent || `VOD ${w.id}`,
-      streamer: w.info?.owner?.displayName || w.login || '',
-      links: w.links,
-      position: player.video?.currentTime || 0,
-      chapters: player.chapters ?? [],
-    })
+    // the new interface downloads, from where it was playing
+    const path = w.recovered ? `/${w.login}/videos/${w.stream}-${w.epoch}` : `/videos/${w.id}`
+    location.assign(`${path}?t=${Math.floor(player.video?.currentTime || 0)}s&download`)
   },
   'multi-add-current': () => {
     const w = state.watch
@@ -4858,7 +4850,7 @@ function playRecovered(rec, links) {
   $('#watch-info').innerHTML = `
     <div class="wi-text"><h1 title="${esc(title || login)}">${titleHtml(title || login)}</h1></div>
     <div class="wi-actions">
-      <button class="btn ghost sm" type="button" data-action="vod-download">${icon('download', 16)}<span>${esc(t('dl_download'))}</span></button>
+      ${tvMode ? '' : `<button class="btn ghost sm" type="button" data-action="vod-download">${icon('download', 16)}<span>${esc(t('dl_download'))}</span></button>`}
       <button class="btn ghost sm" type="button" data-action="open-in">${icon('external', 16)}<span>${esc(t('open_in'))}</span></button>
     </div>`
 }
@@ -7299,7 +7291,7 @@ async function openVod(id, preset, { keepPlaylist = false, at = null, fromLive =
     <div class="wi-actions">
       <button class="btn ghost sm" type="button" data-action="multi-add-current" title="${esc(t('multi_add'))}">${icon('grid', 16)}<span>${esc(t('multi_title'))}</span></button>
       ${token.login ? `<button class="btn ghost sm" type="button" data-action="see-vods">${icon('film', 16)}<span>${esc(t('see_vods'))}</span></button>` : ''}
-      <button class="btn ghost sm" type="button" data-action="vod-download">${icon('download', 16)}<span>${esc(t('dl_download'))}</span></button>
+      ${tvMode ? '' : `<button class="btn ghost sm" type="button" data-action="vod-download">${icon('download', 16)}<span>${esc(t('dl_download'))}</span></button>`}
       ${shareButton()}
       <button class="btn ghost sm" type="button" data-action="open-in">${icon('external', 16)}<span>${esc(t('open_in'))}</span></button>
     </div>`
