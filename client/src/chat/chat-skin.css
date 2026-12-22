@@ -134,6 +134,27 @@
 }
 .chat .msg-sep::before, .chat .msg-sep::after { background: var(--line); }
 
+/* ── Reglas del canal ───────────────────────────────────────────────── */
+/* Se aceptan antes del primer mensaje; flotan sobre la lista, como los
+   emotes, y al responder se van como un aviso. */
+.chat .chat-rules {
+  position: absolute; left: 12px; right: 12px; bottom: calc(100% - 4px); z-index: 5;
+  max-height: min(45vh, var(--list-h, 45vh)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  padding: 14px; border-radius: 16px; background: var(--card-hi);
+  box-shadow: inset 0 0 0 1px var(--line-strong), var(--shadow-float);
+  font-size: 13px; line-height: 1.5; counter-reset: rule;
+}
+.chat .chat-rules b { display: block; margin-bottom: 8px; font-size: 14px; font-weight: 600; text-wrap: balance; }
+.chat .chat-rules .rule {
+  position: relative; margin: 0; padding: 4px 0 4px 24px; color: var(--muted);
+  white-space: pre-wrap; overflow-wrap: anywhere; counter-increment: rule;
+}
+.chat .chat-rules .rule::before { content: counter(rule); position: absolute; left: 2px; color: var(--color-subtle); font-variant-numeric: tabular-nums; }
+/* Los botones no se van con el texto si las reglas son largas. */
+.chat .chat-rules-actions {
+  position: sticky; bottom: -14px; display: flex; justify-content: flex-end; gap: 8px;
+  margin: 8px -14px -14px; padding: 8px 14px 14px; background: linear-gradient(to top, var(--card-hi) 80%, transparent);
+}
 .chat .btn.sm { border-radius: 10px; font-weight: 500; }
 .chat .btn.primary { background: var(--color-accent); color: #fff; box-shadow: var(--shadow-depth); }
 .chat .btn.primary:hover { background: var(--color-accent-hi); }

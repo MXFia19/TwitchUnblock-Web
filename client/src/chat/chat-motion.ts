@@ -1,5 +1,6 @@
 // Movimiento de los paneles del chat del motor (view.js), que los quita de
 // golpe: transitions.dev para los emotes, el mensaje fijado y los avisos.
+import { followHidden } from '../lib/surface'
 import type { EngineChat } from './engine-chat'
 
 /** Lo que se envuelve del ChatView del motor. */
@@ -16,8 +17,13 @@ const isStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 export function chatMotion(root: HTMLElement, view: EngineChat) {
   const chat = view as Internals
   const q = (sel: string) => root.querySelector<HTMLElement>(sel)!
+  followHidden(q('.chat-rules'), 'toast')
+  followHidden(q('.chat-info'), 'dropdown', 'bottom-center')
   pinnedMessage(q('.chat-pinned'))
   notices(q('.chat-events'), q('.chat-drops'), chat)
+  // Los paneles que suben desde la redacción no pasan del alto de la lista.
+  const list = q('.chat-list')
+  new ResizeObserver(() => root.style.setProperty('--list-h', `${list.offsetHeight}px`)).observe(list)
 }
 
 /** Card resize (01): el mensaje fijado crece y se encoge al desplegarlo. */

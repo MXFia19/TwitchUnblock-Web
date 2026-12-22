@@ -298,7 +298,7 @@
 .t-dropdown[popover].is-closing { display: block; z-index: 50; }
 
 /* Paneles del motor que se maquetan en flex. */
-.emote-picker, .bot-cmds, .user-card, .chat-resume { --surface-display: flex; }
+.emote-picker, .bot-cmds, .user-card, .chat-resume, .chat-info { --surface-display: flex; }
 
 /* Traían su propio `pop`; ahora los mueve la transición. */
 :is(.t-dropdown, .t-modal) { animation: none; }
