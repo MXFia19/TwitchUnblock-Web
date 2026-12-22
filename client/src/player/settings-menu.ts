@@ -3,6 +3,7 @@
 // toggleMenu) cada vez que se abre; aquí se reparte en páginas sin tocar sus
 // botones, que siguen siendo los que cambian el ajuste.
 import { ICONS, type IconName } from '../icons'
+import { hoverBackground } from '../lib/hoverBackground'
 import type { EnginePlayer } from './engine-player'
 
 type Section = { kind: string; label: string; value: string; hint: string; nodes: Element[] }
@@ -12,7 +13,7 @@ const SECTION_ICONS: Record<string, IconName> = {
   q: 'sliders-horizontal', comp: 'audio-lines', sleep: 'moon', s: 'gauge', src: 'globe', goto: 'clock',
 }
 
-const ROW = 'flex h-10 w-full items-center gap-3 rounded-lg px-2.5 text-left text-sm font-medium hover:bg-raised focus-visible:bg-raised focus-visible:outline-none'
+const ROW = 'flex h-10 w-full items-center gap-3 rounded-lg px-2.5 text-left text-sm font-medium focus-visible:outline-none'
 
 const svg = (name: IconName, className: string) =>
   `<svg viewBox="0 0 24 24" aria-hidden="true" class="shrink-0 ${className}">${ICONS[name]}</svg>`
@@ -68,7 +69,7 @@ function build(menu: HTMLElement, player: EnginePlayer) {
     focus?.focus({ preventScroll: true })
   }
 
-  root.append(...sections.map((s) => {
+  root.append(listOf(sections.map((s) => {
     if (s.kind === 'comp') return compressorRow(s, player)
     const row = button('menuitem', svg(SECTION_ICONS[s.kind] ?? 'sliders-horizontal', 'size-[18px] text-muted'))
     row.setAttribute('aria-haspopup', 'menu')
@@ -77,13 +78,22 @@ function build(menu: HTMLElement, player: EnginePlayer) {
     row.addEventListener('click', (e) => {
       e.stopPropagation()
       const back = backRow(s.label, (byKeyboard) => show(root, byKeyboard ? row : null))
-      detail.replaceChildren(back, ...s.nodes)
+      detail.replaceChildren(listOf([back, ...s.nodes]))
       show(detail, e.detail === 0 ? back : null)
     })
     return row
-  }))
+  })))
   menu.replaceChildren(pages)
   show(root)
+}
+
+/** Las filas de una página, con el fondo que se desliza entre ellas. */
+function listOf(rows: Element[]) {
+  const list = document.createElement('div')
+  list.className = 'relative isolate'
+  list.append(...rows)
+  hoverBackground(list, 'button:enabled', 'inset-x-0 rounded-lg bg-raised')
+  return list
 }
 
 function backRow(label: string, onBack: (byKeyboard: boolean) => void) {
@@ -148,7 +158,7 @@ function readSections(menu: HTMLElement): Section[] {
 function asOption(b: HTMLButtonElement) {
   const isOn = b.matches('.on')
   const label = b.textContent?.trim() ?? ''
-  b.className = `${ROW} disabled:text-subtle disabled:hover:bg-transparent`
+  b.className = `${ROW} disabled:text-subtle`
   b.setAttribute('role', 'menuitemradio')
   b.setAttribute('aria-checked', String(isOn))
   b.replaceChildren(span(`flex-1 truncate tabular-nums ${isOn ? '' : 'font-normal'}`, label))
