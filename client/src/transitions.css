@@ -307,5 +307,8 @@
 .t-skel.is-flow.is-revealed > .t-skel-content { position: relative; inset: auto; }
 .t-skel.is-flow > .t-skel-skeleton { overflow: hidden; }
 
+/* La carga de la lista puede tardar varios segundos: pulsa hasta que llega. */
+.t-skel.is-long { --pulse-count: infinite; }
+
 /* Pista de 36 px con pulgar de 16 y 2 de aire: recorre 16. */
 :root { --toggle-travel: 16px; --toggle-track: 150ms; }
