@@ -47,7 +47,8 @@ export function settingsMenu(menu: HTMLElement, player: EnginePlayer) {
 }
 
 function build(menu: HTMLElement, player: EnginePlayer) {
-  const sections = readSections(menu)
+  // Primero lo que abre una lista; el interruptor, que actúa ahí mismo, al final.
+  const sections = readSections(menu).sort((a, b) => Number(a.kind === 'comp') - Number(b.kind === 'comp'))
   const pages = document.createElement('div')
   pages.className = 'p-pages t-page-slide t-resize'
   const [root, detail] = ['1', '2'].map((id) => {
