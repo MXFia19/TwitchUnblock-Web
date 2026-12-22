@@ -18,11 +18,14 @@ export function CategoryGrid({ categories }: { categories: Pages<Category> }) {
   )
 }
 
+/** Llena la ventana y da renglones completos con 3, 6 y 7 columnas. */
+const SKELETON_CARDS = 42
+
 /** Mismas medidas que CategoryCard: portada 3:4, nombre (20 px) y cifra (16 px). */
 function CategorySkeleton() {
   return (
     <ul className={GRID}>
-      {Array.from({ length: 14 }, (_, i) => (
+      {Array.from({ length: SKELETON_CARDS }, (_, i) => (
         <li key={i}>
           <span className="block aspect-[3/4] rounded-xl bg-surface" />
           <span className="mt-2 block h-5 py-1"><span className="block h-full w-3/4 rounded bg-surface" /></span>

@@ -26,11 +26,14 @@ export function StreamGrid({ isLoading, streams, empty, footer }: Props) {
   )
 }
 
+/** Llena la ventana y da renglones completos con 1, 2, 3 y 4 columnas. */
+const SKELETON_CARDS = 24
+
 /** Mismas medidas que StreamCard: miniatura 16:9, foto y tres renglones. */
 function StreamSkeleton() {
   return (
     <ul className={GRID}>
-      {Array.from({ length: 8 }, (_, i) => (
+      {Array.from({ length: SKELETON_CARDS }, (_, i) => (
         <li key={i}>
           <span className="block aspect-video rounded-xl bg-surface" />
           <span className="mt-3 flex gap-3">
