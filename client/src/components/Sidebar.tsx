@@ -51,7 +51,7 @@ export function Sidebar({ channels, isCollapsed, onToggle }: Props) {
           hueco y se cruzan al llegar los datos. */}
       <div className={cn('t-skel is-long relative min-h-0 flex-1', !isLoading && 'is-revealed')}>
         <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-4 bg-panel [-webkit-mask-image:linear-gradient(to_bottom,black,transparent)]" />
-        <ul aria-hidden="true" className={cn('t-skel-skeleton overflow-hidden px-2', isLoading && 'is-pulsing')}>
+        <ul aria-hidden="true" className={cn('t-skel-skeleton overflow-hidden px-2 pt-1', isLoading && 'is-pulsing')}>
           <SkeletonRows />
         </ul>
         <ul aria-busy={isLoading} className="t-skel-content overflow-y-auto overscroll-contain px-2 pb-4 pt-1 [scrollbar-width:none]">
@@ -84,11 +84,23 @@ function PanelIcon() {
   )
 }
 
+/** Filas para llenar la barra en cualquier ventana: las que caben en la
+ *  pantalla entera; las que sobran se recortan. */
+const ROW_PX = 52
+const SKELETON_ROWS = Math.ceil(Math.max(screen.height, innerHeight) / ROW_PX)
+
+/** Mismas medidas que ChannelRow: foto, nombre, categoría y espectadores. */
 function SkeletonRows() {
-  return Array.from({ length: 8 }, (_, i) => (
+  return Array.from({ length: SKELETON_ROWS }, (_, i) => (
     <li key={i} className={ROW}>
-      <span className="size-8 shrink-0 rounded-full bg-surface" />
-      <span className={cn('h-3 rounded bg-surface', ROW_TEXT)} />
+      <span className="size-8 shrink-0 rounded-full bg-raised" />
+      <span className={cn('flex items-center gap-3', ROW_TEXT)}>
+        <span className="flex-1">
+          <span className="block h-5 py-1"><span className="block h-full w-3/4 rounded bg-raised" /></span>
+          <span className="block h-4 py-1"><span className="block h-full w-1/2 rounded bg-raised" /></span>
+        </span>
+        <span className="h-2 w-9 rounded bg-raised" />
+      </span>
     </li>
   ))
 }
