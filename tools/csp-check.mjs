@@ -1,5 +1,5 @@
 // Politique de sécurité du contenu (CSP) du site : balise <meta> de
-// public/index.html (elle vaut sur Vercel comme dans l'image Docker). Seuls
+// public/index.html et public/classic.html (elle vaut sur Vercel comme dans l'image Docker). Seuls
 // passent les scripts du site, hls.js depuis ses deux CDN (avec son empreinte
 // SRI, player.js), et, par leur empreinte (sha256), les scripts en ligne de la
 // page et les gestionnaires d'événement en attribut que fabriquent les
@@ -14,7 +14,8 @@ import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 
 const ROOT = new URL('../', import.meta.url)
-const PAGES = ['public/index.html']
+// client/index.html est la source de public/index.html (client, `build`).
+const PAGES = ['client/index.html', 'public/index.html', 'public/classic.html']
 const PLAYER = 'public/assets/js/player.js'
 const JS_DIRS = ['public/assets/js/', 'public/assets/js/chat/']
 const META_RE = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/
