@@ -1,0 +1,40 @@
+/* Aspecto propio del chat del motor. Va después de chat-base.css.
+   Misma superficie que la barra lateral (bg-panel), para que los dos
+   paneles flotantes se lean como uno solo; los avisos (drops, tren del
+   Hype, predicciones) son tarjetas dentro del panel, no franjas. */
+
+.chat {
+  --text: var(--color-fg);
+  --muted: var(--color-muted);
+  --card-hi: var(--color-surface);
+  --surface: var(--color-raised);
+  --line: var(--color-line);
+  --line-strong: var(--color-line-strong);
+  font-family: var(--font-sans);
+  background: transparent;
+  color: var(--text);
+}
+.chat .ic { stroke-width: 1.75; }
+
+/* Botones de ícono: cuadrados con esquinas suaves, presión de 0.96. */
+.chat .icon-btn {
+  border-radius: 8px; color: var(--muted);
+  transition: background-color 150ms ease, color 150ms ease, transform 160ms var(--ease-out-strong);
+}
+.chat .icon-btn.sm { width: 32px; height: 32px; }
+.chat .icon-btn:active { transform: scale(0.96); }
+@media (hover: hover) and (pointer: fine) {
+  .chat .icon-btn:hover { color: var(--text); background: rgb(255 255 255 / 0.06); }
+}
+
+/* Botones de texto: la misma presión que el resto del cliente. */
+.chat .btn {
+  transition: background-color 150ms ease, border-color 150ms ease, transform 160ms var(--ease-out-strong);
+}
+.chat .btn:active { transform: scale(0.96); }
+
+/* Barras de desplazamiento finas, del color de las superficies. */
+.chat :is(.chat-list, .emote-grid, .bot-cmds-list) {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-raised) transparent;
+}
