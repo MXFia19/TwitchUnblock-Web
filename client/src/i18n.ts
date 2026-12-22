@@ -21,6 +21,8 @@ const UI = {
   expandList: ['Expand the list', 'Agrandir la liste', 'Expandir la lista', 'Espandi l’elenco', 'Развернуть список', '展開清單', 'توسيع القائمة'],
   collapseList: ['Collapse the list', 'Réduire la liste', 'Contraer la lista', 'Riduci l’elenco', 'Свернуть список', '收合清單', 'طي القائمة'],
   loadFailed: ['Couldn’t load this. Check your connection and reload.', 'Chargement impossible. Vérifie ta connexion et recharge la page.', 'No se pudo cargar. Revisa tu conexión y recarga.', 'Caricamento non riuscito. Controlla la connessione e ricarica.', 'Не удалось загрузить. Проверьте соединение и обновите страницу.', '無法載入。請檢查網路連線後重新整理。', 'تعذّر التحميل. تحقق من اتصالك وأعد تحميل الصفحة.'],
+  offlineTitle: ['{c} is offline', '{c} est hors ligne', '{c} no está en directo', '{c} è offline', '{c} не в эфире', '{c} 目前離線', '{c} غير متصل'],
+  backHome: ['Back to home', 'Retour à l’accueil', 'Volver al inicio', 'Torna alla home', 'На главную', '回首頁', 'العودة إلى الرئيسية'],
   noCategory: ['No category', 'Sans catégorie', 'Sin categoría', 'Senza categoria', 'Без категории', '無分類', 'بدون فئة'],
 } satisfies Record<string, string[]>
 

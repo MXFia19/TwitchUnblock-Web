@@ -1,0 +1,128 @@
+import { useEffect, useRef, useState } from 'react'
+import { getChannelInfo, getLive, type LiveInfo, type LiveLinks } from '../engine'
+import { t, ui } from '../i18n'
+import { PATHS } from '../router'
+import { mountPlayer, type EnginePlayer } from '../player/engine-player'
+import '../player/player-base.css'
+import '../player/player-skin.css'
+
+type Phase =
+  | { kind: 'loading' }
+  | { kind: 'playing'; info: LiveInfo }
+  | { kind: 'offline'; info: LiveInfo }
+  | { kind: 'missing' }
+  | { kind: 'error' }
+
+type Props = { login: string }
+
+/** Página de un directo: el Player del motor en nuestro marco. */
+export function Watch({ login }: Props) {
+  const frame = useRef<HTMLDivElement>(null)
+  const playerHost = useRef<HTMLDivElement>(null)
+  const [phase, setPhase] = useState<Phase>({ kind: 'loading' })
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    if (!frame.current || !playerHost.current) return
+    return mountLive(
+      { frame: frame.current, player: playerHost.current },
+      login,
+      { setPhase },
+    )
+  }, [login, attempt])
+
+  const retry = () => {
+    setPhase({ kind: 'loading' })
+    setAttempt((n) => n + 1)
+  }
+
+  // Mismo margen que la barra lateral: 12 px a los bordes y entre paneles.
+  return (
+    <div className="flex h-full flex-col lg:flex-row lg:gap-3 lg:p-3 lg:pt-0">
+      <div className="shrink-0 lg:min-w-0 lg:flex-1 lg:overflow-y-auto">
+        <div
+          ref={frame}
+          className="relative mx-auto aspect-video w-full overflow-hidden bg-black lg:max-w-[calc((100dvh-200px)*16/9)] lg:rounded-2xl lg:shadow-float lg:ring-1 lg:ring-line"
+        >
+          <div ref={playerHost} className="contents" />
+          <Overlay phase={phase} login={login} onRetry={retry} />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+type Hosts = { frame: HTMLElement; player: HTMLElement }
+type Callbacks = {
+  setPhase: (p: Phase) => void
+}
+
+/** Pone el reproductor en esta página, abre el canal y devuelve la limpieza. */
+function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
+  let isCurrent = true
+  const current: LiveLinks = { links: {} }
+  const { player, release: releasePlayer } = mountPlayer(hosts.player, {
+    fullscreenTarget: hosts.frame,
+    onError: () => { if (isCurrent) cb.setPhase({ kind: 'error' }) },
+    onWorkerDown: () => false,
+    isChatOpen: () => false,
+    onToggleChat: () => {},
+    onTheatre: () => {},
+  })
+  startLive(login, player, current, () => isCurrent).then((p) => {
+    if (!isCurrent || !p) return
+    cb.setPhase(p)
+  })
+  return () => {
+    isCurrent = false
+    releasePlayer()
+  }
+}
+
+/** Busca el canal y sus enlaces; deja los enlaces en `current` para poder
+ *  cambiar de fuente si un relay se cae. null si la página ya se cerró: el
+ *  reproductor puede estar en manos de otro canal. */
+async function startLive(login: string, player: EnginePlayer, current: LiveLinks, isCurrent: () => boolean): Promise<Phase | null> {
+  try {
+    const info = await getChannelInfo(login)
+    if (!info) return { kind: 'missing' }
+    if (!info.stream) return { kind: 'offline', info }
+    const live = await getLive(login)
+    if (!isCurrent()) return null
+    if (!live?.links || !Object.keys(live.links).length) return { kind: 'error' }
+    Object.assign(current, live)
+    player.setHeading({ name: info.name, title: info.stream.title, game: info.stream.game, avatar: info.avatar })
+    player.load({ links: live.links, variants: live.variants, kind: 'live' })
+    return { kind: 'playing', info }
+  } catch {
+    return { kind: 'error' }
+  }
+}
+
+function Overlay({ phase, login, onRetry }: { phase: Phase; login: string; onRetry: () => void }) {
+  if (phase.kind === 'playing') return null
+  if (phase.kind === 'loading') {
+    return (
+      <div className="absolute inset-0 grid place-items-center" role="status">
+        <span className="size-10 animate-spin rounded-full border-2 border-white/15 border-t-accent motion-reduce:animate-none" />
+        <span className="sr-only">{t('loading_live')}</span>
+      </div>
+    )
+  }
+  const copy = {
+    offline: { title: ui('offlineTitle', { c: 'info' in phase ? phase.info.name : login }), body: t('chat_offline_hint') },
+    missing: { title: t('not_found'), body: login },
+    error: { title: t('err_live'), body: t('err_live_sources') },
+  }[phase.kind]
+  return (
+    <div className="absolute inset-0 grid place-items-center bg-panel p-6 text-center">
+      <div className="max-w-sm">
+        <h2 className="text-balance font-medium">{copy.title}</h2>
+        <p className="mt-2 text-pretty text-sm text-muted">{copy.body}</p>
+        {phase.kind === 'error'
+          ? <button type="button" onClick={onRetry} className="press mt-5 rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-accent-fg hover:bg-accent-hi">{ui('retry')}</button>
+          : <a href={phase.kind === 'missing' ? PATHS.home : `/${login}/videos`} className="press mt-5 inline-flex rounded-lg bg-fg px-3 py-1.5 text-sm font-medium text-bg">{phase.kind === 'missing' ? ui('backHome') : t('see_vods')}</a>}
+      </div>
+    </div>
+  )
+}

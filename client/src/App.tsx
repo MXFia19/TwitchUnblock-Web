@@ -2,6 +2,7 @@ import { useCallback, useState, useSyncExternalStore } from 'react'
 import { Home } from './components/Home'
 import { Sidebar } from './components/Sidebar'
 import { TopBar } from './components/TopBar'
+import { Watch } from './components/Watch'
 import { CategoryPage } from './pages/CategoryPage'
 import { Explore } from './pages/Explore'
 import { Following } from './pages/Following'
@@ -56,6 +57,7 @@ export default function App() {
 }
 
 function Page({ route, channels }: { route: Route; channels: Async<Channel[]> }) {
+  if (route.page === 'channel') return <Watch login={route.login} />
   if (route.page === 'following') return <Following channels={channels} />
   if (route.page === 'explore') return <Explore />
   if (route.page === 'category') return <CategoryPage slug={route.slug} />
