@@ -107,6 +107,16 @@ export async function getChannelInfo(login: string): Promise<LiveInfo | null> {
   }
 }
 
+export type About = {
+  description: string
+  followers: number | null
+  socials: { name: string; title: string; url: string }[]
+  panels: { id: string; title: string | null; imageURL: string | null; linkURL: string | null; description: string | null }[]
+}
+
+/** bio, followers, social links and panels, as listed under Twitch's own player */
+export const getChannelAbout = (login: string) => api.getChannelAbout(login) as Promise<About | null>
+
 export type LiveLinks = { links: Record<string, string>; variants?: Record<string, unknown>; source?: string; error?: string }
 
 /** Enlaces de reproducción del directo: el Worker prueba las fuentes en orden. */
