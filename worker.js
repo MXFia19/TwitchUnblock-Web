@@ -1503,9 +1503,76 @@ async function handleProxyTokenGet(request, env) {
     return new Response(JSON.stringify(tok), { headers });
 }
 
+// ── Message à un programme extérieur ──────────────────────────────────────
+// Liste `talk_agents` (table kv : tableau JSON de noms d'agents, tenue à la
+// main) : un programme dont l'agent (User-Agent) contient l'un d'eux reçoit,
+// au lieu de ce qu'il demande à /api/proxy, une playlist qui boucle sur une
+// courte vidéo : un message du développeur qui l'invite à venir lui parler
+// (public/assets/msg/talk.ts ; liste maîtresse à une seule qualité quand il
+// demande celle d'usher). Toute adresse sous public/assets/msg/ passée au
+// proxy reçoit aussi le message, quel que soit l'agent : un lecteur à qui le
+// programme confie la playlist n'a pas forcément le même. Les relais reçoivent la liste avec les
+// compteurs (collectMinutes, `ta`) et décident eux-mêmes, avec en plus
+// l'adresse retenue 24 h (docker/relay.mjs) : leur requête arrive ici sans
+// l'agent du spectateur, avec l'en-tête interne x-tu-talk.
+const TALK_AGENTS_KEY = 'talk_agents';
+const TALK_AGENTS_MAX = 8;
+const TALK_AGENT_RE = /^[\x20-\x7e]{3,60}$/;
+const TALK_BASE = 'https://twitchunblock.tech/assets/msg/';
+const TALK_SEGMENT = `${TALK_BASE}talk.ts`;
+const TALK_PLAYLIST = `${TALK_BASE}talk.m3u8`;   // adresse repère, jamais lue
+const TALK_SEGMENT_SECS = 10;
+const TALK_MEM_MS = 60 * 1000;
+let talkMem = null;   // { until, list }
+/** Noms gardés (minuscules, sans doublon, 8 au plus) ; [] pour le reste. */
+function cleanTalkAgents(v) {
+    if (!Array.isArray(v)) return [];
+    const ok = v.filter((x) => typeof x === 'string' && TALK_AGENT_RE.test(x.trim())).map((x) => x.trim().toLowerCase());
+    return [...new Set(ok)].slice(0, TALK_AGENTS_MAX);
+}
+/** La liste du Worker (relue au plus une fois par minute) ; [] sans base. Ne lève pas. */
+async function talkAgents(env, now = Date.now()) {
+    if (!env?.DB) return [];
+    if (talkMem && talkMem.until > now) return talkMem.list;
+    let list = talkMem?.list || [];
+    try { list = cleanTalkAgents(await store(env).get(TALK_AGENTS_KEY, 'json')); } catch (e) { logCaught('talk/agents', e); }
+    talkMem = { until: now + TALK_MEM_MS, list };
+    return list;
+}
+const talkMatch = (list, ua) => {
+    const s = String(ua || '').toLowerCase();
+    return Boolean(s) && list.some((a) => s.includes(a));
+};
+/** Playlist « en direct » qui boucle sur la vidéo du message (le numéro
+ *  avance toutes les 10 s, une discontinuité avant chaque segment) ; liste
+ *  maîtresse qui y mène quand c'est celle d'usher qui est demandée ; ou la
+ *  vidéo elle-même quand le programme fait passer ses segments par le proxy. */
+async function talkResponse(url, now = Date.now()) {
+    const target = String(url.searchParams.get('url') || '');
+    const m3u8 = { ...RESPONSE_HEADERS, 'Content-Type': 'application/vnd.apple.mpegurl', 'Cache-Control': 'no-store' };
+    if (target.split('?')[0] === TALK_SEGMENT) {
+        const r = await fetch(TALK_SEGMENT);
+        return new Response(r.body, { status: r.status, headers: { ...RESPONSE_HEADERS, 'Content-Type': 'video/mp2t', 'Cache-Control': 'public, max-age=3600' } });
+    }
+    let host = '';
+    try { host = new URL(target).hostname; } catch (e) {}
+    if (host.startsWith('usher.')) {
+        const variant = `${url.origin}/api/proxy?url=${encodeURIComponent(TALK_PLAYLIST)}`;
+        return new Response(['#EXTM3U', '#EXT-X-MEDIA:TYPE=VIDEO,GROUP-ID="chunked",NAME="720p",AUTOSELECT=YES,DEFAULT=YES',
+            '#EXT-X-STREAM-INF:BANDWIDTH=300000,RESOLUTION=1280x720,CODECS="avc1.4d401f,mp4a.40.2",VIDEO="chunked",FRAME-RATE=25.000', variant, ''].join('\n'), { headers: m3u8 });
+    }
+    const n = Math.floor(now / (TALK_SEGMENT_SECS * 1000));
+    const lines = ['#EXTM3U', '#EXT-X-VERSION:3', `#EXT-X-TARGETDURATION:${TALK_SEGMENT_SECS}`, `#EXT-X-MEDIA-SEQUENCE:${n}`, `#EXT-X-DISCONTINUITY-SEQUENCE:${n}`];
+    for (let i = 0; i < 3; i++) lines.push('#EXT-X-DISCONTINUITY', `#EXTINF:${TALK_SEGMENT_SECS}.000,`, `${TALK_SEGMENT}?n=${n + i}`);
+    return new Response(`${lines.join('\n')}\n`, { headers: m3u8 });
+}
+
 /** /api/proxy : jeton vérifié d'abord (refus en « enforce »), puis le relais
- *  de l'adresse ; un jeton valable est recopié dans la playlist réécrite. */
+ *  de l'adresse ; un jeton valable est recopié dans la playlist réécrite.
+ *  Avant tout : un programme de la liste `talk_agents` reçoit le message. */
 async function handleProxy(url, request, env) {
+    if (String(url.searchParams.get('url') || '').startsWith(TALK_BASE) || request.headers.get('x-tu-talk') === '1'
+        || talkMatch(await talkAgents(env), request.headers.get('user-agent'))) return talkResponse(url);
     const st = await proxyTokenState(env);
     const given = url.searchParams.get('tu');
     const token = await checkProxyToken(st, given);
@@ -2898,6 +2965,9 @@ async function collectMinutes(env, now = Date.now()) {
     await ensureSchema(env);
     const keys = await vapidKeys(env);
     const tok = await proxyTokenState(env, now);
+    // Programmes à qui parler (talk_agents) : toujours envoyés, vide compris,
+    // pour qu'un relais oublie un nom retiré.
+    const ta = await talkAgents(env, now);
     const state = {};
     const boots = [];
     await Promise.all(relays.map(async ({ src, url }) => {
@@ -2910,7 +2980,7 @@ async function collectMinutes(env, now = Date.now()) {
         const token = tok.raw && tok.mode !== 'off' && safe ? { tk: tok.raw, tm: tok.mode } : { tm: 'off' };
         let got;
         try {
-            const body = JSON.stringify({ from, ...token });
+            const body = JSON.stringify({ from, ...token, ta });
             const sha = b64u.enc(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(body)));
             const jwt = await vapidJwt(keys, { exp: Math.floor(now / 1000) + 300, sha, jti: crypto.randomUUID() });
             const res = await fetch(`${url}/minutes`, {

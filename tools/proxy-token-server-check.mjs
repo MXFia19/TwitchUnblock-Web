@@ -12,7 +12,11 @@
 //  - docker/clients.mjs : agent inconnu, client connu sans jeton (pas
 //    extérieur), boucle sur une playlist morte, jeton partagé, faux, expiré,
 //    empreintes sans adresse ;
-//  - l'alerte Discord : une fois par client et par jour, sans adresse.
+//  - l'alerte Discord : une fois par client et par jour, sans adresse ;
+//  - le message à un programme extérieur (talk_agents) : Worker (agent,
+//    liste maîtresse, en-tête des relais, adresses du message) et relais
+//    (liste reçue par /minutes, adresse retenue, jamais le site, nos apps ni
+//    un jeton, liste vidée).
 // Lancer : node tools/proxy-token-server-check.mjs (Node 22.13 ou plus).
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
@@ -87,6 +91,7 @@ globalThis.fetch = async (input, init = {}) => {
   if (u.startsWith('https://usher.ttvnw.net/')) return new Response(MASTER, { headers: { 'Content-Type': 'application/vnd.apple.mpegurl' } })
   if (u.startsWith('https://d3vd9lfkzbru3h.cloudfront.net/')) return new Response(null, { status: 200 })
   if (/\.cloudfront\.net\/|vod-[a-z-]+\.twitch\.tv\//.test(u)) return new Response(null, { status: 404 })
+  if (u.startsWith('https://twitchunblock.tech/assets/msg/')) return new Response(new Uint8Array([0x47, 0x40, 0x11, 0x10]))
   if (u.startsWith('https://discord.com/api/webhooks/')) { discord.push(JSON.parse(init.body)); return Response.json({ id: '1' }) }
   const relay = [...relayAnswers.keys()].find((o) => u.startsWith(`${o}/`))
   if (relay) { relayBodies.push({ to: relay, body: JSON.parse(init.body) }); return Response.json(relayAnswers.get(relay)()) }
@@ -297,10 +302,82 @@ test('relevé : clé seulement en https (ou sur la machine), corps sous 1 Ko', a
   const s = relayBodies.find((b) => b.to === 'https://s.test').body, n = relayBodies.find((b) => b.to === 'http://n.test').body
   assert.equal(s.tm, 'count')
   assert.equal(s.tk, expectedKey().toString('base64url'))
-  assert.deepEqual(n, { from: n.from, tm: 'off' })
-  const biggest = JSON.stringify({ from: '2026-12-20T13', tk: s.tk, tm: 'enforce' })
+  assert.deepEqual(n, { from: n.from, tm: 'off', ta: [] })
+  assert.deepEqual(s.ta, [])
+  const biggest = JSON.stringify({ from: '2026-12-20T13', tk: s.tk, tm: 'enforce', ta: Array.from({ length: 8 }, () => 'a'.repeat(60)) })
   assert.ok(Buffer.byteLength(biggest) < 1024)
   assert.match(read('docker/relay.mjs'), /const body = await readBody\(req, 1024\)/)
+})
+
+// ── Message à un programme extérieur (talk_agents) ────────────────────────
+const TALK_UA = 'OutsideApp/2.1 (Windows)'
+const setTalk = (list) => env.DB.sqlite.prepare(`INSERT INTO kv (key, value, meta, expires) VALUES ('talk_agents', ?, NULL, NULL)
+  ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(JSON.stringify(list))
+const withUa = (ua, extra = {}) => ({ headers: { 'User-Agent': ua, ...extra } })
+const viaProxy = (u) => `/api/proxy?url=${encodeURIComponent(u)}`
+const VARIANT = viaProxy('https://video-weaver.fra02.hls.ttvnw.net/v1/playlist/A.m3u8')
+const USHER = viaProxy('https://usher.ttvnw.net/api/channel/hls/x.m3u8?allow_source=true')
+const isTalk = (text) => /https:\/\/twitchunblock\.tech\/assets\/msg\/talk\.ts\?n=\d+/.test(text)
+
+test('message (Worker) : agent de la liste → vidéo en boucle, maîtresse pour usher ; les autres comme avant', async () => {
+  setTalk(['OutsideApp', 'x', 42, 'outsideapp'])   // trop court, pas un texte, doublon : écartés
+  const w = await load('talk-worker')
+  const r = await ask(VARIANT, withUa(TALK_UA), env, w)
+  assert.equal(r.status, 200)
+  assert.match(r.headers.get('content-type'), /mpegurl/)
+  assert.equal(r.headers.get('cache-control'), 'no-store')
+  const text = await r.text()
+  const n = Number(/#EXT-X-MEDIA-SEQUENCE:(\d+)/.exec(text)?.[1])
+  assert.ok(Math.abs(n - Math.floor(Date.now() / 10_000)) <= 1, text)
+  assert.match(text, new RegExp(`#EXT-X-DISCONTINUITY-SEQUENCE:${n}\n`))
+  assert.match(text, /#EXT-X-TARGETDURATION:10\n/)
+  assert.equal(text.match(/#EXT-X-DISCONTINUITY\n#EXTINF:10\.000,\nhttps:\/\/twitchunblock\.tech\/assets\/msg\/talk\.ts\?n=\d+/g)?.length, 3)
+  assert.ok(!/#EXT-X-ENDLIST/.test(text), 'un direct, sans fin')
+  assert.ok(isTalk(await (await ask(VARIANT, withUa('my outsideapp build'), env, w)).text()), 'casse ignorée, nom n’importe où')
+
+  // usher : maîtresse à une qualité → variante repère → message, même avec un autre agent.
+  const master = await (await ask(USHER, withUa(TALK_UA), env, w)).text()
+  assert.match(master, /^#EXTM3U\n/)
+  assert.match(master, /#EXT-X-STREAM-INF:[^\n]*RESOLUTION=1280x720/)
+  const variant = master.split('\n').find((l) => l.startsWith('https://w.test/api/proxy?url='))
+  assert.ok(variant, master)
+  assert.ok(isTalk(await (await ask(variant.slice('https://w.test'.length), withUa('VLC/3.0.20 LibVLC/3.0.20'), env, w)).text()))
+  // Segment du message passé par le proxy : la vidéo, en MPEG-TS.
+  const seg = await ask(viaProxy('https://twitchunblock.tech/assets/msg/talk.ts?n=5'), withUa(ANDROID_UA), env, w)
+  assert.equal(seg.headers.get('content-type'), 'video/mp2t')
+  assert.equal(new Uint8Array(await seg.arrayBuffer())[0], 0x47)
+
+  // Les autres : comme avant (ici, hôte refusé par le proxy).
+  for (const ua of [ANDROID_UA, UNKNOWN_UA, '']) assert.equal(await (await ask(FOREIGN, withUa(ua), env, w)).text(), 'Hôte non autorisé', ua)
+  // En-tête interne des relais.
+  assert.ok(isTalk(await (await ask(FOREIGN, withUa(UNKNOWN_UA, { 'x-tu-talk': '1' }), env, w)).text()))
+  // Liste illisible : rien.
+  env.DB.sqlite.prepare(`UPDATE kv SET value = '{oops' WHERE key = 'talk_agents'`).run()
+  assert.equal(await (await ask(FOREIGN, withUa(TALK_UA), env, await load('talk-bad'))).text(), 'Hôte non autorisé')
+})
+
+test('message (relais) : liste du Worker ; agent puis même adresse sous un autre nom ; jamais le site, nos apps ni un jeton', async () => {
+  env.STATS_RELAYS = `r1=${RELAY}`
+  // Avant la liste : comme avant, et rien de retenu.
+  assert.equal(await (await onRelay(FOREIGN, TALK_UA)).text(), 'Hôte non autorisé')
+  setTalk(['OutsideApp'])
+  assert.equal((await ask('/api/admin/dashboard', owner(), env, await load('talk-push'))).status, 200)
+  assert.match(relay.log, /message aux programmes extérieurs : 1 nom\(s\)/)
+  assert.ok(isTalk(await (await onRelay(FOREIGN, TALK_UA)).text()), 'agent de la liste')
+  // Même adresse (127.0.0.1), autre agent inconnu, ni Origin ni jeton : retenue.
+  assert.ok(isTalk(await (await onRelay(FOREIGN, UNKNOWN_UA)).text()), 'adresse retenue')
+  const plain = async (init) => (await realFetch(`${RELAY}${FOREIGN}`, init)).text()
+  assert.equal(await plain({ headers: { 'User-Agent': ANDROID_UA } }), 'Hôte non autorisé', 'notre app (agent connu)')
+  assert.equal(await plain({ headers: { 'User-Agent': UNKNOWN_UA, Origin: 'https://twitchunblock.tech' } }), 'Hôte non autorisé', 'le site')
+  assert.equal(await (await onRelay(`${FOREIGN}&tu=${encodeURIComponent(TOKEN)}`)).text(), 'Hôte non autorisé', 'un jeton de séance')
+  assert.equal(await plain({ headers: { 'User-Agent': UNKNOWN_UA, 'X-Forwarded-For': '192.0.2.7' } }), 'Hôte non autorisé', 'une autre adresse')
+  // Liste vidée : plus rien, ni l'agent ni l'adresse retenue.
+  setTalk([])
+  await ask('/api/admin/dashboard', owner(), env, await load('talk-clear'))
+  assert.match(relay.log, /message aux programmes extérieurs : 0 nom\(s\)/)
+  assert.equal(await (await onRelay(FOREIGN, TALK_UA)).text(), 'Hôte non autorisé')
+  assert.equal(await (await onRelay(FOREIGN, UNKNOWN_UA)).text(), 'Hôte non autorisé')
+  assert.ok(!relay.log.includes('127.0.0.1'), 'jamais d’adresse au journal')
 })
 
 // ── Clients extérieurs (clients.mjs) ──────────────────────────────────────

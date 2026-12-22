@@ -699,6 +699,7 @@ A known client asking again and again for the same playlist that Twitch refuses 
 - **Counters:** the minute counters get `tok`, `tnone`, `tbad`, `texp` (requests with a valid, no, wrong or expired token) and `ext` (requests from outside clients). Each hour also keeps the requests per kind of device and token status, and the 20 busiest outside (or looping) clients: fingerprint, User-Agent (120 characters), Origin (60), reasons, requests by token status, refusals, what they asked for (live playlist, segments, usher, VOD), first and last minute, and how many different channels (counted by salted fingerprint, never named). The Worker stores them with the minutes (`stats_clients`, kept 30 days).
 - **Alert:** with `ALERT_WEBHOOK`, the Worker posts in that private channel one message per notable outside client — 300 requests in the hour, or 20 wrong tokens — at most once a day per relay and client (3 per collection), in English: relay, fingerprint, agent, reasons, requests, period, a link to `/dashboard#outside`. Never an address, no mention pings.
 - **On the dashboard** (`/dashboard#outside`, *Utilisation extérieure*): the token mode and its switch (with a confirmation before **Block** that says what will be refused and the current share of requests without a valid token), requests per token status minute by minute, requests from outside clients, the share without a valid token per kind of device (once it's zero everywhere, **Block** breaks nothing), the table of outside clients over the period, the loops apart, and both in *What happened*.
+- **Message to an outside program:** the `talk_agents` key of the Worker's database (a JSON list of up to 8 agent names, 3 to 60 characters, set by hand) lets me ask the people behind a program to come and talk to me. A request to `/api/proxy` whose User-Agent contains one of the names, in any case, gets a looping "live" playlist of a 10-second video (`public/assets/msg/talk.ts`: who I am and the Discord invite) instead of what it asked for, or a one-quality master playlist leading to it when it asked for usher's. Any address under `public/assets/msg/` sent to the proxy gets the message too, whatever the agent, since a player the program hands the playlist to may not send the same one. The relays get the list with the counters (`ta` in `POST /minutes`, every 5 minutes, or when the dashboard opens) and decide on their own, adding the program's network address, kept 24 hours as a salted fingerprint in memory only: the same connection still gets the message under another name — never with our website's Origin, a session token or a known agent (our apps, native players). An empty list `[]` stops everything at once, the remembered addresses included; the program still shows up among the outside clients.
 
 ---
 
@@ -1114,7 +1115,9 @@ Worker), on a request signed with its key (`POST /minutes`). An empty
 `STATS_WORKER=` in `.env` turns that answer off. The same request brings
 the [proxy session token](#proxy-session-token)'s key and mode, and the
 answer also carries the hour's [outside clients](#outside-use-of-the-proxy)
-(`docker/clients.mjs`); a relay that never gets a key checks no token.
+(`docker/clients.mjs`); a relay that never gets a key checks no token. It
+also brings the names of the [outside programs to show a message
+to](#outside-use-of-the-proxy) (`ta`).
 
 **Master playlist by channel (`LIVE_SOURCE=twitch`, test):** the relay
 then also answers `GET /ping` and `GET /playlist/<channel>.m3u8?…` (the part

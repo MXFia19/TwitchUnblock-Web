@@ -75,7 +75,7 @@ import https from 'node:https'
 import dns from 'node:dns'
 import net from 'node:net'
 import zlib from 'node:zlib'
-import { createHash, webcrypto } from 'node:crypto'
+import { createHash, randomBytes, webcrypto } from 'node:crypto'
 import { Readable, pipeline as pipe } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 // worker.js, copié en .mjs dans l'image : Node le lit alors sans hésiter
@@ -83,7 +83,7 @@ import { pipeline } from 'node:stream/promises'
 import worker from './worker.mjs'
 import { createLiveShare } from './live-share.mjs'
 import { adAtEnd, createMinutes } from './minutes.mjs'
-import { createClients } from './clients.mjs'
+import { createClients, knownAgent } from './clients.mjs'
 
 const PORT = Number(process.env.RELAY_PORT) || 8788
 const PUBLIC_ORIGIN = (process.env.PUBLIC_ORIGIN || '').trim().replace(/\/+$/, '')
@@ -164,6 +164,40 @@ const tokenEnv = () => (proxyToken ? { PROXY_TOKEN: proxyToken } : {})
 // Clients extérieurs du proxy (clients.mjs) : « des nôtres », une origine
 // autorisée (ALLOWED_ORIGINS, l'app des TV LG) ; liste vide : toute origine.
 const clients = createClients({ ourOrigin: (o, ua) => (ALLOWED.length ? ALLOWED.some((re) => re.test(o)) || tvAppOk(o, ua) : Boolean(o)) })
+
+// ── Message à un programme extérieur (worker.js, « talk_agents ») ─────────
+// Noms d'agents reçus du Worker avec les compteurs (/minutes, `ta`). Un
+// programme dont l'agent en contient un reçoit le message (vidéo en boucle,
+// faite par worker.js : en-tête interne x-tu-talk) ; son adresse est retenue
+// 24 h, pour que la même connexion l'ait encore sous un autre nom — jamais
+// pour le site (Origin), un jeton de nos apps ou un agent connu (apps,
+// lecteurs natifs). L'adresse n'est gardée qu'en empreinte au sel tiré au
+// démarrage, en mémoire seulement, jamais écrite.
+let talkAgents = []                 // noms en minuscules ; [] : rien à faire
+const TALK_AGENT_RE = /^[\x20-\x7e]{3,60}$/
+const TALK_AGENTS_MAX = 8
+const TALK_STICKY_MS = 24 * 3600 * 1000
+const TALK_STICKY_MAX = 5000
+const talkSalt = randomBytes(16)
+const talkSeen = new Map()          // empreinte de l'adresse → fin (ms)
+function talkFor({ ip = '', ua = '', origin = '', tu = '' }) {
+  if (!talkAgents.length) return false
+  const now = Date.now()
+  const key = createHash('sha256').update(talkSalt).update(String(ip)).digest('base64url').slice(0, 16)
+  const agent = String(ua || '').toLowerCase()
+  if (agent && talkAgents.some((a) => agent.includes(a))) {
+    if (!talkSeen.has(key) && talkSeen.size >= TALK_STICKY_MAX) {
+      for (const [k, until] of talkSeen) if (until <= now) talkSeen.delete(k)
+      if (talkSeen.size >= TALK_STICKY_MAX) talkSeen.delete(talkSeen.keys().next().value)
+    }
+    talkSeen.set(key, now + TALK_STICKY_MS)
+    return true
+  }
+  const until = talkSeen.get(key)
+  if (!until) return false
+  if (until <= now) { talkSeen.delete(key); return false }
+  return !origin && !tu && !knownAgent(ua)
+}
 
 // ── Source du direct prise depuis ce serveur (LIVE_SOURCE=twitch) ──────────
 // GET /api/get-live?name=<chaîne> : jeton, liste maîtresse et playlists de la
@@ -491,6 +525,12 @@ async function handleMinutes(req, res) {
   else if (TOKEN_MODES.has(asked.tm) && TOKEN_KEY.test(String(asked.tk || ''))) proxyToken = { key: asked.tk, mode: asked.tm }
   // Le mode seulement, jamais la clé.
   if ((proxyToken?.mode || 'off') !== before) console.log(`[relais] jeton du proxy : ${proxyToken?.mode || 'off'}`)
+  // Programmes à qui parler (Worker d'avant : pas de `ta`, rien ne change).
+  if (Array.isArray(asked.ta)) {
+    const next = [...new Set(asked.ta.filter((x) => typeof x === 'string' && TALK_AGENT_RE.test(x.trim())).map((x) => x.trim().toLowerCase()))].slice(0, TALK_AGENTS_MAX)
+    if (next.join('\n') !== talkAgents.join('\n')) console.log(`[relais] message aux programmes extérieurs : ${next.length} nom(s)`)
+    talkAgents = next
+  }
   res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
   res.end(JSON.stringify({ boot: BOOT, version: VERSION || null, hours: minutes.since(from), clients: clients.since(from) }))
 }
@@ -677,6 +717,8 @@ const server = http.createServer(async (req, res) => {
 
     const headers = new Headers()
     if (req.headers.range) headers.set('Range', req.headers.range)
+    const talkIp = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim()
+    if (talkFor({ ip: talkIp, ua: req.headers['user-agent'], origin: req.headers.origin, tu: url.searchParams.get('tu') || '' })) headers.set('x-tu-talk', '1')
     const asked = performance.now()
     const r = await worker.fetch(new Request(url, { headers }), proxyEnv(), { waitUntil() {}, passThroughOnException() {} })
     const wait = performance.now() - asked
