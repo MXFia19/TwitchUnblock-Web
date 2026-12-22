@@ -3,6 +3,7 @@ import { applyStatic as rawApplyStatic } from '../../../public/assets/js/i18n.js
 import { Player as RawPlayer } from '../../../public/assets/js/player.js'
 import { followHidden } from '../lib/surface'
 import { playerPrefs } from '../engine'
+import { addShortcuts } from './shortcuts'
 
 export type EnginePlayer = {
   video: HTMLVideoElement
@@ -11,6 +12,11 @@ export type EnginePlayer = {
   setHeading: (o: { name?: string; title?: string; game?: string; avatar?: string }) => void
   /** Segundos de retraso de la imagen: el chat se sincroniza con esto. */
   chatDelay: () => number
+  seekBy: (seconds: number) => void
+  /** Aviso breve al centro del video. */
+  flash: (text: string) => void
+  /** Muestra los controles un momento. */
+  showUI: () => void
   /** Detiene la lectura (fin del directo): deja de pedir la lista. */
   stop: () => void
   /** Suelta el video. El motor puede volver a cargar otro después. */
@@ -77,6 +83,7 @@ function createShared() {
   applyStatic(root)
   const menu = root.querySelector<HTMLElement>('.p-menu')
   followHidden(menu, 'dropdown', 'bottom-right')
+  addShortcuts(player, areKeysActive)
   if (menu) new MutationObserver(() => compressorAsSwitch(menu)).observe(menu, { childList: true })
   return { root, player }
 }

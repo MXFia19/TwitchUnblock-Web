@@ -228,3 +228,9 @@
     100% { opacity: 0; transform: translate(-50%, -50%); }
   }
 }
+
+/* ── Avisos de teclado y carga (shortcuts.ts) ───────────────────────────── */
+/* El aviso aparece de golpe y solo se desvanece: se repite con cada tecla. */
+.player .p-flash { font-weight: 600; font-variant-numeric: tabular-nums; }
+.player .p-flash.show { animation: p-flash-out 800ms ease-out; }
+@keyframes p-flash-out { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
