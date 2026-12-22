@@ -1,5 +1,5 @@
-import { useRef, useState, type MouseEvent, type PointerEvent } from 'react'
-import type { Stream } from '../engine'
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent } from 'react'
+import { startPreview, stopPreview, type Stream } from '../engine'
 import { t, ui } from '../i18n'
 import { PATHS } from '../router'
 import { Avatar } from './Avatar'
@@ -16,6 +16,8 @@ const REACH = 3
 const PRELOAD = 5
 const SWIPE_PX = 40
 const MAX_TAGS = 3
+/** El video espera a que la tarjeta llegue: al pasar varias, no pide ninguno. */
+const PREVIEW_AFTER_MS = 500
 
 /** Lugar respecto al del centro, por el camino más corto: la lista da la vuelta. */
 function placeOf(i: number, center: number, total: number) {
@@ -25,8 +27,8 @@ function placeOf(i: number, center: number, total: number) {
 
 type Props = { streams: Stream[]; label: string }
 
-/** Directos como en la portada de Twitch: uno al centro con sus datos al lado y
- *  los vecinos asomándose detrás. Flechas, clic en un
+/** Directos como en la portada de Twitch: el del centro se reproduce sin sonido
+ *  con sus datos al lado, y los vecinos asoman detrás. Flechas, clic en un
  *  vecino o deslizar. */
 export function HeroCarousel({ streams, label }: Props) {
   // Por canal y no por posición: la lista se actualiza y puede reordenarse.
@@ -79,19 +81,34 @@ function useSwipe(move: (step: number) => void) {
   }
 }
 
+/** Reproduce sin sonido el directo de la tarjeta central, con la vista previa
+ *  del motor: 360p, y se detiene sola si no se ve o la pestaña se oculta. */
+function usePreview(login: string, isCenter: boolean) {
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!isCenter || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const timer = setTimeout(() => startPreview(box.current, login), PREVIEW_AFTER_MS)
+    return () => { clearTimeout(timer); stopPreview() }
+  }, [login, isCenter])
+  return box
+}
+
 function Slide({ stream: s, place, onPick }: { stream: Stream; place: number; onPick: () => void }) {
   const isCenter = place === 0
+  const box = usePreview(s.login, isCenter)
   // Un vecino no abre su canal: pasa al centro.
   const pick = (e: MouseEvent) => {
     if (isCenter) return
     e.preventDefault()
     onPick()
   }
+  // `className` fijo: el motor agrega y quita `previewing` en este elemento.
   return (
-    <div aria-hidden={!isCenter} data-pos={Math.max(-REACH, Math.min(REACH, place))} onClick={pick} className="hero-slide">
+    <div ref={box} aria-hidden={!isCenter} data-pos={Math.max(-REACH, Math.min(REACH, place))} onClick={pick} className="hero-slide">
       {s.thumb && Math.abs(place) <= PRELOAD && <img src={thumbAt(s.thumb, '80x45')} alt="" draggable={false} className="hero-blur" />}
       <div className="hero-media">
         {s.thumb && Math.abs(place) <= PRELOAD && <img src={thumbAt(s.thumb, '880x496')} alt="" draggable={false} />}
+        <video muted playsInline aria-hidden="true" />
       </div>
       <a
         href={PATHS.channel(s.login)}
