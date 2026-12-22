@@ -21,6 +21,10 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     if (e.data?.type === 'open') navigate(e.data.url)
   })
 }
+// Sin menú del clic derecho, como una app; en los campos sí, para pegar.
+document.addEventListener('contextmenu', (e) => {
+  if (!(e.target instanceof Element && e.target.closest('input, textarea'))) e.preventDefault()
+})
 // Permiso negado en Twitch, sin ventana emergente: lo anota index.html.
 try {
   if (sessionStorage.getItem('tu_login_cancelled')) {
