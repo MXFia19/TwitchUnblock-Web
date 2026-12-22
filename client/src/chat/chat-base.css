@@ -208,6 +208,13 @@
 .msg.deleted .msg-body { text-decoration: line-through; opacity: 0.45; }
 .msg.sys { padding: 6px 16px; color: var(--muted); font-size: 0.88em; font-style: italic; text-align: center; cursor: default; }
 .msg.sys:hover { background: none; }
+/* Ligne « En réponse à » : un bouton (historique de la conversation, showConversation). */
+.msg-reply { display: flex; align-items: center; gap: 4px; width: 100%; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.82em; text-align: left; cursor: pointer; }
+.msg-reply:hover { color: var(--text); }
+.msg-reply > svg { flex: none; }
+.msg-reply span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.msg-reply.open { align-items: flex-start; }
+.msg-reply.open span { white-space: normal; overflow-wrap: anywhere; }
 /* Message d'origine retrouvé : éclairé un instant. */
 .msg-sep { display: flex; align-items: center; gap: 10px; padding: 8px 12px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 .msg-sep::before, .msg-sep::after { content: ''; flex: 1; height: 1px; background: var(--line-strong); }
