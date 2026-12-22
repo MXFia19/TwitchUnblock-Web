@@ -1,6 +1,7 @@
 // Textos de la interfaz: primero los del motor (i18n.js, 7 idiomas); aquí solo
 // los que él no tiene, en los mismos idiomas.
 import { useSyncExternalStore } from 'react'
+import { flushSync } from 'react-dom'
 import { deviceLang, lang, setLang, t as engineT } from '../../public/assets/js/i18n.js'
 
 const LANG_ORDER = ['en', 'fr', 'es', 'it', 'ru', 'zh-Hant', 'ar']
@@ -55,9 +56,15 @@ export function useLang() {
   return lang()
 }
 
-/** Cambia el idioma de todo sin recargar; '' es el del dispositivo. */
+/** Cambia el idioma de todo sin recargar; '' es el del dispositivo. Los textos
+ *  se funden (transitions.css); lo que queda igual no se nota. */
 export function changeLang(id: string) {
-  setLang(id || deviceLang())
-  changes++
-  for (const fn of listeners) fn()
+  const apply = () => {
+    setLang(id || deviceLang())
+    changes++
+    for (const fn of listeners) fn()
+  }
+  const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (isStill || !document.startViewTransition) return apply()
+  document.startViewTransition(() => flushSync(apply))
 }

@@ -340,3 +340,13 @@
 
 /* Pista de 36 px con pulgar de 16 y 2 de aire: recorre 16. */
 :root { --toggle-travel: 16px; --toggle-track: 150ms; }
+
+/* ── Text swap soft (34) para toda la página, al cambiar de idioma ──
+   Una captura de antes y la página de después se cruzan en su sitio. Sin
+   desenfoque: sería la ventana entera. */
+:root { --text-soft-dur: 300ms; --text-soft-ease: ease-in-out; }
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--text-soft-dur);
+  animation-timing-function: var(--text-soft-ease);
+}
