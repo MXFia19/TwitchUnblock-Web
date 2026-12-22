@@ -248,7 +248,7 @@ Without the extension, with its connection to the site turned off, or on a phone
 - A closed list of operations, every argument checked on both sides (channel login, amounts from 1 to 250,000…): no free GQL request, no generic relay. Every answer is checked again by the site before use; a malformed one is an error, never a guess.
 - Spending points (bets, paid poll votes, rewards) and voting need a real click: the site sends the request inside the click on **Confirm**, **Vote** or **Redeem**, and the extension refuses it otherwise, or when *Predictions, votes and rewards from the site* is off. Its settings are only changed in its own window, never by the page.
 - Since 0.3.0, **one real click per spend**: the content script keeps the page's trusted clicks (`isTrusted`, which no page script can fake); a spend, a follow, a clip or a badge choice needs one less than 5 s old and not already used — the browser's activation, true for a few seconds after any click, used to let several through
-- **Content-Security-Policy** (a `<meta>` tag in `public/index.html`, so it holds on any host: Cloudflare Pages, Docker): only the site's own scripts, hls.js from its two CDNs, and, by their SHA-256, the page's two inline scripts and the three `onerror` handlers the scripts write into the HTML; no plugins (`object-src 'none'`), no `<base>` (`base-uri 'none'`). `node tools/csp-check.mjs` checks it (`--fix` rewrites it), and the *Docker image* workflow runs it
+- **Content-Security-Policy** (a `<meta>` tag in `public/index.html` and `public/classic.html`, so it holds on any host: Cloudflare Pages, Docker): only the site's own scripts, hls.js from its two CDNs, and, by their SHA-256, each page's inline scripts and the three `onerror` handlers the scripts write into the HTML; no plugins (`object-src 'none'`), no `<base>` (`base-uri 'none'`). `node tools/csp-check.mjs` checks it (`--fix` rewrites it), and the *Docker image* workflow runs it
 - The extension limits the pace itself (reads at most once per 3 s per channel, one minute watched per 50 s, one drops pulse per 8 s, one clip per 10 s, 60 requests a minute in all; the higher-qualities playlists on their own budget, 240 a minute, read from Twitch at most once a second each).
 - The account's events (0.3.0) come from Twitch's Hermes, to which only the extension connects, with the session; the page gets a closed list of numbers and ids (balance, gain, chest claimed, prediction result, drop progress), checked by the content script and again by the site.
 - Higher qualities (0.2.0) are the one thing more that reaches the page: the account's live playlists, **rewritten** by the extension — playback tags, ad breaks without Twitch's tracking attributes, and the addresses of the video segments on Twitch's CDN. The playback token, the usher address and the playlists' own addresses stay in the extension; the page only gets a random id per quality, valid for that Twitch session (6 h at most). A segment address gives a few seconds of that live and nothing about the account. No `declarativeNetRequest`: the page gets no right to read Twitch by itself.
@@ -550,11 +550,14 @@ button in the website's top bar leads there too.
 ## Repository layout
 
 ```
-public/              The website, served as-is by Cloudflare Pages (no build step)
-  index.html
+client/              Source of the interface (React, TypeScript, Tailwind), built into public/ (see Interface)
+public/              The website, served as-is by Cloudflare Pages (no build step on the server)
+  index.html         The interface, built from client/index.html: don't edit it here
+  classic.html       The previous interface, for what the new one doesn't have yet (see Interface)
   apps.html          Apps page (/apps): features, a phone to tour the app, install on each device
   assets/
-    styles.css
+    app/             The interface's script and styles, built from client/: don't edit them here
+    styles.css       Styles of classic.html
     js/
       main.js        Navigation, home, streamer page, settings
       player.js      Video player (hls.js)
@@ -566,6 +569,7 @@ public/              The website, served as-is by Cloudflare Pages (no build ste
       i18n.js        Translations (Russian in i18n-ru.js, Traditional Chinese in i18n-zh-Hant.js, Italian in i18n-it.js, Arabic in i18n-ar.js)
       store.js       History, progress, preferences (localStorage)
       util.js        Escaping, formatting, icons
+      icons-keyline.js  The icons' drawings (Keyline, MIT), used by util.js
       connect.js     TwitchUnblock Connect: bridge to the browser extension
       hq.js          Higher qualities (1440p+) through the extension, ad-break fallback
       journal.js     Detailed log (setting), page requests, “Page frozen” watch, “Page stopped on screen” heartbeat
@@ -788,7 +792,7 @@ Everything lives at the top of `public/assets/js/api.js`:
 ## Deployment
 
 ### Website (Cloudflare Pages)
-The Cloudflare Pages project `twitchunblock-web` is connected to this repository: every push to `main` is deployed to https://twitchunblock-web.pages.dev, every other branch to its own preview (`test-17d298` → https://test-17d298.twitchunblock-web.pages.dev). Settings: no framework, no build command, **build output directory `public`** (without it, the whole repository is served and the home page is a 404). With no top-level `404.html`, Pages serves `index.html` for unknown paths (channels, VODs…) and drops `.html` from addresses, like `vercel.json` did.
+The Cloudflare Pages project `twitchunblock-web` is connected to this repository: every push to `main` is deployed to https://twitchunblock-web.pages.dev, every other branch to its own preview (`test-17d298` → https://test-17d298.twitchunblock-web.pages.dev). Settings: no framework, no build command (the interface is committed already built, see [Interface](#interface)), **build output directory `public`** (without it, the whole repository is served and the home page is a 404). With no top-level `404.html`, Pages serves `index.html` for unknown paths (channels, VODs…) and drops `.html` from addresses, like `vercel.json` did.
 
 **Domain (since 15 December 2026):** `twitchunblock.tech`, its DNS at Cloudflare. The apex is a custom domain of the Pages project (production), `www` too, sent to the apex by a Redirect Rule. `api.twitchunblock.tech` is a custom domain of the Worker, added in the dashboard (not in `wrangler.toml`: a deploy that declares routes replaces the dashboard's, and turns `workers.dev` off unless `workers_dev = true`). `relais.twitchunblock.tech` (Paris) and `bg.twitchunblock.tech` (the "bg" relay: Sofia until 15 December 2026, then Chisinau, Moldova) are DNS-only A records (never proxied: video through Cloudflare's proxy is against its terms), listed in each relay's `RELAY_ALIASES`. The free addresses (pages.dev, workers.dev, duckdns, sslip.io) stay in service for good, as fallbacks and for the day the domain expires.
 
