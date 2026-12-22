@@ -1,8 +1,8 @@
 import { useState } from 'react'
-import { LANGS } from '../../../public/assets/js/i18n.js'
 import { applyChatPrefs } from '../chat/engine-chat'
 import { playerPrefs } from '../engine'
-import { lang, t } from '../i18n'
+import { t } from '../i18n'
+import { LanguageMenu } from './LanguageMenu'
 
 /** Preferencias del motor (store.js) que se pueden cambiar aquí. */
 type PrefKey = 'lowLatency' | 'clickPause' | 'bgDataSaver' | 'chatSync' | 'timestamps' | 'hideBots' | 'hideGiftSubs'
@@ -39,30 +39,12 @@ export function Settings() {
           {g.rows.map((r) => <PrefSwitch key={r.key} row={r} />)}
         </section>
       ))}
-      <div className="pt-1"><LanguageSelect /></div>
+      <div className="pt-1"><LanguageMenu /></div>
     </>
   )
 }
 
 const HAS_HINT: PrefKey[] = ['lowLatency', 'bgDataSaver', 'chatSync']
-
-/** El idioma vale para toda la página, motor incluido: se recarga. */
-function LanguageSelect() {
-  const { prefs, savePrefs } = playerPrefs()
-  return (
-    <label className="flex items-center gap-4 px-3 py-2">
-      <span className="flex-1 text-sm font-medium">{t('language')}</span>
-      <select
-        value={prefs.lang ? lang() : ''}
-        onChange={(e) => { prefs.lang = e.target.value; savePrefs(); location.reload() }}
-        className="cursor-pointer rounded-lg bg-raised px-2 py-1.5 text-sm shadow-field"
-      >
-        <option value="">{t('lang_auto')}</option>
-        {LANGS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
-      </select>
-    </label>
-  )
-}
 
 function PrefSwitch({ row }: { row: Row }) {
   const { prefs, savePrefs } = playerPrefs()
@@ -85,7 +67,7 @@ function PrefSwitch({ row }: { row: Row }) {
       aria-checked={isOn}
       onClick={toggle}
       title={HAS_HINT.includes(row.key) ? t(`${row.label}_sub`) : undefined}
-      className="flex w-full items-center gap-4 rounded-lg px-3 py-2 text-left hover:bg-raised"
+      className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-raised"
     >
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-medium">{t(row.label)}</span>
