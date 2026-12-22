@@ -79,3 +79,12 @@ export async function getTopCategories(cursor: unknown = null): Promise<Page<Cat
 }
 
 export type Page<T> = { items: T[]; cursor: unknown }
+
+/** Categoría por su nombre de dirección («just-chatting»), o null. */
+export const getCategoryBySlug = (slug: string) => api.getCategoryBySlug(slug) as Promise<Category | null>
+
+/** Directos de una categoría, 30 por página. */
+export async function getCategoryStreams(id: string, cursor: unknown = null): Promise<Page<Stream>> {
+  const page = (await api.getCategoryStreams(id, cursor as null)) as { items?: Stream[]; cursor?: unknown }
+  return { items: page.items ?? [], cursor: page.cursor ?? null }
+}
