@@ -16,7 +16,7 @@ import { Hermes } from './chat/hermes.js'
 import * as usage from './usage.js'
 import * as multi from './multi.js'
 import * as dl from './download.js'
-import { initTv } from './tv.js'
+import { initTv, tvMode } from './tv.js'
 import { CHANGELOG } from './changelog.js'
 import { ACCOUNT_MIN_VERSION, EVENTS_KEEP_EVERY, PROXY_MIN_VERSION, canAccount, canIdentity, canProxy, canRecap, compareVersions, connect, extBrowser, installUrlFor, proxySlots } from './connect.js'
 import { errorText as connectErrorText, freshDrop } from './chat/connect-live.js'
@@ -280,7 +280,10 @@ async function boot() {
 
   // L'adresse ouvre la page voulue (/xqc, /videos/123, /directory…), et les
   // boutons précédent / suivant du navigateur passent d'une page à l'autre.
-  window.addEventListener('popstate', () => applyRoute(routeFromLocation()))
+  window.addEventListener('popstate', () => {
+    if (isMoved(location.pathname + location.search)) return location.reload()
+    applyRoute(routeFromLocation())
+  })
   // Site ouvert par une notification (« notif », mis par sw.js) : la marque
   // sort de l'adresse, et « Ouvrir dans l'app iPhone » vaut comme plus haut.
   const opened = new URL(location.href)
@@ -330,11 +333,22 @@ function userNavigates(e) {
 document.addEventListener('click', userNavigates, true)
 document.addEventListener('submit', userNavigates, true)
 
+/** pages that live in the new interface (client/src/router.ts). tv mode, a playlist and a running
+ *  download stay here */
+const MOVED = /^\/$|^\/directory(\/|$)|^\/(?!clip$|videos$)[^/?]+$|^\/[^/]+\/videos(\?filter=highlights)?$|^\/videos\/\d{6,}$/i
+const isMoved = (path) => !tvMode && !state.playlist && !dl.pending() && MOVED.test(path)
+
 /** `watch` marque l'entrée d'un lecteur : « /xqc » est la page de la chaîne,
  *  ou son direct quand on l'a lancé (précédent / suivant le rouvrent). */
-function go(path, { replace = false, watch = false } = {}) {
+function go(path, { replace = false, watch = false, at = null } = {}) {
   if (!path) return
   if (location.pathname + location.search === path && Boolean(history.state?.watch) === watch) return
+  if (!routing && isMoved(path)) {
+    // without `watch`, a channel's address is its page, not its stream
+    const page = !watch && /^\/(?!directory$)[^/?]+$/.test(path) ? `${path}/videos` : path
+    location[replace ? 'replace' : 'assign'](at ? `${page}?t=${Math.floor(at)}s` : page)
+    return
+  }
   const entry = watch ? { watch: true } : null
   try {
     if (routing || replace) history.replaceState(entry, '', path)
@@ -7218,7 +7232,7 @@ async function openVod(id, preset, { keepPlaylist = false, at = null, fromLive =
   state.watch = { kind: 'vod', id: vodId, info: null, links: null, fromLive }
   const token = state.watch
   showWatch('vod', known.title || `VOD ${vodId}`)
-  go(`/videos/${vodId}`, { watch: true })
+  go(`/videos/${vodId}`, { watch: true, at })
 
   const [links, meta] = await Promise.all([
     api.getVodLinks(vodId).catch((e) => ({ error: e?.status ? 'missing' : 'network' })),

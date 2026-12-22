@@ -42,7 +42,7 @@ let asked = null        // dernière VOD pour laquelle la feuille a été demand
 
 /** Téléchargement pas encore réglé : en cours, ou interrompu avec une partie
  *  à reprendre, à garder ou à abandonner (son fichier est toujours ouvert). */
-const pending = () => ['running', 'stopped', 'saving'].includes(job?.state)
+export const pending = () => ['running', 'stopped', 'saving'].includes(job?.state)
 
 /** @param {{ openSheet: (html: string) => void, closeSheet: () => void }} o */
 export function init(o) {
