@@ -134,6 +134,12 @@
 }
 .chat .msg-sep::before, .chat .msg-sep::after { background: var(--line); }
 
+.chat .btn.sm { border-radius: 10px; font-weight: 500; }
+.chat .btn.primary { background: var(--color-accent); color: #fff; box-shadow: var(--shadow-depth); }
+.chat .btn.primary:hover { background: var(--color-accent-hi); }
+.chat .btn.ghost { border: 0; background: var(--card-hi); box-shadow: var(--shadow-field); }
+.chat .btn.ghost:hover { background: var(--surface); }
+
 /* ── Redacción ──────────────────────────────────────────────────────── */
 .chat .chat-composer { padding: 6px 12px calc(12px + var(--safe-b)); border-top: 0; }
 .chat .chat-modes { gap: 4px; padding: 0 0 8px; }
