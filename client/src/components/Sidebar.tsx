@@ -3,9 +3,9 @@ import type { Channel } from '../engine'
 import type { Async } from '../lib/useAsync'
 import { cn } from '../lib/cn'
 import { t, ui } from '../i18n'
-import { viewersLabel, viewersShort } from '../lib/format'
 import { PATHS } from '../router'
 import { Avatar } from './Avatar'
+import { Viewers } from './Viewers'
 import { Icon } from './Icon'
 
 type Props = {
@@ -139,11 +139,7 @@ function RowText({ channel: c }: { channel: Channel }) {
         <span title={s?.game || undefined} className="block truncate text-xs text-subtle">{s ? s.game || t('live_now') : t('offline')}</span>
       </span>
       {s && (
-        <span className="flex shrink-0 items-center gap-1.5 text-xs tabular-nums text-muted">
-          <span className="size-2 rounded-full bg-live" aria-hidden="true" />
-          <span aria-hidden="true">{viewersShort(s.viewers)}</span>
-          <span className="sr-only">{viewersLabel(s.viewers)}</span>
-        </span>
+        <Viewers value={s.viewers} className="shrink-0 text-muted" />
       )}
     </>
   )
