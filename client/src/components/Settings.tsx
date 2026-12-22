@@ -3,10 +3,6 @@ import { LANGS } from '../../../public/assets/js/i18n.js'
 import { applyChatPrefs } from '../chat/engine-chat'
 import { playerPrefs } from '../engine'
 import { lang, t } from '../i18n'
-import { popoverDropdown } from '../lib/surface'
-import { Icon } from './Icon'
-
-const PANEL_ID = 'settings-panel'
 
 /** Preferencias del motor (store.js) que se pueden cambiar aquí. */
 type PrefKey = 'lowLatency' | 'clickPause' | 'bgDataSaver' | 'chatSync' | 'timestamps' | 'hideBots' | 'hideGiftSubs'
@@ -34,35 +30,16 @@ const GROUPS: { title: string; rows: Row[] }[] = [
   },
 ]
 
-/** Engrane de la barra superior: panel con el menu-dropdown de transitions.dev.
- *  Los cambios se guardan y se aplican al momento. */
-export function SettingsButton() {
+/** Preferencias dentro del menú de la cuenta. Se guardan y aplican al momento. */
+export function Settings() {
   return (
     <>
-      <button
-        type="button"
-        popoverTarget={PANEL_ID}
-        aria-label={t('settings')}
-        className="press grid size-10 place-items-center rounded-lg text-muted hover:bg-surface hover:text-fg"
-      >
-        <Icon name="settings" />
-      </button>
-      <div
-        id={PANEL_ID}
-        ref={popoverDropdown}
-        popover="auto"
-        role="dialog"
-        aria-label={t('settings')}
-        data-origin="top-right"
-        className="t-dropdown inset-auto right-[max(1rem,env(safe-area-inset-right))] top-16 m-0 max-h-[calc(100dvh-5rem)] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-line bg-surface p-2 text-fg shadow-float"
-      >
-        {GROUPS.map((g) => (
-          <section key={g.title} className="border-b border-line py-1">
-            {g.rows.map((r) => <PrefSwitch key={r.key} row={r} />)}
-          </section>
-        ))}
-        <LanguageSelect />
-      </div>
+      {GROUPS.map((g) => (
+        <section key={g.title} className="border-b border-line py-1">
+          {g.rows.map((r) => <PrefSwitch key={r.key} row={r} />)}
+        </section>
+      ))}
+      <div className="pt-1"><LanguageSelect /></div>
     </>
   )
 }

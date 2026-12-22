@@ -4,7 +4,6 @@ import { PATHS } from '../router'
 import { AccountButton } from './AccountButton'
 import { Logo } from './Logo'
 import { SearchBox } from './SearchBox'
-import { SettingsButton } from './SettingsButton'
 
 const nav = () => [
   { href: PATHS.following, label: t('home_followed') },
@@ -40,7 +39,6 @@ export function TopBar({ current }: Props) {
       <SearchBox />
 
       <div className="flex shrink-0 items-center justify-end gap-1">
-        <SettingsButton />
         <AccountButton />
       </div>
     </header>
