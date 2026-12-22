@@ -1,10 +1,8 @@
-// Movimiento de los paneles del chat del motor (view.js), que los quita de
-// golpe: transitions.dev para los emotes, el mensaje fijado y los avisos.
+// transitions for the engine's chat panels, which it removes at once
 import { ICONS } from '../icons'
 import { followHidden } from '../lib/surface'
 import type { EngineChat } from './engine-chat'
 
-/** Lo que se envuelve del ChatView del motor. */
 type Internals = EngineChat & {
   hidePicker: () => void
   renderDrops: (card: unknown, fromCx?: boolean) => void
@@ -26,17 +24,16 @@ export function chatMotion(root: HTMLElement, view: EngineChat) {
   pinnedMessage(q('.chat-pinned'))
   notices(q('.chat-events'), q('.chat-drops'), chat)
   syncChip(q('.chat-sync'), chat)
-  // Los paneles que suben desde la redacción no pasan del alto de la lista.
+  // panels that rise from the composer stay within the list
   const list = q('.chat-list')
   new ResizeObserver(() => root.style.setProperty('--list-h', `${list.offsetHeight}px`)).observe(list)
 }
 
-/** Menu dropdown (05) y tabs sliding (16). */
+/** menu dropdown (05) and sliding tabs (16) */
 function emotePicker(picker: HTMLElement, tabs: HTMLElement, grid: HTMLElement, chat: Internals) {
   followHidden(picker, 'dropdown', 'bottom-right')
 
-  // El motor rehace los botones en cada cambio; la píldora es un ::before de
-  // la barra y solo recibe a dónde ir. Recién abierto, aparece ya en su sitio.
+  // the engine rebuilds the tabs, so the pill is a ::before that only gets a position
   let isFresh = true
   const movePill = () => {
     const active = tabs.querySelector<HTMLElement>('.active')
@@ -52,21 +49,20 @@ function emotePicker(picker: HTMLElement, tabs: HTMLElement, grid: HTMLElement, 
   new MutationObserver(movePill).observe(tabs, { childList: true })
   new ResizeObserver(movePill).observe(tabs)
 
-  // El motor vacía la cuadrícula al cerrar: se vería el panel en blanco
-  // mientras se desvanece. Se vacía cuando ya no se ve.
+  // the engine empties the grid on close: wait until the panel has faded
   chat.hidePicker = () => {
     picker.hidden = true
     isFresh = true
     setTimeout(() => { if (picker.hidden) grid.replaceChildren() }, cssMs('--dropdown-close-dur'))
   }
-  // Clic fuera lo cierra, como a los demás menús. Al escribir sigue abierto.
+  // click outside to close, typing keeps it open
   document.addEventListener('pointerdown', (e) => {
     if (picker.hidden || !(e.target instanceof Element)) return
     if (!e.target.closest('.emote-picker, .chat-input-row, .chat-info')) chat.hidePicker()
   }, true)
 }
 
-/** Card resize (01): el mensaje fijado crece y se encoge al desplegarlo. */
+/** card resize (01): the pinned message grows and shrinks */
 function pinnedMessage(pin: HTMLElement) {
   let isOpen = false
   let wasHidden = pin.hidden
@@ -77,7 +73,7 @@ function pinnedMessage(pin: HTMLElement) {
     if (!panel || isStill()) return
     const midway = resize?.playState === 'running' ? panel.offsetHeight : null
     resize?.cancel()
-    // `is-folding`: el texto sigue en varias líneas mientras se encoge.
+    // is-folding: the text keeps its lines while it shrinks
     pin.classList.remove('is-folding')
     const folded = isOpen ? pin.offsetHeight : panel.offsetHeight
     if (!isOpen) {
@@ -131,17 +127,16 @@ function syncChip(chip: HTMLElement, chat: Internals) {
   }
 }
 
-/** Raid, Hype, predicciones y drops. */
+/** raid, hype, predictions and drops */
 function notices(events: HTMLElement, drops: HTMLElement, chat: Internals) {
   new MutationObserver((records) => {
     for (const node of records.flatMap((r) => [...r.removedNodes])) {
-      // Fuera de `.chat-events`: el motor busca ahí sus tarjetas por clase y
-      // tomaría la que se está yendo.
+      // outside .chat-events, where the engine looks up its cards by class
       if (node instanceof HTMLElement && node.matches(CARDS) && !node.isConnected) leaveAsToast(node, events)
     }
   }).observe(events, { childList: true })
 
-  // Los drops se vacían en la misma llamada que los oculta.
+  // drops are emptied in the same call that hides them
   const render = chat.renderDrops.bind(chat)
   chat.renderDrops = (card, fromCx) => {
     if (!card && !drops.hidden) leaveAsToast(drops, drops)
@@ -149,8 +144,7 @@ function notices(events: HTMLElement, drops: HTMLElement, chat: Internals) {
   }
 }
 
-/** Toast close (22): una copia de `card` se va hacia arriba, detrás de
- *  `after`, mientras su hueco se cierra. */
+/** toast close (22): a copy of the card moves up while its gap closes */
 function leaveAsToast(card: HTMLElement, after: HTMLElement) {
   if (isStill() || !after.isConnected) return
   const ghost = card.cloneNode(true) as HTMLElement

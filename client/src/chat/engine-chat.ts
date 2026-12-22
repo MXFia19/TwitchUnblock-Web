@@ -1,4 +1,4 @@
-// El chat del motor (public/assets/js/chat/view.js) con tipos mínimos.
+// the engine's chat (chat/view.js), minimally typed
 import { ChatView } from '../../../public/assets/js/chat/view.js'
 import { applyStatic as rawApplyStatic } from '../../../public/assets/js/i18n.js'
 import { playerPrefs } from '../engine'
@@ -11,7 +11,7 @@ export type EngineChat = {
   openLive: (o: { channel: string; channelId: string | null }) => void
   openOffline: (channel: string, channelId?: string | null) => void
   close: () => void
-  /** Reconecta con la cuenta nueva (o sin cuenta) en el mismo canal. */
+  /** reconnects to the same channel with the new account */
   sessionChanged: () => void
   applyPrefs: () => void
 }
@@ -26,7 +26,7 @@ type Hooks = {
 const Chat = ChatView as unknown as new (root: HTMLElement, o: Record<string, unknown>) => EngineChat
 const applyStatic = rawApplyStatic as (root: ParentNode) => void
 
-// Uno solo para toda la visita, por lo mismo que el Player (engine-player.ts).
+// one for the whole visit, like the player
 let shared: { root: HTMLElement; chat: EngineChat } | null = null
 let active: Hooks | null = null
 
@@ -55,7 +55,7 @@ function createShared() {
   return { root, chat }
 }
 
-/** Lo que el motor ya escribió en el idioma anterior. Los mensajes se quedan. */
+/** what the engine already wrote in the previous language. messages stay */
 function translateOpen(chat: EngineChat, status: HTMLElement | null) {
   const view = chat as EngineChat & {
     setStatus: (state: string | undefined) => void
@@ -69,7 +69,7 @@ function translateOpen(chat: EngineChat, status: HTMLElement | null) {
   view.applyPrefs()
 }
 
-/** Pone el chat en `host` y lo entrega con su limpieza. */
+/** moves the chat into host and returns its cleanup */
 export function mountChat(host: HTMLElement, hooks: Hooks): { chat: EngineChat; release: () => void } {
   shared ??= createShared()
   const { root, chat } = shared
@@ -82,5 +82,4 @@ export function mountChat(host: HTMLElement, hooks: Hooks): { chat: EngineChat; 
   return { chat, release }
 }
 
-/** Aplica al chat abierto los ajustes que se acaban de cambiar. */
 export const applyChatPrefs = () => shared?.chat.applyPrefs()

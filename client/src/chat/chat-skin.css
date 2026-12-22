@@ -1,7 +1,4 @@
-/* Aspecto propio del chat del motor. Va después de chat-base.css.
-   Misma superficie que la barra lateral (bg-panel), para que los dos
-   paneles flotantes se lean como uno solo; los avisos (drops, tren del
-   Hype, predicciones) son tarjetas dentro del panel, no franjas. */
+/* our look for the engine's chat. loads after chat-base.css */
 
 .chat {
   --text: var(--color-fg);
@@ -16,7 +13,7 @@
 }
 .chat .ic { stroke-width: 1.75; }
 
-/* Botones de ícono: cuadrados con esquinas suaves, presión de 0.96. */
+/* icon buttons */
 .chat .icon-btn {
   border-radius: 8px; color: var(--muted);
   transition: background-color 150ms ease, color 150ms ease, transform 160ms var(--ease-out-strong);
@@ -27,20 +24,20 @@
   .chat .icon-btn:hover { color: var(--text); background: rgb(255 255 255 / 0.06); }
 }
 
-/* Botones de texto: la misma presión que el resto del cliente. */
+/* text buttons */
 .chat .btn {
   transition: background-color 150ms ease, border-color 150ms ease, transform 160ms var(--ease-out-strong);
 }
 .chat .btn:active { transform: scale(0.96); }
 
-/* Barras de desplazamiento finas, del color de las superficies. */
+/* thin scrollbars */
 .chat :is(.chat-list, .emote-grid, .bot-cmds-list) {
   scrollbar-width: thin;
   scrollbar-color: var(--color-raised) transparent;
 }
 
-/* ── Encabezado ─────────────────────────────────────────────────────── */
-/* El motor no le pone título: «Chat» a la izquierda, herramientas a la derecha. */
+/* ── header ── */
+/* title on the left, tools on the right */
 .chat .chat-head { height: 48px; gap: 4px; padding: 0 8px 0 16px; }
 .chat .chat-head::before {
   content: 'Chat'; flex: none; margin-right: 6px;
@@ -62,7 +59,7 @@
 .chat .chat-sync.off .sync-icon { color: inherit; opacity: 0.7; }
 .chat .chat-sync:hover { background: rgb(255 255 255 / 0.12); }
 
-/* ── Tarjetas de aviso ──────────────────────────────────────────────── */
+/* ── notices ── */
 .chat :is(.chat-drops, .chat-hype, .chat-raid, .chat-pred, .chat-tpoll) {
   margin: 8px 8px 0; border: 0; border-radius: 12px;
   background: var(--card-hi);
@@ -72,7 +69,7 @@
 .chat .chat-drops > img { width: 32px; height: 32px; }
 .chat .chat-drops strong { font-weight: 600; }
 .chat .chat-drops .drops-meta a { color: var(--color-accent-hi); font-weight: 500; }
-/* Entran desde arriba; su salida, en chat-motion.ts. */
+/* they enter from the top and leave in chat-motion.ts */
 .chat :is(.chat-drops, .chat-hype, .chat-raid, .chat-pred, .chat-tpoll, .chat-pinned) {
   --toast-distance: -8px;
 }
@@ -83,7 +80,7 @@
 .chat-leaving { flex: none; display: flow-root; overflow: clip; }
 .chat-leaving:has(.chat-pinned.open) { position: relative; z-index: 6; overflow: visible; }
 
-/* Mensaje fijado. Desplegado, el panel flota sobre la lista. */
+/* pinned message: once open it floats over the list */
 .chat .chat-pinned { margin: 8px 8px 0; border: 0; border-radius: 12px; background: none; }
 .chat .chat-pinned .pin-panel {
   overflow: hidden; padding: 8px 6px 8px 10px; border: 0; border-radius: 12px;
@@ -97,8 +94,7 @@
 .chat .chat-pinned.is-folding .pin-body { white-space: normal; overflow-wrap: anywhere; max-height: 40vh; }
 .chat .chat-pinned.is-folding .pin-row { align-items: flex-start; }
 
-/* Tren del Hype (view.js renderHype). Un clic lo pliega (.folded): la segunda
-   línea se encoge en vez de desaparecer de golpe. */
+/* hype train: a click folds its second line */
 .chat .chat-hype { padding: 10px 12px; }
 .chat .hype-head { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--color-accent-hi); }
 .chat .hype-head > b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-weight: 600; }
@@ -118,9 +114,8 @@
 .chat .hype-dot.on { border-color: transparent; background: var(--color-accent); }
 .chat .hype-sub { min-width: 0; font-size: 11px; color: var(--muted); }
 
-/* ── Mensajes ───────────────────────────────────────────────────────── */
-/* Filas con esquinas redondeadas y 6 px de aire a los lados: al pasar el
-   mouse se marca una píldora, no una franja de borde a borde. */
+/* ── messages ── */
+/* rounded rows, so hover marks a pill and not a full stripe */
 .chat .chat-list { padding: 6px 0 10px; }
 .chat .msg {
   margin: 0 6px; padding: 3px 10px; border-radius: 8px;
@@ -142,7 +137,7 @@
 }
 .chat .msg-sep::before, .chat .msg-sep::after { background: var(--line); }
 
-/* ── Emotes ─────────────────────────────────────────────────────────── */
+/* ── emotes ── */
 .chat .emote-picker {
   left: 12px; right: 12px; height: min(340px, var(--list-h, 340px)); border: 0; border-radius: 16px;
   box-shadow: inset 0 0 0 1px var(--line-strong), var(--shadow-float);
@@ -150,7 +145,7 @@
 .chat .emote-picker-head { position: relative; z-index: 2; padding: 10px 10px 8px; }
 .chat .emote-search { border: 0; border-radius: 10px; background: var(--card-hi); box-shadow: var(--shadow-field); transition: box-shadow 150ms ease; }
 .chat .emote-search:focus { box-shadow: var(--shadow-field-focus); }
-/* Con «Favoritos» y nombres largos no caben: la barra se desliza. */
+/* the tabs scroll when long names do not fit */
 .chat .emote-tabs {
   position: relative; margin-top: 10px; gap: 0; border: 0; border-radius: 999px;
   background: var(--color-bg); overflow-x: auto; scrollbar-width: none;
@@ -162,7 +157,7 @@
 .chat .emote-tabs button.active { background: none; box-shadow: none; color: var(--text); }
 .chat .emote-section { font-size: 12px; font-weight: 500; letter-spacing: normal; text-transform: none; color: var(--color-subtle); }
 .chat .emote-grid > .emote-cells:first-child { padding-top: 0; }
-/* Desvanecido arriba y abajo de la lista. */
+/* fade at both ends of the list */
 .chat .emote-picker-head::after, .chat .emote-picker::after {
   content: ''; position: absolute; left: 0; right: 0; z-index: 1; height: 12px; pointer-events: none;
   background: linear-gradient(to bottom, var(--card-hi), transparent);
@@ -170,9 +165,8 @@
 .chat .emote-picker-head::after { top: 100%; margin-top: -4px; }
 .chat .emote-picker::after { bottom: 0; transform: scaleY(-1); }
 
-/* ── Reglas del canal ───────────────────────────────────────────────── */
-/* Se aceptan antes del primer mensaje; flotan sobre la lista, como los
-   emotes, y al responder se van como un aviso. */
+/* ── channel rules ── */
+/* they float over the list and leave like a notice */
 .chat .chat-rules {
   position: absolute; left: 12px; right: 12px; bottom: calc(100% - 4px); z-index: 5;
   max-height: min(45vh, var(--list-h, 45vh)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
@@ -186,7 +180,7 @@
   white-space: pre-wrap; overflow-wrap: anywhere; counter-increment: rule;
 }
 .chat .chat-rules .rule::before { content: counter(rule); position: absolute; left: 2px; color: var(--color-subtle); font-variant-numeric: tabular-nums; }
-/* Los botones no se van con el texto si las reglas son largas. */
+/* the buttons stay in view when the rules are long */
 .chat .chat-rules-actions {
   position: sticky; bottom: -14px; display: flex; justify-content: flex-end; gap: 8px;
   margin: 8px -14px -14px; padding: 8px 14px 14px; background: linear-gradient(to top, var(--card-hi) 80%, transparent);
@@ -197,11 +191,10 @@
 .chat .btn.ghost { border: 0; background: var(--card-hi); box-shadow: var(--shadow-field); }
 .chat .btn.ghost:hover { background: var(--surface); }
 
-/* ── Redacción ──────────────────────────────────────────────────────── */
+/* ── composer ── */
 .chat .chat-composer { padding: 6px 12px calc(12px + var(--safe-b)); border-top: 0; }
 .chat .chat-modes { gap: 4px; padding: 0 0 8px; }
-/* Modos del salón (solo emotes, solo seguidores…): grises, no amarillos;
-   el violeta es el único acento de la vista. */
+/* room modes stay grey: violet is the only accent here */
 .chat .chat-mode {
   padding: 3px 8px; border-radius: 6px;
   background: rgb(255 255 255 / 0.06); color: var(--muted);
@@ -216,15 +209,13 @@
 .chat .chat-input-row:focus-within { box-shadow: var(--shadow-field-focus); }
 .chat .chat-input { font-size: 14px; }
 .chat .chat-input::placeholder { color: var(--color-subtle); }
-/* Enviar: gris hasta que hay texto (el motor no lo desactiva vacío, por
-   eso se lee el placeholder); entonces, el botón violeta. */
+/* grey until there is text. the engine never disables it, so read the placeholder */
 .chat .chat-send:not(:disabled) { color: var(--muted); }
 .chat .chat-input-row:has(.chat-input:not(:placeholder-shown)) .chat-send:not(:disabled) { background: var(--color-accent); color: #fff; box-shadow: var(--shadow-depth); }
 @media (hover: hover) and (pointer: fine) {
   .chat .chat-input-row:has(.chat-input:not(:placeholder-shown)) .chat-send:not(:disabled):hover { background: var(--color-accent-hi); }
 }
 
-/* Botón «Inicia sesión para escribir». */
 .chat .chat-login { height: 44px; border-radius: 12px; background: var(--color-accent); color: #fff; font-weight: 600; box-shadow: var(--shadow-depth); }
 .chat .chat-login:hover { background: var(--color-accent-hi); }
 .chat .chat-resume { box-shadow: var(--shadow-depth); }
