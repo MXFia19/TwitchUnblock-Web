@@ -1,6 +1,16 @@
 @import "tailwindcss";
+
+@font-face {
+  font-family: "Allo";
+  src: url("https://allo.joshpuckett.me/assets/AlloVariable-cFgyCyU3.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 /* Paleta de « Twitch Remap »: negro con tinte violeta y un violeta fuerte. */
 @theme {
+  --font-sans: "Allo", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, monospace;
 
   --color-bg: #0f0c16;
   --color-panel: #17131f;
@@ -23,6 +33,7 @@
 @layer base {
   html { color-scheme: dark; background: var(--color-bg); }
   body {
+    font-family: var(--font-sans);
     color: var(--color-fg);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
