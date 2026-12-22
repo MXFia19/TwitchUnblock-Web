@@ -2,7 +2,7 @@ import { Fragment, memo } from 'react'
 import type { Channel } from '../engine'
 import type { Async } from '../lib/useAsync'
 import { cn } from '../lib/cn'
-import { t, ui } from '../i18n'
+import { t, ui, useLang } from '../i18n'
 import { PATHS } from '../router'
 import { Avatar } from './Avatar'
 import { Viewers } from './Viewers'
@@ -94,6 +94,7 @@ function SkeletonRows() {
 }
 
 const SidebarBody = memo(function SidebarBody({ channels }: { channels: Async<Channel[]> }) {
+  useLang()
   if (channels.status === 'loading') return null
   if (channels.status === 'error') {
     return <li className={cn('px-3 py-2 text-pretty text-sm text-muted', WHEN_COLLAPSED_HIDE)}>{ui('loadFailed')}</li>

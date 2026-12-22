@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { LANGS } from '../../../public/assets/js/i18n.js'
 import { playerPrefs } from '../engine'
-import { lang, t } from '../i18n'
+import { changeLang, lang, t } from '../i18n'
 import { cn } from '../lib/cn'
 import { popoverDropdown } from '../lib/surface'
 import { Icon } from './Icon'
@@ -27,8 +27,7 @@ function place(menu: HTMLElement, trigger: HTMLElement) {
   })
 }
 
-/** Idioma de toda la página, motor incluido: al cambiarlo se recarga. Es un
- *  popover dentro del menú de la cuenta, con la misma transición. */
+/** Idioma de toda la página, motor incluido. Es un popover dentro del menú de la cuenta, con la misma transición. */
 export function LanguageMenu() {
   const { prefs, savePrefs } = playerPrefs()
   const trigger = useRef<HTMLButtonElement>(null)
@@ -46,10 +45,11 @@ export function LanguageMenu() {
   }, [])
 
   const pick = (id: string) => {
-    if (id === current) return menu.current?.hidePopover()
+    menu.current?.hidePopover()
+    if (id === current) return
     prefs.lang = id || null
     savePrefs()
-    location.reload()
+    changeLang(id)
   }
 
   return (

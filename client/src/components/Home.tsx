@@ -1,6 +1,6 @@
 import { useCallback } from 'react'
 import { getTopStreams, type Channel, type Stream } from '../engine'
-import { lang, t, ui } from '../i18n'
+import { t, ui, useLang } from '../i18n'
 import type { IconName } from '../icons'
 import { useAsync, type Async } from '../lib/useAsync'
 import { useTopCategories } from '../lib/useTopCategories'
@@ -61,7 +61,8 @@ function LiveContent({ channels }: { channels: Async<Channel[]> }) {
 }
 
 function TopLive() {
-  const load = useCallback(() => getTopStreams(lang().split('-')[0]), [])
+  const language = useLang()
+  const load = useCallback(() => getTopStreams(language.split('-')[0]), [language])
   const top = useAsync(load)
   if (top.status === 'loading') return <HeroSkeleton />
   if (top.status === 'error' || !top.data.length) {

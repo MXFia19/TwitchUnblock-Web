@@ -9,6 +9,7 @@ import { Explore } from './pages/Explore'
 import { Following } from './pages/Following'
 import { followedLogins, getAccountFollows, getChannels, subscribeFollows, type Channel } from './engine'
 import { sortFollowed } from './lib/sortFollowed'
+import { useLang } from './i18n'
 import { useAsync, type Async } from './lib/useAsync'
 import { PATHS, routeOf, useHref, type Route } from './router'
 import { useSession } from './session'
@@ -29,6 +30,8 @@ async function loadFollowed(userId: string | null, local: string[]) {
 }
 
 export default function App() {
+  // Los textos se leen al dibujar: basta con repetirlo desde aquí.
+  useLang()
   const href = useHref()
   const session = useSession()
   // Mientras se revisa el token guardado no se sabe de quién es la lista.

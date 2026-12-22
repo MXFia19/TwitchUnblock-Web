@@ -1,6 +1,7 @@
 // Textos de la interfaz: primero los del motor (i18n.js, 7 idiomas); aquí solo
 // los que él no tiene, en los mismos idiomas.
-import { lang, t as engineT } from '../../public/assets/js/i18n.js'
+import { useSyncExternalStore } from 'react'
+import { deviceLang, lang, setLang, t as engineT } from '../../public/assets/js/i18n.js'
 
 const LANG_ORDER = ['en', 'fr', 'es', 'it', 'ru', 'zh-Hant', 'ar']
 
@@ -38,3 +39,25 @@ export function ui(key: UiKey, params: Record<string, string> = {}) {
 /** Texto del motor, con la clave de i18n.js. */
 export const t = engineT as (key: string, params?: Record<string, string | number>) => string
 export { lang }
+
+const listeners = new Set<() => void>()
+export function subscribeLang(fn: () => void) {
+  listeners.add(fn)
+  return () => { listeners.delete(fn) }
+}
+
+// Cuenta los cambios: de «el del dispositivo» a ese mismo idioma, `lang()` no varía.
+let changes = 0
+
+/** Idioma actual. Quien lo usa se vuelve a dibujar al cambiarlo. */
+export function useLang() {
+  useSyncExternalStore(subscribeLang, () => changes)
+  return lang()
+}
+
+/** Cambia el idioma de todo sin recargar; '' es el del dispositivo. */
+export function changeLang(id: string) {
+  setLang(id || deviceLang())
+  changes++
+  for (const fn of listeners) fn()
+}
