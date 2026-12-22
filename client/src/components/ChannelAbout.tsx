@@ -4,6 +4,8 @@ import { t } from '../i18n'
 import { viewersShort } from '../lib/format'
 import { PanelText } from '../lib/panelText'
 import { useAsync } from '../lib/useAsync'
+import { socialIcon } from '../socialIcons'
+import { Icon } from './Icon'
 import { SkeletonReveal } from './SkeletonReveal'
 
 const isWeb = (url: string | null): url is string => /^https?:\/\//i.test(url ?? '')
@@ -33,26 +35,36 @@ export function ChannelAbout({ login, name }: { login: string; name: string }) {
 
 function Bio({ about, name }: { about: About; name: string }) {
   return (
-    <div className="rounded-2xl bg-panel p-5 ring-1 ring-inset ring-line">
-      <h2 className="text-balance font-medium">{t('about_channel', { u: name })}</h2>
-      {about.followers != null && (
-        <p className="mt-1 text-sm text-muted"><span className="font-medium tabular-nums text-fg">{viewersShort(about.followers)}</span> {t('followers')}</p>
-      )}
-      <p className="mt-3 max-w-prose text-pretty text-sm text-muted [overflow-wrap:anywhere]">
-        {about.description ? <PanelText text={about.description} /> : t('about_empty')}
-      </p>
+    <div className="flex flex-col gap-x-8 gap-y-5 rounded-2xl bg-panel p-5 ring-1 ring-inset ring-line sm:flex-row">
+      <div className="min-w-0 flex-1">
+        <h2 className="text-balance font-medium">{t('about_channel', { u: name })}</h2>
+        {about.followers != null && (
+          <p className="mt-1 text-sm text-muted"><span className="font-medium tabular-nums text-fg">{viewersShort(about.followers)}</span> {t('followers')}</p>
+        )}
+        <p className="mt-3 max-w-prose text-pretty text-sm text-muted [overflow-wrap:anywhere]">
+          {about.description ? <PanelText text={about.description} /> : t('about_empty')}
+        </p>
+      </div>
       {about.socials.length > 0 && (
-        <ul className="mt-4 flex flex-wrap gap-2">
-          {about.socials.map((s) => (
-            <li key={s.url}>
-              <a href={s.url} target="_blank" rel="noopener noreferrer" className="press inline-flex h-8 max-w-60 items-center rounded-lg bg-surface px-3 text-sm font-medium shadow-field hover:bg-raised">
-                <span className="truncate">{s.title || s.name}</span>
-              </a>
-            </li>
-          ))}
+        <ul className="-my-1.5 shrink-0 sm:w-40">
+          {about.socials.map((s) => <SocialLink key={s.url} url={s.url} label={s.title || s.name} />)}
         </ul>
       )}
     </div>
+  )
+}
+
+function SocialLink({ url, label }: { url: string; label: string }) {
+  const icon = socialIcon(url)
+  return (
+    <li>
+      <a href={url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2.5 py-1.5 text-sm font-medium text-muted transition-colors duration-150 hover:text-fg focus-visible:text-fg">
+        {icon
+          ? <svg viewBox="0 0 24 24" aria-hidden="true" className="size-4 shrink-0" dangerouslySetInnerHTML={{ __html: icon }} />
+          : <Icon name="globe" className="size-4" />}
+        <span title={label} className="truncate">{label}</span>
+      </a>
+    </li>
   )
 }
 
