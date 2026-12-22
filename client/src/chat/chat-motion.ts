@@ -1,7 +1,7 @@
 // transitions for the engine's chat panels, which it removes at once
 import { ICONS } from '../icons'
 import { followHidden } from '../lib/surface'
-import { refreshSpin } from './chat-panels'
+import { cleanCommands, refreshSpin } from './chat-panels'
 import type { EngineChat } from './engine-chat'
 
 type Internals = EngineChat & {
@@ -26,6 +26,7 @@ export function chatMotion(root: HTMLElement, view: EngineChat) {
   notices(q('.chat-events'), q('.chat-drops'), chat)
   syncChip(q('.chat-sync'), chat)
   refreshSpin(q('.chat-users'), chat)
+  cleanCommands(q('.bot-cmds'))
   // panels that rise from the composer stay within the list
   const list = q('.chat-list')
   new ResizeObserver(() => root.style.setProperty('--list-h', `${list.offsetHeight}px`)).observe(list)

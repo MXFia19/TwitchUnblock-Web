@@ -29,3 +29,18 @@ async function spin(icon: Element, done: Promise<void>) {
   // ends on a whole turn
   run.effect?.updateTiming({ iterations: Math.floor(Number(run.currentTime ?? 0) / TURN_MS) + 1 })
 }
+
+/** what each bot fills in when it answers: $(user), ${sender}, [touser]… */
+const VARIABLES = /\$\([^()]*\)|\$\{[^{}]*\}|\[(?:touser|user|sender|query|urlfetch|count|channel)\]/gi
+
+/** hides those variables from the command list */
+export function cleanCommands(box: HTMLElement) {
+  new MutationObserver(() => {
+    for (const text of box.querySelectorAll<HTMLElement>('.bot-cmd > span')) {
+      for (const node of text.childNodes) {
+        if (node instanceof Text && node.data.search(VARIABLES) >= 0) node.data = node.data.replace(VARIABLES, '').replace(/ {2,}/g, ' ')
+      }
+      if (!text.textContent?.trim()) text.remove()
+    }
+  }).observe(box, { childList: true, subtree: true })
+}
