@@ -57,6 +57,22 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* «En directo»: chip con punto rojo; atrasado, punto gris y texto apagado
+   (se toca para volver al borde del directo). */
+.player .p-live {
+  height: 26px; margin-left: 6px; padding: 0 10px; border-radius: 999px;
+  background: rgb(255 255 255 / 0.08); text-transform: none; letter-spacing: normal;
+  font-size: 12px; font-weight: 500;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+.player .p-live .dot { width: 7px; height: 7px; background: var(--color-live); }
+.player .p-live.behind { color: var(--color-muted); }
+.player .p-live.behind .dot { background: var(--color-muted); }
+@media (hover: hover) and (pointer: fine) {
+  .player .p-live:hover { background: rgb(255 255 255 / 0.14); color: #fff; }
+}
+.player .p-latency { margin-left: 8px; font-size: 12px; color: rgb(255 255 255 / 0.5); }
+
 @media (prefers-reduced-motion: reduce) {
   .player .p-btn:active { transform: none; }
   .player .p-progress:hover .p-track { transform: none; }
