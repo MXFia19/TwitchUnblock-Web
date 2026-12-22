@@ -55,3 +55,16 @@ export function navigate(href: string) {
   history.pushState(null, '', url.pathname + url.search)
   notify()
 }
+
+/** Una vez al arrancar: los enlaces normales (`<a href>`) navegan sin recargar. */
+export function startRouter() {
+  window.addEventListener('popstate', notify)
+  document.addEventListener('click', (e) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    const link = e.target instanceof Element ? e.target.closest<HTMLAnchorElement>('a[href]') : null
+    if (!link || link.target || link.hasAttribute('download') || link.origin !== location.origin) return
+    if (!routeOf(new URL(link.href))) return
+    e.preventDefault()
+    navigate(link.href)
+  })
+}
