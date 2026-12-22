@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { getChannelInfo, getLive, type LiveInfo, type LiveLinks } from '../engine'
 import { t, ui } from '../i18n'
+import { viewersLabel, viewersShort } from '../lib/format'
 import { PATHS } from '../router'
+import { Avatar } from './Avatar'
 import { mountPlayer, type EnginePlayer } from '../player/engine-player'
 import '../player/player-base.css'
 import '../player/player-skin.css'
@@ -47,6 +49,7 @@ export function Watch({ login }: Props) {
           <div ref={playerHost} className="contents" />
           <Overlay phase={phase} login={login} onRetry={retry} />
         </div>
+        {'info' in phase && <ChannelHeader info={phase.info} />}
       </div>
     </div>
   )
@@ -124,5 +127,28 @@ function Overlay({ phase, login, onRetry }: { phase: Phase; login: string; onRet
           : <a href={phase.kind === 'missing' ? PATHS.home : `/${login}/videos`} className="press mt-5 inline-flex rounded-lg bg-fg px-3 py-1.5 text-sm font-medium text-bg">{phase.kind === 'missing' ? ui('backHome') : t('see_vods')}</a>}
       </div>
     </div>
+  )
+}
+
+function ChannelHeader({ info }: { info: LiveInfo }) {
+  const s = info.stream
+  return (
+    <header className="mx-auto flex max-w-[calc((100dvh-200px)*16/9)] flex-wrap gap-3 px-4 py-3 sm:flex-nowrap lg:px-0 lg:py-4">
+      <Avatar src={info.avatar} name={info.name} className="size-12 text-lg" />
+      <div className="min-w-0 flex-1">
+        <h1 title={info.name} className="truncate font-medium">{info.name}</h1>
+        {s?.title && <p title={s.title} className="line-clamp-2 text-pretty text-sm text-muted [overflow-wrap:anywhere]">{s.title}</p>}
+        {s && (
+          <p className="mt-1 flex flex-wrap items-center gap-x-3 text-sm">
+            {s.game && <span className="text-accent-hi">{s.game}</span>}
+            <span className="inline-flex items-center gap-1.5 font-mono text-xs tabular-nums text-muted">
+              <span className="size-2 rounded-full bg-live" aria-hidden="true" />
+              <span aria-hidden="true">{viewersShort(s.viewers)}</span>
+              <span className="sr-only">{viewersLabel(s.viewers)}</span>
+            </span>
+          </p>
+        )}
+      </div>
+    </header>
   )
 }
