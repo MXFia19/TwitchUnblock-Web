@@ -51,6 +51,12 @@
 }
 .player :is(.p-volume:hover, .p-volume:focus-within) .p-vol { clip-path: inset(0); opacity: 1; }
 
+/* Números en Geist Mono con cifras de ancho fijo. */
+.player :is(.p-time, .p-latency, .p-q-label, .p-q-speed) {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .player .p-btn:active { transform: none; }
   .player .p-progress:hover .p-track { transform: none; }
