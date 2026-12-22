@@ -6,7 +6,7 @@ import { PATHS } from '../router'
 import { Avatar } from './Avatar'
 import { SkeletonReveal } from './SkeletonReveal'
 
-const GRID = 'grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4'
+export const GRID = 'grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4'
 
 type Props = { isLoading: boolean; streams: Stream[]; empty: ReactNode; footer?: ReactNode }
 
@@ -28,15 +28,15 @@ export function StreamGrid({ isLoading, streams, empty, footer }: Props) {
 /** fills the window with whole rows of 1, 2, 3 and 4 columns */
 const SKELETON_CARDS = 24
 
-/** same measures as StreamCard */
-function StreamSkeleton() {
+/** same measures as StreamCard, or VideoCard without a photo */
+export function StreamSkeleton({ hasPhoto = true }: { hasPhoto?: boolean }) {
   return (
     <ul className={GRID}>
       {Array.from({ length: SKELETON_CARDS }, (_, i) => (
         <li key={i}>
           <span className="block aspect-video rounded-xl bg-surface" />
           <span className="mt-3 flex gap-3">
-            <span className="size-9 shrink-0 rounded-full bg-surface" />
+            {hasPhoto && <span className="size-9 shrink-0 rounded-full bg-surface" />}
             <span className="flex-1">
               <span className="block h-5 py-1"><span className="block h-full w-4/5 rounded bg-surface" /></span>
               <span className="block h-4 py-1"><span className="block h-full w-1/3 rounded bg-surface" /></span>

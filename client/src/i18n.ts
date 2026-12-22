@@ -26,6 +26,10 @@ const UI = {
   offlineTitle: ['{c} is offline', '{c} est hors ligne', '{c} no está en directo', '{c} è offline', '{c} не в эфире', '{c} 目前離線', '{c} غير متصل'],
   backHome: ['Back to home', 'Retour à l’accueil', 'Volver al inicio', 'Torna alla home', 'На главную', '回首頁', 'العودة إلى الرئيسية'],
   noCategory: ['No category', 'Sans catégorie', 'Sin categoría', 'Senza categoria', 'Без категории', '無分類', 'بدون فئة'],
+  views: ['{n} views', '{n} vues', '{n} vistas', '{n} visualizzazioni', '{n} просмотров', '{n} 次觀看', '{n} مشاهدة'],
+  downloadMore: ['Download and more', 'Télécharger et plus', 'Descargar y más', 'Scarica e altro', 'Скачать и другое', '下載與更多', 'التنزيل والمزيد'],
+  downloadMoreHint: ['Opens in the previous version', 'S’ouvre dans l’ancienne version', 'Se abre en la versión anterior', 'Si apre nella versione precedente', 'Откроется в прежней версии', '在舊版中開啟', 'يُفتح في الإصدار السابق'],
+  watchLive: ['Watch live', 'Voir le live', 'Ver en directo', 'Guarda in diretta', 'Смотреть эфир', '觀看直播', 'شاهد البث المباشر'],
 } satisfies Record<string, string[]>
 
 type UiKey = keyof typeof UI
