@@ -88,6 +88,45 @@
 /* Botón grande de reproducir: violeta sólido. */
 .player .p-big { background: var(--color-accent); color: #fff; }
 
+/* ── Panel de ajustes (.p-menu) ─────────────────────────────────────────
+   Un panel, no una lista: las calidades son mosaicos de tres por fila (la
+   automática ocupa la fila entera), el compresor es un interruptor en la
+   misma línea que su nombre y el temporizador un control segmentado.
+   Todo sale del mismo HTML plano del motor, con flex-wrap y :has(). */
+.player .p-menu {
+  --surface-display: flex;
+  right: 12px; bottom: 68px;
+  width: 312px; max-height: calc(100% - 84px);
+  display: flex; flex-wrap: wrap; align-content: flex-start; gap: 4px;
+  padding: 8px;
+  background: var(--color-surface);
+  border: 0; border-radius: 16px;
+  box-shadow: inset 0 0 0 1px var(--color-line-strong), var(--shadow-float);
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+  scrollbar-width: thin;
+}
+.player .p-menu > * { flex: 1 1 100%; min-width: 0; }
+
+.player .p-menu-title {
+  padding: 6px 4px 4px;
+  font-size: 12px; font-weight: 500; letter-spacing: normal; text-transform: none;
+  color: var(--color-subtle);
+}
+.player .p-menu-title:not(:first-child) {
+  margin-top: 6px; padding-top: 12px;
+  border-top: 1px solid var(--color-line);
+}
+
+/* Filas genéricas (capítulos, fuente, volver a la calidad alta). */
+.player .p-menu > button {
+  height: 36px; padding: 0 10px; border-radius: 10px;
+  font-size: 13px; font-weight: 400; color: var(--color-fg);
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+.player .p-menu > button:hover { background: var(--color-raised); }
+.player .p-menu > button.on { font-weight: 500; }
+.player .p-menu > button.on .ic { color: var(--color-accent-hi); }
+
 @media (prefers-reduced-motion: reduce) {
   .player .p-btn:active { transform: none; }
   .player .p-progress:hover .p-track { transform: none; }
