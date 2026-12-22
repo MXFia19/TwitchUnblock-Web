@@ -1,0 +1,110 @@
+import { useCallback, useMemo } from 'react'
+import { Avatar } from '../components/Avatar'
+import { ChannelAbout } from '../components/ChannelAbout'
+import { EmptyState } from '../components/EmptyState'
+import { LoadMore } from '../components/LoadMore'
+import { Tabs } from '../components/Tabs'
+import { VideoGrid } from '../components/VideoGrid'
+import { ACTION, FollowButton } from '../components/WatchParts'
+import { Viewers } from '../components/Viewers'
+import { getChannelInfo, getHighlights, getPastStreams, getVideos, knownChannel, type Channel, type LiveInfo, type Video } from '../engine'
+import { t, ui } from '../i18n'
+import { cn } from '../lib/cn'
+import { unlistedVideos } from '../lib/unlisted'
+import { useAsync, type Async } from '../lib/useAsync'
+import { usePages } from '../lib/usePages'
+import { PATHS, type VideoFilter } from '../router'
+
+type Props = { login: string; filter: VideoFilter; followed: Async<Channel[]> }
+
+/** /login/videos: the channel, its videos and what it says about itself */
+export function ChannelPage({ login, filter, followed }: Props) {
+  const channel = useAsync(useCallback(() => getChannelInfo(login), [login]))
+  if (channel.status === 'ready' && !channel.data) return <Missing login={login} />
+  const info = channel.status === 'ready' ? channel.data : knownChannel(login)
+  const tabs = [
+    { href: PATHS.videos(login), label: 'VODs', isCurrent: filter === 'archives' },
+    { href: PATHS.videos(login, 'highlights'), label: t('highlights'), isCurrent: filter === 'highlights' },
+    // these two still open in the previous interface
+    { href: `/${login}/videos?filter=collections`, label: t('playlists') },
+    { href: `/${login}/clips`, label: t('clips') },
+  ]
+  return (
+    <div className="mx-auto max-w-[1600px] px-4 pb-10 pt-4 md:px-14 md:pt-6">
+      <Header login={login} info={info} followed={followed} />
+      <div className="mb-6"><Tabs tabs={tabs} label={t('vods')} /></div>
+      <VideoList
+        key={filter}
+        login={login}
+        filter={filter}
+        isChannelLoading={channel.status === 'loading'}
+        liveSince={Date.parse(info?.stream?.startedAt ?? '')}
+      />
+      <div className="mt-12"><ChannelAbout login={login} name={info?.name ?? login} /></div>
+    </div>
+  )
+}
+
+function Header({ login, info, followed }: { login: string; info: LiveInfo | null; followed: Async<Channel[]> }) {
+  const live = info?.stream
+  return (
+    <header className="mb-6 flex flex-wrap items-center gap-4">
+      {info
+        ? <span className="channel-photo rounded-full"><Avatar src={info.avatar} name={info.name} className="size-16 text-2xl md:size-20" /></span>
+        : <span className="size-16 rounded-full bg-surface md:size-20" />}
+      <div className="min-w-0 flex-1">
+        <h1 title={info?.name} className="flex text-2xl font-medium"><span className="channel-name truncate">{info?.name ?? login}</span></h1>
+        {live && (
+          <p className="mt-1 flex min-w-0 items-center gap-x-3 text-sm">
+            <span title={live.title} className="truncate text-muted">{live.title}</span>
+            <Viewers value={live.viewers} className="shrink-0 text-muted" />
+          </p>
+        )}
+      </div>
+      <div className="flex shrink-0 gap-2 max-sm:w-full">
+        <FollowButton login={login} followed={followed} isPlain={!info || Boolean(live)} />
+        {live && <a href={PATHS.channel(login)} className={cn(ACTION, 'bg-accent text-accent-fg shadow-depth hover:bg-accent-hi')}>{ui('watchLive')}</a>}
+      </div>
+    </header>
+  )
+}
+
+const videoId = (v: Video) => v.id
+const NONE: Video[] = []
+
+type ListProps = { login: string; filter: VideoFilter; isChannelLoading: boolean; liveSince: number }
+
+function VideoList({ login, filter, isChannelLoading, liveSince }: ListProps) {
+  const isArchive = filter === 'archives'
+  const load = useCallback((cursor: unknown) => (isArchive ? getVideos(login, cursor) : getHighlights(login)), [isArchive, login])
+  const pages = usePages(load, videoId)
+  const loadPast = useCallback(() => (isArchive ? getPastStreams(login) : Promise.resolve(NONE)), [isArchive, login])
+  const past = useAsync(loadPast)
+  const streams = past.status === 'ready' ? past.data : NONE
+  const { items, hasMore } = pages
+  const videos = useMemo(
+    () => [...items, ...unlistedVideos(streams, items, hasMore, liveSince)].sort((a, b) => b.date - a.date),
+    [items, streams, hasMore, liveSince],
+  )
+  if (pages.first.status === 'error') return <p className="text-pretty text-sm text-muted">{ui('loadFailed')}</p>
+  return (
+    <VideoGrid
+      isLoading={isChannelLoading || pages.first.status === 'loading' || past.status === 'loading'}
+      videos={videos}
+      empty={isArchive
+        ? <EmptyState icon="video" title={t('no_vod')} link={{ href: `/${login}/clips`, label: t('clips') }} />
+        : <EmptyState icon="star" title={t('no_highlights')} link={{ href: PATHS.videos(login), label: t('see_vods') }} />}
+      footer={<LoadMore pages={pages} />}
+    />
+  )
+}
+
+function Missing({ login }: { login: string }) {
+  return (
+    <div className="mx-4 mt-10 rounded-2xl bg-panel px-6 py-12 text-center md:mx-14">
+      <h1 className="text-balance font-medium">{t('not_found')}</h1>
+      <p className="mt-2 text-sm text-muted">{login}</p>
+      <a href={PATHS.home} className="press mt-5 inline-flex rounded-lg bg-fg px-3 py-1.5 text-sm font-medium text-bg">{ui('backHome')}</a>
+    </div>
+  )
+}
