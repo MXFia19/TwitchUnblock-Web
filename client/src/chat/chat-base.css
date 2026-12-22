@@ -325,3 +325,14 @@
 .cu-row b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .cu-row .muted { font-size: 12px; }
 .chat:has(.chat-users:not([hidden])) .user-card { z-index: 8; }
+/* Modération dans la fiche (modérateurs du chat). */
+.user-card-mod { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.user-card-mod .btn.sm { height: 30px; padding: 0 10px; font-size: 12.5px; gap: 5px; }
+.user-card-mod .btn.danger.armed { background: var(--danger); color: #fff; }
+/* Conversation d'une réponse dans la fiche (showConversation). */
+.user-card-head > .muted { font-size: 13px; }
+.conv-msgs .uc-msg { margin: 0 -6px; padding: 2px 6px; border-radius: 6px; }
+.conv-msg { cursor: pointer; }
+.conv-msg:hover { background: rgba(var(--purple-rgb), 0.08); }
+.conv-msg.on { background: rgba(var(--purple-rgb), 0.18); }
+.conv-gone .muted { display: block; font-size: 11px; }
