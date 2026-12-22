@@ -2,8 +2,11 @@
 // ventana emergente a id.twitch.tv → index.html recoge el token y lo manda
 // con postMessage → aquí se valida con Twitch y se guarda.
 import { useSyncExternalStore } from 'react'
+import { toast } from '../../public/assets/js/util.js'
+import { t } from './i18n'
 import {
-  getAvatar, rememberModTools, setStoredToken, storedToken, validateToken,
+  getAvatar, loginUrl, rememberModTools, setStoredToken, storedToken, validateToken,
+  type LoginOptions,
 } from './engine'
 
 /** Misma forma que el `session` de main.js: el chat del motor la lee tal cual. */
@@ -75,8 +78,34 @@ export function retrySession() {
   if (token && current.status === 'offline') void adopt(token)
 }
 
-/** Una vez al arrancar: revisa el token guardado. */
+/** Abre Twitch en una ventana; en teléfono, o si el navegador la bloquea, va en la misma página. */
+export function signIn(opts?: LoginOptions) {
+  const url = loginUrl(opts)
+  const isTouch = matchMedia('(pointer: coarse)').matches
+  const left = (screen.width - 500) / 2
+  const top = (screen.height - 720) / 2
+  const popup = isTouch ? null : window.open(url, 'TwitchLogin', `width=500,height=720,left=${left},top=${top}`)
+  if (popup) return
+  try { sessionStorage.setItem('tu_login_back', location.pathname + location.search + location.hash) } catch { /* sin almacenamiento */ }
+  location.href = url
+}
+
+function onLoginMessage(e: MessageEvent) {
+  if (e.origin !== location.origin || typeof e.data !== 'string') return
+  if (e.data === 'tu-login-cancelled') return toast(t('login_cancelled'))
+  if (!e.data.includes('access_token=')) return
+  const params = new URLSearchParams(e.data.replace(/^#/, ''))
+  const token = params.get('access_token')
+  let expected: string | null = null
+  try { expected = localStorage.getItem('tu_oauth_state') } catch { /* sin almacenamiento */ }
+  if (!token || !expected || params.get('state') !== expected) return
+  try { localStorage.removeItem('tu_oauth_state') } catch { /* sin almacenamiento */ }
+  void adopt(token)
+}
+
+/** Una vez al arrancar: escucha el regreso de Twitch y revisa el token guardado. */
 export function startSession() {
+  window.addEventListener('message', onLoginMessage)
   window.addEventListener('online', retrySession)
   const token = storedToken()
   if (token) void adopt(token)

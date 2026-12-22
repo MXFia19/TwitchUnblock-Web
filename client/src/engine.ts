@@ -127,6 +127,11 @@ export function linksAvoiding(base: string, links: Record<string, string>): Reco
 
 export type TokenCheck = { userId: string | null; login: string | null; scopes: string[]; offline?: boolean }
 
+export type LoginOptions = { chooseAccount?: boolean; mod?: boolean }
+
+/** Dirección de inicio de sesión de Twitch; guarda el `state` que se verifica al volver. */
+export const loginUrl = (opts?: LoginOptions) => api.loginUrl(opts) as string
+
 /** Como main.js: con permisos de moderación, el próximo inicio los vuelve a pedir. */
 export function rememberModTools(scopes: string[]) {
   if (!api.hasModScopes(scopes)) return
