@@ -32,6 +32,22 @@
      (negro al 10 %) no se ve sobre fondo oscuro. */
   --shadow-float: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.35);
 
+  /* Profundidad: aro exterior del color del relleno, sombra, filo de luz por
+     dentro (más claro arriba) y un velo blanco que nace del borde. La misma
+     receta en violeta (botones) y en gris (campos y botones secundarios). */
+  --shadow-depth:
+    0 0 0 1px var(--color-accent), 0 3px 6px rgb(0 0 0 / 0.3),
+    inset 0 1px 0 rgb(255 255 255 / 0.25), inset 0 0 0 1px rgb(255 255 255 / 0.2),
+    inset 0 0 6px 2px rgb(255 255 255 / 0.24);
+  --shadow-field:
+    0 0 0 1px var(--color-surface), 0 3px 6px rgb(0 0 0 / 0.3),
+    inset 0 1px 0 rgb(255 255 255 / 0.1), inset 0 0 0 1px rgb(255 255 255 / 0.09),
+    inset 0 0 6px 2px rgb(255 255 255 / 0.04);
+  --shadow-field-focus:
+    0 0 0 1px var(--color-accent-hi), 0 0 0 4px rgb(124 77 223 / 0.25),
+    inset 0 1px 0 rgb(255 255 255 / 0.1), inset 0 0 0 1px rgb(255 255 255 / 0.09),
+    inset 0 0 6px 2px rgb(255 255 255 / 0.04);
+
   --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
