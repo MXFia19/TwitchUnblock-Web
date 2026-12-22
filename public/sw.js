@@ -7,9 +7,9 @@ const CACHE = 'tu-shell-v1'
 // main.js) : un cache à part, au nom qui ne change pas — changer celui du
 // site coupait le réabonnement automatique. L'ancien est encore lu.
 const PUSH_CACHE = 'tu-push'
-// Clés gardées : « / » (index.html), « /stats », « /apps », « /__push-api » et les
+// Clés gardées : « / » (index.html), « /stats », « /apps », « /classic », « /__push-api » et les
 // fichiers sans query (voir fetch).
-const keptKey = (u) => !u.search && (['/', '/stats', '/apps', '/__push-api'].includes(u.pathname) || /\.[a-z0-9]+$/i.test(u.pathname))
+const keptKey = (u) => !u.search && (['/', '/stats', '/apps', '/classic', '/__push-api'].includes(u.pathname) || /\.[a-z0-9]+$/i.test(u.pathname))
 
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (e) => {
@@ -42,7 +42,7 @@ self.addEventListener('fetch', (e) => {
   // /vod/…) sont toutes index.html, rangé sous « / » — le cache en gardait
   // une copie par adresse ouverte, sans limite. /stats et /apps (page des
   // apps) ont leur propre page.
-  const page = url.pathname.startsWith('/stats') ? '/stats' : /^\/apps(\.html)?$/.test(url.pathname) ? '/apps' : '/'
+  const page = url.pathname.startsWith('/stats') ? '/stats' : /^\/apps(\.html)?$/.test(url.pathname) ? '/apps' : /^\/classic(\.html)?$/.test(url.pathname) ? '/classic' : '/'
   const key = req.mode === 'navigate' ? page : url.pathname
   const fromCache = async () => (await caches.match(key)) ?? (req.mode === 'navigate' ? await caches.match('/') : null)
   const fromNetwork = fetch(req).then((res) => {
