@@ -6,6 +6,8 @@ const LANG_ORDER = ['en', 'fr', 'es', 'it', 'ru', 'zh-Hant', 'ar']
 
 /** Una entrada por idioma, en el orden de LANG_ORDER. */
 const UI = {
+  reconnect: ['Reconnect', 'Reconnecter', 'Reconectar', 'Riconnetti', 'Подключиться снова', '重新連線', 'إعادة الاتصال'],
+  signIn: ['Log in', 'Se connecter', 'Iniciar sesión', 'Accedi', 'Войти', '登入', 'تسجيل الدخول'],
   previous: ['Previous', 'Précédent', 'Anterior', 'Precedente', 'Назад', '上一個', 'السابق'],
   retry: ['Try again', 'Réessayer', 'Reintentar', 'Riprova', 'Повторить', '重試', 'إعادة المحاولة'],
   exploreCategories: ['Browse categories', 'Explorer les catégories', 'Explorar categorías', 'Esplora le categorie', 'Смотреть категории', '瀏覽分類', 'استكشاف الفئات'],
