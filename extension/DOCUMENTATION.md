@@ -12,7 +12,7 @@ installing it step by step: [INSTALL.md](INSTALL.md).
 ---
 
 Browser extension that links the TwitchUnblock site to the Twitch session of this
-browser (0.7.0: also the yearly Twitch Recap, Settings → TwitchUnblock Connect). The site can then show the points balance, claim chests, get watch time counted
+browser (0.7.0: also the yearly Twitch Recap, Settings → TwitchUnblock Connect; 0.7.3: your own “Live channels for you” under the followed channels). The site can then show the points balance, claim chests, get watch time counted
 (passive points), move drops forward and claim them, redeem channel rewards, bet on
 predictions, vote in polls and join raids, as on twitch.tv, and, since 0.2.0, play lives
 in 1440p and above (see “Higher qualities”). Since 0.3.0: follow or unfollow the channel
@@ -150,6 +150,9 @@ published one.
   for one request.
 - Chat identity (0.5.0): a real click per badge choice, 1 per 3 s; the badges are read
   again first, and only one Twitch gives the account is ever asked for.
+- Live channels for you (0.7.3, `recs.get`): read-only, no click; the page only gets
+  public facts about live channels (login, name, picture, title, category, viewers,
+  tags), one list asked from Twitch per minute at most, kept in `storage.session`.
 - Higher qualities (0.2.0): the account's playback token, the usher address and the
   addresses of the variants' playlists stay in the background (`storage.session`); the
   page gets a random id per variant, then each playlist rewritten against an allowlist
@@ -264,6 +267,7 @@ variables, same headers.
 | Drops page | inventory and dashboard (above), started campaigns first | iOS `DropsView` |
 | chat identity | `currentUser { availableBadges … selectedBadge … }`, `user(login) { id self { availableBadges … selectedBadge … } }`, then `selectGlobalBadge` or `selectChannelBadge` (plain text) | iOS `ChatIdentity` |
 | Twitch Recap (0.7.0) | `annualRecap(channelID, options: { year: YEAR_<year> })` with `... on ViewerRecap<year>` and `... on CreatorRecap<year>`, written for the year asked; a field Twitch refuses is removed where it says and the query sent again; the latest year is found alone (`YEAR_<year> does not exist` → the year before) | twitch.tv/annual-recap page (iOS `AnnualRecap.swift`) |
+| live channels for you (0.7.3) | `personalSections(input: { sectionInputs: [RECOMMENDED_SECTION], recommendationContext: { platform: "web", clientApp: "twilight", location: "home", … } })`, plain text, anonymous document, with the session, `X-Device-Id` and the browser's `Accept-Language`; live channels only (`PersonalSectionChannel` with a `Stream`), `POPULAR_SECTION` as a fallback; one list a minute | twitch.tv's “Live channels” column |
 
 ### Drops
 
@@ -346,8 +350,9 @@ of the background), getting the integrity token (open tab, temporary tab, fallba
 single extra try), drops (pulse, segments with HEAD, claiming), the checks before a
 redemption, higher qualities (the account's token, `supported_codecs`, variants without
 addresses, playlist rewritten byte for byte, ids tied to the session, separate budget),
-clips (offset from the start of the live, fallback form, Twitch's refusals), the Drops
-page, the account's events (a fake Hermes: the session only in `authenticate`, the three
+clips (offset from the start of the live, fallback form, Twitch's refusals), the live
+channels for you (`recs.get`: session, `X-Device-Id`, language, live channels only, one
+list a minute even after a restart or a failure), the Drops page, the account's events (a fake Hermes: the session only in `authenticate`, the three
 topics, reduced events to the site's tab only, automatic claims, refused session,
 reconnection, session changed), the published manifest (no preview, no `tabs`) and the
 absence of any piece of a token or signed address in answers, logs and `storage.local`

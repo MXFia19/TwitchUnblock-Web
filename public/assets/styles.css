@@ -2254,6 +2254,16 @@ html.touring { overflow: hidden; }
   .rail-row:hover .rail-viewers, .rail-row:focus-visible .rail-viewers, .rail-row:has(.rpin:focus-visible) .rail-viewers { visibility: visible; }
 }
 .rail-empty { margin: 0; padding: 8px 8px; font-size: 13px; color: var(--muted); }
+/* Recommandations (recs.js) : « Les spectateurs de … regardent aussi » et
+   « Chaînes live pour toi » sous les suivies, chacune sous son titre ;
+   colonne réduite aux photos, un simple trait à la place. */
+.rail-sec {
+  margin: 14px 8px 4px; font-size: 12px; font-weight: 800; letter-spacing: 0.05em; line-height: 1.3;
+  text-transform: uppercase; color: var(--muted); overflow-wrap: anywhere;
+}
+.recs-home { margin-top: 26px; }
+.recs-title { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font-size: 16px; font-weight: 800; }
+.recs-title .ic { color: var(--purple); }
 .rail-kofi {
   flex: none; display: flex; align-items: center; gap: 8px;
   margin: 0 6px 6px; padding: 10px 8px; border-top: 1px solid var(--line);
@@ -2271,6 +2281,7 @@ html.rail-mini .rail-list { padding: 0 6px 8px; scrollbar-width: none; }
 html.rail-mini .rail-list::-webkit-scrollbar { display: none; }
 html.rail-mini .rail-row { display: grid; grid-template-columns: 30px; justify-content: center; padding: 6px 0; }
 html.rail-mini .rail-empty { padding: 8px 0; font-size: 11px; text-align: center; overflow-wrap: anywhere; }
+html.rail-mini .rail-sec { height: 1px; margin: 8px 6px; overflow: hidden; font-size: 0; background: var(--line); }
 html.rail-mini .rail-kofi { justify-content: center; padding: 10px 0; }
 .rail-tip {
   position: fixed; z-index: 55; max-width: 300px; padding: 10px 12px; border-radius: var(--r-chip);

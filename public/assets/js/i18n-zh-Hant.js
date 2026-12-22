@@ -125,6 +125,7 @@ export const ZH_HANT = {
   err_loading: '無法載入。',
   no_live_followed: '你追隨的頻道目前都沒有在直播。',
   rail_title: '追隨中的頻道', rail_close: '關閉側欄', rail_mini: '縮小為頭像', rail_full: '展開側欄', rail_open: '顯示追隨中的頻道', kofi_support: '在 Ko-fi 上支持我',
+  recs_for_you: '為你推薦的直播頻道', recs_similar: '{c} 的觀眾也在看', recs_setting: '推薦', recs_setting_sub: '在追隨中的頻道下方顯示「為你推薦的直播頻道」，並在觀看直播或頻道頁面時顯示「… 的觀眾也在看」，就像在 Twitch 上一樣。搭配 TwitchUnblock Connect 擴充功能時，會依你的 Twitch 帳號推薦。',
   went_live: '{c} 正在直播',
   no_live: '目前沒有直播。',
   login_required_top: '登入以查看熱門直播。',

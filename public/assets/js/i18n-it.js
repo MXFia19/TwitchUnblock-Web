@@ -134,6 +134,7 @@ export const IT = {
   err_loading: 'Impossibile caricare.',
   no_live_followed: 'Nessuno dei canali che segui è in diretta.',
   rail_title: 'Canali seguiti', rail_close: 'Chiudi la colonna', rail_mini: 'Riduci alle foto', rail_full: 'Espandi la colonna', rail_open: 'Mostra i canali seguiti', kofi_support: 'Sostienimi su Ko-fi',
+  recs_for_you: 'Canali live per te', recs_similar: 'Gli spettatori di {c} guardano anche', recs_setting: 'Consigli', recs_setting_sub: '«Canali live per te» sotto i canali seguiti, e «Gli spettatori di … guardano anche» durante una live o nella pagina di un canale, come su Twitch. Con l’estensione TwitchUnblock Connect, quelli del tuo account Twitch.',
   went_live: '{c} è in diretta',
   no_live: 'Nessuna diretta al momento.',
   login_required_top: 'Accedi per vedere le dirette più seguite.',

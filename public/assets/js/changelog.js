@@ -6,6 +6,18 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.22b',
+    items: {
+      it: ['«Canali live per te»: sotto i canali seguiti, nella colonna e nella scheda Seguiti, circa dieci live consigliati da Twitch. Con l’estensione TwitchUnblock Connect 0.7.3, quelli del tuo account Twitch.', '«Gli spettatori di … guardano anche»: durante una live o nella pagina di un canale, la colonna mostra 5 live simili.', 'Si possono nascondere in Impostazioni → Generale → Consigli.'],
+      fr: ['« Chaînes live pour toi » : sous les chaînes suivies, dans la colonne et l’onglet Suivies, une dizaine de lives recommandés par Twitch. Avec l’extension TwitchUnblock Connect 0.7.3, ceux de ton compte Twitch.', '« Les spectateurs de … regardent aussi » : pendant un live ou sur la page d’une chaîne, la colonne montre 5 lives proches.', 'Masquables dans Réglages → Général → Recommandations.'],
+      en: ['“Live channels for you”: under your followed channels, in the column and the Following tab, about ten lives recommended by Twitch. With the TwitchUnblock Connect 0.7.3 extension, the ones for your Twitch account.', '“… viewers also watch”: during a live or on a channel page, the column shows 5 similar lives.', 'You can hide them in Settings → General → Recommendations.'],
+      es: ['«Canales en directo para ti»: bajo los canales que sigues, en la columna y en la pestaña Seguidos, una decena de directos recomendados por Twitch. Con la extensión TwitchUnblock Connect 0.7.3, los de tu cuenta de Twitch.', '«Los espectadores de … también ven»: durante un directo o en la página de un canal, la columna muestra 5 directos parecidos.', 'Se pueden ocultar en Ajustes → General → Recomendaciones.'],
+      ru: ['«Каналы в эфире для вас»: под отслеживаемыми каналами, в колонке и на вкладке «Отслеживаемые», около десяти трансляций, которые рекомендует Twitch. С расширением TwitchUnblock Connect 0.7.3 — подобранные для вашего аккаунта Twitch.', '«Зрители … также смотрят»: во время трансляции или на странице канала колонка показывает 5 похожих трансляций.', 'Их можно скрыть: Настройки → Основные → Рекомендации.'],
+      'zh-Hant': ['「為你推薦的直播頻道」：在側欄和「追隨中」分頁的追隨頻道下方，顯示約十個 Twitch 推薦的直播。搭配 TwitchUnblock Connect 0.7.3 擴充功能時，會依你的 Twitch 帳號推薦。', '「… 的觀眾也在看」：觀看直播或在頻道頁面時，側欄會顯示 5 個相似的直播。', '可在「設定 → 一般 → 推薦」中隱藏。'],
+      ar: ['«قنوات مباشرة لك»: أسفل القنوات التي تتابعها، في العمود وفي علامة التبويب «قنوات تتابعها»، نحو عشرة بثوث مباشرة يوصي بها Twitch. مع إضافة TwitchUnblock Connect 0.7.3، تُعرض توصيات حسابك على Twitch.', '«مشاهدو … يشاهدون أيضًا»: أثناء البث المباشر أو في صفحة القناة، يعرض العمود 5 بثوث مشابهة.', 'يمكن إخفاؤها من الإعدادات ← عام ← التوصيات.'],
+    },
+  },
+  {
     version: '2026.12.22',
     items: {
       it: ['Ricerca della home: trova anche le categorie, non solo gli streamer.', 'Una × nei campi di ricerca: svuota il testo e i risultati in un colpo.', 'File di esportazione: il nome contiene la versione del sito.'],

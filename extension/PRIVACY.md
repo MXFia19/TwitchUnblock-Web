@@ -1,6 +1,6 @@
 # TwitchUnblock Connect — Privacy policy
 
-_Last updated: 2026-12-15_
+_Last updated: 2026-12-22_
 
 TwitchUnblock Connect is a browser extension that lets the TwitchUnblock website
 (<https://twitchunblock.tech>, also at <https://twitchunblock-web.pages.dev>) use the Twitch session of this browser for a closed list
@@ -56,8 +56,9 @@ under its own privacy notice: <https://www.twitch.tv/p/legal/privacy-notice/>.
 
 The website can only ask for a closed list of operations (see [PROTOCOL.md](PROTOCOL.md)). It
 receives their results — for example your channel points balance, open predictions and
-polls, drops progress, channel rewards, the link of a clip you created, your account's
-events (numbers and identifiers) and, for higher qualities, the live's playlists
+polls, drops progress, channel rewards, the link of a clip you created, the live channels
+Twitch recommends to your account, your account's events (numbers and identifiers) and, for
+higher qualities, the live's playlists
 rewritten without any token or playlist address. It never receives your Twitch session,
 cookies or tokens. This exchange happens inside your browser.
 
@@ -74,7 +75,8 @@ on the website's statistics page (<https://twitchunblock-web.pages.dev/stats>).
   window, or uninstalling the extension, erases them.
 - Temporary session data (`storage.session`, kept in the browser's memory and erased when the
   browser closes): the integrity token, signed playlist addresses and random identifiers used
-  for drops and higher qualities (valid for 6 hours at most).
+  for drops and higher qualities (valid for 6 hours at most), and the last list of live
+  channels recommended to your account (kept one minute).
 
 ## What the extension never does
 

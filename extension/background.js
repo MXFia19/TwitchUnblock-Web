@@ -31,6 +31,11 @@
 // playlists passent par le proxy ; les segments restent lus par la page en
 // direct. Adresse, identifiant et mot de passe ne sortent jamais d'ici : le
 // site n'apprend que les numéros des proxys réglés.
+//
+// Chaînes live pour toi (recs.get ; 0.7.3) : la liste de la colonne
+// « Chaînes live » de twitch.tv pour le compte, lue avec la session. Le site
+// ne reçoit que des chaînes en direct (pseudo, nom, avatar, titre, catégorie,
+// spectateurs), jamais la session.
 // ---------------------------------------------------------------------------
 
 const api = globalThis.browser || globalThis.chrome;
@@ -119,7 +124,15 @@ const Q = {
   // Identité dans le chat (ChatIdentity.swift de l'app) : badges globaux du
   // compte, puis ceux qu'il peut montrer dans une chaîne (abonnement, bits…).
   identity: "query { currentUser { id availableBadges { setID version title imageURL } selectedBadge { setID version } } }",
-  identityChannel: "query($l: String!) { user(login: $l) { id self { availableBadges { setID version title imageURL } selectedBadge { setID version } } } }"
+  identityChannel: "query($l: String!) { user(login: $l) { id self { availableBadges { setID version title imageURL } selectedBadge { setID version } } } }",
+  // Chaînes live recommandées au compte (recs.get, 0.7.3), comme la colonne
+  // « Chaînes live » de twitch.tv : section RECOMMENDED_SECTION de
+  // personalSections, document anonyme (sans operationName), avec la session.
+  // `items` est une union : seules les chaînes en direct sont gardées.
+  recs: "query { personalSections(input: { sectionInputs: [RECOMMENDED_SECTION], recommendationContext: " +
+    "{ platform: \"web\", clientApp: \"twilight\", location: \"home\", referrerDomain: \"\", viewportHeight: 900, viewportWidth: 1400 } }) " +
+    "{ type items { __typename ... on PersonalSectionChannel { user { id login displayName profileImageURL(width: 70) } " +
+    "content { __typename ... on Stream { id title viewersCount createdAt game { id displayName } freeformTags { name } } } } } } }"
 };
 
 const LIMIT = {
@@ -160,6 +173,8 @@ const LIMIT = {
   clipMs: 10000,             // clips.create : 1 par 10 s
   recapMs: 1800000,          // recap.get : une année de la rétrospective relue au plus toutes les 30 min
   recapLatestMs: 21600000,   // ... et sa dernière année cherchée toutes les 6 h
+  recsMs: 60000,             // recs.get : une liste demandée à Twitch par minute au plus (sinon la même)
+  recsMax: 12,               // recs.get : chaînes rendues au plus (Twitch en donne 10)
   proxyMasterMs: 10000,      // proxy.master : liste relue au plus toutes les 10 s par chaîne et par proxy
   proxyIdleMs: 10000,        // proxy rendu 10 s après la dernière playlist lue par lui (le
                              // lecteur en relit une toutes les 2 à 6 s ; bien avant l'arrêt
@@ -254,7 +269,8 @@ const OP_ARGS = {
   "identity.setChannel": { channel: "channel", badgeSet: "badge", badgeVersion: "badge" },
   "proxy.master": { channel: "channel", slot: "proxySlot" },
   "proxy.settings": {},
-  "recap.get": { year: "recapYear" }
+  "recap.get": { year: "recapYear" },
+  "recs.get": {}
 };
 const SPEND_OPS = ["predictions.bet", "polls.vote", "rewards.redeem"];
 // Action du compte sans dépense : un vrai clic aussi, pas le réglage des dépenses.
@@ -437,7 +453,8 @@ const mem = {
   hq: {},                        // identifiant donné à la page → { url, fp, channel, at } :
                                  // adresse signée d'une variante, qui ne sort jamais d'ici
                                  // (fp « proxy » et `slot` : variante lue par un proxy)
-  proxyStatus: {}                // numéro de proxy → { state, code, at } dernier résultat
+  proxyStatus: {},               // numéro de proxy → { state, code, at } dernier résultat
+  recs: null                     // { fp, at, channels } dernière liste de recs.get (rien de secret)
 };
 const MEM_KEYS = Object.keys(mem);
 let loading = null;
@@ -687,13 +704,15 @@ async function fetchText(url) {
 }
 
 // Une requête GQL. `opts.auth === false` : sans la session (lecture publique,
-// comme gqlPublic de l'app). `opts.integrity` : mutation signée.
+// comme gqlPublic de l'app). `opts.integrity` : mutation signée. `opts.lang` :
+// Accept-Language (recs.get : la langue des recommandations).
 async function gql(body, session, opts) {
   const o = opts || {};
   const headers = {
     "Client-ID": CLIENT_ID,
     "Content-Type": "text/plain;charset=UTF-8"
   };
+  if (o.lang) headers["Accept-Language"] = o.lang;
   if (o.integrity) {
     headers["Client-Integrity"] = o.integrity.token;
     headers["X-Device-Id"] = o.integrity.deviceId;
@@ -3762,6 +3781,94 @@ async function opRecapGet(args, session) {
   return { year, years, recap: r.missing ? null : r.recap };
 }
 
+// --- Chaînes live pour toi (recs.get, 0.7.3) ---------------------------------------
+// La liste de la colonne « Chaînes live » de twitch.tv pour le compte : même
+// requête que twitch.tv (personalSections, RECOMMENDED_SECTION), avec la
+// session, l'identifiant d'appareil de twitch.tv (cookie unique_id, comme les
+// autres requêtes) et la langue du navigateur. Pas de jeton d'intégrité.
+// POPULAR_SECTION (directs populaires) pris si Twitch ne rend que celle-là.
+// Une liste lue par minute au plus, gardée dans storage.session (rien de
+// secret : des chaînes en direct), même après un arrêt du service worker.
+
+// Langue du navigateur pour Accept-Language (« fr », « fr-FR », « zh-TW ») ;
+// « en » si elle est illisible.
+function uiLanguage() {
+  let l = "";
+  try {
+    l = api.i18n && typeof api.i18n.getUILanguage === "function" ? String(api.i18n.getUILanguage() || "") : "";
+  } catch (e) {
+    l = "";
+  }
+  l = l.replace(/_/g, "-");
+  return /^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8}){0,2}$/.test(l) ? l : "en";
+}
+
+// Sections de personalSections → chaînes en direct, relues champ par champ
+// (champ inconnu : null, jamais inventé), sans doublon, LIMIT.recsMax au plus.
+function recsChannels(sections) {
+  const list = arr(sections).filter((s) => s && typeof s === "object");
+  const sec = list.find((s) => s.type === "RECOMMENDED_SECTION") || list.find((s) => s.type === "POPULAR_SECTION");
+  const seen = new Set();
+  const out = [];
+  for (const it of arr(sec && sec.items)) {
+    if (out.length >= LIMIT.recsMax) break;
+    if (!it || it.__typename !== "PersonalSectionChannel") continue;
+    const u = it.user && typeof it.user === "object" ? it.user : null;
+    const c = it.content && typeof it.content === "object" ? it.content : null;
+    if (!u || !c || c.__typename !== "Stream") continue;
+    const login = typeof u.login === "string" ? u.login.toLowerCase() : "";
+    if (!CHANNEL_RE.test(login) || seen.has(login)) continue;
+    seen.add(login);
+    const game = c.game && typeof c.game === "object" ? c.game : null;
+    out.push({
+      login,
+      displayName: str(u.displayName, 64) || login,
+      avatar: recapImage(u.profileImageURL),
+      title: str(c.title, 300) || null,
+      game: (game && str(game.displayName, 100)) || null,
+      gameId: game && typeof game.id === "string" && NUMERIC_ID_RE.test(game.id) ? game.id : null,
+      viewers: typeof c.viewersCount === "number" && Number.isFinite(c.viewersCount) && c.viewersCount >= 0 ? Math.trunc(c.viewersCount) : null,
+      startedAt: typeof c.createdAt === "string" && M3U8_DATE_RE.test(c.createdAt) ? c.createdAt : null,
+      tags: arr(c.freeformTags).map((t) => (t && typeof t.name === "string" ? t.name.slice(0, 40) : "")).filter(Boolean).slice(0, 10)
+    });
+  }
+  return out;
+}
+
+async function loadRecs(session) {
+  const json = await gql({ query: Q.recs }, session, { lang: uiLanguage() });
+  const sections = json.data && json.data.personalSections;
+  if (!Array.isArray(sections)) {
+    throwGqlErrors(json);
+    throw new TuError("twitch", "bad_response");
+  }
+  const channels = recsChannels(sections);
+  mem.recs = { fp: session.fp, at: Date.now(), channels };
+  save("recs");
+  return { channels };
+}
+
+let recsLoading = null;
+
+// recs.get {} : la liste gardée si elle a moins d'une minute (même compte),
+// sinon une nouvelle lecture — au plus une par minute, même après un échec.
+async function opRecsGet(args, session) {
+  const now = Date.now();
+  const kept = mem.recs;
+  if (kept && kept.fp === session.fp && Array.isArray(kept.channels) && now >= kept.at && now - kept.at < LIMIT.recsMs) {
+    return { channels: kept.channels };
+  }
+  if (recsLoading && recsLoading.fp === session.fp) return recsLoading.promise;
+  if (!takeSlot("recs", LIMIT.recsMs)) throw new TuError("rate_limited");
+  const promise = loadRecs(session);
+  recsLoading = { fp: session.fp, promise };
+  try {
+    return await promise;
+  } finally {
+    if (recsLoading && recsLoading.promise === promise) recsLoading = null;
+  }
+}
+
 const OPS = {
   "points.get": opPointsGet,
   "points.claim": opPointsClaim,
@@ -3789,7 +3896,8 @@ const OPS = {
   "identity.setChannel": opIdentitySetChannel,
   "proxy.master": opProxyMaster,
   "proxy.settings": opProxySettings,
-  "recap.get": opRecapGet
+  "recap.get": opRecapGet,
+  "recs.get": opRecsGet
 };
 
 function asResponse(promise) {

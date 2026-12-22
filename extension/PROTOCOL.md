@@ -17,6 +17,9 @@ extension to the page), tells in `hq.master` whether Twitch serves ads to the ac
 Extension 0.6.0 adds My proxy: `proxy.master` and `proxy.settings`, the numbers of the
 usable proxies in `hello` and in the announcement (`proxies`), and the error code
 `proxy`; the site only asks for them with 0.6.0 or later.
+Extension 0.7.0 adds `recap.get` (the yearly Twitch Recap) and 0.7.3 `recs.get` (the
+account's “Live channels” recommendations); the site only asks for each from that
+version on, and falls back to its own anonymous list when `recs.get` is missing or fails.
 
 ## Security principles
 
@@ -340,6 +343,24 @@ longer answers.
    year if Twitch has it (`YEAR_<year>` in its enum) and it has numbers for this account,
    else the year before — nothing to change each December. Read at most every 30 min per
    year (the latest year: every 6 h).
+30. `recs.get` `{}` (0.7.3) →
+   `{ channels: [ { login, displayName, avatar: string | null, title: string | null, game: string | null, gameId: string | null, viewers: number | null, startedAt: string | null, tags: [ <string> ] } ] }`
+   The live channels Twitch recommends to the account, the list of twitch.tv's “Live
+   channels” column (`personalSections`, section `RECOMMENDED_SECTION`, context
+   `platform: "web"`, `clientApp: "twilight"`, `location: "home"`), read with the session,
+   in clear, as an anonymous document (no `operationName`), with the `X-Device-Id` of the
+   other requests (twitch.tv's `unique_id` cookie) and the browser's language in
+   `Accept-Language`; no integrity token. `items` is a union: only `PersonalSectionChannel`
+   items whose `content` is a `Stream` are kept; `POPULAR_SECTION` is taken if Twitch gives
+   only that one. 12 channels at most (Twitch gives 10), no duplicate; `login`
+   `^[a-z0-9_]{1,25}$` (lowercased, others left out); `displayName` 64 characters at most
+   (the login when empty); `avatar` from `static-cdn.jtvnw.net` only; `title` 300
+   characters at most; `game` the category's display name (100 characters at most);
+   `gameId` digits only; `viewers` a whole number ≥ 0; `startedAt` an ISO date; `tags` 10
+   at most, 40 characters each. Nothing usable: `{ channels: [] }`. One list asked from
+   Twitch per minute at most: within the minute, the same answer (kept in `storage.session`,
+   so a restart of the background gives it too); after a failure, `rate_limited` until the
+   minute is over. The site doesn't need a click for it.
 
 Events (`dir: "event"`, closed list; unknown Twitch fields → `null`):
 
@@ -397,7 +418,7 @@ Reads (`*.get`, `status`): at most one Twitch request per 3 s per channel (other
 cached answer); `points.claim`: 1 per 10 s; `watch.beat`: 1 per 50 s per channel;
 `raid.join`: 1 per 30 s per channel; `drops.claim`: 1 per 5 s; `drops.pulse`: 1 per
 8 s per channel; spends: 1 per 3 s; `follow.set`: 1 per 3 s; `identity.setGlobal` and
-`identity.setChannel`: 1 per 3 s together; `clips.create`: 1 per 10 s; `proxy.master` (0.6.0): one list per 10 s, per channel and per proxy (otherwise the same answer); `proxy.settings`: 1 per 3 s; `hq.master`: one list asked from Twitch per 10 s,
+`identity.setChannel`: 1 per 3 s together; `clips.create`: 1 per 10 s; `proxy.master` (0.6.0): one list per 10 s, per channel and per proxy (otherwise the same answer); `proxy.settings`: 1 per 3 s; `recs.get` (0.7.3): one list asked from Twitch per minute (otherwise the same answer; after a failure, `rate_limited`); `hq.master`: one list asked from Twitch per 10 s,
 per channel and per choice of codecs (otherwise the same answer, same ids); all
 together: 60 requests a minute, beyond that `rate_limited`.
 

@@ -82,7 +82,8 @@
     "identity.setChannel": { channel: "channel", badgeSet: "badge", badgeVersion: "badge" },
     "proxy.master": { channel: "channel", slot: "proxySlot" },
     "proxy.settings": {},
-    "recap.get": { year: "recapYear" }
+    "recap.get": { year: "recapYear" },
+    "recs.get": {}
   };
   const SPEND_OPS = ["predictions.bet", "polls.vote", "rewards.redeem"];
   // Action du compte sans dépense, ou fenêtre de l'extension ouverte dans
