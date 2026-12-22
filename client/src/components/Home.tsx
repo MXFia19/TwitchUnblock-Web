@@ -28,7 +28,7 @@ export function Home({ channels }: Props) {
     <div className="mx-auto flex max-w-[1600px] flex-col gap-10 pb-10 pt-4 md:pt-6">
       <LiveSection channels={channels} />
 
-      <nav aria-label={t('nav_categories')} className="grid grid-cols-2 gap-3 px-4 md:grid-cols-4 md:px-14">
+      <nav aria-label={t('nav_categories')} className="grid grid-cols-2 gap-3 px-4 md:px-14 lg:grid-cols-4">
         {shortcuts().map((s) => (
           <a key={s.label} href={s.href} className="press flex h-12 items-center justify-between rounded-xl bg-accent px-4 font-medium text-accent-fg hover:bg-accent-hi">
             {s.label}
