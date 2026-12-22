@@ -1,4 +1,5 @@
 import { useCallback } from 'react'
+import { EmptyState } from '../components/EmptyState'
 import { LoadMore } from '../components/LoadMore'
 import { StreamGrid } from '../components/StreamGrid'
 import { getCategoryBySlug, getCategoryStreams, type Category, type Stream } from '../engine'
@@ -28,7 +29,7 @@ export function CategoryPage({ slug }: { slug: string }) {
       <StreamGrid
         isLoading={isLoading}
         streams={streams.items}
-        empty={<p className="text-pretty text-sm text-muted">{t('no_live')}</p>}
+        empty={<EmptyState icon="radio" title={t('no_live')} link={{ href: PATHS.explore, label: ui('exploreCategories') }} />}
         footer={<LoadMore pages={streams} />}
       />
     </div>

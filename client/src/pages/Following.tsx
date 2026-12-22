@@ -1,4 +1,5 @@
 import { Avatar } from '../components/Avatar'
+import { EmptyState } from '../components/EmptyState'
 import { StreamGrid } from '../components/StreamGrid'
 import type { Channel, Stream } from '../engine'
 import { t, ui } from '../i18n'
@@ -20,7 +21,7 @@ export function Following({ channels }: { channels: Async<Channel[]> }) {
           <StreamGrid
             isLoading={channels.status === 'loading'}
             streams={live}
-            empty={<p className="text-pretty text-sm text-muted">{list.length ? t('no_live_followed') : t('offline_none')}</p>}
+            empty={<EmptyState icon="users" title={t(list.length ? 'no_live_followed' : 'offline_none')} link={{ href: PATHS.explore, label: ui('exploreCategories') }} />}
           />
         )}
       </section>
