@@ -1,5 +1,6 @@
 // Puente con el motor de TwitchUnblock-Web (../public/assets/js). La UI nueva
 // solo habla con este archivo: si el motor cambia una firma, se arregla aquí.
+import * as api from '../../public/assets/js/api.js'
 import { initLang } from '../../public/assets/js/i18n.js'
 import { store as rawStore } from '../../public/assets/js/store.js'
 
@@ -43,3 +44,9 @@ const store = rawStore as unknown as Store
 
 // Antes del primer render: el idioma elegido, o el del dispositivo.
 initLang(store.prefs.lang as string)
+
+const NONE: string[] = []
+export const followedLogins = (): string[] => store.prefs.localFollows ?? NONE
+
+/** Canales seguidos con su directo (si lo hay), foto y fin del último directo. */
+export const getChannels = (logins: string[]) => api.getChannelsByLogins(logins) as Promise<Channel[]>
