@@ -85,6 +85,9 @@
 .player .p-q-label:not(:empty) + .p-q-speed::before { content: none; }
 .player .p-q-speed:not(:empty) { margin-left: -4px; color: rgb(255 255 255 / 0.6); }
 
+/* Botón grande de reproducir: violeta sólido. */
+.player .p-big { background: var(--color-accent); color: #fff; }
+
 @media (prefers-reduced-motion: reduce) {
   .player .p-btn:active { transform: none; }
   .player .p-progress:hover .p-track { transform: none; }
