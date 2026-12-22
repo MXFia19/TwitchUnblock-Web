@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { getChannelAbout, type About } from '../engine'
 import { t } from '../i18n'
 import { viewersShort } from '../lib/format'
+import { masonry } from '../lib/masonry'
 import { PanelText } from '../lib/panelText'
 import { useAsync } from '../lib/useAsync'
 import { socialIcon } from '../socialIcons'
@@ -22,7 +23,7 @@ export function ChannelAbout({ login, name }: { login: string; name: string }) {
           <>
             <Bio about={data} name={name} />
             {data.panels.length > 0 && (
-              <ul className="mt-6 columns-[240px] gap-6">
+              <ul ref={masonry} className="relative mt-6">
                 {data.panels.map((p) => <Panel key={p.id} panel={p} />)}
               </ul>
             )}
@@ -69,10 +70,10 @@ function SocialLink({ url, label }: { url: string; label: string }) {
 }
 
 function Panel({ panel: p }: { panel: About['panels'][number] }) {
-  const image = p.imageURL && <img src={p.imageURL} alt={p.title ?? ''} loading="lazy" decoding="async" className="w-full" />
+  const image = p.imageURL && <img src={p.imageURL} alt={p.title ?? ''} decoding="async" className="w-full" />
   return (
-    <li className="mb-8 break-inside-avoid">
-      {p.title && <h3 className="mb-2 text-balance font-medium">{p.title}</h3>}
+    <li className="absolute">
+      {p.title && <h3 className="mb-2 text-balance font-medium [overflow-wrap:anywhere]">{p.title}</h3>}
       {image && (isWeb(p.linkURL) ? <a href={p.linkURL} target="_blank" rel="noopener noreferrer" className="block">{image}</a> : image)}
       {p.description && <p className="mt-3 text-sm text-muted first:mt-0 [overflow-wrap:anywhere]"><PanelText text={p.description} /></p>}
     </li>
