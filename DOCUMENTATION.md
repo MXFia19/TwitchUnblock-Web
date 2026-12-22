@@ -1201,7 +1201,7 @@ limited to server admins in Discord.
   `//` for a private note.
 - **Quick replies**: buttons under each new report ("Thanks, noted", "Send a
   screenshot", "More details", "Fixed next version" — which also marks it
-  Done —, "Already fixed", "Can't reproduce"). The server owner is pinged
+  In test build 🧪 —, "Already fixed", "Can't reproduce"). The server owner is pinged
   for a new report, once every 10 minutes at most. Links in reports show no
   preview.
 - The post's **status tag** — New, Seen, Accepted, In progress, In test build (the fix or feature is in a test build; app versions from before 8 December 2026 show “In progress” instead), Done,

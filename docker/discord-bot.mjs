@@ -152,12 +152,13 @@ const normName = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
   .toLowerCase().replace(/[^a-z]+/g, ' ').trim()
 const statusOfName = (name) => STATUSES.find((s) => TAG_NAMES[s].includes(normName(name))) || null
 // Réponses rapides : envoyées telles quelles à la personne. « Fixed next
-// version » passe aussi le retour à « Done ».
+// version » passe aussi le retour à « In test build » : la correction n'est
+// pas encore sortie (le salon des nouveautés dirait sinon « out now »).
 const QUICK = [
   { label: 'Thanks, noted', text: "Thanks for the report! It's noted — I'll keep you posted here." },
   { label: 'Send a screenshot', text: 'Thanks! Could you send a screenshot or a short screen recording of the problem? You can attach it to your reply.' },
   { label: 'More details', text: 'Thanks! Could you tell me a bit more: which channel or video, what you did just before, and whether it happens every time?' },
-  { label: 'Fixed next version', text: "Good news: it's fixed and will be in the next version. I'll tell you here as soon as it's out.", status: 'done' },
+  { label: 'Fixed next version', text: "Good news: it's fixed and will be in the next version. I'll tell you here as soon as it's out.", status: 'test' },
   { label: 'Already fixed', text: 'This should already be fixed in the latest version. Could you update and tell me if it still happens?' },
   { label: "Can't reproduce", text: "I can't reproduce it on my side. Does it still happen? A screenshot or more details would help a lot." },
 ]
