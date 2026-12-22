@@ -5,11 +5,8 @@ export type Async<T> =
   | { status: 'error' }
   | { status: 'ready'; data: T }
 
-/** Carga una promesa al montar e ignora la respuesta si el componente ya se fue.
- *  `load` debe ser estable (una función de módulo o useCallback), o se recarga
- *  en cada render. Con `null` espera (sigue en «loading»). Con `everyMs` la
- *  repite mientras la pestaña esté a la vista; si una repetición falla, se
- *  queda lo que ya había. */
+/** loads on mount, waits on null, and repeats every `everyMs` while the tab is visible.
+ *  `load` must be stable */
 export function useAsync<T>(load: (() => Promise<T>) | null, everyMs?: number): Async<T> {
   const [state, setState] = useState<Async<T>>({ status: 'loading' })
   useEffect(() => {

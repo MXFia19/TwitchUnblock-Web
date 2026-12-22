@@ -1,12 +1,10 @@
 import { animate } from 'motion/react'
 
-/** El resorte de beUI para lo que se desliza de un sitio a otro. */
+/** beUI's spring for things that glide */
 export const SPRING_LAYOUT = { type: 'spring', stiffness: 360, damping: 32, mass: 0.6 } as const
 
-/** SharedLayoutBg para lo que él no cubre: listas que no dibuja React (la
- *  tuerca del reproductor) o con cientos de filas (canales seguidos), donde
- *  pondría un elemento animado en cada una. Aquí hay una sola pastilla.
- *  `list` debe tener `relative isolate`. Devuelve la limpieza. */
+/** SharedLayoutBg for lists React does not draw, or with hundreds of rows: a single pill.
+ *  needs `relative isolate`, returns its cleanup */
 export function hoverBackground(list: HTMLElement, rows: string, className: string) {
   const pill = document.createElement(list.matches('ul') ? 'li' : 'div')
   pill.setAttribute('role', 'presentation')
@@ -26,7 +24,7 @@ export function hoverBackground(list: HTMLElement, rows: string, className: stri
   const moveTo = (target: EventTarget | null) => {
     const row = target instanceof Element ? target.closest<HTMLElement>(rows) : null
     if (!row || !list.contains(row)) return
-    // Al entrar aparece ya en su fila; después se desliza.
+    // appears on its row, then glides
     const spring = isShown && !isStill.matches ? SPRING_LAYOUT : { duration: 0 }
     animate(pill, { y: row.offsetTop, height: row.offsetHeight }, spring)
     fade(true)
