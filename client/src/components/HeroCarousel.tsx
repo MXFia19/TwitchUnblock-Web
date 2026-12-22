@@ -96,6 +96,7 @@ function usePreview(login: string, isCenter: boolean) {
 function Slide({ stream: s, place, onPick }: { stream: Stream; place: number; onPick: () => void }) {
   const isCenter = place === 0
   const box = usePreview(s.login, isCenter)
+  const hasImage = Boolean(s.thumb) && Math.abs(place) <= PRELOAD
   // Un vecino no abre su canal: pasa al centro.
   const pick = (e: MouseEvent) => {
     if (isCenter) return
@@ -105,19 +106,21 @@ function Slide({ stream: s, place, onPick }: { stream: Stream; place: number; on
   // `className` fijo: el motor agrega y quita `previewing` en este elemento.
   return (
     <div ref={box} aria-hidden={!isCenter} data-pos={Math.max(-REACH, Math.min(REACH, place))} onClick={pick} className="hero-slide">
-      {s.thumb && Math.abs(place) <= PRELOAD && <img src={thumbAt(s.thumb, '80x45')} alt="" draggable={false} className="hero-blur" />}
       <div className="hero-media">
-        {s.thumb && Math.abs(place) <= PRELOAD && <img src={thumbAt(s.thumb, '880x496')} alt="" draggable={false} />}
+        {hasImage && <img src={thumbAt(s.thumb, '880x496')} alt="" draggable={false} />}
         <video muted playsInline aria-hidden="true" />
       </div>
       <a
         href={PATHS.channel(s.login)}
         tabIndex={isCenter ? undefined : -1}
         draggable={false}
-        className="hero-link ring-inset ring-transparent hover:ring-2 hover:ring-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-hi"
+        className="hero-link outline-none"
       >
-        <span className="absolute left-3 top-3 rounded-md bg-live px-1.5 py-0.5 text-xs font-medium text-white">{t('live_now')}</span>
-        <span className="hero-info"><StreamInfo stream={s} /></span>
+        <span className="hero-badge absolute left-3 top-3 rounded-md bg-live px-1.5 py-0.5 text-xs font-medium text-white">{t('live_now')}</span>
+        <span className="hero-panel">
+          {hasImage && <img src={thumbAt(s.thumb, '80x45')} alt="" draggable={false} className="hero-blur" />}
+          <span className="hero-info"><StreamInfo stream={s} /></span>
+        </span>
       </a>
       {isCenter && <SoundButton />}
     </div>
@@ -173,7 +176,7 @@ function ArrowButton({ side, onClick }: { side: 'left' | 'right'; onClick: () =>
       type="button"
       onClick={onClick}
       aria-label={isLeft ? ui('previous') : t('next')}
-      className={`press absolute top-1/2 hidden size-10 -translate-y-1/2 place-items-center rounded-full text-muted transition-colors duration-150 hover:bg-surface hover:text-fg @min-[40rem]:grid ${isLeft ? 'left-2' : 'right-2'}`}
+      className={`press absolute top-1/2 hidden size-10 -translate-y-1/2 place-items-center rounded-full text-muted outline-none transition-colors duration-150 hover:bg-surface hover:text-fg @min-[40rem]:grid ${isLeft ? 'left-2' : 'right-2'}`}
     >
       <Icon name={isLeft ? 'chevron-left' : 'chevron-right'} />
     </button>
