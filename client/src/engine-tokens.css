@@ -1,0 +1,32 @@
+/* Variables que esperan los estilos copiados del motor (reproductor, chat),
+   traducidas a la paleta de este cliente. Un solo lugar para ambas. */
+:root {
+  --bg: var(--color-bg);
+  --card: var(--color-panel);
+  --card-hi: var(--color-surface);
+  --surface: var(--color-surface);
+  --surface-hi: var(--color-raised);
+  --line: var(--color-line);
+  --line-strong: var(--color-line-strong);
+  --text: var(--color-fg);
+  --muted: var(--color-muted);
+  --primary: var(--color-accent);
+  --primary-hi: var(--color-accent-hi);
+  --purple: var(--color-accent-hi);
+  --primary-rgb: 124, 77, 223;
+  --purple-rgb: 141, 98, 236;
+  --on-primary: #fff;
+  --live: var(--color-live);
+  --danger: #ff4f4d;
+  --success: #00c878;
+  --r-card: 12px;
+  --r-control: 8px;
+  --r-chip: 8px;
+  --chat-w: 340px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+}
+
+/* Los íconos del motor son en línea (util.js icon()); el preflight de
+   Tailwind pone todo svg en display:block y los apilaba sobre el texto. */
+:is(.player, .chat, .toast) svg.ic { display: inline-block; }
