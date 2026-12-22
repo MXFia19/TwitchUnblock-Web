@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { DownloadDialog } from './components/DownloadDialog'
 import { Home } from './components/Home'
 import { Sidebar } from './components/Sidebar'
 import { TabBar } from './components/TabBar'
@@ -67,6 +68,7 @@ export default function App() {
         </main>
       </div>
       {!WATCH_PAGES.includes(route.page) && <TabBar current={NAV_OF[route.page] ?? ''} />}
+      <DownloadDialog />
     </div>
   )
 }
