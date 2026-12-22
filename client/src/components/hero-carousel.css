@@ -1,0 +1,48 @@
+/* Carrusel del inicio: un directo al centro y dos a cada lado, detrás. Las
+   posiciones salen del ancho disponible (cqw) y solo se anima transform. */
+.hero { container-type: inline-size; }
+.hero-stage {
+  --video: 84cqw;
+  --info: 0px;
+  --pad: 0px;
+  /* Media tarjeta central, y lo que sobra a cada lado para asomar las otras. */
+  --half: calc((var(--video) + var(--info)) / 2);
+  --rest: calc(50cqw - var(--pad) - var(--half));
+  position: relative;
+  isolation: isolate;
+  touch-action: pan-y;
+}
+.hero-card {
+  position: relative; z-index: 4;
+  display: grid;
+  width: calc(var(--video) + var(--info)); margin-inline: auto;
+}
+@container (min-width: 40rem) {
+  .hero-stage { --video: clamp(320px, 38cqw, 640px); --info: 200px; --pad: 56px; }
+  .hero-card { grid-template-columns: var(--video) var(--info); }
+}
+
+.hero-slide {
+  position: absolute; top: 0; left: calc(50% - var(--video) / 2);
+  width: var(--video); aspect-ratio: 16 / 9;
+  transform: translateX(var(--x)) scale(var(--s));
+  transition: transform 400ms var(--ease-out-strong), opacity 400ms var(--ease-out-strong);
+}
+.hero-slide::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit;
+  background: var(--color-bg); opacity: var(--shade);
+  transition: opacity 400ms var(--ease-out-strong);
+}
+.hero-slide { --near: calc(var(--half) + var(--rest) / 2 - var(--video) * 0.425); --far: calc(var(--half) + var(--rest) - var(--video) * 0.35); }
+.hero-slide[data-pos='0'] { --x: calc(var(--info) / -2); --s: 1; --shade: 0; z-index: 3; }
+.hero-slide:is([data-pos='1'], [data-pos='-1']) { --s: 0.85; --shade: 0.45; z-index: 2; }
+.hero-slide:is([data-pos='2'], [data-pos='-2']) { --s: 0.7; --shade: 0.7; z-index: 1; }
+.hero-slide:is([data-pos='3'], [data-pos='-3']) { --s: 0.6; --shade: 0.7; z-index: 0; opacity: 0; pointer-events: none; }
+.hero-slide[data-pos='1'] { --x: var(--near); }
+.hero-slide[data-pos='-1'] { --x: calc(var(--near) * -1); }
+.hero-slide:is([data-pos='2'], [data-pos='3']) { --x: var(--far); }
+.hero-slide:is([data-pos='-2'], [data-pos='-3']) { --x: calc(var(--far) * -1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-slide, .hero-slide::after { transition: none; }
+}

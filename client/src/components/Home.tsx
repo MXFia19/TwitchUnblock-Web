@@ -6,7 +6,7 @@ import { useAsync, type Async } from '../lib/useAsync'
 import { useTopCategories } from '../lib/useTopCategories'
 import { PATHS } from '../router'
 import { CategoryGrid } from './CategoryGrid'
-import { HeroCarousel } from './HeroCarousel'
+import { HeroCarousel, HeroSkeleton } from './HeroCarousel'
 import { Icon } from './Icon'
 import { SkeletonReveal } from './SkeletonReveal'
 
@@ -50,23 +50,6 @@ function LiveSection({ channels }: { channels: Async<Channel[]> }) {
     <SkeletonReveal isLoading={channels.status === 'loading'} skeleton={<HeroSkeleton />}>
       <LiveContent channels={channels} />
     </SkeletonReveal>
-  )
-}
-
-/** Mismo molde que HeroCarousel: dos diapositivas del mismo ancho y alto. */
-function HeroSkeleton() {
-  return (
-    <div className="flex gap-4 overflow-hidden p-0.5 px-4 md:px-14">
-      {[0, 1].map((i) => (
-        <div key={i} className="grid w-[88%] shrink-0 overflow-hidden rounded-2xl bg-surface sm:w-[min(640px,70%)] sm:grid-cols-[1fr_132px]">
-          <span className="block aspect-video bg-raised" />
-          <span className="flex items-center gap-3 p-3 sm:flex-col sm:justify-end sm:p-4">
-            <span className="size-10 shrink-0 rounded-full bg-raised sm:size-14" />
-            <span className="h-3 w-24 rounded bg-raised" />
-          </span>
-        </div>
-      ))}
-    </div>
   )
 }
 
