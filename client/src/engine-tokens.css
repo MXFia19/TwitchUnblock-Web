@@ -1,5 +1,4 @@
-/* Variables que esperan los estilos copiados del motor (reproductor, chat),
-   traducidas a la paleta de este cliente. Un solo lugar para ambas. */
+/* variables the engine's styles expect, mapped to our palette */
 :root {
   --bg: var(--color-bg);
   --card: var(--color-panel);
@@ -27,6 +26,5 @@
   --safe-t: env(safe-area-inset-top, 0px);
 }
 
-/* Los íconos del motor son en línea (util.js icon()); el preflight de
-   Tailwind pone todo svg en display:block y los apilaba sobre el texto. */
+/* engine icons are inline: Tailwind's preflight would stack them over the text */
 :is(.player, .chat, .toast) svg.ic { display: inline-block; }

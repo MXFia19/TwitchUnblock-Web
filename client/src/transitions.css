@@ -1,5 +1,5 @@
-/* transitions.dev (skill transitions-dev): snippets pegados tal cual de sus
-   referencias. No editar aquí: el ajuste al motor vive al final, en «Pegamento». */
+/* transitions.dev snippets, pasted as they are. our adjustments live at the end, under
+   "glue" */
 
 /* ── Menu dropdown (05-menu-dropdown.md) ── */
 :root {
@@ -283,7 +283,7 @@
 }
 
 /* ── Tabs sliding (16-tabs-sliding.md) ── */
-/* La píldora es un ::before (chat-motion.ts): el motor rehace los botones. */
+/* the pill is a ::before (chat-motion.ts): the engine rebuilds the tabs */
 :root {
   --tabs-dur: 250ms;
   --tabs-ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -344,55 +344,48 @@
   .t-tt { transition: none !important; }
 }
 
-/* ── Pegamento con el motor y con el popover nativo ─────────────────────── */
+/* ── glue for the engine and the native popover ── */
 
-/* Mientras cierra, la superficie sigue pintada aunque ya tenga `hidden` (el
-   motor la oculta de golpe). Tailwind oculta `[hidden]` con !important en su
-   capa `base`; con !important gana la capa declarada ANTES, por eso
-   `surface-keep` se declara en index.css antes de importar Tailwind. */
+/* while closing, keep painting what the engine already hid. !important in the earliest layer
+   beats Tailwind's [hidden] */
 @layer surface-keep {
   :is(.t-dropdown, .t-modal, .t-toast).is-closing[hidden] {
     display: var(--surface-display, block) !important;
   }
 }
-/* El popover nativo sale de la capa superior al cerrarse; lo mantenemos
-   visible (y encima) el tiempo del cierre. */
+/* the native popover leaves the top layer on close: keep it visible meanwhile */
 .t-dropdown[popover].is-closing { display: block; z-index: 50; }
 
-/* Paneles del motor que se maquetan en flex. */
+/* engine panels laid out with flex */
 .emote-picker, .bot-cmds, .user-card, .chat-resume, .chat-info { --surface-display: flex; }
 
-/* Traían su propio `pop`; ahora los mueve la transición. */
+/* they came with their own `pop` */
 :is(.t-dropdown, .t-modal) { animation: none; }
 
-/* Capítulos: el menú se abre desde el botón de la izquierda. */
+/* chapters open from the left button */
 .p-menu[data-kind='chapters'] { transform-origin: bottom left; }
 
-/* Centrados sin transform: la transform la pone .t-toast. */
+/* centered without transform: .t-toast uses it */
 .toast, .chat-resume { left: 0; right: 0; margin-inline: auto; width: max-content; }
 
-/* Variante en flujo (alto variable, como el carrusel o la cuadrícula): el
-   esqueleto ocupa el espacio mientras carga; al revelar, el contenido entra en
-   flujo y el esqueleto queda encima, recortado, desvaneciéndose. */
+/* in flow, for unknown heights: the skeleton holds the space, then fades out over the
+   content */
 .t-skel.is-flow:not(.is-revealed) > .t-skel-skeleton,
 .t-skel.is-flow.is-revealed > .t-skel-content { position: relative; inset: auto; }
 .t-skel.is-flow > .t-skel-skeleton { overflow: hidden; }
-/* Con los datos ya cargados (Siguiendo, volver al inicio) la página nace
-   revelada: hace el mismo cruce al aparecer, sin esperar. */
+/* data already loaded: the page plays the same crossfade as it appears */
 @starting-style {
   .t-skel.is-flow.is-revealed > .t-skel-skeleton { opacity: 1; filter: blur(0); }
   .t-skel.is-flow.is-revealed > .t-skel-content { opacity: 0; filter: blur(var(--reveal-blur)); }
 }
 
-/* La carga de la lista puede tardar varios segundos: pulsa hasta que llega. */
 .t-skel.is-long { --pulse-count: infinite; }
 
-/* Pista de 36 px con pulgar de 16 y 2 de aire: recorre 16. */
+/* 36 px track, 16 px thumb, 2 px of air */
 :root { --toggle-travel: 16px; --toggle-track: 150ms; }
 
-/* ── Text swap soft (34) para toda la página, al cambiar de idioma ──
-   Una captura de antes y la página de después se cruzan en su sitio. Sin
-   desenfoque: sería la ventana entera. */
+/* ── text swap soft (34) for the whole page ── */
+/* no blur: it would be the entire window */
 :root { --text-soft-dur: 300ms; --text-soft-ease: ease-in-out; }
 ::view-transition-old(root),
 ::view-transition-new(root) {
