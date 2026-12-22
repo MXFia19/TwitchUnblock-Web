@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { Home } from './components/Home'
 import { Sidebar } from './components/Sidebar'
+import { TabBar } from './components/TabBar'
 import { TopBar } from './components/TopBar'
 import { Watch } from './components/Watch'
 import { CategoryPage } from './pages/CategoryPage'
@@ -54,6 +55,7 @@ export default function App() {
           <Page route={route} channels={channels} />
         </main>
       </div>
+      {route.page !== 'channel' && <TabBar current={NAV_OF[route.page] ?? ''} />}
     </div>
   )
 }
