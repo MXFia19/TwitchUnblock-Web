@@ -78,6 +78,34 @@ export async function getTopCategories(cursor: unknown = null): Promise<Page<Cat
   return { items: page.items ?? [], cursor: page.cursor ?? null }
 }
 
+// ── Directo ────────────────────────────────────────────────────────────────
+
+export type LiveInfo = {
+  id: string
+  login: string
+  name: string
+  avatar: string
+  stream: { title: string; viewers: number; startedAt: string; game: string } | null
+}
+
+/** Datos del canal para la cabecera del directo (null si no existe). */
+export async function getChannelInfo(login: string): Promise<LiveInfo | null> {
+  type Raw = {
+    id: string; login: string; displayName: string; profileImageURL: string
+    stream: { title: string; viewersCount: number; createdAt: string; game: { displayName: string } | null } | null
+  }
+  const u = (await api.getChannelInfo(login)) as Raw | null
+  if (!u) return null
+  const s = u.stream
+  return {
+    id: u.id,
+    login: u.login,
+    name: u.displayName || u.login,
+    avatar: u.profileImageURL,
+    stream: s ? { title: s.title, viewers: s.viewersCount, startedAt: s.createdAt, game: s.game?.displayName ?? '' } : null,
+  }
+}
+
 // ── Búsqueda y directorio ─────────────────────────────────────────────────
 
 export type Page<T> = { items: T[]; cursor: unknown }
