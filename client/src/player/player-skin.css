@@ -207,6 +207,15 @@
 }
 .player .p-q-why > .ic { color: var(--color-accent-hi); }
 
+/* Aviso flotante del motor (#toast, util.js). */
+.toast {
+  font-family: var(--font-sans);
+  background: var(--color-surface);
+  color: var(--color-fg);
+  border: 1px solid var(--color-line);
+  /* Movimiento: .t-toast (transitions.css). */
+}
+
 @media (prefers-reduced-motion: reduce) {
   .player .p-btn:active { transform: none; }
   .player .p-progress:hover .p-track { transform: none; }
