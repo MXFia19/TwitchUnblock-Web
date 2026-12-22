@@ -7,6 +7,7 @@ import { popoverDropdown, resizeToContent } from '../lib/surface'
 import { navigate, PATHS } from '../router'
 import { Avatar } from './Avatar'
 import { Icon } from './Icon'
+import { Spinner } from './Spinner'
 
 const RESULTS_ID = 'search-results'
 const MAX_CATEGORIES = 5
@@ -107,7 +108,9 @@ export function SearchBox() {
 }
 
 function SearchResults({ results, isStale, onPick }: { results: Results; isStale: boolean; onPick: () => void }) {
-  if (!results) return <p className="px-4 py-3 text-sm text-muted" role="status">{t('loading')}</p>
+  if (!results) {
+    return <p role="status" className="grid h-16 place-items-center"><Spinner /><span className="sr-only">{t('loading')}</span></p>
+  }
   const categories = results.categories.slice(0, MAX_CATEGORIES)
   if (!results.channels.length && !categories.length) {
     return <p className="text-pretty px-4 py-3 text-sm text-muted" role="status">{t('no_result')}</p>

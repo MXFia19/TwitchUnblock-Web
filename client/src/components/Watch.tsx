@@ -10,6 +10,7 @@ import type { Async } from '../lib/useAsync'
 import { navigate, PATHS } from '../router'
 import { getSession, subscribeSession } from '../session'
 import { Avatar } from './Avatar'
+import { Spinner } from './Spinner'
 import { Viewers } from './Viewers'
 import { cn } from '../lib/cn'
 import { mountPlayer, type EnginePlayer } from '../player/engine-player'
@@ -222,7 +223,7 @@ function Overlay({ phase, login, onRetry }: { phase: Phase; login: string; onRet
   if (phase.kind === 'loading') {
     return (
       <div className="absolute inset-0 grid place-items-center" role="status">
-        <span className="size-10 animate-spin rounded-full border-2 border-white/15 border-t-accent motion-reduce:animate-none" />
+        <Spinner className="size-10" />
         <span className="sr-only">{t('loading_live')}</span>
       </div>
     )
