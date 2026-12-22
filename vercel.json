@@ -5,6 +5,7 @@
   "installCommand": "",
   "outputDirectory": "public",
   "redirects": [
+    { "source": "/", "destination": "https://twitchunblock-web.pages.dev/", "permanent": true },
     { "source": "/:path*", "destination": "https://twitchunblock-web.pages.dev/:path*", "permanent": true }
   ]
 }
