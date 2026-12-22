@@ -53,7 +53,7 @@ export function Sidebar({ channels, isCollapsed, onToggle }: Props) {
         <ul aria-hidden="true" className={cn('t-skel-skeleton overflow-hidden px-2 pt-1', isLoading && 'is-pulsing')}>
           <SkeletonRows />
         </ul>
-        <ul ref={slideBackground} aria-busy={isLoading} className="t-skel-content isolate overflow-y-auto overscroll-contain px-2 pb-4 pt-1 [scrollbar-width:none]">
+        <ul ref={slideBackground} aria-busy={isLoading} className="t-skel-content isolate overflow-y-auto overscroll-contain px-2 pb-4 pt-1">
           {!isLoading && <SidebarBody channels={channels} />}
         </ul>
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-4 bg-panel [-webkit-mask-image:linear-gradient(to_top,black,transparent)]" />

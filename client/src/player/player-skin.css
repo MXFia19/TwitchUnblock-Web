@@ -87,7 +87,7 @@
   border: 0; border-radius: 16px;
   box-shadow: inset 0 0 0 1px var(--color-line-strong), var(--shadow-float);
   backdrop-filter: none; -webkit-backdrop-filter: none;
-  scrollbar-width: thin; overscroll-behavior: contain;
+  overscroll-behavior: contain;
 }
 /* the box follows the height of the page in view */
 .player .p-pages { overflow: hidden; border-radius: 10px; }

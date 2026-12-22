@@ -54,6 +54,8 @@
 }
 
 @layer base {
+  /* only the chat shows a scrollbar (chat-skin.css) */
+  * { scrollbar-width: none; }
   html { color-scheme: dark; background: var(--color-bg); }
   body {
     font-family: var(--font-sans);
