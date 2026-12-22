@@ -1,4 +1,4 @@
-import { useCallback, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { Home } from './components/Home'
 import { Sidebar } from './components/Sidebar'
 import { TopBar } from './components/TopBar'
@@ -33,6 +33,8 @@ export default function App() {
   const load = useCallback(() => loadFollowed(userId, local), [userId, local])
   const channels = useAsync(session.status === 'checking' ? null : load)
   const route = routeOf(new URL(href, location.origin)) ?? { page: 'home' }
+  const title = route.page === 'channel' ? `${route.login} - TwitchUnblock` : 'TwitchUnblock'
+  useEffect(() => { document.title = title }, [title])
   const [isCollapsed, setIsCollapsed] = useState(() => localStorage.getItem(SIDEBAR_KEY) === '1')
 
   const toggleSidebar = () => {
