@@ -1583,7 +1583,10 @@ the card's **Reported by**, the authors of a 💬 Conversation card (read back
 from its messages; only the names if the bot can't read them), or the Discord
 author of a `/bug`, `/idea` or `/suggest` report — mentioned in the message
 with a thanks, which notifies them (never `@everyone` or a role); the
-developer's own cards and reports mention no one. A report sent from the apps
+developer's own cards and reports mention no one. A report says “Thanks @… for
+the idea / for the report” and *Suggested by* / *Reported by*; a to-do card,
+which doesn't say whether it's an idea or a bug, just “Thanks @…!” and
+*From*. A report sent from the apps
 or the website shows only a short title — the start of its text, cleaned
 (100 characters, no link, e-mail, mention, code or line break) — and *Sent
 from: The app / The website*: never its full text, log, screenshots, key or
@@ -1594,7 +1597,8 @@ with **🔔 Mention me again**; `/shipped-mentions off` / `on` does the same for
 anyone. Muted people are still named, just not notified (`shipped_mute` in
 the bot's memory). The first time a channel is picked, the bot posts the
 to-do cards already done there, oldest first, one every 5 seconds, without
-notifying anyone (marked *From the history*); stopped by a restart, it picks
+notifying anyone and with plain names instead of mentions (marked *From the
+history*); stopped by a restart, it picks
 up where it left off at the next start. It happens once: picking another
 channel later doesn't repeat it, and older reports from the apps are never
 posted.

@@ -131,9 +131,22 @@ test('shippedMessage : texte, encadré, bouton et mentions', () => {
   assert.equal(names.embeds[0].fields[0].value, 'user1, user2')
   assert.deepEqual(names.allowed_mentions.users, [])
 
-  // Historique : la mention dans le texte, mais personne de notifié, pas de bouton.
-  const h = shippedMessage({ state: 'done', title: 'Old', url, people: [{ id: U1, name: 'user1' }], history: true, at: '2026-11-30T08:00:00.000Z' })
-  assert.equal(h.content, `Thanks <@${U1}> for the idea!`)
+  // Carte de la liste à faire : idée ou bug, on ne sait pas → formule neutre.
+  const c = shippedMessage({ state: 'done', kind: 'card', title: 'Card', url, people: [{ id: U1, name: 'user1' }], at })
+  assert.equal(c.content, `Thanks <@${U1}>!`)
+  assert.deepEqual(c.embeds[0].fields, [{ name: 'From', value: `<@${U1}> (user1)`, inline: true }])
+  assert.deepEqual(c.allowed_mentions, { parse: [], users: [U1] })
+  assert.equal(c.embeds[0].description, `It’s out now, available for everyone.\n[See the to-do card](${url})`)
+
+  // Historique : les noms en texte simple (jamais « <@…> »), personne de notifié, pas de bouton.
+  const h = shippedMessage({ state: 'done', title: 'Old', url, people: [{ id: U1, name: 'user1' }, { id: U2 }], history: true, at: '2026-11-30T08:00:00.000Z' })
+  assert.equal(h.content, 'Thanks user1 for the idea!', 'sans nom connu : pas nommé')
+  assert.deepEqual(h.embeds[0].fields, [{ name: 'Suggested by', value: 'user1', inline: true }])
+  assert.doesNotMatch(JSON.stringify(h), /<@/)
+  const hc = shippedMessage({ state: 'done', kind: 'card', title: 'Old', people: [{ id: U1, name: 'user1' }, { name: 'user2' }], history: true })
+  assert.equal(hc.content, 'Thanks user1 and user2!')
+  assert.equal(hc.embeds[0].fields[0].name, 'From')
+  assert.equal(shippedMessage({ state: 'done', title: 'Old', people: [{ id: U1 }], history: true }).content, undefined)
   assert.deepEqual(h.allowed_mentions, { parse: [], users: [] })
   assert.equal(h.components, undefined)
   assert.equal(h.embeds[0].footer.text, '📜 From the history')
@@ -316,6 +329,10 @@ test('Bot : historique, cartes, retours, 🔕 et /shipped-mentions', async () =>
       return json([...(channelMessages.get(m[1]) || [])].sort((a, b) => (BigInt(b.id) > BigInt(a.id) ? 1 : -1)))
     }
     if (method === 'GET' && (m = /^\/channels\/(\w+)$/.exec(path))) return json({ id: m[1], type: 11, parent_id: m[1].startsWith('TH') ? 'FORUM' : 'CAT', name: 'x' })
+    // Noms (historique) : U1 membre du serveur, U2 parti (compte seul, nom avec « _ »).
+    if (method === 'GET' && (m = /^\/guilds\/\w+\/members\/(\w+)$/.exec(path)) && m[1] === U1) return json({ nick: null, user: { id: U1, username: 'user1', global_name: null } })
+    if (method === 'GET' && (m = /^\/guilds\/\w+\/members\/(\w+)$/.exec(path)) && m[1] === U2) return json({ message: 'Unknown Member', code: 10007 }, 404)
+    if (method === 'GET' && (m = /^\/users\/(\w+)$/.exec(path)) && m[1] === U2) return json({ id: U2, username: 'user_2', global_name: null })
     return method === 'GET' ? json([]) : json({})
   }
   const logs = []
@@ -395,11 +412,13 @@ test('Bot : historique, cartes, retours, 🔕 et /shipped-mentions', async () =>
       assert.equal(p.embeds[0].footer.text, '📜 From the history')
       assert.equal(p.embeds[0].color, GREEN)
     }
-    assert.equal(hist[0].content, `Thanks <@${U1}> for the idea!`)
+    for (const p of hist) assert.doesNotMatch(JSON.stringify(p), /<@/, 'historique : noms sans mention')
+    assert.equal(hist[0].content, 'Thanks user1!')
+    assert.deepEqual(hist[0].embeds[0].fields, [{ name: 'From', value: 'user1', inline: true }])
     assert.equal(hist[0].embeds[0].timestamp, '2026-12-01T09:00:00.000Z')
     assert.equal(hist[0].embeds[0].url, `https://discord.com/channels/${GUILD}/${TODO}/${A.id}`)
-    assert.equal(hist[1].content, `Thanks <@${U3}> for the idea!`, 'format d’avant : identifiant de l’avatar')
-    assert.equal(hist[2].content, `Thanks <@${U1}> and <@${U2}> for the idea!`, 'conversation : qui y a écrit, sans le développeur ni les bots')
+    assert.equal(hist[1].content, 'Thanks user3!', 'format d’avant : le nom sous l’avatar')
+    assert.equal(hist[2].content, 'Thanks user1 and user\\_2!', 'conversation : qui y a écrit, sans le développeur ni les bots ; noms demandés à Discord')
     assert.deepEqual(Object.values(kv.get('shipped_seen')), ['d', 'd', 'd'])
 
     // 2. Déjà annoncée Done : rouverte puis refaite, pas de nouvelle annonce.
@@ -415,7 +434,7 @@ test('Bot : historique, cartes, retours, 🔕 et /shipped-mentions', async () =>
     r = button(ADMIN, 'todo:test', B)
     await until(() => shipPosts().length === 4, 'annonce In test build')
     let p = shipPosts().at(-1)
-    assert.equal(p.content, `Thanks <@${U1}> for the idea!`)
+    assert.equal(p.content, `Thanks <@${U1}>!`)
     assert.deepEqual(p.allowed_mentions, { parse: [], users: [U1] })
     assert.equal(p.embeds[0].color, YELLOW)
     assert.equal(p.embeds[0].title, 'Open idea')
@@ -469,7 +488,7 @@ test('Bot : historique, cartes, retours, 🔕 et /shipped-mentions', async () =>
     r = button(ADMIN, 'todo:test', F)
     await until(() => shipPosts().length === 6, 'annonce pour une personne qui a coupé')
     p = shipPosts().at(-1)
-    assert.equal(p.content, `Thanks <@${U1}> for the idea!`)
+    assert.equal(p.content, `Thanks <@${U1}>!`)
     assert.deepEqual(p.allowed_mentions, { parse: [], users: [] })
     assert.ok(p.components, 'le bouton reste (pour remettre)')
 
@@ -497,7 +516,7 @@ test('Bot : historique, cartes, retours, 🔕 et /shipped-mentions', async () =>
     button(ADMIN, 'todo:test', H)
     await until(() => shipPosts().length === 8, 'conversation')
     p = shipPosts().at(-1)
-    assert.equal(p.content, `Thanks <@${U1}> and <@${U2}> for the idea!`)
+    assert.equal(p.content, `Thanks <@${U1}> and <@${U2}>!`)
     assert.deepEqual(p.allowed_mentions.users, [U1, U2])
     assert.equal(p.embeds[0].fields[0].value, `<@${U1}>, <@${U2}>`)
 

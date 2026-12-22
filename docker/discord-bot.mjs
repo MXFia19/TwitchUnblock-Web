@@ -1710,19 +1710,25 @@ export const mentionedIds = (content) => [...new Set([...String(content || '').m
 
 /** Message d'annonce : la mention et un merci dans le texte (une mention
  *  dans un encadré ne notifie pas), l'encadré (état, titre, phrase, lien,
- *  « Suggested by » / « Reported by » ou « Sent from »), le bouton 🔕 dès
- *  que quelqu'un est mentionné — pas pour l'historique, qui ne notifie
- *  personne. `people` : [{ id?, name? }], noms déjà sûrs en Markdown. */
+ *  « Suggested by » / « Reported by » / « From » ou « Sent from »), le
+ *  bouton 🔕 dès que quelqu'un est mentionné — pas pour l'historique, qui
+ *  ne notifie personne et écrit les noms en texte simple, sans « @ ».
+ *  `kind` : 'idea', 'bug' ou 'card' (carte de la liste à faire : on ne sait
+ *  pas si c'est une idée ou un bug, d'où « Thanks @X! » et « From »).
+ *  `people` : [{ id?, name? }], noms déjà sûrs en Markdown. */
 export function shippedMessage({ state, title, url = null, linkLabel = 'See the to-do card', kind = 'idea', people = [], from = null, muted = new Set(), history = false, at = null }) {
   const s = SHIPPED_TEXT[state] || SHIPPED_TEXT.done
-  const bug = kind === 'bug'
+  const bug = kind === 'bug', card = kind === 'card'
   const list = people.filter((p) => p && (validId(p.id) || String(p.name || '').trim())).slice(0, SHIPPED_PEOPLE_MAX)
   const ids = [...new Set(list.filter((p) => validId(p.id)).map((p) => String(p.id)))]
-  const who = list.map((p) => (validId(p.id) ? (p.name ? `<@${p.id}> (${p.name})` : `<@${p.id}>`) : String(p.name).trim())).join(', ')
-  const field = who ? { name: bug ? 'Reported by' : 'Suggested by', value: clipText(who, 1024), inline: true }
+  const plain = [...new Set(list.map((p) => String(p.name || '').trim()).filter(Boolean))]
+  const who = history ? plain.join(', ')
+    : list.map((p) => (validId(p.id) ? (p.name ? `<@${p.id}> (${p.name})` : `<@${p.id}>`) : String(p.name).trim())).join(', ')
+  const field = who ? { name: bug ? 'Reported by' : card ? 'From' : 'Suggested by', value: clipText(who, 1024), inline: true }
     : from ? { name: 'Sent from', value: from === 'site' ? 'The website' : 'The app', inline: true } : null
+  const thanked = history ? plain : ids.map((id) => `<@${id}>`)
   return {
-    ...(ids.length ? { content: `Thanks ${andList(ids.map((id) => `<@${id}>`))} for the ${bug ? 'report' : 'idea'}!` } : {}),
+    ...(thanked.length ? { content: clipText(`Thanks ${andList(thanked)}${card ? '' : ` for the ${bug ? 'report' : 'idea'}`}!`, 2000) } : {}),
     embeds: [{
       author: { name: s.label },
       title: clipText(String(title || '').trim() || '(no title)', 256),
@@ -5342,6 +5348,16 @@ export function startDiscordBridge({
     return [...new Set(ids)].map((id) => ({ id }))
   }
 
+  /** Nom affiché d'un membre (ou, parti du serveur, de son compte), sûr en
+   *  Markdown ; null si Discord ne le donne pas. Pour l'historique, qui
+   *  écrit les noms sans mention. */
+  async function displayName(id) {
+    const m = st.guild ? await rest('GET', `/guilds/${st.guild}/members/${id}`).catch(() => null) : null
+    const u = m?.user || await rest('GET', `/users/${id}`).catch(() => null)
+    const name = String(m?.nick || u?.global_name || u?.username || '').trim()
+    return name ? mdName(name) : null
+  }
+
   /** Annonce d'une carte de la liste à faire (`m` : la carte telle qu'elle
    *  est après son changement) : son titre, son lien, qui l'a demandée (pas
    *  le développeur). */
@@ -5356,9 +5372,10 @@ export function startDiscordBridge({
         const found = await conversationPeople(c.conversation).catch(() => null)
         if (found?.length) people = found
       }
+      people = people.filter((p) => !(p.id && staff(String(p.id))))
+      if (history) people = await Promise.all(people.map(async (p) => (p.name || !validId(p.id) ? p : { ...p, name: await displayName(p.id) })))
       return {
-        title: c.title, url: c.url, kind: 'idea',
-        people: people.filter((p) => !(p.id && staff(String(p.id)))),
+        title: c.title, url: c.url, kind: 'card', people,
         ...(history && c.at ? { at: c.at } : {}),
       }
     }, { history })
