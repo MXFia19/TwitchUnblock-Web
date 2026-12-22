@@ -260,6 +260,40 @@
 .emote-search:focus { border-color: var(--primary); }
 .emote-grid { flex: 1; overflow-y: auto; padding: 0 8px 8px; }
 .emote-section { position: sticky; top: 0; z-index: 1; padding: 8px 2px 4px; background: var(--card-hi); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+/* Onglets du sélecteur (« Mes emotes », la chaîne, les globales) ; avatar
+   de la chaîne devant son nom dans « Mes emotes ». */
+.emote-tabs { margin-top: 6px; }
+.emote-tabs button { white-space: nowrap; }
+.emote-section img { width: 16px; height: 16px; margin: -2px 6px 0 0; border-radius: 50%; object-fit: cover; vertical-align: middle; }
+.emote-grid > .emote-cells:first-child { padding-top: 6px; }
+.emote-cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 2px; }
+.emote-cells button { height: 42px; border-radius: 8px; display: grid; place-items: center; }
+.emote-cells button:hover { background: rgba(255, 255, 255, 0.08); }
+.emote-cells img { max-height: 28px; max-width: 38px; object-fit: contain; }
+/* Appui long (iPhone, iPad) : la fiche de l'emote, sans le menu d'image, la
+   sélection ni le glisser de Safari, qui l'interrompaient (view.js). */
+.emote-cells { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.emote-cells img { -webkit-user-drag: none; }
+
+.bot-cmds {
+  position: absolute; left: 8px; right: 8px; top: 46px; bottom: 8px; z-index: 7;
+  display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: var(--r-card);
+  background: var(--card-hi); border: 1px solid var(--line-strong);
+  box-shadow: 0 12px 44px rgba(0, 0, 0, 0.65); animation: pop 0.16s ease;
+}
+.bot-cmds[hidden] { display: none; }
+.bot-cmds-head { display: flex; align-items: center; gap: 8px; color: var(--purple); }
+.bot-cmds-head b { flex: 1; color: var(--text); font-size: 14px; }
+.bot-cmds-filter { height: 34px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
+.bot-cmds-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.bot-cmds-list h4 { position: sticky; top: 0; display: flex; align-items: center; gap: 6px; margin: 0 0 4px; padding: 4px 0; font-size: 13px; background: var(--card-hi); }
+.bot-cmds-list h4 img { width: 18px; height: 18px; border-radius: 50%; }
+.bot-cmd { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 6px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
+.bot-cmd:hover { background: var(--surface); }
+.bot-cmd code { color: var(--purple); font-weight: 700; font-size: 13px; }
+.bot-cmd span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.bot-cmd.copied code::after { content: ' ✓'; color: var(--success, #4ade80); }
+.bot-cmd a { color: var(--purple); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 /* Page d'une chaîne hors ligne : la même liste dans une feuille ; le filtre
    reste en haut, la liste défile. */
 .bot-cmds-sheet { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
