@@ -92,8 +92,8 @@ export function Watch({ login, followed }: Props) {
         <div
           ref={frame}
           className={cn(
-            'relative mx-auto aspect-video w-full overflow-hidden bg-black lg:max-w-[calc((100dvh-200px)*16/9)] lg:rounded-2xl lg:shadow-float lg:ring-1 lg:ring-line',
-            isTheatre && 'lg:aspect-auto lg:h-full lg:max-w-none lg:rounded-none lg:shadow-none lg:ring-0',
+            'relative mx-auto aspect-video w-full overflow-hidden bg-black lg:max-w-[calc((100dvh-200px)*16/9)] lg:rounded-2xl',
+            isTheatre && 'lg:aspect-auto lg:h-full lg:max-w-none lg:rounded-none',
           )}
         >
           <div ref={playerHost} className="contents" />
