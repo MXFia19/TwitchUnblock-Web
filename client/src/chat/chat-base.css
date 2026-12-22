@@ -1,5 +1,4 @@
-/* Estilos base del chat del motor (chat/view.js arma su propio DOM).
-   Copiados de public/assets/styles.css; el aspecto propio va en chat-skin.css. */
+/* the chat's own styles, copied from public/assets/styles.css. our look is in chat-skin.css */
 
 
 .muted { color: var(--muted); }
