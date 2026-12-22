@@ -1,6 +1,7 @@
 // Las mismas direcciones que siempre tuvo el sitio (y que Twitch): `/xqc`,
 // `/directory`, `/directory/category/just-chatting`. Lo que esta interfaz aún
 // no tiene (VODs, clips, multi…) lo manda index.html a classic.html.
+import { useSyncExternalStore } from 'react'
 
 export type Route =
   | { page: 'home' }
@@ -35,4 +36,22 @@ export function routeOf(url: URL): Route | null {
   }
   if (b || OTHER_PAGES.includes(first) || !/^[a-z0-9_]{1,25}$/.test(first)) return null
   return { page: 'channel', login: first }
+}
+
+const listeners = new Set<() => void>()
+const notify = () => { for (const fn of listeners) fn() }
+const subscribe = (fn: () => void) => {
+  listeners.add(fn)
+  return () => { listeners.delete(fn) }
+}
+
+export const useHref = () => useSyncExternalStore(subscribe, () => location.pathname + location.search)
+
+/** Abre una dirección sin recargar, o como página aparte si no es nuestra. */
+export function navigate(href: string) {
+  const url = new URL(href, location.origin)
+  if (url.origin !== location.origin || !routeOf(url)) return location.assign(url)
+  if (url.pathname + url.search === location.pathname + location.search) return
+  history.pushState(null, '', url.pathname + url.search)
+  notify()
 }
