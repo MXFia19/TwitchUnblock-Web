@@ -1,11 +1,14 @@
-import { useCallback, useSyncExternalStore } from 'react'
+import { useCallback, useState, useSyncExternalStore } from 'react'
 import { Home } from './components/Home'
+import { Sidebar } from './components/Sidebar'
 import { TopBar } from './components/TopBar'
 import { followedLogins, getAccountFollows, getChannels, subscribeFollows } from './engine'
 import { sortFollowed } from './lib/sortFollowed'
 import { useAsync } from './lib/useAsync'
 import { PATHS, routeOf, useHref, type Route } from './router'
 import { useSession } from './session'
+
+const SIDEBAR_KEY = 'unblock.sidebarCollapsed'
 
 const NAV_OF: Partial<Record<Route['page'], string>> = { home: PATHS.home, following: PATHS.following, explore: PATHS.explore }
 
@@ -26,11 +29,20 @@ export default function App() {
   const load = useCallback(() => loadFollowed(userId, local), [userId, local])
   const channels = useAsync(session.status === 'checking' ? null : load)
   const route = routeOf(new URL(href, location.origin)) ?? { page: 'home' }
+  const [isCollapsed, setIsCollapsed] = useState(() => localStorage.getItem(SIDEBAR_KEY) === '1')
+
+  const toggleSidebar = () => {
+    setIsCollapsed((v) => {
+      localStorage.setItem(SIDEBAR_KEY, v ? '0' : '1')
+      return !v
+    })
+  }
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-bg">
       <TopBar current={NAV_OF[route.page] ?? ''} />
       <div className="flex min-h-0 flex-1">
+        <Sidebar channels={channels} isCollapsed={isCollapsed} onToggle={toggleSidebar} />
         {/* key: cada página empieza arriba (main es el que tiene scroll). */}
         <main key={href.split('?')[0]} className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
           <Home channels={channels} />
