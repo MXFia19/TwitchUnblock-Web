@@ -56,6 +56,8 @@
 }
 .press:active { transform: scale(0.96); }
 
+/* Borde sutil sobre imágenes oscuras para que no se fundan con el fondo. */
+.img-edge { outline: 1px solid rgb(255 255 255 / 0.1); outline-offset: -1px; }
 
 @media (prefers-reduced-motion: reduce) {
   .press:active { transform: none; }
