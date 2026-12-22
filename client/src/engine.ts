@@ -111,6 +111,9 @@ export type LiveLinks = { links: Record<string, string>; variants?: Record<strin
 /** Enlaces de reproducción del directo: el Worker prueba las fuentes en orden. */
 export const getLive = (login: string) => api.getLive(login) as Promise<LiveLinks>
 
+/** Opciones que necesita el Player del motor (las que no usamos van vacías). */
+export const playerPrefs = () => ({ prefs: store.prefs, savePrefs: () => store.savePrefs() })
+
 // ── Búsqueda y directorio ─────────────────────────────────────────────────
 
 export type Page<T> = { items: T[]; cursor: unknown }
