@@ -78,7 +78,27 @@ export async function getTopCategories(cursor: unknown = null): Promise<Page<Cat
   return { items: page.items ?? [], cursor: page.cursor ?? null }
 }
 
+// ── Búsqueda y directorio ─────────────────────────────────────────────────
+
 export type Page<T> = { items: T[]; cursor: unknown }
+
+export type ChannelHit = { login: string; name: string; avatar: string; viewers: number | null }
+
+type RawUser = { login: string; displayName?: string; profileImageURL?: string; stream?: { viewersCount?: number } | null }
+
+/** Hasta 6 canales cuyo nombre se parece a `q` (GQL público, sin cuenta). */
+export async function searchChannels(q: string): Promise<ChannelHit[]> {
+  const users = (await api.searchChannels(q)) as RawUser[]
+  return users.map((u) => ({
+    login: u.login,
+    name: u.displayName || u.login,
+    avatar: u.profileImageURL ?? '',
+    viewers: u.stream ? u.stream.viewersCount ?? 0 : null,
+  }))
+}
+
+/** Hasta 30 categorías cuyo nombre se parece a `q`. */
+export const searchCategories = (q: string) => api.searchCategories(q) as Promise<Category[]>
 
 /** Categoría por su nombre de dirección («just-chatting»), o null. */
 export const getCategoryBySlug = (slug: string) => api.getCategoryBySlug(slug) as Promise<Category | null>
