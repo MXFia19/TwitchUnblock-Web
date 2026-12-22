@@ -110,3 +110,38 @@
   letter-spacing: normal; text-transform: none; color: var(--color-subtle);
 }
 .chat .msg-sep::before, .chat .msg-sep::after { background: var(--line); }
+
+/* ── Redacción ──────────────────────────────────────────────────────── */
+.chat .chat-composer { padding: 6px 12px calc(12px + var(--safe-b)); border-top: 0; }
+.chat .chat-modes { gap: 4px; padding: 0 0 8px; }
+/* Modos del salón (solo emotes, solo seguidores…): grises, no amarillos;
+   el violeta es el único acento de la vista. */
+.chat .chat-mode {
+  padding: 3px 8px; border-radius: 6px;
+  background: rgb(255 255 255 / 0.06); color: var(--muted);
+  font-size: 11.5px; font-weight: 500;
+}
+.chat .chat-input-row {
+  min-height: 44px; padding: 4px 4px 4px 14px; border: 0; border-radius: 12px;
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  transition: box-shadow 150ms ease;
+}
+.chat .chat-input-row:focus-within { box-shadow: inset 0 0 0 1px var(--color-accent-hi), 0 0 0 3px rgb(124 77 223 / 0.2); }
+.chat .chat-input { font-size: 14px; }
+.chat .chat-input::placeholder { color: var(--color-subtle); }
+/* Enviar: gris hasta que hay texto (el motor no lo desactiva vacío, por
+   eso se lee el placeholder); entonces, el botón violeta. */
+.chat .chat-send:not(:disabled) { color: var(--muted); }
+.chat .chat-input-row:has(.chat-input:not(:placeholder-shown)) .chat-send:not(:disabled) { background: var(--color-accent); color: #fff; }
+@media (hover: hover) and (pointer: fine) {
+  .chat .chat-input-row:has(.chat-input:not(:placeholder-shown)) .chat-send:not(:disabled):hover { background: var(--color-accent-hi); }
+}
+
+/* Botón «Inicia sesión para escribir». */
+.chat .chat-login { height: 44px; border-radius: 12px; background: var(--color-accent); color: #fff; font-weight: 600; }
+.chat .chat-login:hover { background: var(--color-accent-hi); }
+
+@media (prefers-reduced-motion: reduce) {
+  .chat :is(.icon-btn, .btn):active { transform: none; }
+}
