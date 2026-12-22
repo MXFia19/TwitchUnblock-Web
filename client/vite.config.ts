@@ -1,10 +1,27 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
+
+/** Solo en `dev`: sin CSP (la recarga en vivo usa un script en línea) y con
+ *  otra app de Twitch para iniciar sesión en localhost, si se pone
+ *  VITE_TWITCH_CLIENT_ID en client/.env.local (no se sube). */
+const devPage = (clientId: string | undefined): Plugin => ({
+  name: 'dev-page',
+  apply: 'serve',
+  transformIndexHtml: {
+    order: 'pre',
+    handler: (html) => ({
+      html: html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, ''),
+      tags: clientId
+        ? [{ tag: 'script', children: `window.TU_CONFIG=Object.assign({twitchClientId:${JSON.stringify(clientId)}},window.TU_CONFIG)`, injectTo: 'head-prepend' }]
+        : [],
+    }),
+  },
+})
 
 // El motor (api.js, player.js…) vive en ../public.
-export default defineConfig({
-  plugins: [react(), tailwindcss()],
+export default defineConfig(({ mode }) => ({
+  plugins: [react(), tailwindcss(), devPage(loadEnv(mode, import.meta.dirname).VITE_TWITCH_CLIENT_ID)],
   publicDir: '../public',
   server: { port: 5173, strictPort: true, fs: { allow: ['..'] } },
-})
+}))
