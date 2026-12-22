@@ -104,12 +104,6 @@ const subscribe = (fn: () => void) => {
 
 export const useHref = () => useSyncExternalStore(subscribe, () => location.pathname + location.search)
 
-/** opens one of our urls in the previous interface */
-export function openClassic(path: string) {
-  try { sessionStorage.setItem('tu_classic', path) } catch { /* no storage */ }
-  location.assign('/classic.html')
-}
-
 /** without a reload when the page is ours */
 export function navigate(href: string) {
   const url = new URL(href, location.origin)

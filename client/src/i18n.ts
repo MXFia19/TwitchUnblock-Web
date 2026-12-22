@@ -27,8 +27,6 @@ const UI = {
   backHome: ['Back to home', 'Retour à l’accueil', 'Volver al inicio', 'Torna alla home', 'На главную', '回首頁', 'العودة إلى الرئيسية'],
   noCategory: ['No category', 'Sans catégorie', 'Sin categoría', 'Senza categoria', 'Без категории', '無分類', 'بدون فئة'],
   views: ['{n} views', '{n} vues', '{n} vistas', '{n} visualizzazioni', '{n} просмотров', '{n} 次觀看', '{n} مشاهدة'],
-  downloadMore: ['Download and more', 'Télécharger et plus', 'Descargar y más', 'Scarica e altro', 'Скачать и другое', '下載與更多', 'التنزيل والمزيد'],
-  downloadMoreHint: ['Opens in the previous version', 'S’ouvre dans l’ancienne version', 'Se abre en la versión anterior', 'Si apre nella versione precedente', 'Откроется в прежней версии', '在舊版中開啟', 'يُفتح في الإصدار السابق'],
   seeClips: ['See clips', 'Voir les clips', 'Ver clips', 'Vedi le clip', 'Смотреть клипы', '查看剪輯', 'عرض المقاطع'],
   clipsAllTime: ['See clips from all time', 'Voir les clips de toujours', 'Ver clips de siempre', 'Vedi le clip di sempre', 'Клипы за всё время', '查看所有時間的剪輯', 'عرض مقاطع كل الأوقات'],
   clipRange: ['Time range', 'Période', 'Periodo', 'Periodo', 'Период', '時間範圍', 'الفترة'],
