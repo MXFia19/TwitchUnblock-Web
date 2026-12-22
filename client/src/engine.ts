@@ -1,6 +1,7 @@
 // Puente con el motor de TwitchUnblock-Web (../public/assets/js). La UI nueva
 // solo habla con este archivo: si el motor cambia una firma, se arregla aquí.
 import * as api from '../../public/assets/js/api.js'
+import { startChannelPreview, stopChannelPreview } from '../../public/assets/js/chanpreview.js'
 import { initLang } from '../../public/assets/js/i18n.js'
 import { store as rawStore } from '../../public/assets/js/store.js'
 
@@ -110,6 +111,11 @@ export type LiveLinks = { links: Record<string, string>; variants?: Record<strin
 
 /** Enlaces de reproducción del directo: el Worker prueba las fuentes en orden. */
 export const getLive = (login: string) => api.getLive(login) as Promise<LiveLinks>
+
+/** Directo sin sonido dentro de una caja con <video> (y `.hero-sound`,
+ *  opcional). Solo hay uno a la vez: empezar otro detiene el anterior. */
+export const startPreview = (box: HTMLElement | null, login: string) => startChannelPreview(box, login)
+export const stopPreview = () => stopChannelPreview()
 
 /** Opciones que necesita el Player del motor (las que no usamos van vacías). */
 export const playerPrefs = () => ({ prefs: store.prefs, savePrefs: () => store.savePrefs() })
