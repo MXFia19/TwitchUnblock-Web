@@ -383,21 +383,21 @@ const bullets = (body) => String(body || '').split('\n').map((l) => l.trim()).fi
 // builds de test ; ceux de l'Apple TV (la même app, donc une autre source)
 // n'ont leur source que dans l'annonce de chaque build, aux testeurs :
 // /download ne montre que celle des versions stables (lue avant).
-const IOS_SOURCE = 'https://raw.githubusercontent.com/MXFia19/TwitchUnblock/master/apps.json'
-const ADD_SOURCE = 'https://altdirect.app/?url=https://raw.githubusercontent.com/MXFia19/TwitchUnblock/master/apps.json'
-const IPA = 'https://github.com/MXFia19/TwitchUnblock/releases/latest/download/TwitchUnblock.ipa'
-const TV_TEST_SOURCE = 'https://raw.githubusercontent.com/MXFia19/TwitchUnblock/test-17d298/apps-tv.json'
-const TV_STABLE_SOURCE = 'https://raw.githubusercontent.com/MXFia19/TwitchUnblock/master/apps-tv-stable.json'
-const APK_RELEASES = 'https://github.com/MXFia19/TwitchUnblock-Android/releases'
+const IOS_SOURCE = 'https://raw.githubusercontent.com/TwitchUnblock/TwitchUnblock/master/apps.json'
+const ADD_SOURCE = 'https://altdirect.app/?url=https://raw.githubusercontent.com/TwitchUnblock/TwitchUnblock/master/apps.json'
+const IPA = 'https://github.com/TwitchUnblock/TwitchUnblock/releases/latest/download/TwitchUnblock.ipa'
+const TV_TEST_SOURCE = 'https://raw.githubusercontent.com/TwitchUnblock/TwitchUnblock/test-17d298/apps-tv.json'
+const TV_STABLE_SOURCE = 'https://raw.githubusercontent.com/TwitchUnblock/TwitchUnblock/master/apps-tv-stable.json'
+const APK_RELEASES = 'https://github.com/TwitchUnblock/TwitchUnblock-Android/releases'
 // Extension TwitchUnblock Connect (le site sur ordinateur) : sur Firefox
 // Add-ons (AMO_API : sa version publique, en retard le temps de la relecture
 // de Mozilla) et en zip dans la dernière release du dépôt du site (Chrome,
 // Edge, Brave). Le site s'héberge aussi avec Docker (README).
 const AMO_PAGE = 'https://addons.mozilla.org/firefox/addon/twitchunblock-connect/'
 const AMO_API = 'https://addons.mozilla.org/api/v5/addons/addon/twitchunblock-connect/'
-const EXT_RELEASE = 'https://github.com/MXFia19/TwitchUnblock-Web/releases/latest'
-const EXT_GUIDE = 'https://github.com/MXFia19/TwitchUnblock-Web/blob/main/extension/INSTALL.md'
-const SELF_HOST = 'https://github.com/MXFia19/TwitchUnblock-Web#self-hosting-with-docker'
+const EXT_RELEASE = 'https://github.com/TwitchUnblock/TwitchUnblock-Web/releases/latest'
+const EXT_GUIDE = 'https://github.com/TwitchUnblock/TwitchUnblock-Web/blob/main/extension/INSTALL.md'
+const SELF_HOST = 'https://github.com/TwitchUnblock/TwitchUnblock-Web#self-hosting-with-docker'
 
 // Emoji d'un rôle de /roles : un emoji standard (une seule séquence), ou un
 // emoji du serveur écrit <:nom:id> (<a:nom:id> s'il est animé).
@@ -2333,9 +2333,9 @@ export function startDiscordBridge({
   // du modèle reste le vrai tri ; ce seuil épargne surtout son quota.
   aiMinScore = 0.47,
   site = 'https://twitchunblock-web.pages.dev',
-  repos = { ios: 'MXFia19/TwitchUnblock', web: 'MXFia19/TwitchUnblock-Web', android: 'MXFia19/TwitchUnblock-Android' },
+  repos = { ios: 'TwitchUnblock/TwitchUnblock', web: 'TwitchUnblock/TwitchUnblock-Web', android: 'TwitchUnblock/TwitchUnblock-Android' },
   fallbacks = ['https://test2-fallback.vxcraftmanpetit.workers.dev'],
-  testSource = 'https://raw.githubusercontent.com/MXFia19/TwitchUnblock/test-17d298/apps-test.json',
+  testSource = 'https://raw.githubusercontent.com/TwitchUnblock/TwitchUnblock/test-17d298/apps-test.json',
   summaryTz = 'Europe/Paris',
   summaryHour = 9,
   // Commit et branche de l'image du relais (GIT_SHA, GIT_BRANCH) ; quotas de
@@ -2422,7 +2422,7 @@ export function startDiscordBridge({
         method,
         headers: {
           Authorization: `Bot ${token}`,
-          'User-Agent': 'DiscordBot (https://github.com/MXFia19/TwitchUnblock-Web, 1)',
+          'User-Agent': 'DiscordBot (https://github.com/TwitchUnblock/TwitchUnblock-Web, 1)',
           ...(body && !files.length ? { 'Content-Type': 'application/json' } : {}),
         },
         body: payload,

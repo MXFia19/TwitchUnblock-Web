@@ -108,7 +108,7 @@ export function settingsScreen() {
       ${choice('hideBots', t('hide_bots'), yesNo, bool(p.hideBots))}
       <section class="block setting" data-block>
         <h2 class="block-title">${esc(tt('tv_about'))}</h2>
-        <p class="setting-sub">TwitchUnblock · ${esc(tt('tv_version', { v: VERSION }))}${BUILD ? ` (${esc(BUILD)})` : ''} · github.com/MXFia19/TwitchUnblock-Web</p>
+        <p class="setting-sub">TwitchUnblock · ${esc(tt('tv_version', { v: VERSION }))}${BUILD ? ` (${esc(BUILD)})` : ''} · github.com/TwitchUnblock/TwitchUnblock-Web</p>
       </section>`
   }
 

@@ -16,7 +16,7 @@
 # Le relais tourne dans l'image du site (même worker.js).
 services:
   relay:
-    image: ghcr.io/mxfia19/twitchunblock-web:${TAG:-latest}
+    image: ghcr.io/twitchunblock/twitchunblock-web:${TAG:-latest}
     entrypoint: ["node", "/app/relay.mjs"]
     restart: unless-stopped
     # Un petit init en premier processus : il transmet l'arrêt (docker stop)

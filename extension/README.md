@@ -7,7 +7,7 @@
 **Lets the [TwitchUnblock website](https://twitchunblock-web.pages.dev) use your twitch.tv session,<br>without the session ever leaving the extension.**
 
 <a href="https://addons.mozilla.org/firefox/addon/twitchunblock-connect/"><img src="https://img.shields.io/badge/Firefox-Add--ons-FF7139?style=for-the-badge&logo=firefoxbrowser&logoColor=white" alt="Get it on Firefox Add-ons"></a>
-<a href="https://github.com/MXFia19/TwitchUnblock-Web/releases/latest"><img src="https://img.shields.io/badge/Chrome%20%C2%B7%20Edge%20%C2%B7%20Brave-zip-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Download for Chrome, Edge and Brave"></a>
+<a href="https://github.com/TwitchUnblock/TwitchUnblock-Web/releases/latest"><img src="https://img.shields.io/badge/Chrome%20%C2%B7%20Edge%20%C2%B7%20Brave-zip-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Download for Chrome, Edge and Brave"></a>
 
 Manifest V3 · Chrome, Edge, Brave and Firefox 140+ · [MIT](LICENSE)
 
@@ -30,7 +30,7 @@ Manifest V3 · Chrome, Edge, Brave and Firefox 140+ · [MIT](LICENSE)
 
 - **Firefox:** get it from [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/twitchunblock-connect/). It updates itself.
 - **Chrome, Edge, Brave:**
-  1. Unzip `twitchunblock-connect-chrome.zip` from the [latest release](https://github.com/MXFia19/TwitchUnblock-Web/releases/latest).
+  1. Unzip `twitchunblock-connect-chrome.zip` from the [latest release](https://github.com/TwitchUnblock/TwitchUnblock-Web/releases/latest).
   2. Turn on *Developer mode* in `chrome://extensions`.
   3. Click *Load unpacked*.
 

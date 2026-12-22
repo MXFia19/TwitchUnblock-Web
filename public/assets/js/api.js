@@ -479,8 +479,8 @@ export async function workerJson(path, { timeout = 0, avoid = null } = {}) {
  *  Décidé ici plutôt que par chaque visiteur. La lecture sur le site, elle,
  *  passe toujours par le proxy : le CDN des VODs n'accepte que twitch.tv. */
 export const EXTERNAL_LINKS_VIA_PROXY = true
-export const GITHUB_URL = 'https://github.com/MXFia19/TwitchUnblock-Web'
-export const APP_GITHUB_URL = 'https://github.com/MXFia19/TwitchUnblock'
+export const GITHUB_URL = 'https://github.com/TwitchUnblock/TwitchUnblock-Web'
+export const APP_GITHUB_URL = 'https://github.com/TwitchUnblock/TwitchUnblock'
 export const DISCORD_URL = 'https://discord.gg/cEsMRdxsVq'
 export const KOFI_URL = 'https://ko-fi.com/mxfia19'
 export const HELIX_CLIENT_ID = CFG.twitchClientId || 'uyvqdqrz614y5wx5l4kev6c4ln7u9a'

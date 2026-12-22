@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/MXFia19/TwitchUnblock/master/assets/icons/previews/Purple.png" width="112" alt="TwitchUnblock icon">
+<img src="https://raw.githubusercontent.com/TwitchUnblock/TwitchUnblock/master/assets/icons/previews/Purple.png" width="112" alt="TwitchUnblock icon">
 
 # TwitchUnblock — Web
 
@@ -12,7 +12,7 @@
 [![Firefox Add-ons](https://img.shields.io/badge/extension-Firefox%20Add--ons-FF7139?logo=firefoxbrowser&logoColor=white)](https://addons.mozilla.org/firefox/addon/twitchunblock-connect/)
 [![Self-host with Docker](https://img.shields.io/badge/self--host-Docker-2496ED?logo=docker&logoColor=white)](#self-hosting-with-docker)
 
-[iPhone & iPad app](https://github.com/MXFia19/TwitchUnblock) · [Android](https://github.com/MXFia19/TwitchUnblock-Android) · [Full documentation](DOCUMENTATION.md) · [Discord](https://discord.gg/cEsMRdxsVq)
+[iPhone & iPad app](https://github.com/TwitchUnblock/TwitchUnblock) · [Android](https://github.com/TwitchUnblock/TwitchUnblock-Android) · [Full documentation](DOCUMENTATION.md) · [Discord](https://discord.gg/cEsMRdxsVq)
 
 </div>
 
@@ -51,14 +51,14 @@
 
 A website can't use your twitch.tv session. This small browser extension lets the site use it, and the session never leaves the extension. It adds **channel points and bonus chests, drops, predictions, polls, raids, follows, clips, your chat badge, 1440p and ad-free lives with your sub, your yearly Twitch Recap, live channels picked for your account**.
 
-**[Firefox Add-ons](https://addons.mozilla.org/firefox/addon/twitchunblock-connect/)** · **[Chrome, Edge, Brave](https://github.com/MXFia19/TwitchUnblock-Web/releases/latest)** (zip) · [install guide](extension/INSTALL.md) · [more about it](extension/README.md)
+**[Firefox Add-ons](https://addons.mozilla.org/firefox/addon/twitchunblock-connect/)** · **[Chrome, Edge, Brave](https://github.com/TwitchUnblock/TwitchUnblock-Web/releases/latest)** (zip) · [install guide](extension/INSTALL.md) · [more about it](extension/README.md)
 
 ## LG TV (webOS)
 
 An app made for the remote, on webOS 6 or newer. It has your followed lives, search, categories, a full-screen player with the chat, and sign-in with a code. Install it from the Homebrew Channel with this source, or in Developer Mode ([steps](DOCUMENTATION.md#lg-tv-webos)):
 
 ```
-https://raw.githubusercontent.com/MXFia19/TwitchUnblock-Web/webos-repo/apps.json
+https://raw.githubusercontent.com/TwitchUnblock/TwitchUnblock-Web/webos-repo/apps.json
 ```
 
 ## Self-hosting with Docker
@@ -69,6 +69,8 @@ The website and the Worker run in one container, with a local database, so you d
 docker compose up -d                          # then open http://localhost:8787
 docker compose pull && docker compose up -d   # to update
 ```
+
+> **The image moved** on 22 December 2026: if your `docker-compose.yml` still says `ghcr.io/mxfia19/twitchunblock-web`, change it to `ghcr.io/twitchunblock/twitchunblock-web`, then update as above. The old name no longer gets updates.
 
 Settings and Twitch login are covered in [DOCUMENTATION.md](DOCUMENTATION.md#self-hosting-with-docker).
 

@@ -25,7 +25,7 @@ or your playback token.
 [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/twitchunblock-connect/); Firefox
 then updates it by itself. **Chrome, Edge, Brave**: download
 `twitchunblock-connect-chrome.zip` from the
-[latest release](https://github.com/MXFia19/TwitchUnblock-Web/releases/latest).
+[latest release](https://github.com/TwitchUnblock/TwitchUnblock-Web/releases/latest).
 
 ## Chrome, Edge, Brave (and other Chromium browsers)
 

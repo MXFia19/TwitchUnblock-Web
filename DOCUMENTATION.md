@@ -241,7 +241,7 @@ The website can't use your Twitch web session: twitch.tv's login cookie is out o
 
 Without the extension, with its connection to the site turned off, or on a phone, the player shows nothing more. When it's installed but the browser isn't logged in to twitch.tv, a line in the chat says so.
 
-**Install**: on Firefox, from [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/twitchunblock-connect/) (it then updates itself); on Chrome, Edge and Brave, download `twitchunblock-connect-chrome.zip` from the [latest release](https://github.com/MXFia19/TwitchUnblock-Web/releases/latest), then follow the [install steps](extension/INSTALL.md) (the developer notes are in [`extension/README.md`](extension/README.md)). The website's **Settings → TwitchUnblock Connect (extension)** says whether it's installed (and which version), connected (`@login`), missing a Twitch session or turned off, with the link to install it.
+**Install**: on Firefox, from [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/twitchunblock-connect/) (it then updates itself); on Chrome, Edge and Brave, download `twitchunblock-connect-chrome.zip` from the [latest release](https://github.com/TwitchUnblock/TwitchUnblock-Web/releases/latest), then follow the [install steps](extension/INSTALL.md) (the developer notes are in [`extension/README.md`](extension/README.md)). The website's **Settings → TwitchUnblock Connect (extension)** says whether it's installed (and which version), connected (`@login`), missing a Twitch session or turned off, with the link to install it.
 
 **Updates**: on Firefox, the version from Firefox Add-ons updates itself: every version that reaches `main` is sent to addons.mozilla.org by the *Extension* workflow (job *Publish on AMO*, [`extension/dev/AMO.md`](extension/dev/AMO.md)), and Firefox installs it once Mozilla has reviewed it. On Chrome, Edge and Brave, installed by hand, the extension never updates itself. The site knows the latest published version (`CONNECT_LATEST` in `public/assets/js/connect.js`): when the extension it detects — connected, or with its connection to the site turned off — is older, a discreet line at the top of every page says “TwitchUnblock Connect 0.2.0 is available (you have 0.1.0)”, with the download link and, under *How to update?*, the steps of the [install guide](extension/INSTALL.md) (replace the folder's content, then reload the extension). Not on Firefox, where the new version only reaches Firefox Add-ons after Mozilla's review. Once closed, it stays away until the next version (remembered in the browser); nothing shows without the extension or once it's up to date. `CONNECT_LATEST` must equal the version in `extension/manifest.json`: `node extension/dev/check-site-version.mjs` fails otherwise. It runs in the *Extension* workflow, before the release, and in the *Docker image* workflow, as a job of its own that doesn't hold the image back — so a new version of the extension and the site's line ship together.
 
@@ -301,10 +301,10 @@ An app for LG TVs, made for the remote. It's packaged: the app itself is in the 
 **Install** — the TV needs Developer Mode or root (the app isn't on the LG Content Store):
 - **Homebrew Channel** ([webosbrew](https://www.webosbrew.org/), rooted TVs or Developer Mode): in the Homebrew Channel, *Settings* → *Add repository*, and type
   ```
-  https://raw.githubusercontent.com/MXFia19/TwitchUnblock-Web/webos-repo/apps.json
+  https://raw.githubusercontent.com/TwitchUnblock/TwitchUnblock-Web/webos-repo/apps.json
   ```
   *TwitchUnblock* then shows up in the Homebrew Channel's list; install it from its page. Each new version shows up there too (the page offers to install it). The Homebrew Channel checks the package's SHA-256 before installing it.
-- **Developer Mode**: get `twitchunblock-webos.ipk` from the latest `webos-v…` release on the [releases page](https://github.com/MXFia19/TwitchUnblock-Web/releases) (built from `main`), or as an artifact of the *webOS app* workflow run (test branch). Install the *Developer Mode* app from the LG Content Store, sign in with an LG developer account, turn on *Dev Mode Status* (the TV restarts) and *Key Server*. Then, from a computer on the same network, with Node.js:
+- **Developer Mode**: get `twitchunblock-webos.ipk` from the latest `webos-v…` release on the [releases page](https://github.com/TwitchUnblock/TwitchUnblock-Web/releases) (built from `main`), or as an artifact of the *webOS app* workflow run (test branch). Install the *Developer Mode* app from the LG Content Store, sign in with an LG developer account, turn on *Dev Mode Status* (the TV restarts) and *Key Server*. Then, from a computer on the same network, with Node.js:
   ```bash
   npm install -g @webos-tools/cli
   ares-setup-device                   # add the TV ("tv"): its IP address, port 9922, user prisoner
@@ -332,7 +332,7 @@ An app for LG TVs, made for the remote. It's packaged: the app itself is in the 
 
 ## Settings reference
 
-Every setting of the website, the LG TV app and the TwitchUnblock Connect extension: its label in English and *in French*, where it is, its default and what it does. [Features](#features) above says more about each one; the iPhone, iPad, Apple TV and Mac apps have [their own](https://github.com/MXFia19/TwitchUnblock/blob/master/DOCUMENTATION.md#-settings-reference), and the Android app [its own](https://github.com/MXFia19/TwitchUnblock-Android#-details-in-french).
+Every setting of the website, the LG TV app and the TwitchUnblock Connect extension: its label in English and *in French*, where it is, its default and what it does. [Features](#features) above says more about each one; the iPhone, iPad, Apple TV and Mac apps have [their own](https://github.com/TwitchUnblock/TwitchUnblock/blob/master/DOCUMENTATION.md#-settings-reference), and the Android app [its own](https://github.com/TwitchUnblock/TwitchUnblock-Android#-details-in-french).
 
 ### Website
 
@@ -1061,7 +1061,7 @@ answers for any name under yours, like `relay.yourname.duckdns.org`).
 
 To update: `docker compose pull && docker compose up -d` (add `--profile caddy`
 if you use the bundled Caddy). The relay runs from
-the website's image (`ghcr.io/mxfia19/twitchunblock-web`), started with
+the website's image (`ghcr.io/twitchunblock/twitchunblock-web`), started with
 `node /app/relay.mjs`.
 
 **Live source from the relay (`LIVE_SOURCE=twitch`, test):** with this line in
@@ -1920,12 +1920,16 @@ To update:
 docker compose pull && docker compose up -d
 ```
 
-The image (`ghcr.io/mxfia19/twitchunblock-web`, amd64 and arm64) is built by
+The image (`ghcr.io/twitchunblock/twitchunblock-web`, amd64 and arm64) is built by
 GitHub Actions on every update of `main`: nothing to compile on your side.
 From a clone, you can build it yourself with `build: .` instead of `image:`.
 
 Older `docker-compose.yml` files built the image locally: download the new one
 once, then update as above.
+
+The image moved on 22 December 2026: in an older `docker-compose.yml`, replace
+`ghcr.io/mxfia19/twitchunblock-web` with `ghcr.io/twitchunblock/twitchunblock-web`,
+then update as above. The old name no longer gets updates.
 
 Settings (in `docker-compose.yml`):
 

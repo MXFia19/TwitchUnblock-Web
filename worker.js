@@ -3337,7 +3337,7 @@ const ANNOUNCE_TEMPLATES_KEY = 'announcement_templates';
 const ANNOUNCE_TEMPLATES_OFFERED_KEY = 'announcement_templates_offered';
 const ANNOUNCE_TEMPLATES_MAX = 30;
 const DEFAULT_ANNOUNCE_TEMPLATES = [
-    { id: 'star', name: '⭐ Star the repo', title: 'Enjoying TwitchUnblock?', message: 'A ⭐ on GitHub helps more people find the project, and it only takes a second.', link: 'https://github.com/MXFia19/TwitchUnblock' },
+    { id: 'star', name: '⭐ Star the repo', title: 'Enjoying TwitchUnblock?', message: 'A ⭐ on GitHub helps more people find the project, and it only takes a second.', link: 'https://github.com/TwitchUnblock/TwitchUnblock' },
     { id: 'discord', name: '💬 Join the Discord', title: 'Join the Discord', message: 'News, help, test builds and polls: come and say hi!', link: 'https://discord.gg/cEsMRdxsVq' },
     // Signalements (01/12) : boutons vers le formulaire de l'app ou du site (action).
     { id: 'bug', name: '🐞 Report a bug', title: 'Something not working?', message: 'A video that won’t load, a chat that freezes, something that looks wrong? Tell me in a few taps: your report includes the details I need to find the cause and fix it.', link: '', action: 'bug' },

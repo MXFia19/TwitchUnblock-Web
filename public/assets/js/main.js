@@ -2417,8 +2417,8 @@ actions['install-how'] = () => $('#install-card')?.scrollIntoView({ block: 'cent
 // Ouverte par « Mettre à jour » dans l'app quand elle ne trouve ni Feather,
 // ni SideStore, ni AltStore, et par l'annonce visant les versions pas à jour
 // (/stats) : quoi faire selon l'outil qui a installé l'app.
-const APP_SOURCE_URL = 'https://raw.githubusercontent.com/MXFia19/TwitchUnblock/master/apps.json'
-const APP_IPA_URL = 'https://github.com/MXFia19/TwitchUnblock/releases/latest/download/TwitchUnblock.ipa'
+const APP_SOURCE_URL = 'https://raw.githubusercontent.com/TwitchUnblock/TwitchUnblock/master/apps.json'
+const APP_IPA_URL = 'https://github.com/TwitchUnblock/TwitchUnblock/releases/latest/download/TwitchUnblock.ipa'
 
 function openAppUpdate() {
   const step = (tools, text, buttons) => `

@@ -7,8 +7,8 @@
 import { TEXTS, LANGS, CHIPS } from './texts.js'
 import { tourSection, mountTour } from './phone.js'
 
-const GH = 'https://github.com/MXFia19'
-const RAW = 'https://raw.githubusercontent.com/MXFia19'
+const GH = 'https://github.com/TwitchUnblock'
+const RAW = 'https://raw.githubusercontent.com/TwitchUnblock'
 const SRC_IOS = `${RAW}/TwitchUnblock/master/apps.json`
 const SRC_TV = `${RAW}/TwitchUnblock/master/apps-tv-stable.json`
 const SRC_LG = `${RAW}/TwitchUnblock-Web/webos-repo/apps.json`

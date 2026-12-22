@@ -98,5 +98,5 @@ on the website's statistics page (<https://twitchunblock-web.pages.dev/stats>).
 ## Contact and changes
 
 Questions or concerns: open an issue at
-<https://github.com/MXFia19/TwitchUnblock-Web/issues>. Changes to this policy are published
+<https://github.com/TwitchUnblock/TwitchUnblock-Web/issues>. Changes to this policy are published
 in this file, in the extension's repository.
