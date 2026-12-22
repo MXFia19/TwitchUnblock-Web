@@ -108,11 +108,54 @@ export type About = {
   description: string
   followers: number | null
   socials: { name: string; title: string; url: string }[]
-  panels: { id: string; title: string | null; imageURL: string | null; linkURL: string | null; description: string | null }[]
+  panels: (TextPanel | ExtensionPanel)[]
 }
 
+export type TextPanel = {
+  type: 'DEFAULT'; id: string; title: string | null; imageURL: string | null; linkURL: string | null; description: string | null
+}
+
+export type ExtensionPanel = { type: 'EXTENSION'; id: string; name: string; summary: string; icon: string; url: string }
+
 /** bio, followers, social links and panels, as listed under Twitch's own player */
-export const getChannelAbout = (login: string) => api.getChannelAbout(login) as Promise<About | null>
+export async function getChannelAbout(login: string): Promise<About | null> {
+  type Raw = Omit<About, 'panels'> & { panels: TextPanel[] }
+  const [about, extensions] = await Promise.all([
+    api.getChannelAbout(login) as Promise<Raw | null>,
+    getExtensionPanels(login).catch(() => null),
+  ])
+  if (!about || !extensions) return about
+  const texts = new Map(about.panels.map((p) => [p.id, p]))
+  return { ...about, panels: extensions.order.flatMap((id) => texts.get(id) ?? extensions.panels.get(id) ?? []) }
+}
+
+/** the engine only reads text panels. this adds the extensions, and the order of both */
+async function getExtensionPanels(login: string) {
+  type Raw = {
+    panels: { id: string; slotID?: string }[] | null
+    channel: { selfInstalledExtensions: { installation: {
+      activationConfig: { slot: string; anchor: string; state: string }
+      extension: { name: string; clientID: string; summary: string; iconURLs: { square100: string | null } | null }
+    } }[] | null } | null
+  }
+  const data = (await api.gql(`query($l: String!) { user(login: $l) {
+    panels { id ... on ExtensionPanel { slotID } }
+    channel { selfInstalledExtensions { installation {
+      activationConfig { slot anchor state }
+      extension { name clientID summary iconURLs { square100 } }
+    } } }
+  } }`, { l: login })) as { user: Raw | null } | null
+  if (!data?.user?.panels) return null
+  const active = new Map((data.user.channel?.selfInstalledExtensions ?? [])
+    .filter(({ installation: i }) => i.activationConfig?.anchor === 'PANEL' && i.activationConfig.state === 'ACTIVE')
+    .map(({ installation: i }) => [i.activationConfig.slot, i.extension]))
+  const panels = new Map<string, ExtensionPanel>()
+  for (const { id, slotID } of data.user.panels) {
+    const e = slotID ? active.get(slotID) : undefined
+    if (e) panels.set(id, { type: 'EXTENSION', id, name: e.name, summary: e.summary, icon: e.iconURLs?.square100 ?? '', url: `https://www.twitch.tv/popout/${login}/extensions/${e.clientID}/panel` })
+  }
+  return { order: data.user.panels.map((p) => p.id), panels }
+}
 
 export type LiveLinks = { links: Record<string, string>; variants?: Record<string, unknown>; source?: string; error?: string }
 

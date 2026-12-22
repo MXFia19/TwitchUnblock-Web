@@ -1,5 +1,5 @@
 import { useCallback } from 'react'
-import { getChannelAbout, type About } from '../engine'
+import { getChannelAbout, type About, type ExtensionPanel, type TextPanel } from '../engine'
 import { t } from '../i18n'
 import { viewersShort } from '../lib/format'
 import { masonry } from '../lib/masonry'
@@ -24,7 +24,7 @@ export function ChannelAbout({ login, name }: { login: string; name: string }) {
             <Bio about={data} name={name} />
             {data.panels.length > 0 && (
               <ul ref={masonry} className="relative mt-6">
-                {data.panels.map((p) => <Panel key={p.id} panel={p} />)}
+                {data.panels.map((p) => p.type === 'EXTENSION' ? <ExtensionCard key={p.id} panel={p} /> : <Panel key={p.id} panel={p} />)}
               </ul>
             )}
           </>
@@ -69,13 +69,29 @@ function SocialLink({ url, label }: { url: string; label: string }) {
   )
 }
 
-function Panel({ panel: p }: { panel: About['panels'][number] }) {
+function Panel({ panel: p }: { panel: TextPanel }) {
   const image = p.imageURL && <img src={p.imageURL} alt={p.title ?? ''} decoding="async" className="w-full" />
   return (
     <li className="absolute">
       {p.title && <h3 className="mb-2 text-balance font-medium [overflow-wrap:anywhere]">{p.title}</h3>}
       {image && (isWeb(p.linkURL) ? <a href={p.linkURL} target="_blank" rel="noopener noreferrer" className="block">{image}</a> : image)}
       {p.description && <p className="mt-3 text-sm text-muted first:mt-0 [overflow-wrap:anywhere]"><PanelText text={p.description} /></p>}
+    </li>
+  )
+}
+
+/** Twitch only lets its own site embed extensions, so this opens it there */
+function ExtensionCard({ panel: p }: { panel: ExtensionPanel }) {
+  return (
+    <li className="absolute rounded-2xl bg-panel p-4 ring-1 ring-inset ring-line">
+      <div className="flex items-center gap-3">
+        {p.icon && <img src={p.icon} alt="" loading="lazy" decoding="async" className="img-edge size-10 shrink-0 rounded-lg" />}
+        <h3 title={p.name} className="min-w-0 truncate text-sm font-medium">{p.name}</h3>
+      </div>
+      {p.summary && <p className="mt-3 line-clamp-3 text-pretty text-sm text-muted">{p.summary}</p>}
+      <a href={p.url} target="_blank" rel="noopener noreferrer" className="press mt-4 flex h-9 items-center justify-center rounded-lg bg-surface text-sm font-medium shadow-field hover:bg-raised">
+        {t('clip_open_twitch')}
+      </a>
     </li>
   )
 }
