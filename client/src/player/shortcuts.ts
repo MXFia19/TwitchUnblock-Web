@@ -1,6 +1,6 @@
 // Teclas que el reproductor del motor no tiene, o hace distinto, siguiendo la
 // lista de Emil Kowalski sobre el reproductor de YouTube: saltos de 5 s que se
-// suman y nivel de volumen en pantalla.
+// suman, nivel de volumen en pantalla e «i» para imagen en imagen.
 import { icon } from '../../../public/assets/js/util.js'
 import type { EnginePlayer } from './engine-player'
 
@@ -24,6 +24,7 @@ export function addShortcuts(root: HTMLElement, player: EnginePlayer, isActive: 
     const run = {
       arrowleft: () => skip(-SKIP_S),
       arrowright: () => skip(SKIP_S),
+      i: () => { if (!e.repeat) player.togglePiP() },
     }[e.key.toLowerCase()]
     if (!run) return
     e.preventDefault()

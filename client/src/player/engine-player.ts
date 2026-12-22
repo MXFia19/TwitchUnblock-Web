@@ -13,6 +13,7 @@ export type EnginePlayer = {
   /** Segundos de retraso de la imagen: el chat se sincroniza con esto. */
   chatDelay: () => number
   seekBy: (seconds: number) => void
+  togglePiP: () => void
   /** Aviso breve al centro del video. */
   flash: (text: string) => void
   /** Muestra los controles un momento. */
