@@ -3,6 +3,7 @@ import * as api from '../../public/assets/js/api.js'
 import { startChannelPreview, stopChannelPreview } from '../../public/assets/js/chanpreview.js'
 import { initLang } from '../../public/assets/js/i18n.js'
 import { store as rawStore } from '../../public/assets/js/store.js'
+export { formatClock, formatDuration, twitchTime } from '../../public/assets/js/util.js'
 
 export type Stream = {
   login: string
@@ -38,6 +39,11 @@ type Store = {
   savePrefs: () => void
   /** saved in localStorage, used by the engine's Helix calls */
   token: string | null
+  getProgress: (id: string) => number
+  setProgress: (id: string, seconds: number) => void
+  getLength: (id: string) => number
+  setLength: (id: string, seconds: number) => void
+  addHistory: (id: string, type: string, title: string, extra: { thumb: string; streamer: string }) => void
 }
 const store = rawStore as unknown as Store
 
@@ -86,6 +92,10 @@ export type LiveInfo = {
   stream: { title: string; viewers: number; startedAt: string; game: string } | null
 }
 
+/** channels already seen, to draw their name and photo before the answer arrives */
+const known = new Map<string, LiveInfo>()
+export const knownChannel = (login: string) => known.get(login) ?? null
+
 /** null when the channel does not exist */
 export async function getChannelInfo(login: string): Promise<LiveInfo | null> {
   type Raw = {
@@ -95,13 +105,15 @@ export async function getChannelInfo(login: string): Promise<LiveInfo | null> {
   const u = (await api.getChannelInfo(login)) as Raw | null
   if (!u) return null
   const s = u.stream
-  return {
+  const info: LiveInfo = {
     id: u.id,
     login: u.login,
     name: u.displayName || u.login,
     avatar: u.profileImageURL,
     stream: s ? { title: s.title, viewers: s.viewersCount, startedAt: s.createdAt, game: s.game?.displayName ?? '' } : null,
   }
+  known.set(info.login, info)
+  return info
 }
 
 export type About = {
@@ -174,6 +186,114 @@ export function linksAvoiding(base: string, links: Record<string, string>): Reco
   if (base === api.SOFIA_BASE && api.markWorkerDown(base)) return api.withoutSofia(links) as Record<string, string>
   return null
 }
+
+// ── recorded videos ──
+
+export type Video = {
+  /** Twitch's number, or `<stream>-<start>` for an unlisted one */
+  id: string
+  login: string
+  title: string
+  length: number
+  /** ms */
+  date: number
+  thumb: string
+  views: number | null
+  game: string
+}
+
+/** deleted or hidden videos, rebuilt from the stream itself */
+export const isUnlisted = (id: string) => id.includes('-')
+
+type RawVideo = { id: string; title: string; publishedAt: string; lengthSeconds: number; viewCount: number; previewThumbnailURL: string }
+
+const toVideo = (login: string) => (v: RawVideo): Video => ({
+  id: v.id, login, title: v.title, length: v.lengthSeconds, date: Date.parse(v.publishedAt),
+  thumb: v.previewThumbnailURL, views: v.viewCount ?? null, game: '',
+})
+
+/** 100 per page, newest first */
+export async function getVideos(login: string, cursor: unknown = null): Promise<Page<Video>> {
+  type Raw = { videos?: RawVideo[]; after: string | null; more: boolean; refused?: boolean } | null
+  const page = (cursor ? await api.getChannelVideosAfter(login, cursor as string) : await api.getChannelVideos(login)) as Raw
+  if (page?.refused) throw new Error('refused')
+  return { items: (page?.videos ?? []).map(toVideo(login)), cursor: page?.more ? page.after : null }
+}
+
+/** the 50 newest */
+export async function getHighlights(login: string): Promise<Page<Video>> {
+  return { items: ((await api.getHighlights(login)) as RawVideo[]).map(toVideo(login)), cursor: null }
+}
+
+/** past streams, listed or not. see lib/unlisted.ts */
+export async function getPastStreams(login: string): Promise<Video[]> {
+  type Raw = { streams?: { login: string; streamID: string; epoch: number; title: string; game: string; duration: number }[] }
+  const { streams = [] } = (await api.getRecoverableStreams(login)) as Raw
+  return streams.map((s) => ({
+    id: `${s.streamID}-${s.epoch}`, login: s.login, title: s.title, length: s.duration, date: s.epoch * 1000, thumb: '', views: null, game: s.game,
+  }))
+}
+
+export type VideoInfo = Video & { channel: { id: string; login: string; name: string; avatar: string } }
+
+/** null when Twitch no longer has it */
+export async function getVideoInfo(id: string, login: string): Promise<VideoInfo | null> {
+  if (isUnlisted(id)) {
+    const [channel, streams] = await Promise.all([getChannelInfo(login), getPastStreams(login).catch(() => [])])
+    if (!channel) return null
+    const known = streams.find((s) => s.id === id)
+    return { ...(known ?? { id, login, title: '', length: 0, date: Number(id.split('-')[1]) * 1000, thumb: '', views: null, game: '' }), channel }
+  }
+  type Raw = {
+    id: string; title: string; lengthSeconds: number; createdAt: string; previewThumbnailURL: string
+    owner: { id: string; login: string; displayName: string; profileImageURL: string } | null; game: { displayName: string } | null
+  }
+  const v = (await api.getVodMeta(id)) as Raw | null
+  if (!v?.owner) return null
+  const { owner } = v
+  const channel = { id: owner.id, login: owner.login, name: owner.displayName || owner.login, avatar: owner.profileImageURL }
+  if (!known.has(owner.login)) known.set(owner.login, { ...channel, stream: null })
+  return {
+    id, login: owner.login, title: v.title, length: v.lengthSeconds, date: Date.parse(v.createdAt), thumb: v.previewThumbnailURL, views: null, game: v.game?.displayName ?? '',
+    channel,
+  }
+}
+
+/** `avoid`: a worker that just failed. throws with `status` when the video is gone */
+export function getVideoLinks(id: string, login: string, avoid: string | null = null): Promise<LiveLinks> {
+  const [stream = '', epoch = ''] = id.split('-')
+  return (isUnlisted(id) ? api.resolveRecovery(login, stream, epoch) : api.getVodLinks(id, { avoid: avoid as null })) as Promise<LiveLinks>
+}
+
+export const hasOtherWorker = (base: string) => Boolean(api.hasOtherWorker(base))
+
+export type VideoMarkers = { chapters: unknown[]; muted: unknown[]; broadcastStart: number | null }
+export const getVideoMarkers = (id: string) => api.getVodMarkers(id) as Promise<VideoMarkers>
+/** thumbnails for the progress bar */
+export const getVideoStoryboard = (id: string) => api.getVodStoryboard(id) as Promise<unknown>
+
+/** same keys as the engine, so both pages share the progress */
+const progressKey = (id: string) => (isUnlisted(id) ? `recovered-${id.split('-')[0]}` : id)
+
+/** 0 to 1 */
+export function watchedRatio(id: string, length = 0) {
+  const total = length || store.getLength(progressKey(id))
+  return total ? Math.min(1, store.getProgress(progressKey(id)) / total) : 0
+}
+
+/** where to pick it up, in seconds. just started or almost finished: from the start */
+export function resumePoint(id: string, length: number) {
+  const at = store.getProgress(progressKey(id))
+  const total = length || store.getLength(progressKey(id))
+  return at < 10 || (total && at > total - 30) ? 0 : at
+}
+
+export function saveProgress(id: string, seconds: number, length: number) {
+  store.setProgress(progressKey(id), seconds)
+  if (Number.isFinite(length) && length > 0) store.setLength(progressKey(id), length)
+}
+
+export const rememberVideo = (v: VideoInfo) => store.addHistory(v.id, 'vod', v.title, { thumb: v.thumb, streamer: v.channel.name })
 
 // ── twitch account ──
 

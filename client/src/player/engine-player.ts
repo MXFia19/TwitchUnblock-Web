@@ -13,6 +13,11 @@ export type EnginePlayer = {
   load: (o: { links: Record<string, string>; variants?: Record<string, unknown>; kind: 'live' | 'vod'; startAt?: number }) => void
   swapLinks: (links: Record<string, string>, variants?: Record<string, unknown>) => void
   setHeading: (o: { name?: string; title?: string; game?: string; avatar?: string }) => void
+  setChapters: (list: unknown[]) => void
+  setMuted: (list: unknown[]) => void
+  /** real time of day, ms */
+  setBroadcastStart: (ms: number | null) => void
+  setStoryboard: (sb: unknown) => void
   /** how far behind the video is, in seconds. the chat syncs to it */
   chatDelay: () => number
   seekBy: (seconds: number) => void
@@ -32,6 +37,7 @@ export type EnginePlayer = {
 type Hooks = {
   fullscreenTarget: HTMLElement
   onError: () => void
+  onTime?: (seconds: number, duration: number) => void
   /** true when another source took over */
   onWorkerDown: (base: string) => boolean
   isChatOpen: () => boolean
@@ -78,7 +84,7 @@ function createShared() {
     onFatal: no,
     onHalted: no,
     onSlowRelay: noop,
-    onTime: noop,
+    onTime: (seconds: number, duration: number) => active?.onTime?.(seconds, duration),
     onError: () => active?.onError(),
     onWorkerDown: (base: string) => active?.onWorkerDown(base) ?? false,
   })
