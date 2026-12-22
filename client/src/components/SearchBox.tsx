@@ -22,6 +22,7 @@ export function SearchBox() {
   const [results, setResults] = useState<Results>(null)
   const box = useRef<HTMLLabelElement>(null)
   const pop = useRef<HTMLDivElement>(null)
+  const input = useRef<HTMLInputElement>(null)
   const query = q.trim()
   const isOpen = query.length >= 2
 
@@ -45,6 +46,7 @@ export function SearchBox() {
   }
   const close = () => pop.current?.matches(':popover-open') && pop.current.hidePopover()
   const pick = () => { close(); setQ('') }
+  const clear = () => { pick(); input.current?.focus() }
 
   const onType = (value: string) => {
     setQ(value)
@@ -72,6 +74,7 @@ export function SearchBox() {
             placeholder=" " permite saber con :placeholder-shown si está vacío. */}
         <span className="relative flex min-w-0 flex-1">
           <input
+            ref={input}
             type="search"
             autoComplete="off"
             placeholder=" "
@@ -81,13 +84,25 @@ export function SearchBox() {
             onChange={(e) => onType(e.target.value)}
             onFocus={() => isOpen && open()}
             onKeyDown={onKeyDown}
-            className="peer min-w-0 flex-1 cursor-text bg-transparent text-fg outline-none"
+            className="peer min-w-0 flex-1 cursor-text bg-transparent text-fg outline-none [&::-webkit-search-cancel-button]:hidden"
           />
           <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 left-0 hidden max-w-full items-center truncate peer-placeholder-shown:flex">
             <span className="sm:hidden">{t('search')}</span>
             <span className="truncate max-sm:hidden">{ui('searchPlaceholder')}</span>
           </span>
         </span>
+        {/* Siempre montada, para que también se desvanezca al irse. */}
+        <button
+          type="button"
+          onClick={clear}
+          aria-label={ui('clearSearch')}
+          className={cn(
+            '-mx-1.5 grid size-7 shrink-0 cursor-pointer place-items-center rounded-lg transition-[opacity,scale,visibility,color] duration-150 ease-out hover:text-fg motion-reduce:transition-none',
+            !q && 'invisible scale-75 opacity-0',
+          )}
+        >
+          <Icon name="x" className="size-4" />
+        </button>
         <Icon name="search" className="size-4" />
       </label>
       <div

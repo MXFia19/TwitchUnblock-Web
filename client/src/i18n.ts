@@ -20,6 +20,7 @@ const UI = {
   music: ['Music', 'Musique', 'Música', 'Musica', 'Музыка', '音樂', 'الموسيقى'],
   channels: ['Channels', 'Chaînes', 'Canales', 'Canali', 'Каналы', '頻道', 'القنوات'],
   searchPlaceholder: ['Search a channel or category', 'Chercher une chaîne ou une catégorie', 'Buscar canal o categoría', 'Cerca un canale o una categoria', 'Найти канал или категорию', '搜尋頻道或分類', 'ابحث عن قناة أو فئة'],
+  clearSearch: ['Clear search', 'Effacer la recherche', 'Borrar la búsqueda', 'Cancella la ricerca', 'Очистить поиск', '清除搜尋', 'مسح البحث'],
   expandList: ['Expand the list', 'Agrandir la liste', 'Expandir la lista', 'Espandi l’elenco', 'Развернуть список', '展開清單', 'توسيع القائمة'],
   collapseList: ['Collapse the list', 'Réduire la liste', 'Contraer la lista', 'Riduci l’elenco', 'Свернуть список', '收合清單', 'طي القائمة'],
   loadFailed: ['Couldn’t load this. Check your connection and reload.', 'Chargement impossible. Vérifie ta connexion et recharge la page.', 'No se pudo cargar. Revisa tu conexión y recarga.', 'Caricamento non riuscito. Controlla la connessione e ricarica.', 'Не удалось загрузить. Проверьте соединение и обновите страницу.', '無法載入。請檢查網路連線後重新整理。', 'تعذّر التحميل. تحقق من اتصالك وأعد تحميل الصفحة.'],
