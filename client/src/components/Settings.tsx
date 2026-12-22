@@ -5,6 +5,7 @@ import { t } from '../i18n'
 import type { IconName } from '../icons'
 import { Icon } from './Icon'
 import { LanguageMenu } from './LanguageMenu'
+import { SharedLayoutBg } from './SharedLayoutBg'
 
 /** Preferencias del motor (store.js) que se pueden cambiar aquí. */
 type PrefKey = 'lowLatency' | 'clickPause' | 'bgDataSaver' | 'chatSync' | 'timestamps' | 'hideBots' | 'hideGiftSubs'
@@ -35,14 +36,13 @@ const GROUPS: { title: string; rows: Row[] }[] = [
 /** Preferencias dentro del menú de la cuenta. Se guardan y aplican al momento. */
 export function Settings() {
   return (
-    <>
-      {GROUPS.map((g) => (
-        <section key={g.title} className="border-b border-line py-1">
-          {g.rows.map((r) => <PrefSwitch key={r.key} row={r} />)}
-        </section>
-      ))}
-      <div className="pt-1"><LanguageMenu /></div>
-    </>
+    <SharedLayoutBg>
+      {GROUPS.flatMap((g) => [
+        ...g.rows.map((r) => <div key={r.key}><PrefSwitch row={r} /></div>),
+        <div key={g.title} className="pointer-events-none my-1 h-px bg-line" />,
+      ])}
+      <div key="language"><LanguageMenu /></div>
+    </SharedLayoutBg>
   )
 }
 
@@ -69,7 +69,7 @@ function PrefSwitch({ row }: { row: Row }) {
       aria-checked={isOn}
       onClick={toggle}
       title={HAS_HINT.includes(row.key) ? t(`${row.label}_sub`) : undefined}
-      className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-raised"
+      className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left"
     >
       <Icon name={row.icon} className="size-[18px] text-muted" />
       <span className="min-w-0 flex-1">
