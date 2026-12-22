@@ -2,6 +2,7 @@ import { Fragment, memo } from 'react'
 import type { Channel } from '../engine'
 import type { Async } from '../lib/useAsync'
 import { cn } from '../lib/cn'
+import { hoverBackground } from '../lib/hoverBackground'
 import { t, ui, useLang } from '../i18n'
 import { PATHS } from '../router'
 import { Avatar } from './Avatar'
@@ -54,7 +55,7 @@ export function Sidebar({ channels, isCollapsed, onToggle }: Props) {
         <ul aria-hidden="true" className={cn('t-skel-skeleton overflow-hidden px-2 pt-1', isLoading && 'is-pulsing')}>
           <SkeletonRows />
         </ul>
-        <ul aria-busy={isLoading} className="t-skel-content overflow-y-auto overscroll-contain px-2 pb-4 pt-1 [scrollbar-width:none]">
+        <ul ref={slideBackground} aria-busy={isLoading} className="t-skel-content isolate overflow-y-auto overscroll-contain px-2 pb-4 pt-1 [scrollbar-width:none]">
           {!isLoading && <SidebarBody channels={channels} />}
         </ul>
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-4 bg-panel [-webkit-mask-image:linear-gradient(to_top,black,transparent)]" />
@@ -68,6 +69,7 @@ export function Sidebar({ channels, isCollapsed, onToggle }: Props) {
 // animarse en el siguiente cuadro (antes tardaba ~150 ms con 567 canales).
 const WHEN_COLLAPSED_HIDE = 'group-data-[collapsed=true]/side:hidden'
 const FADES_OUT = 'transition-opacity duration-150 group-data-[collapsed=true]/side:opacity-0'
+const slideBackground = (list: HTMLUListElement | null) => (list ? hoverBackground(list, 'a', 'inset-x-2 rounded-lg bg-surface') : undefined)
 /** El texto conserva su ancho y la fila lo recorta: no se reacomoda al animar. */
 const ROW = 'relative flex h-13 items-center gap-3 overflow-hidden rounded-lg px-3'
 const ROW_TEXT = 'w-[180px] shrink-0'
@@ -141,7 +143,7 @@ function ChannelRow({ channel: c }: { channel: Channel }) {
       <a
         href={PATHS.channel(c.login)}
         title={c.name}
-        className={cn(ROW, 'transition-colors duration-150 hover:bg-surface')}
+        className={ROW}
       >
         <span className="relative shrink-0">
           <Avatar src={c.avatar} name={c.name} isLazy className={cn('size-8 text-sm', !isLive && 'opacity-50 grayscale')} />
