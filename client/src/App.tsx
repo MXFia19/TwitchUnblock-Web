@@ -3,6 +3,7 @@ import { Home } from './components/Home'
 import { Sidebar } from './components/Sidebar'
 import { TopBar } from './components/TopBar'
 import { Explore } from './pages/Explore'
+import { Following } from './pages/Following'
 import { followedLogins, getAccountFollows, getChannels, subscribeFollows, type Channel } from './engine'
 import { sortFollowed } from './lib/sortFollowed'
 import { useAsync, type Async } from './lib/useAsync'
@@ -54,6 +55,7 @@ export default function App() {
 }
 
 function Page({ route, channels }: { route: Route; channels: Async<Channel[]> }) {
+  if (route.page === 'following') return <Following channels={channels} />
   if (route.page === 'explore') return <Explore />
   return <Home channels={channels} />
 }
