@@ -80,6 +80,39 @@
 .chat-head > .cx-points { min-width: 0; overflow: hidden; }
 .chat-status { flex: 1; min-width: 0; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chat-status[data-state='disconnected'] { color: var(--danger); }
+/* Message épinglé : bandeau compact d'une ligne, déplié au chevron. */
+.chat-pinned {
+  position: relative; flex: none; overflow: hidden;
+  background: var(--card-hi); border-bottom: 1px solid var(--line);
+}
+.pin-panel { position: relative; padding: 6px 6px 6px 10px; background: var(--card-hi); }
+/* Déplié : par-dessus la liste, sans la pousser. */
+.chat-pinned.open { overflow: visible; z-index: 6; }
+.chat-pinned.open .pin-panel { position: absolute; top: 0; left: 0; right: 0; border-bottom: 1px solid var(--line-strong); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5); }
+.chat-pinned.can-open { cursor: pointer; }
+.pin-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.pin-ic { flex: none; display: inline-flex; color: var(--purple); }
+.pin-body { flex: 1; min-width: 0; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-pinned.open .pin-body { white-space: normal; overflow-wrap: anywhere; max-height: 40vh; overflow-y: auto; }
+.chat-pinned.open .pin-row { align-items: flex-start; }
+.pin-body .emote { vertical-align: middle; }
+.pin-sender { font-weight: 700; }
+.pin-colon { margin-right: 2px; color: var(--text); }
+.pin-body a { color: var(--purple); text-decoration: underline; text-underline-offset: 2px; }
+.pin-row .icon-btn { flex: none; color: var(--muted); }
+.pin-toggle svg { transition: transform 0.2s ease; }
+.chat-pinned.open .pin-toggle svg { transform: rotate(180deg); }
+.pin-meta { margin: 1px 0 0 20px; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pin-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: rgba(var(--primary-rgb), 0.15); }
+.pin-progress i { display: block; height: 100%; background: var(--purple); transform-origin: left center; }
+/* Réduit : pastille dans l'en-tête du chat. Flottante en haut de la liste,
+   elle couvrait la croix des drops, du raid ou de la prédiction. */
+.pin-chip {
+  flex: none; display: inline-flex; align-items: center; gap: 5px;
+  height: 26px; padding: 0 10px; border-radius: 13px; border: 1px solid rgba(var(--primary-rgb), 0.4);
+  background: var(--card-hi); color: var(--purple); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.pin-chip:hover { background: var(--card); }
 .chat-list { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 0 12px; overscroll-behavior: contain; scrollbar-width: thin; }
 
 .msg { padding: 3px 12px; line-height: 1.6; overflow-wrap: anywhere; cursor: pointer; }
