@@ -3,6 +3,7 @@ import { applyStatic as rawApplyStatic } from '../../../public/assets/js/i18n.js
 import { Player as RawPlayer } from '../../../public/assets/js/player.js'
 import { followHidden } from '../lib/surface'
 import { playerPrefs } from '../engine'
+import { settingsMenu } from './settings-menu'
 import { addShortcuts } from './shortcuts'
 
 export type EnginePlayer = {
@@ -14,6 +15,9 @@ export type EnginePlayer = {
   chatDelay: () => number
   seekBy: (seconds: number) => void
   togglePiP: () => void
+  /** Compresor de audio: lo guarda y lo aplica. */
+  setCompressor: (on: boolean) => void
+  closeMenu: () => void
   /** Aviso breve al centro del video. */
   flash: (text: string) => void
   /** Muestra los controles un momento. */
@@ -80,26 +84,14 @@ function createShared() {
     onError: () => active?.onError(),
     onWorkerDown: (base: string) => active?.onWorkerDown(base) ?? false,
   })
+  const menu = root.querySelector<HTMLElement>('.p-menu')
+  if (menu) settingsMenu(menu, player)
   // El Player deja data-i18n-title en sus botones; main.js los traduce así.
   applyStatic(root)
-  const menu = root.querySelector<HTMLElement>('.p-menu')
   followHidden(menu, 'dropdown', 'bottom-right')
   addShortcuts(root, player, areKeysActive)
   spinnerPatience(root, player.video)
-  if (menu) new MutationObserver(() => compressorAsSwitch(menu)).observe(menu, { childList: true })
   return { root, player }
-}
-
-/** El motor pinta el compresor como dos botones, «No» y «Sí»; se ve como un
- *  interruptor (player-skin.css) y así también lo anuncia un lector de pantalla. */
-function compressorAsSwitch(menu: HTMLElement) {
-  const now = menu.querySelector<HTMLElement>('[data-comp].on')
-  const other = menu.querySelector<HTMLElement>('[data-comp]:not(.on)')
-  if (!now || !other) return
-  now.hidden = true
-  other.setAttribute('role', 'switch')
-  other.setAttribute('aria-checked', String(now.dataset.comp === '1'))
-  other.setAttribute('aria-label', other.parentElement?.previousElementSibling?.textContent ?? '')
 }
 
 /** Ya empezado el video, un corte breve no enseña el indicador de carga
