@@ -228,3 +228,56 @@
 .chat-resume:hover { background: var(--primary-hi); }
 .chat:not(:has(.chat-composer:not([hidden]))) .chat-resume { bottom: 16px; }
 .chat-empty { position: absolute; top: 44px; left: 0; right: 0; padding: 40px 20px; color: var(--muted); text-align: center; pointer-events: none; }
+/* Chat d'une chaîne hors ligne (openOffline) : ses commandes de bots. */
+.chat-empty .btn { margin-top: 14px; pointer-events: auto; }
+
+.chat-composer { position: relative; flex: none; padding: 10px 10px calc(10px + var(--safe-b)); border-top: 1px solid var(--line); }
+.chat-input-row { display: flex; align-items: center; gap: 2px; padding: 3px 4px 3px 12px; border-radius: var(--r-control); background: var(--surface); border: 1px solid transparent; transition: border-color 0.15s; }
+.chat-input-row:focus-within { border-color: var(--primary); }
+.chat-input { flex: 1; min-width: 0; height: 36px; background: none; border: 0; outline: none; color: var(--text); font-size: 15px; }
+.chat-input::placeholder { color: #75757e; }
+@media (pointer: coarse) { .chat-input { font-size: 16px; } }
+.chat-send:not(:disabled) { color: var(--purple); }
+.chat-login { width: 100%; height: 42px; border-radius: var(--r-control); background: var(--surface); font-weight: 700; font-size: 14px; transition: background 0.15s; }
+.chat-login:hover { background: var(--primary); }
+.chat-replying { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 2px 6px 4px; font-size: 12px; color: var(--muted); }
+
+.chat-suggest, .emote-picker {
+  position: absolute; left: 10px; right: 10px; bottom: calc(100% - 4px); z-index: 4;
+  border-radius: 12px; background: var(--card-hi); border: 1px solid var(--line-strong);
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.5); animation: pop 0.14s ease;
+}
+.chat-suggest { padding: 4px; max-height: 280px; overflow: auto; }
+.suggest-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 8px; border-radius: 8px; font-weight: 600; font-size: 14px; text-align: left; }
+.suggest-item img { height: 26px; max-width: 40px; object-fit: contain; }
+.suggest-item .dot { width: 10px; height: 10px; border-radius: 50%; margin: 0 8px; }
+.suggest-item:hover, .suggest-item.active { background: rgba(var(--primary-rgb), 0.25); }
+.suggest-key { margin-left: auto; padding: 0 6px; border-radius: 5px; border: 1px solid var(--line-strong); color: var(--muted); font-family: inherit; font-size: 11px; font-weight: 600; line-height: 18px; }
+@media (hover: none), (pointer: coarse) { .suggest-key { display: none; } }
+.emote-picker { height: min(340px, 48vh); display: flex; flex-direction: column; overflow: hidden; }
+.emote-picker-head { padding: 8px; }
+.emote-search { width: 100%; height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--surface); outline: none; color: var(--text); font-size: 14px; }
+.emote-search:focus { border-color: var(--primary); }
+.emote-grid { flex: 1; overflow-y: auto; padding: 0 8px 8px; }
+.emote-section { position: sticky; top: 0; z-index: 1; padding: 8px 2px 4px; background: var(--card-hi); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+/* Page d'une chaîne hors ligne : la même liste dans une feuille ; le filtre
+   reste en haut, la liste défile. */
+.bot-cmds-sheet { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+.bot-cmds-sheet .bot-cmds-list { flex: none; max-height: min(520px, 60dvh); overscroll-behavior: contain; }
+.bot-cmds-sheet .bot-cmds-list h4 { background: var(--card); }
+.user-card {
+  position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 6;
+  display: flex; flex-direction: column; max-height: 72%;
+  padding: 12px; border-radius: var(--r-card);
+  background: var(--card-hi); border: 1px solid var(--line-strong);
+  box-shadow: 0 12px 44px rgba(0, 0, 0, 0.65); animation: pop 0.16s ease;
+}
+.user-card-head { display: flex; align-items: center; gap: 10px; }
+.user-card-head .avatar { width: 42px; height: 42px; }
+.user-card-id { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.user-card-id strong { font-size: 16px; }
+.user-card-id .muted { font-size: 12px; }
+.user-card-actions { display: flex; gap: 8px; margin-top: 12px; }
+.user-card-label { margin: 14px 0 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.user-card-msgs { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+.uc-msg.deleted { text-decoration: line-through; opacity: 0.5; }
