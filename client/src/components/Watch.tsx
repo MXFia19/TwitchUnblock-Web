@@ -262,6 +262,12 @@ function ChannelHeader({ info }: { info: LiveInfo }) {
           </p>
         )}
       </div>
+      <div className="flex shrink-0 items-start gap-2 max-sm:w-full">
+        <a href={`/${info.login}/videos`} className={ACTION}>VODs</a>
+        <a href={`/${info.login}/clips`} className={ACTION}>{t('clips')}</a>
+      </div>
     </header>
   )
 }
+
+const ACTION = 'press inline-flex h-9 items-center rounded-lg bg-surface px-3 text-sm font-medium hover:bg-raised'
