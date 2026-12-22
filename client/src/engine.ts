@@ -64,3 +64,9 @@ export function toggleFollow(login: string) {
 
 /** Canales seguidos con su directo (si lo hay), foto y fin del último directo. */
 export const getChannels = (logins: string[]) => api.getChannelsByLogins(logins) as Promise<Channel[]>
+
+/** Directos más vistos, por idioma ('es', 'en'…). */
+export async function getTopStreams(language: string | null): Promise<Stream[]> {
+  const page = (await api.getTopStreams(language)) as { items?: Stream[] }
+  return page.items ?? []
+}
