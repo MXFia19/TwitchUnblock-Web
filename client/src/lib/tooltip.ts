@@ -93,18 +93,20 @@ function isReadable(trigger: HTMLElement, label: string) {
   return !isCut && own.getBoundingClientRect().right <= trigger.getBoundingClientRect().right + 1
 }
 
-/** above the trigger, below when there is no room, beside it in the slim sidebar */
+/** above the trigger, or below without room. data-tip-side moves it beside, off the other rows */
 function place(tip: HTMLElement, text: HTMLElement, trigger: HTMLElement) {
   const r = trigger.getBoundingClientRect()
   const css = getComputedStyle(tip)
   const width = Math.ceil(text.offsetWidth + parseFloat(css.paddingLeft) + parseFloat(css.paddingRight))
   const height = text.offsetHeight + parseFloat(css.paddingTop) + parseFloat(css.paddingBottom)
-  const isBeside = Boolean(trigger.closest('[data-tip-side="right"]'))
+  const side = trigger.closest<HTMLElement>('[data-tip-side]')?.dataset.tipSide
+  const isLeft = side === 'left' && r.left - GAP - width >= EDGE
+  const isBeside = isLeft || side === 'right'
   const isBelow = r.top - GAP - height < EDGE
-  const x = isBeside ? r.right + GAP : r.left + r.width / 2 - width / 2
+  const x = isLeft ? r.left - GAP - width : isBeside ? r.right + GAP : r.left + r.width / 2 - width / 2
   const y = isBeside ? r.top + r.height / 2 - height / 2 : isBelow ? r.bottom + GAP : r.top - GAP - height
   tip.style.width = `${width}px`
-  tip.style.transformOrigin = isBeside ? '0 50%' : isBelow ? '50% 0' : '50% 100%'
+  tip.style.transformOrigin = isLeft ? '100% 50%' : isBeside ? '0 50%' : isBelow ? '50% 0' : '50% 100%'
   tip.style.setProperty('--tt-x', `${Math.max(EDGE, Math.min(x, innerWidth - width - EDGE))}px`)
   tip.style.setProperty('--tt-y', `${y}px`)
 }

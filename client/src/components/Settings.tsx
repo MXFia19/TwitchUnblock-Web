@@ -35,7 +35,7 @@ const GROUPS: { title: string; rows: Row[] }[] = [
 
 export function Settings() {
   return (
-    <SharedLayoutBg>
+    <SharedLayoutBg data-tip-side="left">
       {GROUPS.flatMap((g) => [
         ...g.rows.map((r) => <div key={r.key}><PrefSwitch row={r} /></div>),
         <div key={g.title} className="pointer-events-none my-1 h-px bg-line" />,
