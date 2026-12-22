@@ -4,6 +4,7 @@ import { applyStatic as rawApplyStatic } from '../../../public/assets/js/i18n.js
 import { playerPrefs } from '../engine'
 import { followHidden } from '../lib/surface'
 import { getSession, signIn } from '../session'
+import { chatMotion } from './chat-motion'
 
 export type EngineChat = {
   openLive: (o: { channel: string; channelId: string | null }) => void
@@ -49,6 +50,7 @@ function createShared() {
   for (const el of root.querySelectorAll<HTMLElement>('.bot-cmds')) followHidden(el, 'dropdown', 'top-right')
   followHidden(q('.user-card'), 'modal')
   followHidden(q('.chat-resume'), 'toast')
+  chatMotion(root, chat)
   return { root, chat }
 }
 
