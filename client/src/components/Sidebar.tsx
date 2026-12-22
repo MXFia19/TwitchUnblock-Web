@@ -25,6 +25,7 @@ export function Sidebar({ channels, isCollapsed, onToggle }: Props) {
       data-chrome
       aria-label={t('rail_title')}
       data-collapsed={isCollapsed}
+      data-tip-side={isCollapsed ? 'right' : undefined}
       className={cn(
         'group/side',
         'mb-[max(0.75rem,env(safe-area-inset-bottom))] ml-[max(0.75rem,env(safe-area-inset-left))]',
@@ -40,6 +41,7 @@ export function Sidebar({ channels, isCollapsed, onToggle }: Props) {
             type="button"
             onClick={onToggle}
             aria-label={isCollapsed ? ui('expandList') : ui('collapseList')}
+            title={isCollapsed ? ui('expandList') : ui('collapseList')}
             aria-expanded={!isCollapsed}
             className="grid size-9 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface hover:text-fg"
           >
