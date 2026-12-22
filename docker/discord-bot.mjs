@@ -2,8 +2,9 @@
 //  Bot Discord de TwitchUnblock, lancé par relay.mjs. Tout ce qu'il poste est
 //  en anglais : la communauté l'est surtout. Seules les réponses visibles de
 //  la personne seule de /roles, /roles-config, /download, /version, /help,
-//  /live, /top, /my-reports, /suggest, /suggestions et /app-announce suivent
-//  la langue de son Discord (français, espagnol, russe ; anglais sinon).
+//  /live, /top, /my-reports, /suggest, /suggestions, /app-announce et
+//  /shipped-mentions (et du bouton 🔕 des nouveautés) suivent la langue de
+//  son Discord (français, espagnol, russe ; anglais sinon).
 //
 //  Retours (bugs, idées) — le pont :
 //    - le Worker publie chaque retour dans un salon « Forum » (un post par
@@ -69,6 +70,23 @@
 //  cartes marquées faites, rouvertes ou en test avec --done / --reopen /
 //  --test arrivent par la mémoire du bot (todo_actions), relue toutes les
 //  2 min : il fait ce que font ses boutons.
+//  Nouveautés (/setup use: Shipped, salon en lecture seule pour les
+//  membres) : chaque carte de la liste à faire et chaque retour qui passe à
+//  « In test build » ou « Done » (boutons, étiquette du forum, /stats, outil
+//  du PC) y est annoncé une fois par état (dernier état annoncé gardé dans
+//  la mémoire du bot, `shipped_seen`) : titre, lien de la carte (ou de la
+//  carte publique d'une suggestion), la personne qui l'a demandée mentionnée
+//  avec un merci (« Reported by » d'une carte, qui a écrit dans une
+//  conversation, qui a envoyé /bug, /idea, /suggest ; jamais le
+//  développeur), ou « Sent from the app / the website » pour un retour des
+//  apps et du site (son titre seul, nettoyé : 100 caractères, ni lien,
+//  e-mail, mention ni code). Rien pour Won't do, Declined, Reopen. Bouton 🔕
+//  « Stop mentioning me » sous chaque annonce qui mentionne, et
+//  /shipped-mentions on|off pour tous : la personne reste nommée, sans
+//  notification (`shipped_mute`). Au premier choix du salon, les cartes déjà
+//  Done y sont postées une fois, de la plus ancienne à la plus récente, une
+//  toutes les 5 s, sans notifier personne (repris au démarrage s'il est
+//  interrompu) ; pas les anciens retours.
 //  Assistant (/setup use: Assistant, 10 salons au plus) : il répond tout
 //  seul, sans commande, aux questions sur TwitchUnblock posées dans ces
 //  salons (et leurs fils), ou ailleurs quand on le mentionne ou qu'on répond
@@ -189,6 +207,8 @@ const COMMANDS = [
           { name: 'Android testers role (with role:)', value: 'testers-android' },
           { name: 'Polls role, offered in /roles (with role:)', value: 'polls-role' },
           { name: 'To-do list (suggestions to keep)', value: 'todo' },
+          { name: 'Shipped: announce cards and reports in test build or done', value: 'shipped' },
+          { name: 'Stop the shipped announcements', value: 'shipped-off' },
           { name: 'Suggestions (/suggest cards, members vote)', value: 'suggestions' },
           { name: 'Welcome messages for new members', value: 'welcome' },
           { name: 'Stop the welcome messages', value: 'welcome-off' },
@@ -285,6 +305,14 @@ const COMMANDS = [
     ],
   },
   { name: 'my-reports', description: 'What you sent with /bug, /idea or /suggest, and its status' },
+  // Salon des nouveautés : la mention qui remercie notifie, sauf « off ».
+  {
+    name: 'shipped-mentions', description: 'Choose whether my “shipped” announcements notify you',
+    options: [
+      { type: 1, name: 'off', description: 'Stop notifying me (my name still shows in the announcements)' },
+      { type: 1, name: 'on', description: 'Notify me again when something I asked for ships' },
+    ],
+  },
   { name: 'suggest', description: 'Suggest a feature — members can vote for it' },
   {
     name: 'suggestions', description: 'Suggestions sent with /suggest',
@@ -462,7 +490,7 @@ const I18N = {
     h_help: 'this list',
     h_replies: 'Replies to your reports come in a direct message: answer with the buttons under them.',
     h_admin: '**Developer only**',
-    h_setup: 'use this channel for alerts, release announcements, test builds, the to-do list, suggestions, welcome messages, votes (✅ and ❌ under every message), support (Helpers pinged) or the assistant (automatic answers from the docs)',
+    h_setup: 'use this channel for alerts, release announcements, test builds, the to-do list, suggestions, welcome messages, votes (✅ and ❌ under every message), support (Helpers pinged), the assistant (automatic answers from the docs) or shipped announcements (cards and reports in test build or done)',
     h_server_setup: 'build the server layout (categories, channels, roles) without deleting anything: a preview first, then apply:True',
     h_onboarding: 'better onboarding questions (pings, apps, languages, test builds per platform) that keep the roles everyone gets: a preview first, then apply:True',
     h_announce: 'banner in the app and on the website, and remove it',
@@ -549,6 +577,15 @@ const I18N = {
     aa_expired: 'This preview has expired — run /app-announce post again.',
     aa_cleared: 'Announcement removed from the apps and the website.',
     b_publish: 'Publish', b_cancel: 'Cancel',
+    sm_channel: 'the shipped channel',
+    sm_off: (c) => `🔕 Done: my announcements in ${c} won’t notify you anymore (your name still shows).`,
+    sm_on: (c) => `🔔 Done: my announcements in ${c} will notify you again when something you asked for ships.`,
+    sm_already_off: (c) => `🔕 My announcements in ${c} already don’t notify you.`,
+    sm_already_on: (c) => `🔔 My announcements in ${c} already notify you.`,
+    sm_not_you: 'This button is for the people thanked in this announcement. To choose whether my shipped announcements notify you, use /shipped-mentions.',
+    sm_failed: '❌ I couldn’t save that — try again in a moment.',
+    b_sm_off: 'Stop mentioning me', b_sm_on: 'Mention me again',
+    h_shipped_mentions: 'whether my shipped announcements notify you when something you asked for ships (on or off)',
   },
   fr: {
     roles_intro: '🏷️ **Tes rôles** — cochés : ceux que tu as. Coche ou décoche, puis ferme le menu pour enregistrer.',
@@ -626,7 +663,7 @@ const I18N = {
     h_help: 'cette liste',
     h_replies: 'Les réponses à tes retours arrivent en message privé : réponds avec les boutons dessous.',
     h_admin: '**Réservé au développeur**',
-    h_setup: 'ce salon pour les alertes, les annonces de version, les builds de test, la liste à faire, les suggestions, la bienvenue, les votes (✅ et ❌ sous chaque message), l’entraide (Helpers notifiés) ou l’assistant (réponses automatiques tirées de la doc)',
+    h_setup: 'ce salon pour les alertes, les annonces de version, les builds de test, la liste à faire, les suggestions, la bienvenue, les votes (✅ et ❌ sous chaque message), l’entraide (Helpers notifiés), l’assistant (réponses automatiques tirées de la doc) ou les nouveautés (cartes et retours en test ou faits)',
     h_server_setup: 'construire la structure du serveur (catégories, salons, rôles) sans rien supprimer : un aperçu d’abord, puis apply:True',
     h_onboarding: 'de meilleures questions d’accueil (pings, apps, langues, builds de test par plateforme) qui gardent les rôles donnés à tous : un aperçu d’abord, puis apply:True',
     h_announce: 'bandeau dans l’app et sur le site, et le retirer',
@@ -712,6 +749,15 @@ const I18N = {
     aa_expired: 'Cet aperçu a expiré — relance /app-announce post.',
     aa_cleared: 'Annonce retirée des apps et du site.',
     b_publish: 'Publier', b_cancel: 'Annuler',
+    sm_channel: 'le salon des nouveautés',
+    sm_off: (c) => `🔕 C’est fait : mes annonces dans ${c} ne te notifieront plus (ton nom reste affiché).`,
+    sm_on: (c) => `🔔 C’est fait : mes annonces dans ${c} te notifieront de nouveau quand une de tes demandes sortira.`,
+    sm_already_off: (c) => `🔕 Mes annonces dans ${c} ne te notifient déjà plus.`,
+    sm_already_on: (c) => `🔔 Mes annonces dans ${c} te notifient déjà.`,
+    sm_not_you: 'Ce bouton est pour les personnes remerciées dans cette annonce. Pour choisir si mes annonces des nouveautés te notifient, utilise /shipped-mentions.',
+    sm_failed: '❌ Je n’ai pas pu l’enregistrer — réessaie dans un instant.',
+    b_sm_off: 'Ne plus me mentionner', b_sm_on: 'Me mentionner de nouveau',
+    h_shipped_mentions: 'être notifié ou non par mes annonces des nouveautés quand une de tes demandes sort (on ou off)',
   },
   es: {
     roles_intro: '🏷️ **Tus roles** — marcados: los que tienes. Marca o desmarca y cierra el menú para guardar.',
@@ -789,7 +835,7 @@ const I18N = {
     h_help: 'esta lista',
     h_replies: 'Las respuestas a tus informes llegan por mensaje directo: contesta con los botones de debajo.',
     h_admin: '**Solo para el desarrollador**',
-    h_setup: 'usar este canal para alertas, anuncios de versiones, versiones de prueba, la lista de tareas, sugerencias, bienvenidas, votos (✅ y ❌ bajo cada mensaje), soporte (aviso a los Helpers) o el asistente (respuestas automáticas a partir de la documentación)',
+    h_setup: 'usar este canal para alertas, anuncios de versiones, versiones de prueba, la lista de tareas, sugerencias, bienvenidas, votos (✅ y ❌ bajo cada mensaje), soporte (aviso a los Helpers), el asistente (respuestas automáticas a partir de la documentación) o las novedades (tarjetas y reportes en prueba o hechos)',
     h_server_setup: 'crear la estructura del servidor (categorías, canales, roles) sin borrar nada: primero una vista previa, luego apply:True',
     h_onboarding: 'mejores preguntas de bienvenida (avisos, apps, idiomas, versiones de prueba por plataforma) que mantienen los roles que reciben todos: primero una vista previa, luego apply:True',
     h_announce: 'aviso en la app y el sitio web, y quitarlo',
@@ -875,6 +921,15 @@ const I18N = {
     aa_expired: 'Esta vista previa caducó: vuelve a usar /app-announce post.',
     aa_cleared: 'Anuncio retirado de las apps y del sitio web.',
     b_publish: 'Publicar', b_cancel: 'Cancelar',
+    sm_channel: 'el canal de novedades',
+    sm_off: (c) => `🔕 Hecho: mis anuncios en ${c} ya no te notificarán (tu nombre sigue apareciendo).`,
+    sm_on: (c) => `🔔 Hecho: mis anuncios en ${c} volverán a notificarte cuando salga algo que pediste.`,
+    sm_already_off: (c) => `🔕 Mis anuncios en ${c} ya no te notifican.`,
+    sm_already_on: (c) => `🔔 Mis anuncios en ${c} ya te notifican.`,
+    sm_not_you: 'Este botón es para las personas a las que se agradece en este anuncio. Para elegir si mis anuncios de novedades te notifican, usa /shipped-mentions.',
+    sm_failed: '❌ No pude guardarlo; inténtalo de nuevo en un momento.',
+    b_sm_off: 'No mencionarme más', b_sm_on: 'Volver a mencionarme',
+    h_shipped_mentions: 'si mis anuncios de novedades te notifican cuando sale algo que pediste (on u off)',
   },
   ru: {
     roles_intro: '🏷️ **Твои роли** — отмечены те, что у тебя есть. Отметь или сними отметки и закрой меню, чтобы сохранить.',
@@ -952,7 +1007,7 @@ const I18N = {
     h_help: 'этот список',
     h_replies: 'Ответы на твои сообщения приходят в личку: отвечай кнопками под ними.',
     h_admin: '**Только для разработчика**',
-    h_setup: 'этот канал для оповещений, анонсов версий, тестовых сборок, списка задач, предложений, приветствий, голосований (✅ и ❌ под каждым сообщением), поддержки (уведомление Helpers) или ассистента (автоответы по документации)',
+    h_setup: 'этот канал для оповещений, анонсов версий, тестовых сборок, списка задач, предложений, приветствий, голосований (✅ и ❌ под каждым сообщением), поддержки (уведомление Helpers), ассистента (автоответы по документации) или объявлений об обновлениях (карточки и отчёты в тестовой сборке или готовые)',
     h_server_setup: 'создать структуру сервера (категории, каналы, роли), ничего не удаляя: сначала предпросмотр, затем apply:True',
     h_onboarding: 'улучшенные вопросы при входе (уведомления, приложения, языки, тестовые сборки по платформам), сохраняющие роли, которые получают все: сначала предпросмотр, затем apply:True',
     h_announce: 'баннер в приложении и на сайте, и убрать его',
@@ -1039,6 +1094,15 @@ const I18N = {
     aa_expired: 'Предпросмотр устарел — снова запусти /app-announce post.',
     aa_cleared: 'Объявление убрано из приложений и с сайта.',
     b_publish: 'Опубликовать', b_cancel: 'Отмена',
+    sm_channel: 'канале обновлений',
+    sm_off: (c) => `🔕 Готово: мои объявления в ${c} больше не будут тебя уведомлять (твоё имя по-прежнему видно).`,
+    sm_on: (c) => `🔔 Готово: мои объявления в ${c} снова будут уведомлять тебя, когда выйдет то, что ты предложил.`,
+    sm_already_off: (c) => `🔕 Мои объявления в ${c} уже не уведомляют тебя.`,
+    sm_already_on: (c) => `🔔 Мои объявления в ${c} уже уведомляют тебя.`,
+    sm_not_you: 'Эта кнопка для тех, кого благодарят в этом объявлении. Чтобы выбрать, уведомлять ли тебя объявлениями об обновлениях, используй /shipped-mentions.',
+    sm_failed: '❌ Не удалось сохранить — попробуй ещё раз чуть позже.',
+    b_sm_off: 'Больше не упоминать меня', b_sm_on: 'Снова упоминать меня',
+    h_shipped_mentions: 'уведомлять ли тебя объявлениями об обновлениях, когда выходит то, что ты предложил (on или off)',
   },
 }
 /** Textes de I18N pour `locale` (« fr », « es-ES », « es-419 », « ru »…). */
@@ -1562,6 +1626,190 @@ export function todoActionPlan(value) {
   const latest = new Map()
   for (const x of entries) latest.set(x.id, x.state ?? (x.done ? 'done' : 'open'))
   return { cards: [...latest].map(([id, state]) => ({ id, state })), entries }
+}
+
+// ── Salon des nouveautés (/setup use: Shipped) ─────────────────────────────
+// Chaque carte de la liste à faire et chaque retour qui passe à « In test
+// build » ou « Done » y est annoncé, une fois par état : le dernier état
+// annoncé de chaque élément est gardé dans la mémoire du bot
+// (`shipped_seen` : « c<message de la carte> » ou « r<clé du retour> » →
+// « t » ou « d », les plus anciens oubliés au-delà de SHIPPED_SEEN_MAX
+// caractères de JSON — 20 000 au plus par clé dans le Worker). Les
+// personnes qui ne veulent plus être notifiées : `shipped_mute` (leurs
+// identifiants Discord).
+const SHIPPED_SEEN_KEY = 'shipped_seen'
+const SHIPPED_MUTE_KEY = 'shipped_mute'
+const SHIPPED_SEEN_MAX = 19_000
+const SHIPPED_MUTE_MAX = 800       // identifiants (~22 caractères de JSON chacun)
+const SHIPPED_TITLE_MAX = 100      // titre d'un retour
+const SHIPPED_PEOPLE_MAX = 25      // personnes remerciées dans une annonce
+const SHIPPED_HISTORY_PAGES = 20   // pages de 100 messages relues pour l'historique
+const SHIPPED_CODES = { test: 't', done: 'd' }
+const SHIPPED_KEY_RE = /^[cr][\w:-]{1,80}$/
+const SHIPPED_TEXT = {
+  test: {
+    label: TODO_STATUSES.test.label, color: TODO_STATUSES.test.color,
+    idea: 'It’s in the test builds now, and I’ll ship it to everyone with the next release.',
+    bug: 'It’s fixed in the test builds now, and I’ll ship the fix to everyone with the next release.',
+  },
+  done: {
+    label: TODO_STATUSES.done.label, color: TODO_STATUSES.done.color,
+    idea: 'It’s out now, available for everyone.',
+    bug: 'The fix is out now, available for everyone.',
+  },
+}
+const andList = (a) => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`)
+const validId = (id) => /^\d{5,25}$/.test(String(id ?? ''))
+
+/** Annoncer `state` (l'état où l'élément vient de passer), `last` étant le
+ *  dernier état annoncé (« t », « d » ou rien) : seulement In test build ou
+ *  Done, et pas deux fois de suite le même. */
+export const shouldAnnounce = (last, state) => Boolean(SHIPPED_CODES[state]) && SHIPPED_CODES[state] !== last
+
+/** Ligne d'un texte libre gardée pour un titre : sans lien, adresse, e-mail,
+ *  mention, emote du serveur, mise en forme ni caractère invisible. */
+function shippedLine(l) {
+  return l
+    .replace(/[\u0000-\u001f\u007f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g, ' ')
+    .replace(/<https?:\/\/[^>\s]*>/gi, ' ')
+    .replace(/\b(?:https?:\/\/|www\.)\S*/gi, ' ')
+    .replace(/\b[\w-]+(?:\.[\w-]+)+\/\S*/g, ' ')
+    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, ' ')
+    .replace(/<(?:@[!&]?|#)\d+>|<a?:\w+:\d+>|<t:-?\d+(?::\w)?>/g, ' ')
+    .replace(/@\S+/g, ' ')
+    .replace(/^\s*(?:(?:>+|-?#{1,3}|[-*+]|\d+[.)])\s+)+/, '')
+    .replace(/[\\*~|`<>[\]]/g, '')
+    .replace(/_/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/** Titre court d'un retour (le début de son texte) pour le salon des
+ *  nouveautés : sa 1re ligne qui garde une lettre ou un chiffre une fois
+ *  nettoyée (shippedLine), sans le code, `max` caractères au plus ; '' s'il
+ *  ne reste rien. Jamais le texte entier. */
+export function shippedTitle(text, max = SHIPPED_TITLE_MAX) {
+  const s = String(text || '')
+    .replace(/```[\s\S]*?(?:```|$)/g, '\n')
+    .replace(/`[^`\n]*`?/g, ' ')
+    .replace(/\[([^\]\n]*)\]\([^)\n]*\)/g, '$1')
+  const line = s.split('\n').map(shippedLine).find((l) => /[\p{L}\p{N}]/u.test(l)) || ''
+  return line ? clipText(line, max) : ''
+}
+
+/** allowed_mentions d'une annonce : jamais `@everyone` ni les rôles ; les
+ *  personnes remerciées (`ids`) notifiées, sauf celles qui l'ont coupé
+ *  (`muted`) ; personne pour l'historique. */
+export function shippedMentions(ids, muted = new Set(), history = false) {
+  return { parse: [], users: history ? [] : [...new Set(ids.map(String))].filter((id) => validId(id) && !muted.has(id)).slice(0, 100) }
+}
+
+/** Identifiants mentionnés dans le texte d'une annonce (bouton 🔕). */
+export const mentionedIds = (content) => [...new Set([...String(content || '').matchAll(/<@!?(\d{5,25})>/g)].map((m) => m[1]))]
+
+/** Message d'annonce : la mention et un merci dans le texte (une mention
+ *  dans un encadré ne notifie pas), l'encadré (état, titre, phrase, lien,
+ *  « Suggested by » / « Reported by » ou « Sent from »), le bouton 🔕 dès
+ *  que quelqu'un est mentionné — pas pour l'historique, qui ne notifie
+ *  personne. `people` : [{ id?, name? }], noms déjà sûrs en Markdown. */
+export function shippedMessage({ state, title, url = null, linkLabel = 'See the to-do card', kind = 'idea', people = [], from = null, muted = new Set(), history = false, at = null }) {
+  const s = SHIPPED_TEXT[state] || SHIPPED_TEXT.done
+  const bug = kind === 'bug'
+  const list = people.filter((p) => p && (validId(p.id) || String(p.name || '').trim())).slice(0, SHIPPED_PEOPLE_MAX)
+  const ids = [...new Set(list.filter((p) => validId(p.id)).map((p) => String(p.id)))]
+  const who = list.map((p) => (validId(p.id) ? (p.name ? `<@${p.id}> (${p.name})` : `<@${p.id}>`) : String(p.name).trim())).join(', ')
+  const field = who ? { name: bug ? 'Reported by' : 'Suggested by', value: clipText(who, 1024), inline: true }
+    : from ? { name: 'Sent from', value: from === 'site' ? 'The website' : 'The app', inline: true } : null
+  return {
+    ...(ids.length ? { content: `Thanks ${andList(ids.map((id) => `<@${id}>`))} for the ${bug ? 'report' : 'idea'}!` } : {}),
+    embeds: [{
+      author: { name: s.label },
+      title: clipText(String(title || '').trim() || '(no title)', 256),
+      ...(url ? { url } : {}),
+      description: [s[bug ? 'bug' : 'idea'], url ? `[${linkLabel}](${url})` : ''].filter(Boolean).join('\n'),
+      color: s.color,
+      ...(field ? { fields: [field] } : {}),
+      ...(history ? { footer: { text: '📜 From the history' } } : {}),
+      timestamp: at || new Date().toISOString(),
+    }],
+    ...(ids.length && !history ? { components: [row({ type: 2, style: 2, label: 'Stop mentioning me', emoji: { name: '🔕' }, custom_id: 'shm:off' })] } : {}),
+    allowed_mentions: shippedMentions(ids, muted, history),
+  }
+}
+
+/** Carte du salon à faire (telle qu'elle est après son changement) →
+ *  { id, url, status, title, people, conversation?, at }, ou null si ce n'en
+ *  est pas une du bot. `people` : la personne de « Reported by » (<@id>
+ *  (pseudo)), ou les noms de « People » d'une conversation (sans
+ *  identifiant : `conversation` donne ses messages, pour les retrouver) ;
+ *  une carte d'avant le 22/11 : la personne en haut (identifiant tiré de l'avatar). */
+export function shippedCard(m, { me, guild, channel }) {
+  const x = todoFromMessage(m, { me, guild, channel })
+  if (!x) return null
+  const e = m.embeds?.[0] || {}
+  const field = (name) => String(e.fields?.find((f) => f.name === name)?.value || '').trim()
+  const conv = x.type === 'conversation'
+  let title = ''
+  let people = []
+  if (isTodoCard(e)) {
+    title = String(e.title || '').trim()
+    if (conv) people = field('People').split(/,\s*/).map((name) => name.trim()).filter(Boolean).map((name) => ({ name }))
+    else if (field('Reported by')) {
+      const r = /^<@!?(\d{5,25})>(?:\s*\(([\s\S]+)\))?$/.exec(field('Reported by'))
+      people = [r ? { id: r[1], ...(r[2] ? { name: r[2] } : {}) } : { name: field('Reported by') }]
+    }
+  } else {
+    title = conv ? /^\*\*[^*\n]+\*\*: ?(.+)$/m.exec(x.text)?.[1] || '' : todoTitleText(x.text).title
+    const id = conv ? null : /\/avatars\/(\d{5,25})\//.exec(e.author?.icon_url || '')?.[1]
+    if (x.author) people = [{ ...(id ? { id } : {}), name: mdName(x.author) }]
+  }
+  return {
+    id: x.id, url: x.url, status: x.status, title: clipText(title || '(no text)', 256), people,
+    ...(conv && x.origin && x.last ? { conversation: { first: x.origin, last: x.last } } : {}),
+    at: m.edited_timestamp || m.timestamp || null,
+  }
+}
+
+/** Retour (`s` : son état rendu par le Worker ; `head` : le premier message
+ *  de son post, publié par le Worker) → annonce : un titre court tiré de son
+ *  texte (à défaut « A bug fix » / « An idea »), la personne Discord de
+ *  /bug, /idea ou /suggest (pas le développeur : `staff`), ou d'où il vient
+ *  (champ Platform : l'app ou le site), le lien de la carte publique d'une
+ *  suggestion. Rien d'autre : ni texte entier, ni nom, ni clé. */
+export function shippedReportItem({ s, head = null, guild, staff = () => false }) {
+  const kind = s?.kind === 'idea' || s?.suggestion ? 'idea' : 'bug'
+  const platform = String(head?.embeds?.[0]?.fields?.find((f) => f.name === 'Platform')?.value || '')
+  const du = s?.discord && validId(s.du) && !staff(String(s.du)) ? String(s.du) : null
+  const from = s?.discord ? null : /^website\b/i.test(platform) ? 'site' : /^(?:ios|apple tv|android) app\b/i.test(platform) ? 'app' : null
+  const card = s?.suggestion?.card
+  const url = validId(card?.c) && validId(card?.m) && validId(guild) ? `https://discord.com/channels/${guild}/${card.c}/${card.m}` : null
+  return {
+    kind,
+    title: shippedTitle(head?.content || '') || (kind === 'idea' ? 'An idea' : 'A bug fix'),
+    people: du ? [{ id: du }] : [],
+    from,
+    ...(url ? { url, linkLabel: 'See the suggestion' } : {}),
+  }
+}
+
+/** Mémoire `shipped_seen` lue → Map (clé → « t » ou « d »), dans l'ordre. */
+export function shippedSeenMap(value) {
+  const out = new Map()
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    for (const [k, v] of Object.entries(value)) if (SHIPPED_KEY_RE.test(k) && (v === 't' || v === 'd')) out.set(k, v)
+  }
+  return out
+}
+
+/** Map → objet à ranger, `max` caractères de JSON au plus : les plus
+ *  anciennes entrées (les premières) oubliées d'abord. */
+export function fitShippedSeen(seen, max = SHIPPED_SEEN_MAX) {
+  const list = [...seen]
+  const sizes = list.map(([k, v]) => JSON.stringify(k).length + JSON.stringify(v).length + 2)
+  let total = list.length ? sizes.reduce((a, b) => a + b, 1) : 2
+  let from = 0
+  while (from < list.length && total > max) total -= sizes[from++]
+  return Object.fromEntries(list.slice(from))
 }
 
 // ── /server-setup : la structure du serveur ───────────────────────────────
@@ -2094,6 +2342,10 @@ export function startDiscordBridge({
   welcomeDelay = 5000,
   // Connexion à la passerelle toujours pas prête après ce temps : refaite (ms).
   helloTimeout = 90_000,
+  // Salon des nouveautés : écart entre deux annonces, et entre deux cartes de
+  // l'historique (ms) — 5 messages par 5 s et par salon chez Discord.
+  shippedGap = 1500,
+  shippedPace = 5000,
   log = console,
 }) {
   if (!token || !secret || !worker) {
@@ -2535,9 +2787,18 @@ export function startDiscordBridge({
   }
 
   /** `card` : la carte publique d'une suggestion suit l'état (sauf quand
-   *  ses propres boutons viennent de la refaire). */
-  async function afterTeamUpdate(thread, s, prevStatus, { card = true } = {}) {
+   *  ses propres boutons viennent de la refaire). `statusNote` : le Worker
+   *  vient de dire dans le post que l'état a changé (/stats, l'app, l'outil
+   *  du développeur), même si l'état d'avant est inconnu ici. */
+  async function afterTeamUpdate(thread, s, prevStatus, { card = true, statusNote = false } = {}) {
     if (!s) return
+    // Passé à In test build ou Done : le salon des nouveautés (un vrai
+    // changement seulement — une réponse de la personne dans un vieux
+    // retour fait ne l'annonce pas ; un doublon fusionné non plus, c'est
+    // l'autre retour qui l'est).
+    if (s.status !== prevStatus && (prevStatus || statusNote) && !s.mergedInto) {
+      announceReport(thread, s).catch(shippedFailed)
+    }
     await syncTags(thread, s.status)
     // État précédent inconnu (bot redémarré, changement fait dans /stats) :
     // la question est posée quand même (une fois) — la personne n'était
@@ -2719,7 +2980,8 @@ export function startDiscordBridge({
       const prev = st.states.get(thread)?.value?.status
       const s = await stateOf(thread, { wait: true, fresh: true })
       if (!s) return
-      await afterTeamUpdate(thread, s, prev)
+      // « 📌 Status: … » (echoTeamToDiscord du Worker) : un changement d'état.
+      await afterTeamUpdate(thread, s, prev, { statusNote: /^📌 Status: \*\*/.test(String(m.content || '')) })
       if (m.id === thread && s.status === 'new') await postQuickReplies(thread, m.embeds?.[0]?.title || '')
       return
     }
@@ -2910,6 +3172,8 @@ export function startDiscordBridge({
     if (name === 'suggestions') return deferred(i, () => topSuggestions(i, user))
     if (name === 'emote') return emoteCommand(i, user)
     if (name === 'live-alerts') return deferred(i, () => liveAlertsCommand(i, user))
+    // Salon des nouveautés : être notifié ou non quand on y est remercié.
+    if (name === 'shipped-mentions') return deferred(i, () => shippedMuteAnswer(lang(i.locale), user.id, i.data?.options?.[0]?.name !== 'on'))
     if (!isAdmin(user.id)) return adminOnly(i)
     switch (name) {
       case 'app-announce': return appAnnounce(i, user)
@@ -3009,6 +3273,10 @@ export function startDiscordBridge({
     else if (use === 'testers-android') settings.testersRoleAndroid = role
     else if (use === 'polls-role') settings.pollsRole = role
     else if (use === 'todo') settings.todo = i.channel_id
+    // Nouveautés : l'historique (cartes déjà Done) part une seule fois, au
+    // premier choix d'un salon ; changer de salon ensuite ne le refait pas.
+    else if (use === 'shipped') { settings.shipped = i.channel_id; settings.shippedHistory ||= 'pending' }
+    else if (use === 'shipped-off') settings.shipped = null
     else if (use === 'suggestions') settings.suggestions = i.channel_id
     // Bienvenue : choisie (ou coupée) de nouveau, l'intent est redemandée.
     else if (use === 'welcome') { settings.welcome = i.channel_id; delete settings.welcomeBlocked }
@@ -3050,6 +3318,9 @@ export function startDiscordBridge({
     }
     // Autre salon à faire : sa copie dans le Worker le suit.
     if (use === 'todo') todoSoon()
+    // Salon des nouveautés choisi : l'historique, s'il n'a pas encore été posté.
+    const history = use === 'shipped' && settings.shippedHistory === 'pending'
+    if (history) shippedHistoryRun()
     // Salon de votes choisi : les messages déjà postés reçoivent les leurs
     // (dans la file du salon, avant les nouveaux).
     if (use === 'votes') serial(i.channel_id, () => catchUpVotes(i.channel_id))
@@ -3087,6 +3358,11 @@ export function startDiscordBridge({
       'announcements-no-role': 'Release notes won’t mention a role anymore (same channel).',
       'testers-no-role': 'iPhone test builds won’t mention anyone anymore (same channel).',
       todo: 'To-do items will be listed here: right-click a message → Apps → “Add to to-do” (or “Add conversation to to-do” on the first message of a conversation), or /todo.',
+      shipped: 'I’ll announce here every to-do card and every report that goes to “In test build” or “Done”, once per status, thanking the person who asked for it '
+        + '(a mention that notifies them; they can turn it off with the button under the announcement or /shipped-mentions). '
+        + 'Keep this channel read-only for members: I only need to see it, send messages and embed links.'
+        + (history ? `\nI’m also posting the to-do cards already done, oldest first, one every ${Math.round(shippedPace / 1000)} seconds, without notifying anyone (once only).` : ''),
+      'shipped-off': 'I won’t announce what ships anymore (the announcements already posted stay).',
       suggestions: 'Suggestions (/suggest) will be posted here as public cards that members vote on. Their report also gets a post in the forum, tagged “Suggestion”.',
       welcome: 'New members will be welcomed here, with Download, Pick roles and Help buttons. This needs the **Server Members Intent** (developer portal → your application → Bot → Privileged Gateway Intents): if it’s off, Discord refuses the connection — I then reconnect without it, turn the welcome off and say so in the alerts channel.',
       'welcome-off': 'Welcome messages are off.',
@@ -4089,6 +4365,7 @@ export function startDiscordBridge({
       ['/live', 'h_live'], ['/top', 'h_top'], ['/live-alerts', 'h_live_alerts'], ['/emote', 'h_emote'],
       ...(admin || offeredRoles().length ? [['/roles', 'h_roles']] : []),
       ...(admin || st.settings.announcementsRole ? [['/release-pings', 'h_release_pings']] : []),
+      ...(admin || st.settings.shipped ? [['/shipped-mentions', 'h_shipped_mentions']] : []),
       ['/download', 'h_download'], ['/version', 'h_version'], ['/help', 'h_help'],
     ]
     // Ailleurs que sur le serveur du bot (autres serveurs, MP) : celles de
@@ -4971,8 +5248,10 @@ export function startDiscordBridge({
         : state === 'wontdo' ? card.status === 'wontdo'
           : card.done === (state === 'done')) continue
       // Ce que font les boutons Done / Reopen / In test build / Won't do
-      // (onComponent, `todo`), sans interaction.
-      await rest('PATCH', `/channels/${channel}/messages/${id}`, todoUpdate(m, state, { me: st.me, guild: st.guild, channel }))
+      // (onComponent, `todo`), sans interaction — annonce comprise.
+      const updated = todoUpdate(m, state, { me: st.me, guild: st.guild, channel })
+      await rest('PATCH', `/channels/${channel}/messages/${id}`, updated)
+      announceCard({ ...m, channel_id: channel, embeds: updated.embeds }).catch(shippedFailed)
     }
     await call({ action: 'todo-actions-done', items: entries })
     return entries.length
@@ -4995,6 +5274,187 @@ export function startDiscordBridge({
    *  demandes ont été traitées. */
   async function watchTodoActions() {
     if (await runTodoActions()) todoSoon()
+  }
+
+  // ── Salon des nouveautés (/setup use: Shipped) ──────────────────────────
+  // Annonces une à une (file « shipped »), SHIPPED_GAP ms d'écart, chacune
+  // vérifiée contre le dernier état annoncé (`shipped_seen`) juste avant de
+  // partir : un même passage à Done venu par deux chemins ne part qu'une
+  // fois. Mémoire illisible (Worker en panne) : rien ne part, noté au journal.
+  const shipped = { seen: null, mute: null, loading: null, history: null, failed: '' }
+  const staff = (id) => isAdmin(id) || id === st.me
+
+  async function shippedLoad() {
+    if (shipped.seen && shipped.mute) return
+    shipped.loading ??= Promise.all([kvGet(SHIPPED_SEEN_KEY), kvGet(SHIPPED_MUTE_KEY)])
+      .then(([seen, mute]) => {
+        shipped.seen = shippedSeenMap(seen)
+        shipped.mute = new Set((Array.isArray(mute) ? mute : []).map(String).filter(validId))
+      })
+      .finally(() => { shipped.loading = null })
+    await shipped.loading
+  }
+
+  /** Annonce `state` pour l'élément `key` si c'est à faire (shouldAnnounce) :
+   *  `build()` (lu seulement alors) rend { title, url?, linkLabel?, kind?,
+   *  people?, from?, at? }, ou null pour ne rien poster. Rend true si posté. */
+  function announceShipped(key, state, build, { history = false } = {}) {
+    if (!st.settings.shipped || !SHIPPED_CODES[state]) return Promise.resolve(false)
+    return serial('shipped', async () => {
+      const channel = st.settings.shipped
+      if (!channel) return false
+      await shippedLoad()
+      if (!shouldAnnounce(shipped.seen.get(key), state)) return false
+      const item = await build()
+      if (!item) return false
+      await rest('POST', `/channels/${channel}/messages`, shippedMessage({ ...item, state, muted: shipped.mute, history }))
+      shipped.failed = ''
+      shipped.seen.delete(key)
+      shipped.seen.set(key, SHIPPED_CODES[state])
+      await kvSet(SHIPPED_SEEN_KEY, fitShippedSeen(shipped.seen))
+        .catch((e) => log.warn(`Discord bridge: shipped announcements — memory not saved (${e.message})`))
+      if (!history && shippedGap) await sleep(shippedGap)
+      return true
+    })
+  }
+  /** Erreur d'une annonce : notée une fois (la même ne se répète pas) ;
+   *  refusée par Discord (droits du salon), dite aussi dans les alertes. */
+  const shippedFailed = (e, what = 'shipped announcement not posted') => {
+    if (e.message === shipped.failed) return
+    shipped.failed = e.message
+    log.warn(`Discord bridge: ${what} (${e.message})`)
+    if (e.status === 403 && st.settings.shipped) {
+      alert(`⚠️ I can’t post in the shipped channel <#${st.settings.shipped}> (${String(e.message).replace(/^\S+ \S+ → /, '')}): let me see it, send messages and embed links there.`)
+    }
+  }
+
+  /** Personnes (pas les bots) qui ont écrit dans une conversation de la
+   *  liste à faire, retrouvées par ses liens (premier et dernier message). */
+  async function conversationPeople({ first, last }) {
+    const [, channel, from] = /\/(\d{5,25})\/(\d{5,25})$/.exec(first) || []
+    const to = /\/(\d{5,25})$/.exec(last)?.[1]
+    if (!from || !to) return null
+    const list = await rest('GET', `/channels/${channel}/messages?after=${BigInt(from) - 1n}&limit=100`)
+    const ids = (Array.isArray(list) ? list : [])
+      .filter((m) => validId(m?.id) && BigInt(m.id) >= BigInt(from) && BigInt(m.id) <= BigInt(to) && conversationMessage(m, from))
+      .sort(byId).map((m) => String(m.author?.id || '')).filter(validId)
+    return [...new Set(ids)].map((id) => ({ id }))
+  }
+
+  /** Annonce d'une carte de la liste à faire (`m` : la carte telle qu'elle
+   *  est après son changement) : son titre, son lien, qui l'a demandée (pas
+   *  le développeur). */
+  function announceCard(m, { history = false } = {}) {
+    const c = shippedCard(m, { me: st.me, guild: st.guild, channel: m?.channel_id || st.settings.todo })
+    if (!c) return Promise.resolve(false)
+    return announceShipped(`c${c.id}`, c.status, async () => {
+      let people = c.people
+      // Conversation : qui y a écrit, mentionné ; illisible (MP, salon fermé
+      // au bot) : les noms de la carte, sans mention.
+      if (c.conversation) {
+        const found = await conversationPeople(c.conversation).catch(() => null)
+        if (found?.length) people = found
+      }
+      return {
+        title: c.title, url: c.url, kind: 'idea',
+        people: people.filter((p) => !(p.id && staff(String(p.id)))),
+        ...(history && c.at ? { at: c.at } : {}),
+      }
+    }, { history })
+  }
+
+  /** Annonce d'un retour passé à In test build ou Done (afterTeamUpdate). */
+  function announceReport(thread, s) {
+    return announceShipped(`r${s.key || thread}`, s.status, async () => {
+      // Premier message du post (le retour publié par le Worker) : même
+      // identifiant que le post.
+      const head = await rest('GET', `/channels/${thread}/messages/${thread}`).catch(() => null)
+      return shippedReportItem({ s, head, guild: st.guild, staff })
+    })
+  }
+
+  /** Historique, une fois (au premier choix du salon, `shippedHistory`
+   *  « pending ») : les cartes déjà Done, de la plus ancienne à la plus
+   *  récente, une toutes les `shippedPace` ms, sans notifier personne, puis
+   *  « done ». Interrompu (redémarrage, salon retiré, erreur de Discord) :
+   *  repris au démarrage suivant, sans reposter celles déjà annoncées. */
+  function shippedHistoryRun() {
+    shipped.history ??= (async () => {
+      const todo = st.settings.todo
+      if (!st.me || !st.guild) return
+      const cards = []
+      if (todo) {
+        let before = ''
+        for (let page = 0; page < SHIPPED_HISTORY_PAGES; page++) {
+          const list = await rest('GET', `/channels/${todo}/messages?limit=100${before ? `&before=${before}` : ''}`)
+          if (!Array.isArray(list)) throw new Error('unexpected answer from Discord')
+          for (const m of list) if (shippedCard(m, { me: st.me, guild: st.guild, channel: todo })?.status === 'done') cards.push(m)
+          if (list.length < 100) break
+          before = list.at(-1).id
+        }
+      }
+      cards.sort(byId)
+      let posted = 0
+      for (const m of cards) {
+        if (stopped || !st.settings.shipped) return
+        if (await announceCard({ ...m, channel_id: m.channel_id || todo }, { history: true })) {
+          posted++
+          await sleep(shippedPace)
+        }
+      }
+      if (stopped || !st.settings.shipped) return
+      await saveSettings({ shippedHistory: 'done' })
+      log.log(`Discord bridge: shipped history — ${posted} done to-do card(s) posted`)
+    })()
+      .catch((e) => shippedFailed(e, 'shipped history stopped — it resumes at the next start'))
+      .finally(() => { shipped.history = null })
+    return shipped.history
+  }
+
+  /** Coupe (`off`) ou remet les notifications des annonces pour `id` ; rend
+   *  false si c'était déjà le cas. */
+  function setShippedMute(id, off) {
+    return serial('shipped-mute', async () => {
+      await shippedLoad()
+      if (shipped.mute.has(id) === off) return false
+      if (off && shipped.mute.size >= SHIPPED_MUTE_MAX) throw new Error('too many people')
+      const next = new Set(shipped.mute)
+      if (off) next.add(id)
+      else next.delete(id)
+      await kvSet(SHIPPED_MUTE_KEY, [...next])
+      shipped.mute = next
+      return true
+    })
+  }
+
+  /** Réponse (pour la personne seule, dans sa langue) après un choix : ce
+   *  qui est fait, et le bouton pour revenir en arrière. */
+  async function shippedMuteAnswer(t, id, off) {
+    const where = st.settings.shipped ? `<#${st.settings.shipped}>` : t('sm_channel')
+    try {
+      const changed = await setShippedMute(id, off)
+      return {
+        content: t(off ? (changed ? 'sm_off' : 'sm_already_off') : (changed ? 'sm_on' : 'sm_already_on'), where),
+        components: [row({ type: 2, style: 2, label: t(off ? 'b_sm_on' : 'b_sm_off'), emoji: { name: off ? '🔔' : '🔕' }, custom_id: off ? 'shm:on' : 'shm:off' })],
+      }
+    } catch (e) {
+      log.warn(`Discord bridge: shipped mentions not saved (${e.message})`)
+      return { content: t('sm_failed') }
+    }
+  }
+
+  /** Bouton 🔕 / 🔔 : sous une annonce, seulement pour les personnes qu'elle
+   *  mentionne (les autres : la commande) ; dans la réponse pour soi seul,
+   *  il bascule de nouveau. */
+  async function onShippedMention(i, user, which) {
+    const t = lang(i.locale)
+    const off = which !== 'on'
+    if (Number(i.message?.flags || 0) & 64) {
+      await respond(i, 6)
+      return editOriginal(i, { components: [], ...(await shippedMuteAnswer(t, user.id, off)), allowed_mentions: { parse: [] } })
+    }
+    if (!mentionedIds(i.message?.content).includes(user.id)) return respond(i, 4, quiet(t('sm_not_you')))
+    return deferred(i, () => shippedMuteAnswer(t, user.id, off))
   }
 
   const publishing = new Set()   // brouillons de notes en cours de publication
@@ -5026,6 +5486,8 @@ export function startDiscordBridge({
     // (les réponses de /download, /roles et /help, pour soi seul).
     if (kind === 'top') return liveCommand(i, user, i.data?.values?.[0])
     if (kind === 'sv') return onVote(i, user, a)
+    // 🔕 / 🔔 du salon des nouveautés (pour la personne mentionnée).
+    if (kind === 'shm') return onShippedMention(i, user, a)
     if (kind === 'wl') {
       if (a === 'dl') return downloadCommand(i, user)
       if (a === 'roles') return rolesCommand(i, user)
@@ -5043,8 +5505,11 @@ export function startDiscordBridge({
         if (a === 'edit') return respond(i, 9, todoEditModal(i.message))
         const to = a === 'progress' ? 'test' : a
         if (!Object.hasOwn(TODO_STATUSES, to) || !i.message) return respond(i, 4, quiet('Unknown action.'))
-        await respond(i, 7, todoUpdate(i.message, to, { me: st.me, guild: st.guild, channel: i.channel_id }))
+        const updated = todoUpdate(i.message, to, { me: st.me, guild: st.guild, channel: i.channel_id })
+        await respond(i, 7, updated)
         todoSoon()
+        // In test build ou Done : annoncée dans le salon des nouveautés.
+        announceCard({ ...i.message, channel_id: i.channel_id, embeds: updated.embeds }).catch(shippedFailed)
         return
       }
       // Dernier message choisi dans le menu de « Add conversation to to-do »
@@ -6024,12 +6489,13 @@ export function startDiscordBridge({
     try {
       const r = await call({ action: 'forget', who: f.who, dry: false, by: byOf(user) })
       reads.clear()
-      // Ce que le bot garde lui-même (alertes de live, score, rôles gagnés).
+      // Ce que le bot garde lui-même (alertes de live, score, rôles gagnés,
+      // choix des notifications du salon des nouveautés).
       const own = await forgetMember(String(f.who).match(/\d{15,25}/g) || []).catch(() => 0)
       // Posts Discord des retours et cartes des suggestions : dans la
       // corbeille du Worker, vidée tout de suite.
       if (r.found?.posts || r.found?.cards) emptyTrash().catch((e) => log.warn(`Discord bridge: trash — ${e.message}`))
-      await editOriginal(i, { content: `✅ **Erased.**\n${forgetSummary(r)}${own ? `\n${own} item(s) kept by the bot itself (live alerts, earned roles)` : ''}`.slice(0, 1900), components: [] })
+      await editOriginal(i, { content: `✅ **Erased.**\n${forgetSummary(r)}${own ? `\n${own} item(s) kept by the bot itself (live alerts, earned roles, shipped mentions setting)` : ''}`.slice(0, 1900), components: [] })
     } catch (e) {
       await editOriginal(i, { content: `❌ Not erased: ${forgetError(e)}`, components: [] })
     }
@@ -6680,6 +7146,8 @@ export function startDiscordBridge({
       await kvSet('awards_given', [...awarded])
       n += gone.length
     })
+    // Choix « pas de notification » du salon des nouveautés.
+    for (const id of ids) if (await setShippedMute(String(id), false)) n++
     return n
   }
 
@@ -6758,6 +7226,8 @@ export function startDiscordBridge({
         kvGet('hl_scores').then((v) => v && kvSet('hl_scores', null, 60)).catch(() => {})
         // Copie de la liste à faire relue à chaque connexion (écrite si elle a changé).
         syncTodoMirror()
+        // Historique du salon des nouveautés interrompu (redémarrage) : repris.
+        if (st.settings.shipped && st.settings.shippedHistory === 'pending') shippedHistoryRun()
         break
       case 'RESUMED':
         retries = 0

@@ -600,6 +600,7 @@ tools/slow-relay-check.mjs  Checks of the relay fallbacks: slow-relay detection 
 tools/retours-2111-check.mjs  Checks of the 21 November changes: relays blocked on the device, Moldova (then Bulgaria) segments through the relay, delay added by the channel, the LG TV's accounts and web session check, hidden tags and the texts in every language
 tools/quota-reserve-check.mjs  Checks of the daily quota reserve: the Worker's thresholds and answers (in-memory D1), the bot sending the day's count, the website's pause and the LG TV's channel points
 tools/assistant-check.mjs  Checks of the Discord bot's assistant: the Worker's Workers AI actions and daily cap (in-memory D1, fake model), and the bot answering by itself — or staying quiet — on a fake gateway with a small inline doc
+tools/shipped-check.mjs  Checks of the Discord bot's shipped announcements: short report titles, when to announce, the message and its mentions (muted people included), and the whole bot on a fake gateway (history, cards, reports, 🔕 / 🔔, /shipped-mentions) 🧪
 .github/workflows/   Docker image (docker.yml), extension packages and release (extension.yml), LG TV app (webos.yml), daily database backup (d1-backup.yml)
 vercel.json          Website configuration on Vercel (former host, see Deployment)
 ```
@@ -1524,7 +1525,8 @@ that live ("🔴 xQc · 21.5K viewers", read again every 10 minutes at most),
 `/live-alerts`, then the website.
 
 `/forget-user` also erases what the bot keeps itself about the person: live
-alerts, earned roles given.
+alerts, earned roles given, and whether they turned off the shipped
+announcements' notifications 🧪.
 
 **To-do**: right-click a message (long-press on mobile) → *Apps* → **Add to
 to-do** sends a good suggestion to the to-do channel as a card: the
@@ -1560,6 +1562,39 @@ test build** button (a card it can't find in the to-do channel is dropped and
 noted once in its log; a *Won't do* card already counts as closed, an *In
 test build* one as open).
 
+**Shipped announcements** 🧪 (`/setup use: Shipped` in a channel you create,
+read-only for members — the bot only needs to see it, send messages and embed
+links; *Stop the shipped announcements* turns them off): every to-do card and
+every report that goes to **In test build** or **Done** — from the card's
+buttons, the post's tag, `/stats`, the apps or `tools/reports.mjs` — is
+announced there once per status, so the channel becomes the history of what
+shipped. Nothing for *Won't do*, *Declined*, *Reopen* or the other statuses,
+and never the same status twice in a row for the same item (the last status
+announced for each one is kept in the bot's memory, `shipped_seen`). Each
+announcement is an embed — yellow for *In test build* (“It's in the test
+builds now, and I'll ship it to everyone with the next release.”), green for
+*Done* (“It's out now, available for everyone.”) — with the title, a link to
+the to-do card (or to a `/suggest` suggestion's public card), and who asked:
+the card's **Reported by**, the authors of a 💬 Conversation card (read back
+from its messages; only the names if the bot can't read them), or the Discord
+author of a `/bug`, `/idea` or `/suggest` report — mentioned in the message
+with a thanks, which notifies them (never `@everyone` or a role); the
+developer's own cards and reports mention no one. A report sent from the apps
+or the website shows only a short title — the start of its text, cleaned
+(100 characters, no link, e-mail, mention, code or line break) — and *Sent
+from: The app / The website*: never its full text, log, screenshots, key or
+account. Under each announcement that mentions someone, **🔕 Stop mentioning
+me** (for the people it mentions; anyone else is told to use the command)
+stops the notifications in that channel and answers, for that person only,
+with **🔔 Mention me again**; `/shipped-mentions off` / `on` does the same for
+anyone. Muted people are still named, just not notified (`shipped_mute` in
+the bot's memory). The first time a channel is picked, the bot posts the
+to-do cards already done there, oldest first, one every 5 seconds, without
+notifying anyone (marked *From the history*); stopped by a restart, it picks
+up where it left off at the next start. It happens once: picking another
+channel later doesn't repeat it, and older reports from the apps are never
+posted.
+
 **Other servers and direct messages**: `/help`, `/version`, `/download`,
 `/live`, `/top`, `/emote`, `/live-alerts`, `/bug`, `/idea` and `/my-reports`
 — and, developer only, `/todo`, **Add to to-do** and `/status` — are global
@@ -1581,8 +1616,8 @@ may hide them too — in direct messages they're always there. The bot
 registers its commands when it starts: if Discord refuses the global ones,
 its log says `commands for other servers and DMs not registered` and they all
 stay on the bot's server, as before, until it starts again. The others — the
-rest of the developer's, `/roles`, `/release-pings`, `/suggest` and
-`/suggestions` — stay on the bot's server, and `/help` elsewhere lists only
+rest of the developer's, `/roles`, `/release-pings`, `/suggest`,
+`/suggestions` and `/shipped-mentions` — stay on the bot's server, and `/help` elsewhere lists only
 the global ones.
 
 Setting it up:
@@ -1627,7 +1662,8 @@ Setting it up:
    without `role:`, the role already picked stays; *Release announcements:
    stop mentioning a role* and *Test builds: stop mentioning the iPhone
    testers role* remove it. Optionally:
-   the public suggestions channel (*Suggestions*), the welcome channel
+   the public suggestions channel (*Suggestions*), a read-only channel for
+   what ships (*Shipped*) 🧪, the welcome channel
    (*Welcome messages for new members*, once the Server Members Intent is on),
    channels where every message gets ✅ and ❌ (*Votes*), and a webhook of the private channel in the Worker's `ALERT_WEBHOOK`
    secret. The bot must be able to send messages with embeds in the
