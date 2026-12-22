@@ -28,7 +28,7 @@ function placeOf(i: number, center: number, total: number) {
 type Props = { streams: Stream[]; label: string }
 
 /** Directos como en la portada de Twitch: el del centro se reproduce sin sonido
- *  con sus datos al lado, y los vecinos asoman detrás. Flechas (también las
+ *  con sus datos encima, y los vecinos asoman detrás. Flechas (también las
  *  del teclado), clic en un vecino o deslizar. */
 export function HeroCarousel({ streams, label }: Props) {
   // Por canal y no por posición: la lista se actualiza y puede reordenarse.
@@ -140,8 +140,7 @@ function Slide({ stream: s, place, onPick }: { stream: Stream; place: number; on
       >
         <span className="hero-badge absolute left-3 top-3 rounded-md bg-live px-1.5 py-0.5 text-xs font-medium text-white">{t('live_now')}</span>
         <span className="hero-panel">
-          {hasImage && <img src={thumbAt(s.thumb, '80x45')} alt="" draggable={false} className="hero-blur" />}
-          <span className="hero-info"><StreamInfo stream={s} /></span>
+          <StreamInfo stream={s} />
         </span>
       </a>
       {isCenter && <SoundButton />}
@@ -156,7 +155,7 @@ function StreamInfo({ stream: s }: { stream: Stream }) {
         <Avatar src={s.avatar} name={s.name} className="size-10 text-base" />
         <span className="min-w-0 flex-1">
           <span title={s.name} className="block truncate text-sm font-medium">{s.name}</span>
-          <span title={s.game || undefined} className="block truncate text-xs text-white/70">{s.game || ui('noCategory')}</span>
+          <span title={s.game || undefined} className="block truncate text-xs text-white/80">{s.game || ui('noCategory')}</span>
           <Viewers value={s.viewers} className="mt-1" />
         </span>
       </span>
@@ -173,7 +172,7 @@ function StreamInfo({ stream: s }: { stream: Stream }) {
 /** Lo maneja el motor (chanpreview.js): sale con el video y cambia el sonido. */
 function SoundButton() {
   return (
-    <button type="button" hidden className="hero-sound press absolute left-3 top-[calc(var(--video)*9/16-3.25rem)] grid size-10 place-items-center rounded-full bg-black/60 text-white hover:bg-black/80">
+    <button type="button" hidden className="hero-sound press absolute left-3 top-[calc(var(--card)*9/16-3.25rem)] grid size-10 place-items-center rounded-full bg-black/60 text-white hover:bg-black/80">
       <Icon name="volume-x" className="is-muted" />
       <Icon name="volume" className="is-on" />
     </button>

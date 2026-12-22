@@ -1,51 +1,45 @@
 /* Carrusel del inicio: un directo al centro y dos a cada lado, detrás. Las
-   posiciones salen del ancho disponible (cqw); se animan transform, clip-path y
-   opacity. */
+   posiciones salen del ancho disponible (cqw); se animan transform y opacity. */
 .hero { container-type: inline-size; }
 .hero-stage {
-  --video: 84cqw;   /* ancho del video */
-  --info: 0px;      /* panel de datos, a la derecha */
-  --below: 132px;   /* en teléfono va debajo */
+  --card: 84cqw;    /* el video ocupa todo el ancho, completo en 16:9 */
+  --below: 132px;   /* en teléfono los datos van debajo */
   --pad: 0px;
-  --card: calc(var(--video) + var(--info));
   /* Lo que sobra a cada lado de la tarjeta central, para que asomen las otras. */
   --rest: calc(50cqw - var(--pad) - var(--card) / 2);
   position: relative; isolation: isolate; overflow: hidden;
-  height: calc(var(--video) * 9 / 16 + var(--below));
+  height: calc(var(--card) * 9 / 16 + var(--below));
   touch-action: pan-y;
 }
 @container (min-width: 40rem) {
-  .hero-stage { --video: clamp(320px, 38cqw, 640px); --info: 208px; --below: 0px; --pad: 56px; }
+  .hero-stage { --card: clamp(400px, 56cqw, 860px); --below: 0px; --pad: 56px; }
 }
 
-/* La tarjeta es rígida: video a la izquierda y vidrio a la derecha, siempre en
-   el mismo sitio. A los lados se recorta y queda solo el video; al llegar al
-   centro se abre y el vidrio sale de su borde. Nada se mueve por dentro. */
+/* La tarjeta es rígida: el video la llena y los datos van encima, a la
+   derecha. Al llegar al centro aparecen; nada se mueve por dentro. */
 .hero-slide {
   --move: 450ms var(--ease-in-out);
   --edge: calc(var(--card) / 2 + var(--peek));  /* del centro a su orilla visible */
   position: absolute; inset-block: 0; left: calc(50% - var(--card) / 2);
-  width: var(--card); background: var(--color-raised);
-  clip-path: inset(0 var(--cut) 0 0 round 16px);
+  width: var(--card); overflow: hidden; border-radius: 16px; background: var(--color-raised);
   transform: translateX(var(--x)) scale(var(--s));
   /* z-index también se interpola: la que entra y la que sale se cruzan a la
      mitad del camino, cuando miden lo mismo, y no de golpe al empezar. */
-  transition: transform var(--move), clip-path var(--move), opacity var(--move), z-index var(--move);
+  transition: transform var(--move), opacity var(--move), z-index var(--move);
 }
 .hero-slide::after {
   content: ''; position: absolute; inset: 0; pointer-events: none;
   background: var(--color-bg); opacity: var(--shade);
   transition: opacity var(--move);
 }
-.hero-slide[data-pos='0'] { --x: 0px; --s: 1; --shade: 0; --cut: 0px; z-index: 30; }
-.hero-slide:not([data-pos='0']) { --cut: var(--info); }
+.hero-slide[data-pos='0'] { --x: 0px; --s: 1; --shade: 0; z-index: 30; }
 .hero-slide:is([data-pos='1'], [data-pos='-1']) { --s: 0.85; --shade: 0.45; --peek: calc(var(--rest) / 2); z-index: 20; }
 .hero-slide:is([data-pos='2'], [data-pos='-2']) { --s: 0.7; --shade: 0.7; --peek: var(--rest); z-index: 10; }
 .hero-slide:is([data-pos='3'], [data-pos='-3']) { --s: 0.6; --shade: 0.7; --peek: var(--rest); z-index: 0; opacity: 0; pointer-events: none; }
 .hero-slide:is([data-pos='-1'], [data-pos='-2'], [data-pos='-3']) { --x: calc(var(--s) * var(--card) / 2 - var(--edge)); }
-.hero-slide:is([data-pos='1'], [data-pos='2'], [data-pos='3']) { --x: calc(var(--edge) - var(--s) * (var(--card) / 2 - var(--info))); }
+.hero-slide:is([data-pos='1'], [data-pos='2'], [data-pos='3']) { --x: calc(var(--edge) - var(--s) * var(--card) / 2); }
 
-.hero-media { position: absolute; top: 0; left: 0; width: var(--video); aspect-ratio: 16 / 9; }
+.hero-media { position: absolute; top: 0; left: 0; width: 100%; aspect-ratio: 16 / 9; }
 .hero-media :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 /* chanpreview.js pone `previewing` cuando llega el primer cuadro. */
 .hero-media video { opacity: 0; transition: opacity 300ms ease; }
@@ -55,23 +49,18 @@
 .hero-badge { transition: opacity var(--move); }
 .hero-slide:not([data-pos='0']) .hero-badge { opacity: 0; }
 
-/* El vidrio y sus datos, una sola pieza: detrás, la misma imagen diminuta y
-   desenfocada. Es fija, así que no se recalcula en cada cuadro del video. */
-.hero-panel { position: absolute; inset: auto 0 0; height: var(--below); overflow: hidden; }
-.hero-blur {
-  position: absolute; inset: -10%; width: 120%; height: 120%; max-width: none;
-  object-fit: cover; filter: blur(16px) saturate(1.5) brightness(0.75);
-}
-.hero-info { position: absolute; inset: 0; background: rgb(15 12 22 / 0.5); }
+/* Los datos: en teléfono, bajo el video; con espacio, encima y a la derecha,
+   sobre un degradado que oscurece el video sin desenfocarlo. */
+.hero-panel { position: absolute; inset: auto 0 0; height: var(--below); overflow: hidden; background: var(--color-surface); }
 @container (min-width: 40rem) {
-  /* Entra 40 px sobre el video y ahí se disuelve. */
   .hero-panel {
-    --melt: 40px;
-    inset: 0 0 0 auto; width: calc(var(--info) + var(--melt)); height: auto;
-    mask-image: linear-gradient(to right, transparent, #000 var(--melt));
+    --fade: 160px;
+    inset: 0 0 0 auto; width: calc(clamp(176px, 34%, 240px) + var(--fade)); height: auto;
+    padding-left: calc(var(--fade) - 8px);
+    /* Varios pasos para que no se note dónde empieza. */
+    background: linear-gradient(to right, transparent, rgb(15 12 22 / 0.12) 12%, rgb(15 12 22 / 0.45) 26%, rgb(15 12 22 / 0.78) 40%, rgb(15 12 22 / 0.9) 60%, rgb(15 12 22 / 0.94));
     transition: opacity var(--move);
   }
-  .hero-info { padding-left: var(--melt); }
   .hero-slide:not([data-pos='0']) .hero-panel { opacity: 0; }
 }
 
