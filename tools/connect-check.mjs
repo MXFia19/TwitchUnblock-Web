@@ -5,9 +5,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  ABSENT_AFTER, ConnectError, HELLO_AT, MAX_BET, MAX_REWARD_INPUT, OPS, accountMismatch, canAccount, canIdentity, canProxy, canRecap, cleanArgs, cleanProxyList,
+  ABSENT_AFTER, ConnectError, HELLO_AT, MAX_BET, MAX_REWARD_INPUT, OPS, accountMismatch, canAccount, canIdentity, canProxy, canRecap, canRecs, cleanArgs, cleanProxyList,
   connect, createConnect, normAccountEvent, normalize, proxySlots, timeoutFor,
 } from '../public/assets/js/connect.js'
+import { DEVICE_KEY, RECS_QUERY, RETRY_AFTER, RECS_TTL, SIMILAR_QUERY, acceptLanguage, createRecs, sectionStreams } from '../public/assets/js/recs.js'
 import { ConnectLive, errorText, freshDrop, isRepeatClick } from '../public/assets/js/chat/connect-live.js'
 import { t } from '../public/assets/js/i18n.js'
 // Version publiée : bandeau de mise à jour et comptage d'usage.
@@ -302,7 +303,7 @@ test('délais d’attente : 15 s, et 45 s pour ce qui peut demander un jeton d�
     'identity.get': {}, 'identity.channel': { channel: 'a' }, 'identity.setGlobal': { badgeSet: 'premium', badgeVersion: '1' },
     'identity.setChannel': { channel: 'a', badgeSet: 'bits', badgeVersion: '1000' },
     'proxy.master': { channel: 'a', slot: 1 }, 'proxy.settings': {},
-    'recap.get': { year: null },
+    'recap.get': { year: null }, 'recs.get': {},
   }
   for (const op of OPS) {
     const { client, clock } = setup({ ext: null })
@@ -1010,4 +1011,189 @@ test('recap.get (0.7.0) : arguments, réponse relue, canRecap', () => {
   assert.equal(canRecap(st('0.6.0')), false)
   assert.equal(canRecap(st('0.7.0')), true)
   assert.equal(canRecap({ ...st('0.7.0'), session: null }), false)
+})
+
+test('recs.get (0.7.3) : arguments, réponse relue, canRecs', () => {
+  assert.deepEqual(cleanArgs('recs.get', {}), {})
+  assert.deepEqual(cleanArgs('recs.get', undefined), {})
+  const ok = { login: 'chan_one', displayName: 'Chan_One', avatar: 'https://static-cdn.jtvnw.net/jtv_user_pictures/a-profile_image-70x70.png',
+    title: 'Hello', game: 'Just Chatting', gameId: '509658', viewers: 1200, startedAt: '2026-12-22T10:00:00Z', tags: ['English'] }
+  const got = normalize('recs.get', { channels: [
+    ok,
+    { ...ok, login: 'chan_one', displayName: 'Doublon' },
+    { login: 'Bad Login' },
+    { login: 'chan_two', displayName: '', avatar: 'https://evil.example/a.png', title: 7, game: null, gameId: 'x', viewers: -1, startedAt: 'hier', tags: 'a' },
+    null,
+  ] })
+  assert.deepEqual(got, { channels: [
+    { ...ok, startedAt: '2026-12-22T10:00:00.000Z' },
+    { login: 'chan_two', displayName: 'chan_two', avatar: null, title: null, game: null, gameId: null, viewers: null, startedAt: null, tags: [] },
+  ] })
+  assert.equal(normalize('recs.get', {}), null)
+  assert.equal(normalize('recs.get', { channels: Array.from({ length: 30 }, (_, i) => ({ login: `c${i}` })) }).channels.length, 12)
+  const st = (version, session = { login: 'a', userId: '1' }) => ({ availability: 'on', session, version })
+  assert.equal(canRecs(st('0.7.2')), false)
+  assert.equal(canRecs(st('0.7.3')), true)
+  assert.equal(canRecs(st('0.7.3', undefined)), true, 'session pas encore demandée : tentée')
+  assert.equal(canRecs(st('0.7.3', null)), false, 'sans session twitch.tv')
+  assert.equal(canRecs({ ...st('0.7.3'), availability: 'off' }), false)
+})
+
+// --- Recommandations (recs.js) : fausse Twitch, faux client de l'extension ---
+function fakeRecsEnv({ ext = null, twitch = null } = {}) {
+  let now = 1_000_000
+  const calls = []
+  const store = new Map()
+  const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) }
+  const listeners = new Set()
+  let st = { availability: 'absent', version: null, session: undefined }
+  const extCalls = []
+  const conn = {
+    state: () => st,
+    mismatch: () => null,
+    onChange: (fn) => { listeners.add(fn); return () => listeners.delete(fn) },
+    request: async (op, args) => {
+      extCalls.push(op)
+      if (!ext) throw new ConnectError('unknown_op')
+      return ext(op, args)
+    },
+    set(patch) { st = { ...st, ...patch }; for (const fn of listeners) fn(st) },
+  }
+  const item = (login, extra = {}) => ({ __typename: 'PersonalSectionChannel', user: { id: '1', login, displayName: login.toUpperCase(), profileImageURL: `https://static-cdn.jtvnw.net/jtv_user_pictures/${login}-profile_image-70x70.png` },
+    content: { __typename: 'Stream', id: '9', title: `t ${login}`, viewersCount: 100, createdAt: '2026-12-22T09:00:00Z', game: { id: '33', displayName: 'Game' }, freeformTags: [{ name: 'Tag' }], ...extra } })
+  const fetchFn = async (url, init) => {
+    const body = JSON.parse(init.body)
+    calls.push({ url, headers: init.headers, body })
+    if (twitch) return twitch(body)
+    const similar = body.query.includes('SIMILAR_SECTION')
+    const items = similar ? [item(body.variables.ch), item('near_one'), item('near_two')] : [item('rec_a'), item('rec_b'), { __typename: 'PersonalSectionGame' }]
+    return { ok: true, json: async () => ({ data: { personalSections: [{ type: similar ? 'SIMILAR_SECTION' : 'RECOMMENDED_SECTION', items }] } }) }
+  }
+  let updates = 0
+  let language = 'fr'
+  const recs = createRecs({ fetchFn, storage, connect: conn, lang: () => language, now: () => now, onUpdate: () => { updates++ } })
+  return { recs, calls, extCalls, conn, store, item, advance: (ms) => { now += ms }, updates: () => updates, setLang: (l) => { language = l } }
+}
+
+test('recommandations : requête de twitch.tv sans compte, X-Device-Id stable, langue du site', async () => {
+  const env = fakeRecsEnv()
+  // Détection de l'extension en cours : rien ne part.
+  env.conn.set({ availability: 'detecting' })
+  assert.equal(env.recs.forYou(), null)
+  assert.equal(env.calls.length, 0)
+  env.conn.set({ availability: 'absent' })
+  assert.equal(env.recs.forYou(), null)
+  await flush()
+  assert.equal(env.calls.length, 1)
+  const c = env.calls[0]
+  assert.equal(c.url, 'https://gql.twitch.tv/gql')
+  assert.deepEqual(c.body, { query: RECS_QUERY }, 'document anonyme, sans operationName')
+  assert.equal(c.headers['Client-Id'], 'kimne78kx3ncx6brgo4mv6wki5h1ko')
+  assert.equal(c.headers['Content-Type'], 'text/plain;charset=UTF-8')
+  assert.equal(c.headers['Accept-Language'], 'fr-FR')
+  assert.match(c.headers['X-Device-Id'], /^[0-9a-f]{32}$/)
+  assert.equal(env.store.get(DEVICE_KEY), c.headers['X-Device-Id'], 'gardé dans ce navigateur')
+  assert.ok(env.updates() >= 1)
+  const list = env.recs.forYou()
+  assert.deepEqual(list.map((s) => s.login), ['rec_a', 'rec_b'], 'seules les chaînes en direct')
+  assert.deepEqual(list[0], { login: 'rec_a', name: 'REC_A', avatar: 'https://static-cdn.jtvnw.net/jtv_user_pictures/rec_a-profile_image-70x70.png', title: 't rec_a', game: 'Game',
+    gameId: '33', viewers: 100, thumb: 'https://static-cdn.jtvnw.net/previews-ttv/live_user_rec_a-{width}x{height}.jpg', startedAt: '2026-12-22T09:00:00.000Z', tags: ['Tag'] })
+  // Gardée 5 min : pas de nouvelle demande avant.
+  env.advance(RECS_TTL - 1)
+  env.recs.forYou()
+  await flush()
+  assert.equal(env.calls.length, 1)
+  env.advance(1)
+  env.recs.forYou()
+  await flush()
+  assert.equal(env.calls.length, 2)
+  assert.equal(env.calls[1].headers['X-Device-Id'], c.headers['X-Device-Id'], 'même identifiant d\'appareil')
+  // Autre langue du site : relue dans cette langue.
+  env.setLang('zh-Hant')
+  env.recs.forYou()
+  await flush()
+  assert.equal(env.calls[2].headers['Accept-Language'], 'zh-TW')
+  assert.equal(acceptLanguage('ar'), 'ar')
+  assert.equal(acceptLanguage('xx'), 'en-US')
+})
+
+test('recommandations : regardent aussi, nom vérifié, sans la chaîne elle-même, gardées par chaîne', async () => {
+  const env = fakeRecsEnv()
+  env.conn.set({ availability: 'absent' })
+  assert.equal(env.recs.similar('Bad"Login'), null)
+  assert.equal(env.recs.similar('x'.repeat(26)), null)
+  assert.equal(env.calls.length, 0, 'nom refusé : rien ne part')
+  assert.equal(env.recs.similar('Some_Channel'), null)
+  await flush()
+  assert.equal(env.calls.length, 1)
+  assert.deepEqual(env.calls[0].body, { query: SIMILAR_QUERY, variables: { ch: 'some_channel' } }, 'la chaîne en variable, jamais dans le texte')
+  assert.ok(!SIMILAR_QUERY.includes('some_channel'))
+  assert.deepEqual(env.recs.similar('some_channel').map((s) => s.login), ['near_one', 'near_two'])
+  env.recs.similar('some_channel')
+  await flush()
+  assert.equal(env.calls.length, 1, 'gardée pour cette chaîne')
+  env.recs.similar('other_channel')
+  await flush()
+  assert.equal(env.calls.length, 2, 'une autre chaîne : sa propre liste')
+})
+
+test('recommandations : échec ou liste vide → rien, et pas de nouvel essai avant 2 min', async () => {
+  let fail = true
+  const env = fakeRecsEnv({ twitch: async () => (fail ? { ok: false, status: 500, json: async () => ({}) } : { ok: true, json: async () => ({ data: { personalSections: [] } }) }) })
+  env.conn.set({ availability: 'absent' })
+  env.recs.forYou()
+  env.recs.similar('chan')
+  await flush()
+  assert.equal(env.calls.length, 2)
+  assert.equal(env.recs.forYou(), null)
+  assert.equal(env.recs.similar('chan'), null)
+  await flush()
+  assert.equal(env.calls.length, 2, 'pas de boucle serrée')
+  env.advance(RETRY_AFTER)
+  fail = false
+  env.recs.forYou()
+  env.recs.similar('chan')
+  await flush()
+  assert.equal(env.calls.length, 4)
+  assert.deepEqual(env.recs.forYou(), [], 'liste vide : rien à montrer')
+  assert.deepEqual(env.recs.similar('chan'), [])
+  // POPULAR_SECTION seule : prise en repli.
+  assert.deepEqual(sectionStreams([{ type: 'POPULAR_SECTION', items: [env.item('pop_one')] }], 'RECOMMENDED_SECTION').map((s) => s.login), ['pop_one'])
+  assert.deepEqual(sectionStreams(null, 'RECOMMENDED_SECTION'), [])
+})
+
+test('recommandations : la liste du compte par l\'extension 0.7.3, sinon celle sans compte', async () => {
+  const mine = [{ login: 'own_one', displayName: 'Own_One', avatar: null, title: 'T', game: 'G', gameId: '1', viewers: 5, startedAt: null, tags: [] }]
+  let extAnswer = () => ({ channels: mine })
+  const env = fakeRecsEnv({ ext: (op) => extAnswer(op) })
+  env.conn.set({ availability: 'on', version: '0.7.3', session: { login: 'me', userId: '1' } })
+  env.recs.forYou()
+  await flush()
+  assert.deepEqual(env.extCalls, ['recs.get'])
+  assert.equal(env.calls.length, 0, 'rien demandé à Twitch depuis la page')
+  assert.deepEqual(env.recs.forYou().map((s) => s.login), ['own_one'])
+  // Extension trop ancienne : directement la liste sans compte.
+  const old = fakeRecsEnv({ ext: () => { throw new Error('jamais') } })
+  old.conn.set({ availability: 'on', version: '0.7.2', session: { login: 'me', userId: '1' } })
+  old.recs.forYou()
+  await flush()
+  assert.deepEqual(old.extCalls, [])
+  assert.equal(old.calls.length, 1)
+  // Refus de l'extension (pas de session) : la liste sans compte, une seule fois.
+  const anon = fakeRecsEnv({ ext: () => { anon.conn.set({ session: null }); throw new ConnectError('no_session') } })
+  anon.conn.set({ availability: 'on', version: '0.7.3', session: undefined })
+  anon.recs.forYou()
+  await flush(); await flush()
+  assert.deepEqual(anon.extCalls, ['recs.get'])
+  assert.equal(anon.calls.length, 1)
+  assert.deepEqual(anon.recs.forYou().map((s) => s.login), ['rec_a', 'rec_b'])
+  await flush()
+  assert.equal(anon.calls.length, 1, 'pas relue aussitôt sous la nouvelle façon de lire')
+  // Liste du compte vide : celle sans compte.
+  extAnswer = () => ({ channels: [] })
+  env.advance(RECS_TTL)
+  env.recs.forYou()
+  await flush(); await flush()
+  assert.equal(env.calls.length, 1)
+  assert.deepEqual(env.recs.forYou().map((s) => s.login), ['rec_a', 'rec_b'])
 })

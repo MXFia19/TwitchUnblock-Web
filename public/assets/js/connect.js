@@ -26,7 +26,7 @@ export const AMO_URL = 'https://addons.mozilla.org/firefox/addon/twitchunblock-c
  *  (extension/dev/check-site-version.mjs le vérifie en CI). Installée à la
  *  main depuis GitHub (Chrome, Edge, Brave), l'extension ne se met jamais à
  *  jour seule : plus ancienne, le site le dit (connect-update.js). */
-export const CONNECT_LATEST = '0.7.2'
+export const CONNECT_LATEST = '0.7.3'
 /** Première version qui suit une chaîne (follow.*) et dit si le compte est
  *  sans pub (hq.master `account`). */
 export const ACCOUNT_MIN_VERSION = '0.3.0'
@@ -37,6 +37,8 @@ export const IDENTITY_MIN_VERSION = '0.5.0'
 export const PROXY_MIN_VERSION = '0.6.0'
 /** Première version qui lit la rétrospective annuelle de Twitch (recap.get). */
 export const RECAP_MIN_VERSION = '0.7.0'
+/** Première version qui donne les chaînes live recommandées au compte (recs.get). */
+export const RECS_MIN_VERSION = '0.7.3'
 /** Version comptée par /stats : trois nombres (« 0.1.0 »), comme le Worker. */
 export const USAGE_VERSION_RE = /^\d{1,4}\.\d{1,4}\.\d{1,4}$/
 
@@ -92,13 +94,14 @@ export function usageFields(st, ua = globalThis.navigator?.userAgent ?? '') {
  *  0.2.0 et plus seulement (qualités supérieures, hq.js) ; `follow.*`,
  *  `clips.create`, `drops.inventory` et `events.keep` : 0.3.0 ;
  *  `identity.*` (badge du chat) : 0.5.0 ; `proxy.*` (Mon proxy) : 0.6.0 ;
- *  `recap.get` (rétrospective de Twitch) : 0.7.0. */
+ *  `recap.get` (rétrospective de Twitch) : 0.7.0 ; `recs.get` (chaînes live
+ *  pour toi) : 0.7.3. */
 export const OPS = Object.freeze(['hello', 'status', 'points.get', 'points.claim', 'watch.beat',
   'predictions.get', 'predictions.bet', 'polls.get', 'polls.vote', 'raid.join',
   'drops.get', 'drops.claim', 'drops.pulse', 'rewards.get', 'rewards.redeem',
   'hq.master', 'hq.playlist', 'follow.get', 'follow.set', 'clips.create', 'drops.inventory', 'events.keep',
   'identity.get', 'identity.channel', 'identity.setGlobal', 'identity.setChannel', 'proxy.master', 'proxy.settings',
-  'recap.get'])
+  'recap.get', 'recs.get'])
 /** Peuvent devoir obtenir un jeton d'intégrité Twitch : 45 s au lieu de 15.
  *  `drops.pulse` et `hq.master` aussi : le jeton de lecture du compte peut en
  *  demander un ; `proxy.master` : deux requêtes par un proxy (12 s chacune au
@@ -141,6 +144,12 @@ export const canIdentity = (st) => st?.availability === 'on' && Boolean(st.sessi
 /** Rétrospective annuelle de Twitch par l'extension : 0.7.0, branchée, avec une session. */
 export const canRecap = (st) => st?.availability === 'on' && Boolean(st.session) &&
   compareVersions(st.version, RECAP_MIN_VERSION) >= 0
+/** Chaînes live pour toi par l'extension : 0.7.3, branchée, et pas sans
+ *  session — une session encore inconnue (`status` pas encore demandé) est
+ *  tentée : l'extension répond `no_session` s'il n'y en a pas, et le site
+ *  prend sa propre liste (recs.js). */
+export const canRecs = (st) => st?.availability === 'on' && st.session !== null &&
+  compareVersions(st.version, RECS_MIN_VERSION) >= 0
 /** Événements du compte : `events.keep` toutes les 25 s tant qu'une page en
  *  veut (l'extension garde la connexion 90 s après la dernière demande). */
 export const EVENTS_KEEP_EVERY = 25_000
@@ -587,6 +596,33 @@ function normRecap(d) {
   return { year, years, recap: r ? { viewer: normRecapViewer(r.viewer), creator: normRecapCreator(r.creator), error: text(r.error, 64) || null } : null }
 }
 
+/** Chaînes live pour toi (recs.get, 0.7.3) : pseudo valable, image du CDN
+ *  de Twitch seulement, 12 chaînes au plus, sans doublon ; un champ
+ *  facultatif illisible devient null. */
+function normRecs(d) {
+  if (!Array.isArray(d.channels)) return null
+  const seen = new Set()
+  const channels = []
+  for (const c of d.channels.slice(0, 50)) {
+    if (!isObj(c) || !isStr(c.login) || !LOGIN_RE.test(c.login) || seen.has(c.login)) continue
+    seen.add(c.login)
+    const at = isStr(c.startedAt) ? time(c.startedAt) : null
+    channels.push({
+      login: c.login,
+      displayName: text(c.displayName, 64) || c.login,
+      avatar: recapImg(c.avatar),
+      title: text(c.title, 300) || null,
+      game: text(c.game, 100) || null,
+      gameId: isStr(c.gameId) && NUM_ID_RE.test(c.gameId) ? c.gameId : null,
+      viewers: count(c.viewers),
+      startedAt: at ? new Date(at).toISOString() : null,
+      tags: Array.isArray(c.tags) ? c.tags.filter(isStr).map((x) => x.slice(0, 40)).filter(Boolean).slice(0, 10) : [],
+    })
+    if (channels.length >= 12) break
+  }
+  return { channels }
+}
+
 const NORMALIZE = {
   hello: normHello,
   status: normStatus,
@@ -617,6 +653,7 @@ const NORMALIZE = {
   'proxy.master': normProxyMaster,
   'proxy.settings': (d) => (d.opened === true ? { opened: true } : null),
   'recap.get': normRecap,
+  'recs.get': normRecs,
 }
 
 /** Badge demandé : jeu et version, ou null. */
@@ -631,7 +668,7 @@ export function normalize(op, data) {
 /** Arguments d'une demande, vérifiés comme le fera l'arrière-plan (le
  *  login de la chaîne en minuscules) : null s'ils ne passent pas. */
 export function cleanArgs(op, a) {
-  if (op === 'hello' || op === 'status' || op === 'drops.inventory' || op === 'events.keep' || op === 'identity.get' || op === 'proxy.settings') return {}
+  if (op === 'hello' || op === 'status' || op === 'drops.inventory' || op === 'events.keep' || op === 'identity.get' || op === 'proxy.settings' || op === 'recs.get') return {}
   // Rétrospective : année 2023 à 2100, ou null pour la dernière.
   if (op === 'recap.get') {
     const y = isObj(a) ? a.year : null

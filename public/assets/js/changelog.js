@@ -6,6 +6,54 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.22d',
+    items: {
+      it: ['Italiano: corretti alcuni errori di traduzione (livello dell’Hype Train, tempo di follow richiesto in chat, notifiche).'],
+      fr: ['Italien : quelques erreurs de traduction corrigées (niveau du train de la Hype, durée de follow demandée dans le chat, notifications).'],
+      en: ['Italian: a few translation mistakes fixed (Hype Train level, follow time required in chat, notifications).'],
+      es: ['Italiano: corregidos algunos errores de traducción (nivel del Tren del Hype, tiempo de seguimiento exigido en el chat, notificaciones).'],
+      ru: ['Итальянский: исправлено несколько ошибок перевода (уровень хайповоза, срок отслеживания для чата, уведомления).'],
+      'zh-Hant': ['義大利文：修正了幾處翻譯錯誤（發燒列車等級、聊天室要求的追隨時間、通知）。'],
+      ar: ['الإيطالية: تصحيح بعض أخطاء الترجمة (مستوى قطار الهايب، مدة المتابعة المطلوبة في الدردشة، الإشعارات).'],
+    },
+  },
+  {
+    version: '2026.12.22c',
+    items: {
+      it: ['Traduzioni: sul sito e nell’estensione TwitchUnblock Connect, le funzioni di Twitch hanno ora gli stessi nomi che su Twitch, in tutte le lingue («Canali che segui», «Emoticon», «In evidenza», «Raccolte»…).'],
+      fr: ['Traductions : sur le site et dans l’extension TwitchUnblock Connect, les fonctionnalités de Twitch portent maintenant les mêmes noms que sur Twitch, dans toutes les langues (« Mode Studio », « Diffusions précédentes », « Émoticônes », « Prédictions »…).'],
+      en: ['Translations: on the website and in the TwitchUnblock Connect extension, Twitch features now use the same names as on Twitch, in every language (“Collections”, “Predictions”, “Emote-only chat”…).'],
+      es: ['Traducciones: en el sitio y en la extensión TwitchUnblock Connect, las funciones de Twitch llevan ahora los mismos nombres que en Twitch, en todos los idiomas («Emoticonos», «Emblemas», «Calendario», «Predicciones»…).'],
+      ru: ['Переводы: на сайте и в расширении TwitchUnblock Connect функции Twitch теперь называются так же, как на Twitch, на всех языках («Смайлики», «Drops», «Яркие моменты», «Коллекции»…).'],
+      'zh-Hant': ['翻譯：網站與 TwitchUnblock Connect 擴充功能中，各語言的 Twitch 功能名稱現在都與 Twitch 一致（「剪輯」、「影片選集」、「時間表」、「發言時間限制模式」…）。'],
+      ar: ['الترجمات: على الموقع وفي إضافة TwitchUnblock Connect، أصبحت ميزات Twitch تحمل الأسماء نفسها المستخدمة على Twitch، في جميع اللغات («الإيموتات»، «التصنيفات»، «وضع المسرح»، «مواعيد البث»…).'],
+    },
+  },
+  {
+    version: '2026.12.22b',
+    items: {
+      it: ['«Canali live per te»: sotto i canali seguiti, nella colonna e nella scheda Seguiti, circa dieci live consigliati da Twitch. Con l’estensione TwitchUnblock Connect 0.7.3, quelli del tuo account Twitch.', '«Gli spettatori di … guardano anche»: durante una live o nella pagina di un canale, la colonna mostra 5 live simili.', 'Si possono nascondere in Impostazioni → Generale → Consigli.'],
+      fr: ['« Chaînes live pour toi » : sous les chaînes suivies, dans la colonne et l’onglet Suivies, une dizaine de lives recommandés par Twitch. Avec l’extension TwitchUnblock Connect 0.7.3, ceux de ton compte Twitch.', '« Les spectateurs de … regardent aussi » : pendant un live ou sur la page d’une chaîne, la colonne montre 5 lives proches.', 'Masquables dans Réglages → Général → Recommandations.'],
+      en: ['“Live channels for you”: under your followed channels, in the column and the Following tab, about ten lives recommended by Twitch. With the TwitchUnblock Connect 0.7.3 extension, the ones for your Twitch account.', '“… viewers also watch”: during a live or on a channel page, the column shows 5 similar lives.', 'You can hide them in Settings → General → Recommendations.'],
+      es: ['«Canales en directo para ti»: bajo los canales que sigues, en la columna y en la pestaña Seguidos, una decena de directos recomendados por Twitch. Con la extensión TwitchUnblock Connect 0.7.3, los de tu cuenta de Twitch.', '«Los espectadores de … también ven»: durante un directo o en la página de un canal, la columna muestra 5 directos parecidos.', 'Se pueden ocultar en Ajustes → General → Recomendaciones.'],
+      ru: ['«Каналы в эфире для вас»: под отслеживаемыми каналами, в колонке и на вкладке «Отслеживаемые», около десяти трансляций, которые рекомендует Twitch. С расширением TwitchUnblock Connect 0.7.3 — подобранные для вашего аккаунта Twitch.', '«Зрители … также смотрят»: во время трансляции или на странице канала колонка показывает 5 похожих трансляций.', 'Их можно скрыть: Настройки → Основные → Рекомендации.'],
+      'zh-Hant': ['「為你推薦的直播頻道」：在側欄和「追隨中」分頁的追隨頻道下方，顯示約十個 Twitch 推薦的直播。搭配 TwitchUnblock Connect 0.7.3 擴充功能時，會依你的 Twitch 帳號推薦。', '「… 的觀眾也在看」：觀看直播或在頻道頁面時，側欄會顯示 5 個相似的直播。', '可在「設定 → 一般 → 推薦」中隱藏。'],
+      ar: ['«قنوات مباشرة لك»: أسفل القنوات التي تتابعها، في العمود وفي علامة التبويب «قنوات تتابعها»، نحو عشرة بثوث مباشرة يوصي بها Twitch. مع إضافة TwitchUnblock Connect 0.7.3، تُعرض توصيات حسابك على Twitch.', '«مشاهدو … يشاهدون أيضًا»: أثناء البث المباشر أو في صفحة القناة، يعرض العمود 5 بثوث مشابهة.', 'يمكن إخفاؤها من الإعدادات ← عام ← التوصيات.'],
+    },
+  },
+  {
+    version: '2026.12.22',
+    items: {
+      it: ['Ricerca della home: trova anche le categorie, non solo gli streamer.', 'Una × nei campi di ricerca: svuota il testo e i risultati in un colpo.', 'File di esportazione: il nome contiene la versione del sito.'],
+      fr: ['Recherche de l’accueil : elle trouve aussi les catégories, pas seulement les streamers.', 'Un × dans les champs de recherche : il vide le texte et les résultats d’un coup.', 'Fichier d’export : son nom contient la version du site.'],
+      en: ['Home search: it finds categories too, not just streamers.', 'An × in search fields: it clears the text and the results in one go.', 'Export file: its name includes the site version.'],
+      es: ['Búsqueda de inicio: también encuentra categorías, no solo streamers.', 'Una × en los campos de búsqueda: borra el texto y los resultados de una vez.', 'Archivo de exportación: su nombre incluye la versión del sitio.'],
+      ru: ['Поиск на главной: теперь находит и категории, а не только стримеров.', 'Крестик в полях поиска: очищает текст и результаты одним нажатием.', 'Файл экспорта: в его имени есть версия сайта.'],
+      'zh-Hant': ['首頁搜尋：除了實況主，也能找到分類。', '搜尋欄位多了 ×：一次清除文字和結果。', '匯出檔案：檔名包含網站版本。'],
+      ar: ['بحث الصفحة الرئيسية: يجد الفئات أيضًا، وليس منشئي المحتوى فقط.', 'علامة × في حقول البحث: تمسح النص والنتائج دفعة واحدة.', 'ملف التصدير: يتضمن اسمه إصدار الموقع.'],
+    },
+  },
+  {
     version: '2026.12.21',
     items: {
       it: ['VOD riservati agli abbonati: «Automatica» può ora scendere di qualità quando la connessione non basta. Prima restava sull\'originale in 1440p e il video si bloccava ogni 10 secondi.'],

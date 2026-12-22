@@ -163,6 +163,13 @@ version's release notes and the notes for reviewers.
 One per version, under a `### <version>` heading, as a quote. The CI sends the one that
 matches `manifest.json` (paragraphs joined, in English).
 
+### 0.7.3
+
+> Live channels for you: the TwitchUnblock website can show, under your followed channels,
+> the live channels Twitch recommends to your account (the list of twitch.tv's "Live
+> channels" column), read from Twitch with your session. Read-only: nothing changes on
+> your account, and no new permission.
+
 ### 0.7.2
 
 > The extension's window is now also available in Arabic, following the browser's language.

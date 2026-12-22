@@ -73,7 +73,7 @@
     "message": "Reclama los cofres de bonificación y los drops terminados mientras ves un directo en el sitio."
   },
   "setSpend": {
-    "message": "Apuestas, votos y recompensas desde el sitio"
+    "message": "Predicciones, votos y recompensas desde el sitio"
   },
   "setSpendHelp": {
     "message": "Siempre tras un clic real en el sitio y su confirmación."
@@ -198,7 +198,7 @@
     "message": "Seguridad"
   },
   "securityText": {
-    "message": "Tu sesión de Twitch y tus tokens nunca salen de la extensión. El sitio solo puede pedir una lista cerrada de acciones; las apuestas, los votos y las recompensas exigen un clic real. Solo se envía información a Twitch. Para el 1440p, el sitio solo recibe las playlists del directo, reescritas: las direcciones de los fragmentos de vídeo, nunca tu token de reproducción. Con «Mi proxy», el token y las playlists del directo pasan por tu proxy, cifrados de extremo a extremo con Twitch."
+    "message": "Tu sesión de Twitch y tus tokens nunca salen de la extensión. El sitio solo puede pedir una lista cerrada de acciones; las predicciones, los votos y las recompensas exigen un clic real. Solo se envía información a Twitch. Para el 1440p, el sitio solo recibe las playlists del directo, reescritas: las direcciones de los fragmentos de vídeo, nunca tu token de reproducción. Con «Mi proxy», el token y las playlists del directo pasan por tu proxy, cifrados de extremo a extremo con Twitch."
   },
   "versionLabel": {
     "message": "Versión $VERSION$",

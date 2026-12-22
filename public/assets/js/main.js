@@ -24,6 +24,7 @@ import { captureGlobalErrors, clearErrors, errorCount, errorLines, logError } fr
 import * as journal from './journal.js'
 import { initConnectUpdate } from './connect-update.js'
 import { slowRelayLine } from './slowrelay.js'
+import { createRecs } from './recs.js'
 import * as move from './move.js'
 import {
   $, $$, debounce, esc, formatClock, formatDuration, formatViewers, icon, isIOS, isMobile,
@@ -1400,6 +1401,9 @@ function setTab(tab, { url = true, smooth = false } = {}) {
     renderContinue()
   }
   if (tab === 'channel') renderRecentChannels()
+  // « Regardent aussi » suit la page de chaîne ; « pour toi », l'accueil.
+  paintRail()
+  paintHomeRecs()
   if (tab === 'categories' && !cat.current && (cat.tab === 'followed' || Date.now() - cat.loaded > 120_000)) loadCategories()
   const soft = smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches
   window.scrollTo({ top: 0, behavior: soft ? 'smooth' : 'auto' })
@@ -1535,6 +1539,14 @@ function bindGlobal() {
     $(ui.input).addEventListener('keydown', (e) => { useSuggest(ui); onSuggestKey(e) })
     $(ui.input).addEventListener('blur', () => setTimeout(hideSuggest, 150))
     $(ui.box).addEventListener('mousedown', (e) => {
+      const c = e.target.closest('[data-pick-cat]')
+      if (c) {
+        e.preventDefault()
+        useSuggest(ui)
+        const s = suggestions[Number(c.dataset.pickCat)]
+        if (s?.kind === 'cat') pickCategory(s)
+        return
+      }
       const b = e.target.closest('[data-pick]')
       if (!b) return
       e.preventDefault()
@@ -1551,6 +1563,7 @@ function bindGlobal() {
     $('#watch-search-input').blur()
   }, true)
   $('#watch-search-input').addEventListener('blur', () => setTimeout(() => { if (!$('#watch-search-input').value) closeWatchSearch() }, 160))
+  setupSearchClear()
 
   // Lien / ID
   $('#link-form').addEventListener('submit', (e) => {
@@ -2452,7 +2465,7 @@ function openPushSettings() {
 /** Grille de cartes ou liste façon Twitch, au choix (bouton + réglage). */
 function applyLayout() {
   const list = Boolean(store.prefs.homeList)
-  for (const id of ['#followed-grid', '#top-grid', '#cat-streams']) $(id)?.classList.toggle('as-list', list)
+  for (const id of ['#followed-grid', '#recs-grid', '#top-grid', '#cat-streams']) $(id)?.classList.toggle('as-list', list)
   const b = $('#layout-toggle')
   if (b) {
     b.innerHTML = icon(list ? 'grid' : 'list', 18)
@@ -2578,7 +2591,7 @@ function setRailMini(mini) {
 function showRailTip(row) {
   const tip = $('#rail-tip')
   if (!store.prefs.followRailMini || !row) { tip.hidden = true; return }
-  const s = state.followedView && followedLiveSorted(state.followedView).find((x) => x.login === row.dataset.live)
+  const s = railStreams.get(row.dataset.live)
   if (!s) { tip.hidden = true; return }
   tip.innerHTML = `<span class="rail-tip-name">${esc(s.name)}<span class="rail-viewers">${esc(formatViewers(s.viewers))}</span></span>
     ${s.title ? `<span class="rail-tip-title">${esc(s.title)}</span>` : ''}${s.game ? `<span class="rail-game">${esc(s.game)}</span>` : ''}`
@@ -2598,12 +2611,121 @@ function bindRailTip() {
   list.addEventListener('focusout', hide)
   list.addEventListener('scroll', hide, { passive: true })
   list.addEventListener('click', hide)
+  // Écran élargi au-delà de 1200 px : la colonne apparaît, ses
+  // recommandations sont demandées à ce moment-là.
+  railWide.addEventListener?.('change', () => paintRail())
 }
+
+// ── Recommandations (recs.js) ─────────────────────────────────────────────
+// « Chaînes live pour toi » sous les chaînes suivies (colonne, et onglet
+// Suivies de l'accueil) et « Les spectateurs de X regardent aussi » dans la
+// colonne, pendant un direct ou sur la page d'une chaîne, comme sur
+// twitch.tv. Avec l'extension TwitchUnblock Connect 0.7.3 et une session
+// twitch.tv, la liste du compte ; sinon celle de Twitch sans compte, dans la
+// langue du site. Demandées seulement quand elles sont à l'écran ; vides ou
+// en échec, rien ne s'affiche. Réglages → Général → Recommandations (sur
+// cet appareil, allumé d'office).
+const recsOn = () => store.prefs.showRecommendations !== false
+const recs = createRecs({
+  storage: (() => { try { return localStorage } catch { return null } })(),
+  connect,
+  lang,
+  onUpdate: () => { paintRail(); paintHomeRecs() },
+})
+/** Chaîne des « regardent aussi » : le direct ouvert en grand, sinon la page
+ *  de chaîne affichée ; null ailleurs (accueil, VOD, clip, lecteur réduit). */
+function similarContext() {
+  const watch = $('#watch')
+  if (watch && !watch.hidden && !watch.classList.contains('minimized')) {
+    const w = state.watch
+    return w?.kind === 'live' && w.login ? { login: String(w.login).toLowerCase(), name: w.info?.displayName || w.login } : null
+  }
+  const c = state.channel
+  return state.tab === 'channel' && c?.login ? { login: c.login.toLowerCase(), name: c.info?.displayName || c.login } : null
+}
+/** Suivis connus (ou rien à suivre) : « pour toi » peut les écarter. Avec un
+ *  compte, pas avant la première lecture de ses suivis. */
+const followsKnown = () => Boolean(state.followedView) || (!session.token && !store.token && !localFollows().length)
+/** Chaînes suivies (compte, appareil), épinglées ou en direct dans les suivies. */
+function followedLogins() {
+  const set = new Set([...(state.accountFollows ?? []), ...localFollows(), ...pinnedLogins()].map((x) => String(x).toLowerCase()))
+  for (const s of state.followedView?.live ?? []) set.add(String(s.login).toLowerCase())
+  return set
+}
+/** « Pour toi » sans les chaînes suivies, ni celles de `skip`, ni les masquées. */
+function forYouList(skip = new Set()) {
+  if (!followsKnown()) return []
+  const follows = followedLogins()
+  return (recs.forYou() ?? []).filter((s) => !follows.has(s.login) && !skip.has(s.login) && showsStream(s))
+}
+const homeRecsShown = () => recsOn() && state.tab === 'discover' && !$('#followed-block').hidden
+
+/** Onglet Suivies de l'accueil : « Chaînes live pour toi » sous la grille. */
+let homeRecsHtml = ''
+function paintHomeRecs() {
+  const box = $('#recs-home')
+  if (!box) return
+  const list = homeRecsShown() ? forYouList() : []
+  box.hidden = !list.length
+  const html = list.map((s) => streamCard(s, { hideable: true })).join('')
+  // Rien de changé : les cartes (et leurs images) restent en place.
+  if (html !== homeRecsHtml) { homeRecsHtml = html; $('#recs-grid').innerHTML = html }
+}
+
+/** Chaque minute (startLiveTicker) : les listes affichées qui ont vieilli
+ *  sont relues (recs.js garde 5 min et 10 min), puis repeintes. */
+let recsTickAt = 0
+function recsTick(now) {
+  if (now - recsTickAt < 60_000 || !recsOn()) return
+  recsTickAt = now
+  const rail = railShown()
+  const ctx = rail ? similarContext() : null
+  if (ctx) recs.similar(ctx.login)
+  if ((rail || homeRecsShown()) && followsKnown()) recs.forYou()
+}
+
+/** Une ligne de la colonne. `pin` : chaîne suivie, épinglable. */
+function railRow(s, { current, mini, pin }) {
+  return `
+    <a class="rail-row${s.login.toLowerCase() === current ? ' on' : ''}" href="/${esc(s.login)}" data-live="${esc(s.login)}" ${mini ? `aria-label="${esc([s.name, s.title, s.game, formatViewers(s.viewers)].filter(Boolean).join(', '))}"` : `title="${esc(s.title || s.name)}"`}>
+      <span class="rail-ava">${s.avatar ? `<img class="avatar" src="${esc(s.avatar)}" alt="" loading="lazy">` : `<span class="avatar placeholder">${esc((s.name || '?')[0])}</span>`}${pin && isPinned(s.login) ? `<span class="rail-pinned" aria-hidden="true">${icon('pin', 10)}</span>` : ''}</span>
+      <span class="rail-text"><span class="rail-name">${esc(s.name)}</span>${s.game ? `<span class="rail-game">${esc(s.game)}</span>` : ''}</span>
+      <span class="rail-viewers">${esc(formatViewers(s.viewers))}</span>
+      ${pin ? pinButton(s.login, 'rpin') : ''}
+    </a>`
+}
+
+/** Sections de recommandations de la colonne, sous les suivies : « regardent
+ *  aussi » (sans la chaîne elle-même), puis « pour toi » (sans les suivies,
+ *  ni la chaîne de la page, ni ce qui est déjà au-dessus). Colonne cachée :
+ *  rien n'est demandé. */
+function railRecsHtml(o) {
+  if (!recsOn() || !railShown()) return ''
+  const shown = new Set([...railStreams.keys()].map((l) => l.toLowerCase()))
+  const section = (title, list) => {
+    for (const s of list) { shown.add(s.login); if (!railStreams.has(s.login)) railStreams.set(s.login, s) }
+    return `<h3 class="rail-sec">${esc(title)}</h3>${list.map((s) => railRow(s, { ...o, pin: false })).join('')}`
+  }
+  let html = ''
+  const ctx = similarContext()
+  // La chaîne de la page ou du direct ne se recommande pas à côté d'elle-même.
+  if (ctx) shown.add(ctx.login)
+  const similar = ctx ? (recs.similar(ctx.login) ?? []).filter((s) => s.login !== ctx.login && showsStream(s)) : []
+  if (similar.length) html += section(t('recs_similar', { c: ctx.name }), similar)
+  const mine = forYouList(shown)
+  if (mine.length) html += section(t('recs_for_you'), mine)
+  return html
+}
+
+/** Directs peints dans la colonne (suivies et recommandations), pour la
+ *  bulle de la colonne réduite (showRailTip). */
+let railStreams = new Map()
 
 /** Lignes de la colonne : chaîne regardée en surbrillance, titre du live
  *  au survol. Sans liste : rien de suivi (sans compte), ou chargement.
  *  Épingle (demandée dans les retours) : au survol, à la place des
- *  spectateurs ; une chaîne épinglée garde un repère sur son avatar. */
+ *  spectateurs ; une chaîne épinglée garde un repère sur son avatar.
+ *  Dessous, les recommandations (railRecsHtml). */
 function paintRail() {
   const box = $('#follow-rail-list')
   if (!box) return
@@ -2611,21 +2733,19 @@ function paintRail() {
   const mini = Boolean(store.prefs.followRailMini)
   const hovered = mini && !$('#rail-tip').hidden ? box.querySelector('.rail-row:hover')?.dataset.live : null
   const v = state.followedView
+  const current = state.watch?.kind === 'live' ? String(state.watch.login || '').toLowerCase() : ''
+  railStreams = new Map()
+  let html
   if (!v) {
     const none = !session.token && !store.token && !localFollows().length
-    box.innerHTML = `<p class="rail-empty">${esc(t(none ? 'offline_none' : 'loading'))}</p>`
-    return
+    html = `<p class="rail-empty">${esc(t(none ? 'offline_none' : 'loading'))}</p>`
+  } else {
+    const live = followedLiveSorted(v)
+    for (const s of live) railStreams.set(s.login, s)
+    html = live.length ? live.map((s) => railRow(s, { current, mini, pin: true })).join('')
+      : `<p class="rail-empty">${esc(t('no_live_followed'))}</p>`
   }
-  const live = followedLiveSorted(v)
-  const current = state.watch?.kind === 'live' ? String(state.watch.login || '').toLowerCase() : ''
-  box.innerHTML = live.length ? live.map((s) => `
-    <a class="rail-row${s.login.toLowerCase() === current ? ' on' : ''}" href="/${esc(s.login)}" data-live="${esc(s.login)}" ${mini ? `aria-label="${esc([s.name, s.title, s.game, formatViewers(s.viewers)].filter(Boolean).join(', '))}"` : `title="${esc(s.title || s.name)}"`}>
-      <span class="rail-ava">${s.avatar ? `<img class="avatar" src="${esc(s.avatar)}" alt="" loading="lazy">` : `<span class="avatar placeholder">${esc((s.name || '?')[0])}</span>`}${isPinned(s.login) ? `<span class="rail-pinned" aria-hidden="true">${icon('pin', 10)}</span>` : ''}</span>
-      <span class="rail-text"><span class="rail-name">${esc(s.name)}</span>${s.game ? `<span class="rail-game">${esc(s.game)}</span>` : ''}</span>
-      <span class="rail-viewers">${esc(formatViewers(s.viewers))}</span>
-      ${pinButton(s.login, 'rpin')}
-    </a>`).join('')
-    : `<p class="rail-empty">${esc(t('no_live_followed'))}</p>`
+  box.innerHTML = html + railRecsHtml({ current, mini })
   // Liste relue (chaque minute) sous la souris : la bulle suit sa chaîne, ou
   // se ferme avec elle.
   if (mini) showRailTip(hovered ? [...box.querySelectorAll('.rail-row')].find((r) => r.dataset.live === hovered) : null)
@@ -2649,7 +2769,7 @@ async function loadFollowed({ silent = false } = {}) {
         <p>${esc(t(compact ? 'login_optional' : 'login_prompt_local'))}</p>
         <button class="btn primary${compact ? ' sm' : ''}" type="button" data-action="login">${icon('twitch', 18)}<span>${esc(t('login'))}</span></button>
       </div>`
-    if (!local.length) { state.followedView = null; paintRail(); grid.innerHTML = noAccountMode() ? emptyState(t('offline_none'), 'heart') : loginCard(false); renderOffline([]); return }
+    if (!local.length) { state.followedView = null; paintRail(); paintHomeRecs(); grid.innerHTML = noAccountMode() ? emptyState(t('offline_none'), 'heart') : loginCard(false); renderOffline([]); return }
     // Sans compte : les chaînes suivies sur cet appareil, par la requête publique.
     if (!silent) { grid.innerHTML = skeleton(Math.min(4, local.length)); offlinePending() }
     try {
@@ -2821,6 +2941,7 @@ function paintFollowed() {
   if (!v || !grid) return
   const live = followedLiveSorted(v)
   grid.innerHTML = (live.length ? live.map((s) => streamCard(s, { pinnable: true })).join('') : noLiveFollowed(v.offline?.length ?? 0)) + (v.after ?? '')
+  paintHomeRecs()
   if (v.offline) renderOffline(v.offline, live.length > 0)
 }
 
@@ -3078,6 +3199,9 @@ function refreshHidden() {
   paintTop()
   fillTop()
   paintCats()
+  // Recommandations : une chaîne, un tag ou une catégorie masqués en sortent.
+  paintRail()
+  paintHomeRecs()
   if (cat.current) {
     paintCatStreams()
     const slot = $('#cat-hide-slot')
@@ -3097,6 +3221,7 @@ function applyHomeTab() {
   $('#followed-block').hidden = tab !== 'followed'
   $('#top-block').hidden = tab !== 'top'
   $('#offline-block').hidden = tab !== 'offline'
+  paintHomeRecs()
 }
 
 function setHomeTab(tab) {
@@ -3608,6 +3733,7 @@ function startLiveTicker() {
   setInterval(() => {
     if (document.hidden) return
     const now = Date.now()
+    recsTick(now)
     // Sans compte aussi, pour les chaînes suivies sur l'appareil : elles
     // n'étaient jamais relues (nouveaux lives, spectateurs). « Sans compte »
     // = aucun jeton rangé : pendant sa validation à l'ouverture (jusqu'à
@@ -3952,17 +4078,28 @@ function searchFrom(ui, raw, { live = false } = {}) {
 
 async function suggestChannels(seq) {
   if (seq !== suggestSeq) return
-  const raw = $(suggestUi.input).value
-  const word = raw.trim().split(/\s+/)[0] ?? ''
-  if (!word || raw.trim().includes(' ') || word.length < 2) return hideSuggest()
-  const local = store.history
+  const ui = suggestUi
+  const raw = $(ui.input).value
+  const text = raw.trim()
+  const word = text.split(/\s+/)[0] ?? ''
+  // Champ de l'accueil : les catégories aussi (suggestion du 20/12), sur
+  // tout le texte (« just chatting » a une espace) ; les chaînes, comme
+  // ailleurs, seulement pour un mot seul (« chaîne mot-clé » sinon).
+  const chans = Boolean(word) && !text.includes(' ') && word.length >= 2
+  const cats = Boolean(ui.home) && text.length >= 2
+  if (!chans && !cats) return hideSuggest()
+  const local = chans ? store.history
     .filter((h) => h.type === 'channel' && h.term.toLowerCase().includes(word.toLowerCase()))
-    .map((h) => ({ login: h.term, displayName: h.display, profileImageURL: h.avatar, stream: null }))
-  let remote = []
-  try { remote = await api.searchChannels(word) } catch {}
+    .map((h) => ({ login: h.term, displayName: h.display, profileImageURL: h.avatar, stream: null })) : []
+  const [remote, found] = await Promise.all([
+    chans ? api.searchChannels(word).catch(() => []) : [],
+    cats ? api.searchCategories(text).catch(() => []) : [],
+  ])
   if (seq !== suggestSeq) return
   const seen = new Set()
-  suggestions = [...local, ...remote].filter((s) => s?.login && !seen.has(s.login) && seen.add(s.login)).slice(0, 7)
+  const people = [...local, ...remote].filter((s) => s?.login && !seen.has(s.login) && seen.add(s.login))
+  const games = found.filter((c) => c?.id && !isCatHidden(c.id)).slice(0, 4).map((c) => ({ kind: 'cat', ...c }))
+  suggestions = [...people.slice(0, games.length ? 5 : 7), ...games]
   suggestIndex = -1
   renderSuggest()
 }
@@ -3970,7 +4107,13 @@ async function suggestChannels(seq) {
 function renderSuggest() {
   const box = $(suggestUi.box)
   if (!suggestions.length) return hideSuggest()
-  box.innerHTML = suggestions.map((s, i) => `
+  box.innerHTML = suggestions.map((s, i) => s.kind === 'cat' ? `
+    ${i === 0 || suggestions[i - 1].kind !== 'cat' ? `<p class="suggest-head">${esc(t('nav_categories'))}</p>` : ''}
+    <button type="button" class="suggest-row cat${i === suggestIndex ? ' active' : ''}" data-pick-cat="${i}">
+      ${s.box ? `<img class="suggest-box" src="${esc(boxArt(s.box))}" alt="">` : `<span class="suggest-box placeholder">${icon('layers', 14)}</span>`}
+      <span class="suggest-name">${esc(s.name)}</span>
+      ${s.viewers != null ? `<span class="muted small">${esc(formatViewers(s.viewers))}</span>` : ''}
+    </button>` : `
     <button type="button" class="suggest-row${i === suggestIndex ? ' active' : ''}" data-pick="${esc(s.login)}">
       ${s.profileImageURL ? `<img class="avatar xs" src="${esc(s.profileImageURL)}" alt="">` : `<span class="avatar xs placeholder">${icon('user', 14)}</span>`}
       <span class="suggest-name">${esc(s.displayName || s.login)}</span>
@@ -3991,8 +4134,77 @@ function onSuggestKey(e) {
     renderSuggest()
   } else if (e.key === 'Enter' && suggestIndex >= 0) {
     e.preventDefault()
-    pickSuggestion(suggestions[suggestIndex].login)
+    const s = suggestions[suggestIndex]
+    if (s.kind === 'cat') pickCategory(s)
+    else pickSuggestion(s.login)
   } else if (e.key === 'Escape') hideSuggest()
+}
+
+/** Catégorie choisie dans les suggestions de l'accueil : sa page, le champ vidé. */
+function pickCategory(c) {
+  $(suggestUi.input).value = ''
+  hideSuggest()
+  $(suggestUi.input).blur()
+  setTab('categories', { url: false })
+  openCategory(c)
+}
+
+/** Bouton × des champs de recherche (suggestion du 20/12) : il vide le
+ *  texte et ce que la recherche affichait, d'un geste. Le × natif de Chrome
+ *  et Safari (masqué dans styles.css) ne vidait que le texte, et Firefox
+ *  n'en a pas. Le bouton suit aussi les valeurs posées par le code (lien
+ *  vers une chaîne, suggestion choisie). */
+function setupSearchClear() {
+  const fields = [
+    ['#home-input'],
+    // Onglet Streamer : la page de la chaîne affichée part aussi (retour à
+    // l'onglet vide, avec les chaînes récentes).
+    ['#channel-input', () => {
+      searchSeq++
+      // Plus rien de la chaîne : son minuteur, et l'adresse (pagePath la lit).
+      clearInterval(channelTimer)
+      state.channel = null
+      $('#channel-result').innerHTML = ''
+      if (!$('#view-channel').hidden) setTab('channel')
+    }],
+    ['#watch-search-input'],
+    ['#cat-search'],
+    ['#top-tag'],
+  ]
+  const valueProp = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')
+  for (const [sel, reset] of fields) {
+    const input = $(sel)
+    if (!input || input.dataset.clear) continue
+    input.dataset.clear = '1'
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.className = 'search-clear'
+    b.innerHTML = icon('x', 15)
+    b.setAttribute('aria-label', t('search_clear'))
+    b.title = t('search_clear')
+    const sync = () => { b.hidden = !valueProp.get.call(input) }
+    Object.defineProperty(input, 'value', {
+      configurable: true,
+      get() { return valueProp.get.call(this) },
+      set(v) { valueProp.set.call(this, v); sync() },
+    })
+    input.addEventListener('input', sync)
+    input.after(b)
+    sync()
+    // Le champ garde la main (pas de blur qui replierait celui du lecteur).
+    b.addEventListener('mousedown', (e) => e.preventDefault())
+    b.addEventListener('click', (e) => {
+      e.preventDefault()
+      e.stopPropagation()
+      input.value = ''
+      // Mêmes suites qu'un champ vidé à la main : suggestions fermées,
+      // liste des catégories rechargée, tag du top retiré.
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      input.dispatchEvent(new Event('search', { bubbles: true }))
+      reset?.()
+      input.focus()
+    })
+  }
 }
 
 function pickSuggestion(login) {
@@ -4075,6 +4287,7 @@ async function searchChannel(raw, { tab } = {}) {
     // et pouvait réécrire cette page avec elle (un changement de langue aussi).
     clearInterval(channelTimer)
     state.channel = null
+    paintRail()
     out.innerHTML = failed && !unknown
       ? retryState(t('err_network'), `data-action="retry-channel" data-raw="${esc(raw)}" data-retry-tab="${esc(tab ?? '')}"`)
       : emptyState(t('not_found'), 'search')
@@ -4091,6 +4304,8 @@ async function searchChannel(raw, { tab } = {}) {
   renderRecentChannels()
   if (state.tab === 'channel') go(channelPath(login))
   renderChannel(keyword)
+  // Colonne : « Les spectateurs de … regardent aussi » de cette chaîne.
+  paintRail()
 }
 
 // Onglets de la page streamer, comme sur Twitch.
@@ -7240,6 +7455,7 @@ function minimizeWatch({ url = true } = {}) {
   if (player.isFullscreen) document.exitFullscreen?.().catch(() => {})
   watch.classList.add('minimized')
   document.documentElement.classList.remove('watching')
+  paintRail()
   if (url) go(pagePath())
 }
 
@@ -7248,6 +7464,7 @@ function expandWatch({ url = true } = {}) {
   if (!watch.classList.contains('minimized')) return
   watch.classList.remove('minimized')
   document.documentElement.classList.add('watching')
+  paintRail()
   if (url) go(watchPath(), { watch: true })
 }
 
@@ -8167,6 +8384,7 @@ function openSettings(page = 'menu') {
       </label>
       ${toggle('set-homelist', t('home_list'), p.homeList, t('home_list_sub'))}
       ${toggle('set-recent', t('show_recent'), p.showRecent !== false, t('show_recent_sub'))}
+      ${toggle('set-recs', t('recs_setting'), p.showRecommendations !== false, t('recs_setting_sub'))}
       ${toggle('set-vodprogress', t('vod_progress'), p.vodProgress !== false, t('vod_progress_sub'))}
       <label class="setting setting-col">
         <span class="setting-text"><span>${esc(t('follow_sort'))}</span><small>${esc(t('follow_sort_sub'))}</small></span>
@@ -8493,6 +8711,7 @@ function openSettings(page = 'menu') {
       return
     }
     if (id === 'set-pinsort') { p.pinnedByViewers = e.target.checked; store.savePrefs(); paintFollowed(); return }
+    if (id === 'set-recs') { p.showRecommendations = e.target.checked; store.savePrefs(); paintRail(); paintHomeRecs(); return }
     if (id === 'set-followsort') { p.followSort = FOLLOW_SORTS.includes(e.target.value) ? e.target.value : 'viewers'; store.savePrefs(); paintFollowed(); return }
     const customField = /^set-src-custom(?:-([2-5]))?$/.exec(id)
     if (customField) {
@@ -8578,6 +8797,8 @@ const BACKUP_SETTINGS = {
   followRailMini: okBool,
   homeTab: (v) => (HOME_TABS.includes(v) ? v : undefined),
   showRecent: okBool,
+  // Même nom que dans les sauvegardes des apps : le fichier passe d'une plateforme à l'autre.
+  showRecommendations: okBool,
   vodProgress: okBool,
   pinned: okLogins(300),
   pinnedByViewers: okBool,
@@ -8681,7 +8902,10 @@ function exportData() {
   }
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
-  a.download = `twitchunblock-${new Date().toISOString().slice(0, 10)}.json`
+  // Version du site dans le nom (suggestion du 22/12) : même forme que les
+  // apps, « twitchunblock-<plateforme>-<version>-<date>.json ». L'import lit
+  // le contenu, jamais le nom.
+  a.download = `twitchunblock-web-${usage.SITE_VERSION}-${new Date().toISOString().slice(0, 10)}.json`
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   toast(t('export_done'), 'success')
@@ -8733,6 +8957,12 @@ async function importData(file) {
       if (!Object.hasOwn(s, k)) continue
       const v = valid(s[k])
       if (v !== undefined) p[k] = v
+    }
+    // Recommandations : une sauvegarde d'app peut aussi les ranger sous le
+    // nom de sa plateforme.
+    if (!Object.hasOwn(s, 'showRecommendations')) {
+      const k = ['ios_showRecommendations', 'android_showRecommendations'].find((x) => Object.hasOwn(s, x) && okBool(s[x]) !== undefined)
+      if (k) p.showRecommendations = s[k]
     }
     // Sauvegarde d'avant le réglage « Qualité préférée » : la qualité
     // retenue par son nom exact (« 720p60 »).

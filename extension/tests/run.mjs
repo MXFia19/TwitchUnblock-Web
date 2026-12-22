@@ -254,7 +254,11 @@ function makeTwitch() {
     ],
     channelBadge: null,
     badgeError: null,       // message d'erreur GQL rendu par selectGlobalBadge / selectChannelBadge
-    badgeCalls: []          // choix reçus
+    badgeCalls: [],         // choix reçus
+    // Chaînes live pour toi (recs.get, 0.7.3) : sections de personalSections.
+    recsSections: null,     // null : celle par défaut (recsDefault)
+    recsError: null,        // message d'erreur GQL forcé
+    recsCalls: []           // en-têtes des demandes reçues
   };
 }
 
@@ -372,6 +376,27 @@ function predictionEvent(tw) {
     predictionWindowSeconds: 120,
     outcomes: tw.prediction.outcomes
   };
+}
+
+// Recommandations de Twitch (recs.get) : une chaîne en direct, un avatar
+// étranger, un pseudo invalide, un doublon, une rediffusion (pas un Stream)
+// et un autre type d'élément.
+const RECS_AVATAR = "https://static-cdn.jtvnw.net/jtv_user_pictures/rec-one-profile_image-70x70.png";
+function recsDefault() {
+  const stream = (over = {}) => ({ __typename: "Stream", id: "9001", title: "Chill stream", viewersCount: 4321, createdAt: "2026-12-22T10:00:00Z",
+    game: { id: "509658", displayName: "Just Chatting" }, freeformTags: [{ name: "English" }, { name: "Chill" }], ...over });
+  return [{
+    type: "RECOMMENDED_SECTION",
+    items: [
+      { __typename: "PersonalSectionChannel", user: { id: "11", login: "Rec_One", displayName: "Rec_One", profileImageURL: RECS_AVATAR }, content: stream() },
+      { __typename: "PersonalSectionChannel", user: { id: "12", login: "rec_two", displayName: "", profileImageURL: "https://evil.example/a.png" },
+        content: stream({ title: 42, viewersCount: -5, createdAt: "hier", game: { id: "x1", displayName: "" }, freeformTags: null }) },
+      { __typename: "PersonalSectionChannel", user: { id: "13", login: "bad login!", displayName: "Bad" }, content: stream() },
+      { __typename: "PersonalSectionChannel", user: { id: "11", login: "rec_one", displayName: "Doublon" }, content: stream() },
+      { __typename: "PersonalSectionChannel", user: { id: "14", login: "rec_vod", displayName: "Rec_Vod" }, content: { __typename: "Video", id: "1" } },
+      { __typename: "PersonalSectionGame", game: { id: "1" } }
+    ]
+  }];
 }
 
 function persistedOp(tw, op, headers) {
@@ -513,6 +538,19 @@ function rawQuery(tw, body, headers) {
     assert.equal(q, 'query { streamPlaybackAccessToken(channelName: "' + CHANNEL + '", params: {platform: "site", playerBackend: "mediaplayer", playerType: "embed"}) { value signature } }');
     tw.proxyTokens = (tw.proxyTokens || 0) + 1;
     return { data: { streamPlaybackAccessToken: { value: tw.patValue, signature: tw.patSignature } } };
+  }
+  // Chaînes live pour toi (recs.get, 0.7.3) : document anonyme, avec la
+  // session, l'identifiant d'appareil de twitch.tv et la langue du navigateur.
+  if (q.includes("personalSections(")) {
+    assert.equal(body.operationName, undefined, "document anonyme, sans operationName");
+    assert.ok(q.startsWith("query { personalSections(input: { sectionInputs: [RECOMMENDED_SECTION]"), q.slice(0, 120));
+    assert.ok(q.includes('location: "home"'), "recommandations de l'accueil");
+    assert.equal(headers.Authorization, "OAuth " + AUTH_TOKEN, "recommandations lues avec la session");
+    assert.equal(headers["Client-Integrity"], undefined, "sans jeton d'intégrité");
+    assert.equal(headers["X-Device-Id"], UNIQUE_ID, "X-Device-Id = cookie unique_id");
+    tw.recsCalls.push({ lang: headers["Accept-Language"] });
+    if (tw.recsError) return { errors: [{ message: tw.recsError }], data: null };
+    return { data: { personalSections: tw.recsSections || recsDefault() } };
   }
   if (q === "query { __typename }") {
     assert.equal(headers.Authorization, undefined);
@@ -682,6 +720,8 @@ function loadBackground(opts = {}) {
       onInstalled: makeEvent()
     },
     storage: { session: makeArea(session), local: makeArea(local), onChanged: makeEvent() },
+    // Langue du navigateur (Accept-Language de recs.get).
+    i18n: { getUILanguage: () => (opts.uiLanguage === undefined ? "fr-FR" : opts.uiLanguage) },
     windows: {
       async getAll({ windowTypes }) {
         assert.equal(JSON.stringify(windowTypes), '["normal"]');
@@ -2463,6 +2503,15 @@ test("content script : badge du chat choisi seulement après un vrai clic", asyn
   assert.equal((await page.reply(page.request("identity.setChannel", { channel: CHANNEL, badgeSet: "bits", badgeVersion: 1000 }))).error.code, "bad_args");
 });
 
+test("content script : recs.get, une lecture sans clic ni argument (0.7.3)", async () => {
+  const page = loadContent({ sendMessage: async () => ({ ok: true, data: { channels: [] } }) });
+  await ticks(5);
+  assert.equal((await page.reply(page.request("recs.get", {}))).ok, true, "lecture : pas de clic");
+  const last = page.sent[page.sent.length - 1];
+  assert.deepEqual(last, { tuConnect: 1, kind: "op", id: "q1", op: "recs.get", args: {}, activation: false });
+  assert.equal((await page.reply(page.request("recs.get", { channel: CHANNEL }))).error.code, "bad_args");
+});
+
 test("content script : au plus 16 demandes en cours", async () => {
   let release;
   const gate = new Promise((r) => { release = r; });
@@ -2614,7 +2663,8 @@ test("manifeste : origines, permissions et arrière-plan attendus", () => {
   // 0.7.1 (le site sur twitchunblock.tech, pages.dev reste) : une origine de
   // plus, rien d'autre.
   // 0.7.2 (traduction en arabe de la fenêtre) : rien de plus.
-  assert.equal(MANIFEST.version, "0.7.2");
+  // 0.7.3 (chaînes live pour toi, recs.get) : rien de plus.
+  assert.equal(MANIFEST.version, "0.7.3");
   // 0.3.0 : plus de « tabs » — les accès d'hôte suffisent pour chercher les
   // onglets du site et de twitch.tv par leur adresse.
   // 0.6.0 (Mon proxy) : « proxy », et webRequest + webRequestAuthProvider pour
@@ -2967,6 +3017,55 @@ test("recap.get : rétrospective de Twitch, requête réparée seule, dernière 
   assert.equal(code(await h.op("recap.get", { year: 2022 })), "bad_args");
   assert.equal(code(await h.op("recap.get", { year: "2026" })), "bad_args");
   assert.equal(code(await h.op("recap.get", {})), "bad_args");
+});
+
+test("recs.get : chaînes live pour toi, avec la session, une lecture par minute (0.7.3)", async () => {
+  const h = loadBackground();
+  const r = await h.op("recs.get", {});
+  assert.deepEqual(r, { ok: true, data: { channels: [
+    { login: "rec_one", displayName: "Rec_One", avatar: RECS_AVATAR, title: "Chill stream", game: "Just Chatting", gameId: "509658",
+      viewers: 4321, startedAt: "2026-12-22T10:00:00Z", tags: ["English", "Chill"] },
+    { login: "rec_two", displayName: "rec_two", avatar: null, title: null, game: null, gameId: null, viewers: null, startedAt: null, tags: [] }
+  ] } });
+  assert.deepEqual(h.tw.recsCalls, [{ lang: "fr-FR" }], "Accept-Language : la langue du navigateur");
+  // Une minute : la même liste, sans redemander à Twitch.
+  assert.equal(code(await h.op("recs.get", {})), "ok");
+  assert.equal(h.tw.recsCalls.length, 1);
+  // Gardée dans storage.session : un service worker redémarré la rend aussi.
+  const again = loadBackground({ tw: h.tw, session: h.session, clock: h.clock });
+  assert.equal(code(await again.op("recs.get", {})), "ok");
+  assert.equal(h.tw.recsCalls.length, 1);
+  // Une minute plus tard : relue.
+  h.clock.now += 61000;
+  h.tw.recsSections = [{ type: "POPULAR_SECTION", items: recsDefault()[0].items.slice(0, 1) }];
+  const popular = await h.op("recs.get", {});
+  assert.deepEqual(popular.data.channels.map((c) => c.login), ["rec_one"], "POPULAR_SECTION en repli");
+  assert.equal(h.tw.recsCalls.length, 2);
+  // Rien d'utilisable : liste vide, pas d'erreur.
+  h.clock.now += 61000;
+  h.tw.recsSections = [{ type: "SIMILAR_SECTION", items: recsDefault()[0].items }];
+  assert.deepEqual((await h.op("recs.get", {})).data, { channels: [] });
+  // Erreur de Twitch : code du protocole, et pas de nouvel essai avant une minute.
+  h.clock.now += 61000;
+  h.tw.recsError = "service timeout";
+  const failed = await h.op("recs.get", {});
+  assert.equal(failed.error.code, "twitch");
+  const n = h.tw.recsCalls.length;
+  h.tw.recsError = null;
+  assert.equal(code(await h.op("recs.get", {})), "rate_limited");
+  assert.equal(h.tw.recsCalls.length, n);
+  h.clock.now += 61000;
+  assert.equal(code(await h.op("recs.get", {})), "ok");
+  // Arguments refusés, sans session, langue illisible.
+  assert.equal(code(await h.op("recs.get", { channel: CHANNEL })), "bad_args");
+  const anon = loadBackground({ cookies: { "auth-token": "" } });
+  assert.equal(code(await anon.op("recs.get", {})), "no_session");
+  const odd = loadBackground({ uiLanguage: "fr_FR;q=1\r\nX: y" });
+  await odd.op("recs.get", {});
+  assert.equal(odd.tw.recsCalls[0].lang, "en", "langue illisible : en");
+  const off = loadBackground({ local: { settings: { siteEnabled: false } } });
+  assert.equal(code(await off.op("recs.get", {})), "disabled");
+  assertNoLeaks(h, "recs");
 });
 
 // --- Lancement -----------------------------------------------------------------------------------------------

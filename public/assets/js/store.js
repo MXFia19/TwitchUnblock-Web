@@ -80,6 +80,9 @@ export const DEFAULT_PREFS = {
   // ni réglages par défaut d'une installation Docker).
   detailedLog: false,
   showRecent: true,  // raccourcis vers les chaînes ouvertes récemment (onglet Streamer)
+  // « Chaînes live pour toi » et « Les spectateurs de … regardent aussi »
+  // (recs.js), sur cet appareil : pas synchronisé avec l'app.
+  showRecommendations: true,
   // « Reprendre les VODs » : position retenue dans chaque VOD, rangée
   // « Reprendre » de l'accueil, barre violette des vignettes. Coupé : rien
   // n'est lu ni écrit (ce qui était gardé reste, pour le jour où il revient).
