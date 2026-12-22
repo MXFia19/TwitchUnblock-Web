@@ -6,6 +6,9 @@
 /* Íconos Keyline: trazo más fino que el original. */
 .player .ic { stroke-width: 1.75; }
 
+/* Modo teatro solo donde hay chat al lado (lg); en móvil no cambia nada. */
+@media (max-width: 63.99rem) { .player .p-theatre { display: none; } }
+
 /* ── Dock de controles ──────────────────────────────────────────────────
    Los controles viven en una cápsula que flota a 12 px de los bordes, con
    la barra de progreso (VOD) adentro, en vez de una fila sobre un degradado

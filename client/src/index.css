@@ -65,3 +65,11 @@
 @media (prefers-reduced-motion: reduce) {
   .press:active { transform: none; }
 }
+
+/* Modo teatro (Watch.tsx pone data-theatre en <html>): fuera la barra de
+   arriba y la lateral, el video y el chat ocupan la ventana. Solo en lg,
+   donde el chat va al lado; en móvil no cambia nada. */
+@media (min-width: 64rem) {
+  html[data-theatre] [data-chrome] { display: none !important; }
+}
+html[data-theatre] .player .p-theatre { color: var(--color-accent-hi); }

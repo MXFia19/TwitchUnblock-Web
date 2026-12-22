@@ -8,6 +8,7 @@ import { viewersLabel, viewersShort } from '../lib/format'
 import { navigate, PATHS } from '../router'
 import { getSession, subscribeSession } from '../session'
 import { Avatar } from './Avatar'
+import { cn } from '../lib/cn'
 import { mountPlayer, type EnginePlayer } from '../player/engine-player'
 import '../player/player-base.css'
 import '../player/player-skin.css'
@@ -25,6 +26,13 @@ type Props = { login: string }
 /** Cada cuánto se revisa si el canal sigue en vivo (como main.js). */
 const INFO_EVERY_MS = 30_000
 
+/** Lo que Esc cierra antes de salir del modo teatro. */
+const OPEN_LAYER = ['.p-menu', '.emote-picker', '.user-card', '.bot-cmds', '.chat-suggest', '.chat-users', '.chat-info', '.chat-rewards']
+  .map((s) => `${s}:not([hidden])`).join(', ')
+
+const THEATRE_KEY = 'tu_theatre'
+const storedTheatre = () => { try { return localStorage.getItem(THEATRE_KEY) === '1' } catch { return false } }
+
 /** Página de un directo: el Player y el chat del motor en nuestro marco. */
 export function Watch({ login }: Props) {
   const frame = useRef<HTMLDivElement>(null)
@@ -34,6 +42,7 @@ export function Watch({ login }: Props) {
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' })
   const [attempt, setAttempt] = useState(0)
   const [isChatOpen, setIsChatOpen] = useState(true)
+  const [isTheatre, setIsTheatre] = useState(storedTheatre)
 
   const setChat = (open: boolean | ((v: boolean) => boolean)) =>
     setIsChatOpen((v) => (isChatOpenRef.current = typeof open === 'function' ? open(v) : open))
@@ -43,10 +52,30 @@ export function Watch({ login }: Props) {
     return mountLive(
       { frame: frame.current, player: playerHost.current, chat: chatHost.current },
       login,
-      { setPhase, isChatOpen: () => isChatOpenRef.current, setChat },
+      { setPhase, isChatOpen: () => isChatOpenRef.current, setChat, toggleTheatre: () => setIsTheatre((v) => !v) },
     )
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- setChat solo usa setters estables
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- setChat y toggleTheatre solo usan setters estables
   }, [login, attempt])
+
+  // El teatro se recuerda entre visitas; vive en <html> mientras esta página
+  // esté abierta, para que la barra de arriba y la lateral se oculten (CSS).
+  useEffect(() => {
+    try { localStorage.setItem(THEATRE_KEY, isTheatre ? '1' : '0') } catch { /* sin almacenamiento */ }
+    if (!isTheatre) return
+    document.documentElement.setAttribute('data-theatre', '')
+    // En captura: Esc cierra primero el menú o la ficha que esté abierta, y el
+    // motor los cierra antes de que el evento llegue hasta aquí.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || document.fullscreenElement || document.querySelector(OPEN_LAYER)) return
+      if (e.target instanceof Element && e.target.closest('input, textarea')) return
+      setIsTheatre(false)
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => {
+      document.documentElement.removeAttribute('data-theatre')
+      window.removeEventListener('keydown', onKey, true)
+    }
+  }, [isTheatre])
 
   const retry = () => {
     setPhase({ kind: 'loading' })
@@ -55,22 +84,28 @@ export function Watch({ login }: Props) {
 
   // Mismo margen que la barra lateral: 12 px a los bordes y entre paneles.
   return (
-    <div className="flex h-full flex-col lg:flex-row lg:gap-3 lg:p-3 lg:pt-0">
+    <div className={cn('flex h-full flex-col lg:flex-row lg:gap-3 lg:p-3 lg:pt-0', isTheatre && 'lg:gap-0 lg:p-0')}>
       <div className="shrink-0 lg:min-w-0 lg:flex-1 lg:overflow-y-auto">
         <div
           ref={frame}
-          className="relative mx-auto aspect-video w-full overflow-hidden bg-black lg:max-w-[calc((100dvh-200px)*16/9)] lg:rounded-2xl lg:shadow-float lg:ring-1 lg:ring-line"
+          className={cn(
+            'relative mx-auto aspect-video w-full overflow-hidden bg-black lg:max-w-[calc((100dvh-200px)*16/9)] lg:rounded-2xl lg:shadow-float lg:ring-1 lg:ring-line',
+            isTheatre && 'lg:aspect-auto lg:h-full lg:max-w-none lg:rounded-none lg:shadow-none lg:ring-0',
+          )}
         >
           <div ref={playerHost} className="contents" />
           <Overlay phase={phase} login={login} onRetry={retry} />
         </div>
-        {'info' in phase && <ChannelHeader info={phase.info} />}
+        {'info' in phase && <div className={cn(isTheatre && 'lg:hidden')}><ChannelHeader info={phase.info} /></div>}
       </div>
       <aside
         ref={chatHost}
         hidden={!isChatOpen}
         aria-label="Chat"
-        className="flex min-h-0 flex-1 flex-col overflow-hidden border-t border-line bg-panel lg:w-[340px] lg:flex-none lg:rounded-2xl lg:border-t-0 lg:shadow-float lg:ring-1 lg:ring-line"
+        className={cn(
+          'flex min-h-0 flex-1 flex-col overflow-hidden border-t border-line bg-panel lg:w-[340px] lg:flex-none lg:rounded-2xl lg:border-t-0 lg:shadow-float lg:ring-1 lg:ring-line',
+          isTheatre && 'lg:rounded-none lg:border-l lg:shadow-none lg:ring-0',
+        )}
       />
     </div>
   )
@@ -81,6 +116,7 @@ type Callbacks = {
   setPhase: (p: Phase) => void
   isChatOpen: () => boolean
   setChat: (open: boolean | ((v: boolean) => boolean)) => void
+  toggleTheatre: () => void
 }
 
 /** Pone reproductor y chat en esta página, abre el canal y devuelve la limpieza. */
@@ -100,7 +136,7 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     },
     isChatOpen: cb.isChatOpen,
     onToggleChat: () => cb.setChat((v) => !v),
-    onTheatre: () => {},
+    onTheatre: cb.toggleTheatre,
   })
   const { chat, release: releaseChat } = mountChat(hosts.chat, {
     getDelay: () => player.chatDelay(),
