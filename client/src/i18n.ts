@@ -1,0 +1,24 @@
+// Textos de la interfaz: primero los del motor (i18n.js, 7 idiomas); aquí solo
+// los que él no tiene, en los mismos idiomas.
+import { lang, t as engineT } from '../../public/assets/js/i18n.js'
+
+const LANG_ORDER = ['en', 'fr', 'es', 'it', 'ru', 'zh-Hant', 'ar']
+
+/** Una entrada por idioma, en el orden de LANG_ORDER. */
+const UI = {
+  retry: ['Try again', 'Réessayer', 'Reintentar', 'Riprova', 'Повторить', '重試', 'إعادة المحاولة'],
+  loadFailed: ['Couldn’t load this. Check your connection and reload.', 'Chargement impossible. Vérifie ta connexion et recharge la page.', 'No se pudo cargar. Revisa tu conexión y recarga.', 'Caricamento non riuscito. Controlla la connessione e ricarica.', 'Не удалось загрузить. Проверьте соединение и обновите страницу.', '無法載入。請檢查網路連線後重新整理。', 'تعذّر التحميل. تحقق من اتصالك وأعد تحميل الصفحة.'],
+} satisfies Record<string, string[]>
+
+type UiKey = keyof typeof UI
+
+/** Texto propio de esta interfaz. */
+export function ui(key: UiKey, params: Record<string, string> = {}) {
+  const i = LANG_ORDER.indexOf(lang())
+  const text = UI[key][i] ?? UI[key][0]
+  return Object.entries(params).reduce((s, [k, v]) => s.replaceAll(`{${k}}`, () => v), text)
+}
+
+/** Texto del motor, con la clave de i18n.js. */
+export const t = engineT as (key: string, params?: Record<string, string | number>) => string
+export { lang }
