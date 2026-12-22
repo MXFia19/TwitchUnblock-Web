@@ -5,7 +5,7 @@ import { t, ui } from '../i18n'
 import type { Async } from '../lib/useAsync'
 import { PATHS } from '../router'
 
-/** Tus canales: los que están en vivo en tarjetas, luego los desconectados. */
+/** live ones as cards, then offline */
 export function Following({ channels }: { channels: Async<Channel[]> }) {
   const list = channels.status === 'ready' ? channels.data : []
   const live = list.flatMap((c): Stream[] => (c.stream ? [c.stream] : []))

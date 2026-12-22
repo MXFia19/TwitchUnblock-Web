@@ -1,6 +1,4 @@
-// Sesión de Twitch del cliente. Mismo flujo que main.js del original:
-// ventana emergente a id.twitch.tv → index.html recoge el token y lo manda
-// con postMessage → aquí se valida con Twitch y se guarda.
+// same flow as main.js: Twitch popup → index.html posts the token → checked and saved here
 import { useSyncExternalStore } from 'react'
 import { toast } from '../../public/assets/js/util.js'
 import { t } from './i18n'
@@ -9,9 +7,9 @@ import {
   type LoginOptions,
 } from './engine'
 
-/** Misma forma que el `session` de main.js: el chat del motor la lee tal cual. */
+/** same shape as main.js's session: the engine's chat reads it as is */
 export type Session = {
-  /** `offline`: hay un token guardado, pero Twitch no contesta de quién es. */
+  /** offline: there is a token, but Twitch does not answer */
   status: 'checking' | 'offline' | 'out' | 'in'
   token: string | null
   userId: string | null
@@ -44,7 +42,7 @@ export const useSession = () => useSyncExternalStore(subscribeSession, getSessio
 
 const RETRY_MS = 30_000
 let retryTimer = 0
-/** Sube en cada intento y al cerrar sesión: una respuesta atrasada no la reabre. */
+/** goes up on every attempt, so a late answer cannot reopen a session */
 let attempt = 0
 
 async function adopt(token: string) {
@@ -58,9 +56,7 @@ async function adopt(token: string) {
     return
   }
   setStoredToken(token)
-  // Twitch no responde: el token sigue guardado, así que la interfaz no dice
-  // «sin sesión» (sería mentira). Se reintenta solo, al volver la red o con el
-  // botón de la barra; mientras, lo que no pide cuenta sigue funcionando.
+  // Twitch is down and the token is still saved: do not say signed out, retry
   if (v.offline) {
     retryTimer = window.setTimeout(retrySession, RETRY_MS)
     return update({ ...SIGNED_OUT, status: 'offline' })
@@ -72,13 +68,12 @@ async function adopt(token: string) {
   if (current.token === token) update({ ...current, avatar })
 }
 
-/** Vuelve a preguntar a Twitch de quién es el token guardado. */
 export function retrySession() {
   const token = storedToken()
   if (token && current.status === 'offline') void adopt(token)
 }
 
-/** Abre Twitch en una ventana; en teléfono, o si el navegador la bloquea, va en la misma página. */
+/** in a popup, or in the page on phones and when it is blocked */
 export function signIn(opts?: LoginOptions) {
   const url = loginUrl(opts)
   const isTouch = matchMedia('(pointer: coarse)').matches
@@ -86,12 +81,12 @@ export function signIn(opts?: LoginOptions) {
   const top = (screen.height - 720) / 2
   const popup = isTouch ? null : window.open(url, 'TwitchLogin', `width=500,height=720,left=${left},top=${top}`)
   if (popup) return
-  try { sessionStorage.setItem('tu_login_back', location.pathname + location.search + location.hash) } catch { /* sin almacenamiento */ }
+  try { sessionStorage.setItem('tu_login_back', location.pathname + location.search + location.hash) } catch { /* no storage */ }
   location.href = url
 }
 
 export function signOut() {
-  // Se lee antes de borrar: si Twitch no respondió, solo está en el almacén.
+  // read before clearing: if Twitch never answered, it is only in storage
   const token = current.token ?? storedToken()
   attempt++
   clearTimeout(retryTimer)
@@ -108,13 +103,12 @@ function onLoginMessage(e: MessageEvent) {
   const params = new URLSearchParams(e.data.replace(/^#/, ''))
   const token = params.get('access_token')
   let expected: string | null = null
-  try { expected = localStorage.getItem('tu_oauth_state') } catch { /* sin almacenamiento */ }
+  try { expected = localStorage.getItem('tu_oauth_state') } catch { /* no storage */ }
   if (!token || !expected || params.get('state') !== expected) return
-  try { localStorage.removeItem('tu_oauth_state') } catch { /* sin almacenamiento */ }
+  try { localStorage.removeItem('tu_oauth_state') } catch { /* no storage */ }
   void adopt(token)
 }
 
-/** Una vez al arrancar: escucha el regreso de Twitch y revisa el token guardado. */
 export function startSession() {
   window.addEventListener('message', onLoginMessage)
   window.addEventListener('online', retrySession)

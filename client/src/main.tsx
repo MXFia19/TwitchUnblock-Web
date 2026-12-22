@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { toast } from '../../public/assets/js/util.js'
 import App from './App'
 import './index.css'
-// Después de App: su CSS va detrás del CSS del motor y gana en empates.
+// after App, so it wins over the engine's css
 import './transitions.css'
 import { t } from './i18n'
 import { adoptEngineToast } from './lib/surface'
@@ -16,24 +16,24 @@ startTooltips()
 startRouter()
 startSession()
 
-// Instalable como app; la notificación de un directo abre su canal aquí (sw.js).
+// installable. a stream notification opens its channel here (sw.js)
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(() => {})
   navigator.serviceWorker.addEventListener('message', (e) => {
     if (e.data?.type === 'open') navigate(e.data.url)
   })
 }
-// Sin menú del clic derecho, como una app; en los campos sí, para pegar.
+// no context menu, except in fields, to paste
 document.addEventListener('contextmenu', (e) => {
   if (!(e.target instanceof Element && e.target.closest('input, textarea'))) e.preventDefault()
 })
-// Permiso negado en Twitch, sin ventana emergente: lo anota index.html.
+// sign-in denied on Twitch without a popup: index.html leaves the note
 try {
   if (sessionStorage.getItem('tu_login_cancelled')) {
     sessionStorage.removeItem('tu_login_cancelled')
     toast(t('login_cancelled'))
   }
-} catch { /* sin almacenamiento */ }
+} catch { /* no storage */ }
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

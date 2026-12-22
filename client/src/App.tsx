@@ -14,15 +14,14 @@ import { useAsync, type Async } from './lib/useAsync'
 import { PATHS, routeOf, useHref, type Route } from './router'
 import { useSession } from './session'
 
-/** Cada cuánto se releen los directos y espectadores de tus canales. */
+/** how often streams and viewer counts refresh */
 const CHANNELS_EVERY_MS = 60_000
 
 const SIDEBAR_KEY = 'unblock.sidebarCollapsed'
 
 const NAV_OF: Partial<Record<Route['page'], string>> = { home: PATHS.home, following: PATHS.following, explore: PATHS.explore }
 
-/** Como el original (main.js): los que sigues en Twitch y, detrás, los que
- *  seguiste en este dispositivo sin cuenta. */
+/** channels followed on Twitch first, then the ones followed on this device */
 async function loadFollowed(userId: string | null, local: string[]) {
   const account = userId ? await getAccountFollows(userId).catch(() => []) : []
   const follows = [...new Set([...account, ...local])]
@@ -30,11 +29,11 @@ async function loadFollowed(userId: string | null, local: string[]) {
 }
 
 export default function App() {
-  // Los textos se leen al dibujar: basta con repetirlo desde aquí.
+  // redraws every text when the language changes
   useLang()
   const href = useHref()
   const session = useSession()
-  // Mientras se revisa el token guardado no se sabe de quién es la lista.
+  // no list until the saved token is checked
   const userId = session.status === 'in' ? session.userId : null
   const local = useSyncExternalStore(subscribeFollows, followedLogins)
   const load = useCallback(() => loadFollowed(userId, local), [userId, local])
@@ -56,7 +55,7 @@ export default function App() {
       <TopBar current={NAV_OF[route.page] ?? ''} />
       <div className="flex min-h-0 flex-1">
         <Sidebar channels={channels} isCollapsed={isCollapsed} onToggle={toggleSidebar} />
-        {/* key: cada página empieza arriba (main es el que tiene scroll). */}
+        {/* key: every page starts at the top */}
         <main key={href.split('?')[0]} className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
           <Page route={route} channels={channels} />
         </main>

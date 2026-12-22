@@ -1,6 +1,5 @@
-// Las mismas direcciones que siempre tuvo el sitio (y que Twitch): `/xqc`,
-// `/directory`, `/directory/category/just-chatting`. Lo que esta interfaz aún
-// no tiene (VODs, clips, multi…) lo manda index.html a classic.html.
+// the site's own urls, same as Twitch's. index.html sends the rest (VODs, clips, multi…) to
+// classic.html
 import { useSyncExternalStore } from 'react'
 
 export type Route =
@@ -18,10 +17,10 @@ export const PATHS = {
   channel: (login: string) => `/${login}`,
 }
 
-/** Páginas aparte del sitio: nunca son el nombre de un canal. */
+/** site pages, never a channel name */
 const OTHER_PAGES = ['apps', 'stats', 'dashboard', 'move', 'classic', 'videos', 'clip']
 
-/** null: la dirección no es de esta interfaz y se carga como página aparte. */
+/** null: not ours, load it as a separate page */
 export function routeOf(url: URL): Route | null {
   const channel = url.searchParams.get('channel')
   if (channel && /^[a-z0-9_]{1,25}$/i.test(channel)) return { page: 'channel', login: channel.toLowerCase() }
@@ -47,7 +46,7 @@ const subscribe = (fn: () => void) => {
 
 export const useHref = () => useSyncExternalStore(subscribe, () => location.pathname + location.search)
 
-/** Abre una dirección sin recargar, o como página aparte si no es nuestra. */
+/** without a reload when the page is ours */
 export function navigate(href: string) {
   const url = new URL(href, location.origin)
   if (url.origin !== location.origin || !routeOf(url)) return location.assign(url)
@@ -56,7 +55,7 @@ export function navigate(href: string) {
   notify()
 }
 
-/** Una vez al arrancar: los enlaces normales (`<a href>`) navegan sin recargar. */
+/** plain links navigate without a reload */
 export function startRouter() {
   window.addEventListener('popstate', notify)
   document.addEventListener('click', (e) => {

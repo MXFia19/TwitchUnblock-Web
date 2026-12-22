@@ -2,7 +2,6 @@ import { CategoryGrid } from '../components/CategoryGrid'
 import { ui } from '../i18n'
 import { useTopCategories } from '../lib/useTopCategories'
 
-/** Todas las categorías en vivo de Twitch, de más a menos espectadores. */
 export function Explore() {
   const categories = useTopCategories()
   return (

@@ -10,7 +10,7 @@ import { PATHS } from '../router'
 
 const streamId = (s: Stream) => s.login
 
-/** `/directory/category/just-chatting`: la categoría y sus directos, 30 por página. */
+/** /directory/category/just-chatting */
 export function CategoryPage({ slug }: { slug: string }) {
   const findCategory = useCallback(() => getCategoryBySlug(slug), [slug])
   const category = useAsync(findCategory)
