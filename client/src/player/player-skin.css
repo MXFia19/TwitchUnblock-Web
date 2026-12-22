@@ -200,6 +200,13 @@
 .player .p-menu > button.p-menu-report,
 .player .p-q-why button[data-settings] { display: none; }
 
+/* Avisos (retraso del canal, calidad limitada): tarjeta sobria. */
+.player .p-q-why {
+  max-width: none; margin: 0 0 4px; border-left: 0; border-radius: 10px;
+  background: var(--color-raised); font-size: 12px; color: var(--color-muted);
+}
+.player .p-q-why > .ic { color: var(--color-accent-hi); }
+
 @media (prefers-reduced-motion: reduce) {
   .player .p-btn:active { transform: none; }
   .player .p-progress:hover .p-track { transform: none; }
