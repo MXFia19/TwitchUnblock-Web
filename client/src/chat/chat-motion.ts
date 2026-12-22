@@ -16,7 +16,51 @@ const isStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 export function chatMotion(root: HTMLElement, view: EngineChat) {
   const chat = view as Internals
   const q = (sel: string) => root.querySelector<HTMLElement>(sel)!
+  pinnedMessage(q('.chat-pinned'))
   notices(q('.chat-events'), q('.chat-drops'), chat)
+}
+
+/** Card resize (01): el mensaje fijado crece y se encoge al desplegarlo. */
+function pinnedMessage(pin: HTMLElement) {
+  let isOpen = false
+  let wasHidden = pin.hidden
+  let resize: Animation | null = null
+
+  const animate = () => {
+    const panel = pin.querySelector<HTMLElement>('.pin-panel')
+    if (!panel || isStill()) return
+    const midway = resize?.playState === 'running' ? panel.offsetHeight : null
+    resize?.cancel()
+    // `is-folding`: el texto sigue en varias líneas mientras se encoge.
+    pin.classList.remove('is-folding')
+    const folded = isOpen ? pin.offsetHeight : panel.offsetHeight
+    if (!isOpen) {
+      pin.style.height = `${folded}px`
+      pin.classList.add('is-folding')
+    }
+    const full = panel.offsetHeight
+    const [from, to] = isOpen ? [midway ?? folded, full] : [midway ?? full, folded]
+    const run = panel.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration: cssMs('--resize-dur'), easing: cssEase('--resize-ease') })
+    resize = run
+    run.onfinish = () => {
+      if (isOpen) return
+      pin.classList.remove('is-folding')
+      pin.style.height = ''
+    }
+  }
+
+  new MutationObserver(() => {
+    const nowOpen = !pin.hidden && pin.classList.contains('open')
+    if (pin.hidden !== wasHidden) {
+      wasHidden = pin.hidden
+      if (pin.hidden) leaveAsToast(pin, pin)
+      isOpen = nowOpen
+      return
+    }
+    if (nowOpen === isOpen) return
+    isOpen = nowOpen
+    animate()
+  }).observe(pin, { attributes: true, attributeFilter: ['hidden', 'class'] })
 }
 
 /** Raid, Hype, predicciones y drops. */
