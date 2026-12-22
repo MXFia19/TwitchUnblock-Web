@@ -2,9 +2,10 @@ import { useCallback, useState, useSyncExternalStore } from 'react'
 import { Home } from './components/Home'
 import { Sidebar } from './components/Sidebar'
 import { TopBar } from './components/TopBar'
-import { followedLogins, getAccountFollows, getChannels, subscribeFollows } from './engine'
+import { Explore } from './pages/Explore'
+import { followedLogins, getAccountFollows, getChannels, subscribeFollows, type Channel } from './engine'
 import { sortFollowed } from './lib/sortFollowed'
-import { useAsync } from './lib/useAsync'
+import { useAsync, type Async } from './lib/useAsync'
 import { PATHS, routeOf, useHref, type Route } from './router'
 import { useSession } from './session'
 
@@ -45,9 +46,14 @@ export default function App() {
         <Sidebar channels={channels} isCollapsed={isCollapsed} onToggle={toggleSidebar} />
         {/* key: cada página empieza arriba (main es el que tiene scroll). */}
         <main key={href.split('?')[0]} className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
-          <Home channels={channels} />
+          <Page route={route} channels={channels} />
         </main>
       </div>
     </div>
   )
+}
+
+function Page({ route, channels }: { route: Route; channels: Async<Channel[]> }) {
+  if (route.page === 'explore') return <Explore />
+  return <Home channels={channels} />
 }

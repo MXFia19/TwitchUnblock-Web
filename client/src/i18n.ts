@@ -12,6 +12,7 @@ const UI = {
   retry: ['Try again', 'Réessayer', 'Reintentar', 'Riprova', 'Повторить', '重試', 'إعادة المحاولة'],
   trending: ['Trending', 'Tendances', 'Tendencias', 'Tendenze', 'В тренде', '熱門', 'الرائج'],
   explore: ['Browse', 'Explorer', 'Explorar', 'Esplora', 'Обзор', '瀏覽', 'استكشاف'],
+  exploreSub: ['Live categories, most watched first.', 'Catégories en live, les plus regardées d’abord.', 'Categorías en directo, de más a menos espectadores.', 'Categorie in diretta, dalle più viste.', 'Категории в эфире, сначала самые популярные.', '直播中的分類，依觀眾人數排序。', 'الفئات المباشرة، الأكثر مشاهدة أولًا.'],
   exploreCategories: ['Browse categories', 'Explorer les catégories', 'Explorar categorías', 'Esplora le categorie', 'Смотреть категории', '瀏覽分類', 'استكشاف الفئات'],
   games: ['Games', 'Jeux', 'Juegos', 'Giochi', 'Игры', '遊戲', 'الألعاب'],
   music: ['Music', 'Musique', 'Música', 'Musica', 'Музыка', '音樂', 'الموسيقى'],
