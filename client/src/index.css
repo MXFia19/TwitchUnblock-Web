@@ -30,6 +30,9 @@
      (negro al 10 %) no se ve sobre fondo oscuro. */
   --shadow-float: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.35);
 
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
   /* Mismo giro que el spinner del reproductor (0.8 s), que aparece justo después. */
   --animate-spin: spin 0.8s linear infinite;
 }
