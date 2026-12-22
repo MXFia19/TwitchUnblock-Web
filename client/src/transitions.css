@@ -334,6 +334,12 @@
 .t-skel.is-flow:not(.is-revealed) > .t-skel-skeleton,
 .t-skel.is-flow.is-revealed > .t-skel-content { position: relative; inset: auto; }
 .t-skel.is-flow > .t-skel-skeleton { overflow: hidden; }
+/* Con los datos ya cargados (Siguiendo, volver al inicio) la página nace
+   revelada: hace el mismo cruce al aparecer, sin esperar. */
+@starting-style {
+  .t-skel.is-flow.is-revealed > .t-skel-skeleton { opacity: 1; filter: blur(0); }
+  .t-skel.is-flow.is-revealed > .t-skel-content { opacity: 0; filter: blur(var(--reveal-blur)); }
+}
 
 /* La carga de la lista puede tardar varios segundos: pulsa hasta que llega. */
 .t-skel.is-long { --pulse-count: infinite; }
