@@ -1,12 +1,13 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { t } from '../i18n'
+import { cn } from '../lib/cn'
 import { resizeToContent } from '../lib/surface'
 import { Icon } from './Icon'
 
-type Props = { isOpen: boolean; onClose: () => void; title: string; subtitle?: string; onBack?: () => void; children: ReactNode }
+type Props = { isOpen: boolean; onClose: () => void; title: string; subtitle?: string; onBack?: () => void; /** rises from the bottom edge */ isDrawer?: boolean; children: ReactNode }
 
-/** a centered window. native: Esc and focus come for free, and its height follows the content */
-export function Dialog({ isOpen, onClose, title, subtitle, onBack, children }: Props) {
+/** a centered window or a drawer. native: Esc and focus come for free, and its height follows the content */
+export function Dialog({ isOpen, onClose, title, subtitle, onBack, isDrawer, children }: Props) {
   const titleId = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -20,7 +21,10 @@ export function Dialog({ isOpen, onClose, title, subtitle, onBack, children }: P
       onClose={onClose}
       // the backdrop belongs to the dialog itself
       onPointerDown={(e) => { if (e.target === e.currentTarget) onClose() }}
-      className="t-dialog m-auto w-[min(480px,calc(100vw-24px))] overflow-hidden rounded-2xl bg-panel text-fg shadow-float ring-1 ring-line"
+      className={cn(
+        't-dialog m-auto w-[min(480px,calc(100vw-24px))] overflow-hidden rounded-2xl bg-panel text-fg shadow-float ring-1 ring-line',
+        isDrawer && 't-drawer mb-3 max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none max-sm:pb-[env(safe-area-inset-bottom)] sm:w-[520px]',
+      )}
     >
       <div className="relative">
         <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-4 bg-panel [-webkit-mask-image:linear-gradient(to_bottom,black,transparent)]" />

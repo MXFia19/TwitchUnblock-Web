@@ -47,7 +47,7 @@ export function FeedbackDialog() {
   const title = { form: t('feedback'), mine: t('fb_mine'), log: t('errlog_title'), thread: thread ? kindLabel(thread.kind) : t('fb_mine') }[view.name]
   const back = view.name === 'form' ? undefined : () => show({ name: view.name === 'thread' ? 'mine' : 'form' })
   return (
-    <Dialog isOpen={isOpen} onClose={closeFeedback} title={title} subtitle={thread && statusLabel(thread.status)} onBack={back}>
+    <Dialog isDrawer isOpen={isOpen} onClose={closeFeedback} title={title} subtitle={thread && statusLabel(thread.status)} onBack={back}>
       {opened > 0 && (
         <MotionConfig reducedMotion="user" transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}>
           {/* a new key each time it opens: the first page does not slide */}

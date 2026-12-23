@@ -91,6 +91,12 @@
   .t-dialog[open] { transform: scale(var(--modal-scale)); }
 }
 
+/* panel reveal (07) for a drawer: it comes all the way from the edge, so it needs no fade or blur */
+.t-drawer { --modal-open-dur: 400ms; --modal-close-dur: 300ms; --modal-ease: cubic-bezier(0.32, 0.72, 0, 1); }
+.t-dialog.t-drawer { opacity: 1; transform: translateY(calc(100% + 12px)); }
+.t-dialog.t-drawer[open] { transform: none; }
+@starting-style { .t-dialog.t-drawer[open] { opacity: 1; transform: translateY(calc(100% + 12px)); } }
+
 @media (prefers-reduced-motion: reduce) {
   .t-modal, .t-dialog, .t-dialog::backdrop { transition: none !important; }
 }
