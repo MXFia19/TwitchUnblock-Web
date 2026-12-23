@@ -139,9 +139,12 @@
 .chat.is-loading .chat-skel { opacity: 1; filter: none; }
 .chat.is-loading .chat-skel span { animation: t-skel-pulse var(--pulse-dur) ease-in-out infinite; }
 .chat.is-loading .chat-list { opacity: 0; filter: blur(var(--reveal-blur)); }
-.chat.is-loading :is(.chat-list, .chat-skel) { transition: none; }
+.chat.is-loading .chat-list { transition: none; }
+/* another chat: its lines fade in where the messages were */
+.chat.is-loading .chat-skel { transition: opacity 200ms ease-out; }
+@starting-style { .chat.is-loading .chat-skel { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
-  .chat .chat-list, .chat .chat-skel { transition: none; }
+  .chat .chat-list, .chat .chat-skel, .chat.is-loading .chat-skel { transition: none; }
   .chat.is-loading .chat-skel span { animation: none; }
 }
 .chat .msg {
