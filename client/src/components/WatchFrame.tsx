@@ -44,6 +44,8 @@ export function WatchFrame({ mount, overlay, isLoading, header, about }: Props) 
 
   useEffect(() => {
     if (!frame.current || !playerHost.current || !chatHost.current) return
+    // the next video of a collection keeps this page
+    frame.current.parentElement?.scrollTo(0, 0)
     return mount(
       { frame: frame.current, player: playerHost.current, chat: chatHost.current },
       {

@@ -62,8 +62,7 @@ export default function App() {
       <TopBar current={NAV_OF[route.page] ?? ''} />
       <div className="flex min-h-0 flex-1">
         <Sidebar channels={channels} isCollapsed={isCollapsed} onToggle={toggleSidebar} />
-        {/* key: every page starts at the top. a channel's lists are one page, so its tabs slide */}
-        <main key={route.page === 'clips' ? PATHS.videos(route.login) : href.split('?')[0]} className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
+        <main key={pageKey(route, href)} className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
           <Page route={route} channels={channels} />
         </main>
       </div>
@@ -73,12 +72,20 @@ export default function App() {
   )
 }
 
+/** every page starts at the top. a channel's lists are one page, so its tabs slide, and so is a
+ *  collection, so full screen stays on from one video to the next */
+function pageKey(route: Route, href: string) {
+  if (route.page === 'clips') return PATHS.videos(route.login)
+  if (route.page === 'video' && route.collection) return route.collection
+  return href.split('?')[0]
+}
+
 function Page({ route, channels }: { route: Route; channels: Async<Channel[]> }) {
   if (route.page === 'channel') return <Watch login={route.login} followed={channels} />
   if (route.page === 'videos') return <ChannelPage login={route.login} filter={route.filter} followed={channels} />
   if (route.page === 'clips') return <ChannelPage login={route.login} filter="clips" range={route.range} followed={channels} />
   if (route.page === 'clip') return <WatchClip slug={route.slug} login={route.login} followed={channels} />
-  if (route.page === 'video') return <WatchVideo id={route.id} login={route.login} at={route.at} followed={channels} />
+  if (route.page === 'video') return <WatchVideo id={route.id} login={route.login} at={route.at} collection={route.collection} followed={channels} />
   if (route.page === 'following') return <Following channels={channels} />
   if (route.page === 'explore') return <Explore />
   if (route.page === 'category') return <CategoryPage slug={route.slug} />

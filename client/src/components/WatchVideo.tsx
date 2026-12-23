@@ -1,32 +1,41 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { mountChat, type EngineChat } from '../chat/engine-chat'
 import { openDownload, type DownloadSource } from '../download'
 import {
-  formatClock, formatDuration, getVideoInfo, getVideoLinks, getVideoMarkers, getVideoStoryboard, hasOtherWorker, isUnlisted, linksAvoiding,
+  formatClock, formatDuration, getCollection, getVideoInfo, getVideoLinks, getVideoMarkers, getVideoStoryboard, hasOtherWorker, isUnlisted, linksAvoiding,
   rememberVideo, resumePoint, saveProgress, type Channel, type LiveLinks, type VideoInfo, type VideoMarkers,
 } from '../engine'
 import { t, ui } from '../i18n'
 import { dateLabel } from '../lib/format'
-import type { Async } from '../lib/useAsync'
+import { useAsync, type Async } from '../lib/useAsync'
 import { mountPlayer, type EnginePlayer } from '../player/engine-player'
 import { navigate, PATHS } from '../router'
 import { ChannelAbout } from './ChannelAbout'
+import { CollectionQueue } from './CollectionQueue'
 import { WatchFrame, type FrameControls, type Hosts } from './WatchFrame'
 import { ACTION, FollowButton, WatchHeader, WatchMessage } from './WatchParts'
 
 type Status = 'loading' | 'playing' | 'missing' | 'error'
 
-type Props = { id: string; login: string; at: number | null; followed: Async<Channel[]> }
+type Props = { id: string; login: string; at: number | null; collection: string; followed: Async<Channel[]> }
 
-/** a recorded video with its chat */
-export function WatchVideo({ id, login, at, followed }: Props) {
+/** a recorded video with its chat. from a collection, the next one follows */
+export function WatchVideo({ id, login, at, collection, followed }: Props) {
   const [status, setStatus] = useState<Status>('loading')
   const [info, setInfo] = useState<VideoInfo | null>(null)
   const [attempt, setAttempt] = useState(0)
   const playback = useRef<Playback>({ links: {}, seconds: 0, chapters: Promise.resolve([]) })
+  const queue = useAsync(useMemo(() => (collection ? () => getCollection(collection) : null), [collection]))
+  const next = useRef('')
+  useEffect(() => {
+    const videos = (queue.status === 'ready' && queue.data?.videos) || []
+    const index = videos.findIndex((v) => v.id === id)
+    const following = index < 0 ? undefined : videos[index + 1]
+    next.current = following ? PATHS.inCollection(following.id, collection) : ''
+  }, [queue, id, collection])
   // a new attempt mounts it all again
   const mount = useCallback(
-    (hosts: Hosts, controls: FrameControls) => mountVideo(hosts, { id, login, at }, { ...controls, setStatus, setInfo, playback: playback.current }),
+    (hosts: Hosts, controls: FrameControls) => mountVideo(hosts, { id, login, at }, { ...controls, setStatus, setInfo, playback: playback.current, onEnded: () => { if (next.current) navigate(next.current) } }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [id, login, at, attempt],
   )
@@ -55,7 +64,12 @@ export function WatchVideo({ id, login, at, followed }: Props) {
       overlay={<Overlay status={status} id={id} login={channel?.login ?? login} onRetry={retry} />}
       isLoading={status === 'loading'}
       header={info && <VideoHeader info={info} followed={followed} playback={playback} canDownload={status === 'playing'} />}
-      about={(channel || status === 'loading') && <ChannelAbout login={channel?.login ?? null} name={channel?.name ?? ''} />}
+      about={(
+        <>
+          {collection && <CollectionQueue collection={queue} videoId={id} />}
+          {(channel || status === 'loading') && <ChannelAbout login={channel?.login ?? null} name={channel?.name ?? ''} />}
+        </>
+      )}
     />
   )
 }
@@ -63,7 +77,7 @@ export function WatchVideo({ id, login, at, followed }: Props) {
 type Source = { id: string; login: string; at: number | null }
 /** what is playing, for the download window */
 type Playback = LiveLinks & { seconds: number; chapters: Promise<VideoMarkers['chapters']> }
-type Callbacks = FrameControls & { setStatus: (s: Status) => void; setInfo: (i: VideoInfo | null) => void; playback: Playback }
+type Callbacks = FrameControls & { setStatus: (s: Status) => void; setInfo: (i: VideoInfo | null) => void; playback: Playback; onEnded: () => void }
 
 const SAVE_EVERY_S = 5
 const SWITCH_EVERY_MS = 60_000
@@ -73,6 +87,9 @@ function mountVideo(hosts: Hosts, source: Source, cb: Callbacks): () => void {
   let lastSave = 0
   let lastSwitch = 0
   const current = cb.playback
+  // in a collection, the previous video was here
+  Object.assign(current, { links: {}, variants: undefined, seconds: 0, chapters: Promise.resolve([]) })
+  cb.setStatus('loading')
 
   /** links through another worker, or the same ones again so the player retries */
   const switchWorker = (base: string) => {
@@ -113,12 +130,14 @@ function mountVideo(hosts: Hosts, source: Source, cb: Callbacks): () => void {
     onHide: () => cb.setChat(false),
     onOpenChannel: (l) => { navigate(PATHS.channel(l)) },
   })
+  player.video.addEventListener('ended', cb.onEnded)
   // Twitch keeps no chat for these
   if (isUnlisted(source.id)) cb.setChat(false)
 
   void startVideo(source, { player, chat, current, cb, isCurrent: () => isCurrent })
   return () => {
     isCurrent = false
+    player.video.removeEventListener('ended', cb.onEnded)
     releasePlayer()
     releaseChat()
   }
