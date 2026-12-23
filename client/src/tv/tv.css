@@ -36,13 +36,14 @@ html.tv .player .p-bottom { left: 24px; right: 24px; bottom: 16px; }
 html.tv .player .p-bar { height: 64px; gap: 8px; }
 html.tv .player .p-btn { height: 56px; min-width: 56px; }
 html.tv .player .p-btn .ic { width: 28px; height: 28px; }
-html.tv .player :is(.p-time, .p-chapters, .p-q-label, .p-q-speed) { font-size: 18px; }
+html.tv .player :is(.p-time, .p-chapters, .p-q-speed) { font-size: 18px; }
 html.tv .player .p-live { height: 40px; padding: 0 18px; font-size: 18px; }
 html.tv .player .p-big { width: 96px; height: 96px; }
 html.tv .player .p-menu { right: 24px; bottom: 104px; width: 440px; max-height: calc(100% - 128px); }
 html.tv .player .p-menu > button { height: 56px; font-size: 19px; }
 /* the remote has its own volume, and no picture in picture */
 html.tv .player :is(.p-pip, .p-volume) { display: none; }
+html.tv .player .p-volume ~ * { translate: none; }
 
 /* ── multi-live ── */
 html.tv .mt-top { gap: 14px; font-size: 18px; }

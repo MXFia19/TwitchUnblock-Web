@@ -37,9 +37,6 @@
   .player .p-progress:hover .p-track { transform: scaleY(1.5); }
 }
 
-/* always in view: hidden, it left a gap */
-.player .p-vol, .player .p-volume:hover .p-vol { width: 72px; margin: 0 8px 0 2px; opacity: 1; transition: none; }
-
 /* fixed-width digits */
 .player :is(.p-time, .p-latency, .p-q-speed) {
   font-variant-numeric: tabular-nums;
@@ -87,7 +84,7 @@
 /* the bar follows the width of the video, not the window's: next to the sidebar and
    the chat it can be as narrow as on a phone */
 .player .p-bar { container: player-bar / inline-size; }
-@container player-bar (max-width: 640px) { .player :is(.p-volume .p-vol, .p-chap-label) { display: none; } }
+@container player-bar (max-width: 640px) { .player .p-chap-label { display: none; } }
 @container player-bar (max-width: 520px) {
   .player .p-latency { display: none; }
   .player .p-time { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
@@ -95,6 +92,33 @@
 @container player-bar (max-width: 440px) {
   .player :is(.p-back, .p-fwd) { display: none; }
   .player .p-btn:not(.p-chapters) { width: 34px; margin-inline: -1px; }
+}
+
+/* ── volume ── */
+/* the slider comes out of the speaker. its room is always there, covered by what follows,
+   so opening it only moves things and never the layout */
+.player .p-vol { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .player .p-bar > * { --vol: none; --vol-room: 0px; }
+  @container player-bar (min-width: 600px) { .player .p-bar > * { --vol: block; --vol-room: 82px; } }
+  @container player-bar (min-width: 460px) {
+    .player[data-kind='live'] .p-bar > * { --vol: block; --vol-room: 82px; }
+  }
+  /* only the speaker opens it: the covered room does not react */
+  .player .p-volume { pointer-events: none; }
+  .player .p-mute, .player .p-volume:is(:hover, :active) { pointer-events: auto; }
+  .player .p-vol, .player .p-volume:hover .p-vol {
+    display: var(--vol); width: 72px; margin: 0 8px 0 2px;
+    opacity: 0; translate: -8px 0;
+    transition: opacity 150ms ease-out, translate 200ms var(--ease-out-strong);
+  }
+  .player .p-volume ~ :is(.p-time, .p-live, .p-latency, .p-chapters) {
+    translate: calc(-1 * var(--vol-room)) 0;
+    transition: translate 200ms var(--ease-out-strong), transform 160ms var(--ease-out-strong),
+      filter 150ms ease, color 150ms ease, background-color 150ms ease;
+  }
+  .player .p-volume:is(:hover, :active, :has(:focus-visible)) .p-vol { opacity: 1; translate: none; }
+  .player .p-volume:is(:hover, :active, :has(:focus-visible)) ~ :is(.p-time, .p-live, .p-latency, .p-chapters) { translate: none; }
 }
 
 /* icon swap: both icons share the spot */
@@ -150,6 +174,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .player .p-bar :is(.p-vol, .p-time, .p-live, .p-latency, .p-chapters) { transition: none; }
   .player :is(.p-btn, .p-live):active { transform: none; }
   .player .p-progress:hover .p-track { transform: none; }
   .player .p-big, .player:not(.paused) .p-big { transition: opacity 200ms ease-out, visibility 200ms; transform: translate(-50%, -50%); }
