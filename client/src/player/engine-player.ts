@@ -11,10 +11,11 @@ import { addShortcuts } from './shortcuts'
 
 export type EnginePlayer = {
   video: HTMLVideoElement
+  links: Record<string, string>
   load: (o: { links: Record<string, string>; variants?: Record<string, unknown>; kind: 'live' | 'vod'; startAt?: number; clip?: boolean }) => void
-  swapLinks: (links: Record<string, string>, variants?: Record<string, unknown>) => void
+  swapLinks: (links: Record<string, string>, variants?: Record<string, unknown>, o?: { quality?: string | null }) => void
   /** which one serves the stream, for the ad count */
-  setLiveSource: (id: string | undefined) => void
+  setLiveSource: (id: string | null | undefined) => void
   setHeading: (o: { name?: string; title?: string; game?: string; avatar?: string }) => void
   setChapters: (list: unknown[]) => void
   setMuted: (list: unknown[]) => void
@@ -43,6 +44,10 @@ type Hooks = {
   onTime?: (seconds: number, duration: number) => void
   /** true when another source took over */
   onWorkerDown: (base: string) => boolean
+  /** seconds left of an ad break in the stream, 0 once it ends */
+  onAdState?: (left: number) => void
+  /** no new segments. true when another source took over */
+  onHalted?: () => boolean
   isChatOpen: () => boolean
   onToggleChat: () => void
   /** button and the t key */
@@ -85,11 +90,12 @@ function createShared() {
     onToggleChat: () => active?.onToggleChat(),
     onTheatre: () => active?.onTheatre(),
     onFatal: no,
-    onHalted: no,
+    onHalted: () => active?.onHalted?.() ?? false,
     onSlowRelay: noop,
     onTime: (seconds: number, duration: number) => active?.onTime?.(seconds, duration),
     onError: () => active?.onError(),
     onAdBreak: countAdBreak,
+    onAdState: (left: number) => active?.onAdState?.(left),
     onWorkerDown: (base: string) => active?.onWorkerDown(base) ?? false,
   })
   const menu = root.querySelector<HTMLElement>('.p-menu')

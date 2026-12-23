@@ -4,6 +4,7 @@ import { getChannelInfo, getLive, getSchedule, knownChannel, linksAvoiding, type
 import { t, ui } from '../i18n'
 import { nextStreamLabel } from '../lib/schedule'
 import { useAsync, type Async } from '../lib/useAsync'
+import { dodgeAds } from '../player/ad-backup'
 import { mountPlayer, type EnginePlayer } from '../player/engine-player'
 import { navigate, PATHS } from '../router'
 import { liveTile } from '../multi/engine-multi'
@@ -61,18 +62,22 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
   let infoTimer = 0
   const { player, release: releasePlayer } = mountPlayer(hosts.player, {
     fullscreenTarget: hosts.frame,
-    onError: () => void onPlaybackError(),
+    onError: () => { if (!ads.onFatal()) void onPlaybackError() },
+    onHalted: () => ads.onFatal(),
+    onAdState: (left) => ads.onAdState(left),
     onWorkerDown: (base) => {
       const next = linksAvoiding(base, current.links)
       if (!next) return false
       current.links = next
-      player.swapLinks(next, current.variants)
+      // the relay that fell was serving the other source: back to this one
+      if (!ads.onFatal()) player.swapLinks(next, current.variants)
       return true
     },
     isChatOpen: cb.isChatOpen,
     onToggleChat: () => cb.setChat((v) => !v),
     onTheatre: cb.toggleTheatre,
   })
+  const ads = dodgeAds(player, login, current)
   const { chat, release: releaseChat } = mountChat(hosts.chat, {
     getDelay: () => player.chatDelay(),
     isPlaying: () => isCurrent && !player.video.paused,
@@ -83,6 +88,7 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
 
   const endLive = (info: LiveInfo) => {
     clearInterval(infoTimer)
+    ads.stop()
     player.stop()
     cb.setPhase({ kind: 'ended', info })
   }
@@ -115,6 +121,7 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
   return () => {
     isCurrent = false
     clearInterval(infoTimer)
+    ads.stop()
     stopSession()
     releasePlayer()
     releaseChat()
