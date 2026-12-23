@@ -48,6 +48,7 @@ export function settingsMenu(menu: HTMLElement, player: EnginePlayer) {
 function build(menu: HTMLElement, player: EnginePlayer) {
   // rows that open a list first, the switch last
   const sections = readSections(menu).sort((a, b) => Number(a.kind === 'comp') - Number(b.kind === 'comp'))
+  const report = reportRow(menu)
   const pages = document.createElement('div')
   pages.className = 'p-pages t-page-slide t-resize'
   const [root, detail] = ['1', '2'].map((id) => {
@@ -67,7 +68,7 @@ function build(menu: HTMLElement, player: EnginePlayer) {
     focus?.focus({ preventScroll: true })
   }
 
-  root.append(listOf(sections.map((s) => {
+  const rows = sections.map((s) => {
     if (s.kind === 'comp') return compressorRow(s, player)
     const row = button('menuitem', svg(SECTION_ICONS[s.kind] ?? 'sliders-horizontal', 'size-[18px] text-muted'))
     row.setAttribute('aria-haspopup', 'menu')
@@ -80,7 +81,10 @@ function build(menu: HTMLElement, player: EnginePlayer) {
       show(detail, e.detail === 0 ? back : null)
     })
     return row
-  })))
+  })
+  const hasSwitch = sections.at(-1)?.kind === 'comp'
+  rows.splice(hasSwitch ? -1 : rows.length, 0, report)
+  root.append(listOf(rows))
   menu.replaceChildren(pages)
   show(root)
 }
@@ -99,6 +103,15 @@ function backRow(label: string, onBack: (byKeyboard: boolean) => void) {
   row.classList.add('mb-1')
   row.append(span('flex-1 truncate', label))
   row.addEventListener('click', (e) => { e.stopPropagation(); onBack(e.detail === 0) })
+  return row
+}
+
+/** the engine listens to its data-report */
+function reportRow(menu: HTMLElement) {
+  const row = button('menuitem', svg('bug', 'size-[18px] text-muted'))
+  row.dataset.report = '1'
+  row.setAttribute('aria-haspopup', 'dialog')
+  row.append(span('flex-1 truncate', menu.querySelector('[data-report]')?.textContent ?? ''))
   return row
 }
 
@@ -132,7 +145,7 @@ function compressorRow(s: Section, player: EnginePlayer) {
 function readSections(menu: HTMLElement): Section[] {
   const sections: Section[] = []
   for (const el of [...menu.children]) {
-    // opens screens this ui does not have
+    // settings are elsewhere here, and the report gets its own row
     if (el.matches('.p-menu-report')) continue
     if (el.matches('.p-menu-title')) {
       // "Sleep timer · 25 min": name and what is left

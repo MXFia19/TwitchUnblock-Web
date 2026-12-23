@@ -4,6 +4,7 @@ import { Player as RawPlayer } from '../../../public/assets/js/player.js'
 import { iconSwap } from '../lib/iconSwap'
 import { followHidden } from '../lib/surface'
 import { playerPrefs } from '../engine'
+import { openFeedback } from '../feedback'
 import { subscribeLang } from '../i18n'
 import { countAdBreak } from '../usage'
 import { settingsMenu } from './settings-menu'
@@ -101,6 +102,7 @@ function createShared() {
     onAdBreak: countAdBreak,
     onAdState: (left: number) => active?.onAdState?.(left),
     onWorkerDown: (base: string) => active?.onWorkerDown(base) ?? false,
+    onReport: () => openFeedback('bug'),
   })
   const menu = root.querySelector<HTMLElement>('.p-menu')
   if (menu) settingsMenu(menu, player)
