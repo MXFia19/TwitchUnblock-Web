@@ -376,6 +376,28 @@
   .t-badge, .t-badge-dot { animation: none !important; transition: none !important; }
 }
 
+/* ── Checkbox check (25-checkbox-check.md) ── */
+:root {
+  --check-box: 150ms;
+  --check-draw: 350ms;
+  --check-delay: 0ms;
+  --check-uncheck: 150ms;
+  --check-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+.t-check svg path {
+  stroke-dasharray: var(--check-len, 15);
+  stroke-dashoffset: var(--check-len, 15);
+  transition: stroke-dashoffset var(--check-uncheck) var(--check-ease);
+}
+[aria-pressed="true"] > .t-check svg path {
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset var(--check-draw) var(--check-ease) var(--check-delay);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .t-check, .t-check svg path { transition: none !important; }
+}
+
 /* ── Tooltip open / close (17-tooltip.md) ── */
 :root {
   --tt-in-dur: 150ms;
@@ -556,6 +578,22 @@
 @media (prefers-reduced-motion: reduce) {
   .chat-slide { transition: none !important; }
 }
+
+/* ── checkbox check (25) in the place of the viewers ── */
+/* they leave with the icon swap (09), the circle fills, then the check draws itself */
+.t-check { --check-len: 21; --check-delay: 90ms; display: inline-grid; flex: none; place-items: center end; }
+.t-check > * {
+  grid-area: 1 / 1;
+  transition:
+    opacity   var(--check-box) ease-out,
+    filter    var(--check-box) ease-out,
+    transform 250ms var(--check-ease);
+}
+.t-check > svg { transform-origin: center; }
+.t-check > :not(svg) { transform-origin: right; }
+[aria-pressed="false"] > .t-check > svg { opacity: 0; transform: scale(0.25); }
+[aria-pressed="true"] > .t-check > :not(svg) { opacity: 0; filter: blur(2px); transform: scale(0.9); }
+@media (prefers-reduced-motion: reduce) { .t-check > * { transition: none; } }
 
 /* ── skeleton reveal (14) for what is not a skeleton ── */
 .watch-loading {

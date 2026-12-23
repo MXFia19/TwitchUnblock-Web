@@ -39,8 +39,10 @@ export function AddVideos({ followed, hasButton }: Props) {
   useLayoutEffect(() => {
     const pop = document.getElementById(ADD_ID)
     if (!pop?.matches(':popover-open')) return
-    if (isFull) pop.hidePopover()
-    else place(pop)
+    if (!isFull) return place(pop)
+    // once the last check has drawn itself
+    const timer = setTimeout(() => pop.hidePopover(), 500)
+    return () => clearTimeout(timer)
   }, [hasButton, isFull])
 
   const live = followed.status === 'ready' ? followed.data.filter((c) => c.stream) : []
@@ -111,9 +113,10 @@ export function AddVideos({ followed, hasButton }: Props) {
                         >
                           <Avatar src={c.avatar} name={c.name} className="size-8 text-sm" />
                           <span className="min-w-0 flex-1 truncate">{c.name}</span>
-                          {isIn(c.login)
-                            ? <Icon name="check" className="size-4.5 text-accent-hi" />
-                            : c.viewers == null ? <span className="text-xs text-muted">{t('offline')}</span> : <Viewers value={c.viewers} className="shrink-0 text-muted" />}
+                          <span className="t-check">
+                            {c.viewers == null ? <span className="text-xs text-muted">{t('offline')}</span> : <Viewers value={c.viewers} className="text-muted" />}
+                            <Icon name="check" className="size-5 rounded-full bg-accent p-0.5 text-accent-fg" />
+                          </span>
                         </button>
                       </li>
                     ))}
