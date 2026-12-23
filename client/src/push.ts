@@ -2,8 +2,9 @@
 // channels, and sw.js shows what it sends
 import { useSyncExternalStore } from 'react'
 import * as api from '../../public/assets/js/api.js'
-import { followedLogins } from './engine'
+import { followedLogins, playerPrefs } from './engine'
 import { lang, subscribeLang } from './i18n'
+import { navigate, PATHS, routeOf } from './router'
 import { getSession } from './session'
 
 /** the worker takes no more */
@@ -16,7 +17,7 @@ const PICK_MS = 1500
 
 // ── this browser ──
 
-const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1)
+export const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1)
 const isInstalled = matchMedia('(display-mode: standalone)').matches || Boolean((navigator as { standalone?: boolean }).standalone)
 const isSupported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
 
@@ -216,12 +217,29 @@ export async function sendTest() {
   }
 }
 
-/** /?install=notifications, from the apps */
+// ── the iPhone app ──
+
+const APP_SCHEMES: Record<string, string> = { app: 'twitchunblock', test: 'twitchunblock-test' }
+
+/** a notification was tapped. its channel can open in the app, and then no stream starts here */
+export function openNotification(href: string) {
+  const route = routeOf(new URL(href, location.origin))
+  const scheme = isIos && APP_SCHEMES[playerPrefs().prefs.notifApp as string]
+  if (!scheme || route?.page !== 'channel') return navigate(href)
+  navigate(PATHS.videos(route.login))
+  location.href = `${scheme}://live/${route.login}`
+}
+
+/** the site opened by a notification (?notif, from sw.js) or by the apps (?install) */
 export function startPush() {
   subscribeLang(() => void sync())
   const url = new URL(location.href)
-  if (url.searchParams.get('install') !== 'notifications') return
+  const isTapped = url.searchParams.has('notif')
+  const isInstall = url.searchParams.get('install') === 'notifications'
+  if (!isTapped && !isInstall) return
+  url.searchParams.delete('notif')
   url.searchParams.delete('install')
   history.replaceState(history.state, '', url)
-  openNotifications()
+  if (isInstall) openNotifications()
+  if (isTapped) openNotification(url.href)
 }

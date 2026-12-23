@@ -1,16 +1,17 @@
 import { useState } from 'react'
-import type { Channel } from '../engine'
+import { playerPrefs, type Channel } from '../engine'
 import { t, ui } from '../i18n'
 import { cn } from '../lib/cn'
 import { hoverBackground } from '../lib/hoverBackground'
 import type { Async } from '../lib/useAsync'
-import { closeNotifications, MAX_CHANNELS, sendTest, setMuted, support, turnOff, turnOn, usePush } from '../push'
+import { closeNotifications, isIos, MAX_CHANNELS, sendTest, setMuted, support, turnOff, turnOn, usePush } from '../push'
 import { PATHS } from '../router'
 import { Avatar } from './Avatar'
 import { Dialog } from './Dialog'
 import { Button } from './DownloadSetup'
 import { EmptyState } from './EmptyState'
 import { Icon } from './Icon'
+import { RadioChips } from './RadioChips'
 import { Toggle } from './Toggle'
 
 /** a notification when a followed channel goes live. on an iPhone, how to install the site first */
@@ -66,6 +67,7 @@ function Notifications({ channels }: { channels: Async<Channel[]> }) {
       {isOn && followed.length > 0 && (
         <>
           <ChannelPicker channels={channels} />
+          {isIos && <OpenIn />}
           {(count > 0 || isLost) && <p className="mb-3 mt-5 text-pretty text-sm tabular-nums text-muted">{t(status, { n: count })}</p>}
           {!isLost && <div className={cn(!count && 'mt-5')}><Button onClick={() => void sendTest()} isDisabled={isBusy}>{t('push_test')}</Button></div>}
         </>
@@ -76,6 +78,24 @@ function Notifications({ channels }: { channels: Async<Channel[]> }) {
         </div>
       )}
     </>
+  )
+}
+
+/** where a tapped notification opens */
+function OpenIn() {
+  const { prefs, savePrefs } = playerPrefs()
+  const [app, setApp] = useState((prefs.notifApp as string | null) ?? '')
+  const pick = (id: string) => {
+    prefs.notifApp = id || null
+    savePrefs()
+    setApp(id)
+  }
+  const options = [{ id: '', label: t('notif_app_off') }, { id: 'app', label: 'TwitchUnblock' }, { id: 'test', label: 'TU Test' }]
+  return (
+    <div className="mt-6">
+      <RadioChips name="notif-app" label={t('notif_app')} options={options} value={app} onChange={pick} />
+      <p className="mt-2 text-pretty text-xs text-muted">{t('notif_app_sub')}</p>
+    </div>
   )
 }
 

@@ -9,8 +9,8 @@ import { t } from './i18n'
 import { startMulti } from './multi/engine-multi'
 import { adoptEngineToast } from './lib/surface'
 import { startTooltips } from './lib/tooltip'
-import { startPush } from './push'
-import { navigate, startRouter } from './router'
+import { openNotification, startPush } from './push'
+import { startRouter } from './router'
 import { startSession } from './session'
 import { startRemote } from './tv/remote'
 import { startUsage } from './usage'
@@ -28,7 +28,7 @@ startRemote()
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(() => {})
   navigator.serviceWorker.addEventListener('message', (e) => {
-    if (e.data?.type === 'open') navigate(e.data.url)
+    if (e.data?.type === 'open') openNotification(e.data.url)
   })
 }
 // no context menu, except in fields, to paste
