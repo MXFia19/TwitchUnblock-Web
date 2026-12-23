@@ -299,8 +299,10 @@
 /* ── Tabs sliding (16-tabs-sliding.md) ── */
 /* the pill is a ::before (chat-motion.ts): the engine rebuilds the tabs */
 :root {
+  --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
   --tabs-dur: 250ms;
-  --tabs-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  /* it crosses the screen: easing out did nearly all of the way in the first frames */
+  --tabs-ease: var(--ease-in-out-strong);
 }
 .emote-tabs::before {
   content: ''; position: absolute; top: 3px; bottom: 3px; left: 0; z-index: 0;
@@ -316,6 +318,8 @@
     transform var(--tabs-dur) var(--tabs-ease),
     width     var(--tabs-dur) var(--tabs-ease);
 }
+/* the text lights up as the pill arrives */
+.t-tabs-pill ~ [aria-current] { transition: transform 160ms var(--ease-out-strong), color var(--tabs-dur) var(--tabs-ease); }
 @media (prefers-reduced-motion: reduce) {
   .emote-tabs::before, .t-tabs-pill { transition: none !important; }
 }
