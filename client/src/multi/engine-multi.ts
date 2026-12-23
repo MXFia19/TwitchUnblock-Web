@@ -119,7 +119,7 @@ export const multiLink = multi.shareUrl as () => string
 /** where a recorded video is, in seconds */
 export const tilePosition = (tile: Tile) => multi.positionOf({ vod: tile.vod }) as number
 
-const LABELS = { earlier: 'multi_earlier', watch: 'multi_open', remove: 'multi_remove', back: 'back10', fwd: 'fwd10' }
+const LABELS = { sound: 'unmute', earlier: 'multi_earlier', watch: 'multi_open', remove: 'multi_remove', back: 'back10', fwd: 'fwd10' }
 
 /** names and animates what the engine draws */
 function dress() {

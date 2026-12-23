@@ -444,7 +444,7 @@ function mountTile(entry) {
     <video playsinline webkit-playsinline muted></video>
     <div class="mt-state"><span class="spinner"></span></div>
     <div class="mt-top">
-      <span class="mt-sound"></span>
+      <button class="mt-sound" type="button" data-mt="sound" aria-label="${esc(t('unmute'))}"></button>
       ${entry.vod ? '<span class="pill vod sm">VOD</span>' : ''}
       <span class="mt-name"${entry.title ? ` title="${esc(entry.title)}"` : ''}>${esc(entry.vod ? entry.name || entry.vod : entry.name || entry.login)}</span>
       <span class="mt-gap"></span>
@@ -827,7 +827,9 @@ function refreshSound() {
   for (const [k, tile] of tiles) {
     const on = k === audible && !tile.video.muted
     tile.el.classList.toggle('audible', k === audible)
-    $('.mt-sound', tile.el).innerHTML = icon(on ? 'volume' : 'mute', 15)
+    const sound = $('.mt-sound', tile.el)
+    sound.innerHTML = icon(on ? 'volume' : 'mute', 15)
+    sound.setAttribute('aria-pressed', on)
   }
 }
 
