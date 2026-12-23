@@ -8,6 +8,9 @@
 @media (max-width: 63.99rem) { .player .p-theatre { display: none; } }
 
 /* ── controls ── */
+/* no focus ring. in tv mode it stays: there it is the cursor. in the menu the row lights up */
+html:not(.tv) .player:focus-visible, html:not(.tv) .player :focus-visible { outline: none; }
+.player .p-menu button:focus-visible { background: var(--color-raised); }
 /* straight on the video. the gradient ends near black, so they read on bright scenes */
 .player .p-shade { background: linear-gradient(to top, rgb(0 0 0 / 0.88), rgb(0 0 0 / 0.7) 52px, rgb(0 0 0 / 0.28) 100px, transparent 150px); }
 .player .p-bottom { left: 12px; right: 12px; bottom: 6px; padding: 0; }
