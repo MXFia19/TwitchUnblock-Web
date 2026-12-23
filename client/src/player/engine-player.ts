@@ -5,6 +5,7 @@ import { iconSwap } from '../lib/iconSwap'
 import { followHidden } from '../lib/surface'
 import { playerPrefs } from '../engine'
 import { subscribeLang } from '../i18n'
+import { countAdBreak } from '../usage'
 import { settingsMenu } from './settings-menu'
 import { addShortcuts } from './shortcuts'
 
@@ -12,6 +13,8 @@ export type EnginePlayer = {
   video: HTMLVideoElement
   load: (o: { links: Record<string, string>; variants?: Record<string, unknown>; kind: 'live' | 'vod'; startAt?: number; clip?: boolean }) => void
   swapLinks: (links: Record<string, string>, variants?: Record<string, unknown>) => void
+  /** which one serves the stream, for the ad count */
+  setLiveSource: (id: string | undefined) => void
   setHeading: (o: { name?: string; title?: string; game?: string; avatar?: string }) => void
   setChapters: (list: unknown[]) => void
   setMuted: (list: unknown[]) => void
@@ -86,6 +89,7 @@ function createShared() {
     onSlowRelay: noop,
     onTime: (seconds: number, duration: number) => active?.onTime?.(seconds, duration),
     onError: () => active?.onError(),
+    onAdBreak: countAdBreak,
     onWorkerDown: (base: string) => active?.onWorkerDown(base) ?? false,
   })
   const menu = root.querySelector<HTMLElement>('.p-menu')

@@ -7,6 +7,7 @@ import { useAsync, type Async } from '../lib/useAsync'
 import { mountPlayer, type EnginePlayer } from '../player/engine-player'
 import { navigate, PATHS } from '../router'
 import { liveTile } from '../multi/engine-multi'
+import { countLive, countPlay } from '../usage'
 import { ChannelAbout } from './ChannelAbout'
 import { MultiToggle } from './MultiToggle'
 import { Viewers } from './Viewers'
@@ -91,6 +92,7 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     if (!isCurrent) return
     if (info && !info.stream) return endLive(info)
     clearInterval(infoTimer)
+    countPlay('live_play_fail')
     cb.setPhase({ kind: 'error' })
   }
   // two misses in a row: a single one can be a short drop
@@ -125,12 +127,17 @@ async function startLive(login: string, player: EnginePlayer, current: LiveLinks
     const info = await getChannelInfo(login)
     if (!info) return { kind: 'missing' }
     if (!info.stream) return { kind: 'offline', info }
-    const live = await getLive(login)
+    const live = await getLive(login).catch(() => null)
     if (!isCurrent()) return null
-    if (!live?.links || !Object.keys(live.links).length) return { kind: 'error' }
+    if (!live?.links || !Object.keys(live.links).length) {
+      countPlay('live_fail')
+      return { kind: 'error' }
+    }
+    countLive(live.source)
     Object.assign(current, live)
     player.setHeading({ name: info.name, title: info.stream.title, game: info.stream.game, avatar: info.avatar })
     player.load({ links: live.links, variants: live.variants, kind: 'live' })
+    player.setLiveSource(live.source)
     return { kind: 'playing', info }
   } catch {
     return { kind: 'error' }

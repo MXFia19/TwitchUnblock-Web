@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { applyChatPrefs } from '../chat/engine-chat'
 import { playerPrefs } from '../engine'
 import { t } from '../i18n'
+import { onShareUsage } from '../usage'
 import type { IconName } from '../icons'
 import { Icon } from './Icon'
 import { LanguageMenu } from './LanguageMenu'
@@ -9,7 +10,7 @@ import { SharedLayoutBg } from './SharedLayoutBg'
 import { Toggle } from './Toggle'
 
 /** engine preferences (store.js) that can change here */
-type PrefKey = 'lowLatency' | 'clickPause' | 'bgDataSaver' | 'chatSync' | 'timestamps' | 'hideBots' | 'hideGiftSubs'
+type PrefKey = 'lowLatency' | 'clickPause' | 'bgDataSaver' | 'chatSync' | 'timestamps' | 'hideBots' | 'hideGiftSubs' | 'shareUsage'
 
 /** label and label_sub are i18n.js keys */
 type Row = { key: PrefKey; label: string; icon: IconName }
@@ -34,6 +35,8 @@ const GROUPS: { title: string; rows: Row[] }[] = [
   },
 ]
 
+const USAGE: Row = { key: 'shareUsage', label: 'share_usage', icon: 'chart-column' }
+
 export function Settings() {
   return (
     <SharedLayoutBg data-tip-side="left">
@@ -42,13 +45,14 @@ export function Settings() {
         <div key={g.title} className="pointer-events-none my-1 h-px bg-line" />,
       ])}
       <div key="language"><LanguageMenu /></div>
+      <div key="usage"><PrefSwitch row={USAGE} onChange={onShareUsage} /></div>
     </SharedLayoutBg>
   )
 }
 
-const HAS_HINT: PrefKey[] = ['lowLatency', 'bgDataSaver', 'chatSync']
+const HAS_HINT: PrefKey[] = ['lowLatency', 'bgDataSaver', 'chatSync', 'shareUsage']
 
-function PrefSwitch({ row }: { row: Row }) {
+function PrefSwitch({ row, onChange }: { row: Row; onChange?: (isOn: boolean) => void }) {
   const { prefs, savePrefs } = playerPrefs()
   const [isOn, setIsOn] = useState(Boolean(prefs[row.key]))
 
@@ -57,6 +61,7 @@ function PrefSwitch({ row }: { row: Row }) {
     savePrefs()
     applyChatPrefs()
     setIsOn(!isOn)
+    onChange?.(!isOn)
   }
 
   return (

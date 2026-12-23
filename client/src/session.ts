@@ -6,6 +6,7 @@ import {
   getAvatar, loginUrl, markSignedOut, rememberModTools, revokeToken, setStoredToken, storedToken, validateToken,
   type LoginOptions,
 } from './engine'
+import { pingSignedIn } from './usage'
 
 /** the engine's chat reads this shape as is */
 export type Session = {
@@ -106,7 +107,7 @@ function onLoginMessage(e: MessageEvent) {
   try { expected = localStorage.getItem('tu_oauth_state') } catch { /* no storage */ }
   if (!token || !expected || params.get('state') !== expected) return
   try { localStorage.removeItem('tu_oauth_state') } catch { /* no storage */ }
-  void adopt(token)
+  void adopt(token).then(() => { if (current.status === 'in') pingSignedIn() })
 }
 
 export function startSession() {

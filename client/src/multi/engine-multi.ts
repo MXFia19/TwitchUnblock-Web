@@ -5,6 +5,7 @@ import { rememberVideo, savedProgress, saveProgress } from '../engine'
 import { subscribeLang, t } from '../i18n'
 import { iconSwap } from '../lib/iconSwap'
 import { navigate, PATHS, replaceUrl } from '../router'
+import { countPlay } from '../usage'
 
 export const MAX_TILES = multi.MULTI_MAX as number
 
@@ -69,6 +70,7 @@ export function startMulti() {
     onUrl: (path: string | null) => replaceUrl(path ?? PATHS.multi()),
     onWatch: (e: Entry, at: number | null) => navigate(e.vod ? PATHS.video(e.vod, '', at ?? 0) : PATHS.channel(e.login ?? '')),
     resume: savedProgress,
+    onVodCount: (isOk: boolean) => countPlay(isOk ? 'vod' : 'vod_fail'),
     onVodStart: (e: Entry, meta: Meta) => {
       const id = e.vod ?? ''
       rememberVideo({ id, title: meta?.title || e.title || id, thumb: meta?.previewThumbnailURL ?? '', channel: { name: meta?.owner?.displayName || e.name } })

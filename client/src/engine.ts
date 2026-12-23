@@ -174,6 +174,7 @@ export type LiveLinks = { links: Record<string, string>; variants?: Record<strin
 
 /** the worker tries each source in order */
 export const getLive = (login: string) => api.getLive(login) as Promise<LiveLinks>
+export const isCustomSource = (id: string) => api.isCustomSource(id) as boolean
 
 /** muted stream inside a box with a <video>. only one plays at a time */
 export const startPreview = (box: HTMLElement | null, login: string) => startChannelPreview(box, login)

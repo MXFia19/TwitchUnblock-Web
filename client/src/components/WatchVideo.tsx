@@ -12,6 +12,7 @@ import { videoTile } from '../multi/engine-multi'
 import { mountPlayer, type EnginePlayer } from '../player/engine-player'
 import { navigate, PATHS } from '../router'
 import { isTv } from '../tv/remote'
+import { countPlay } from '../usage'
 import { ChannelAbout } from './ChannelAbout'
 import { CollectionQueue } from './CollectionQueue'
 import { MultiToggle } from './MultiToggle'
@@ -106,7 +107,10 @@ function mountVideo(hosts: Hosts, source: Source, cb: Callbacks): () => void {
 
   const { player, release: releasePlayer } = mountPlayer(hosts.player, {
     fullscreenTarget: hosts.frame,
-    onError: () => cb.setStatus('error'),
+    onError: () => {
+      countPlay('vod_play_fail')
+      cb.setStatus('error')
+    },
     onWorkerDown: (base) => {
       if (navigator.onLine === false) return false
       const next = linksAvoiding(base, current.links)
@@ -157,6 +161,8 @@ async function startVideo({ id, login, at }: Source, { player, chat, current, cb
   ])
   if (!isCurrent()) return
   cb.setInfo(info)
+  // the stats leave out the unlisted ones
+  if (!isUnlisted(id)) countPlay(typeof links !== 'string' && hasLinks(links) ? 'vod' : 'vod_fail')
   if (typeof links === 'string') return cb.setStatus(links)
   if (!hasLinks(links)) return cb.setStatus('missing')
   Object.assign(current, links)

@@ -12,12 +12,14 @@ import { startTooltips } from './lib/tooltip'
 import { navigate, startRouter } from './router'
 import { startSession } from './session'
 import { startRemote } from './tv/remote'
+import { startUsage } from './usage'
 
 adoptEngineToast()
 startTooltips()
 startRouter()
 startMulti()
 startSession()
+startUsage()
 startRemote()
 
 // installable. a stream notification opens its channel here (sw.js)
