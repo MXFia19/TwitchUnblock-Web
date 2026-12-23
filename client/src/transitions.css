@@ -486,6 +486,44 @@
 @keyframes channel-page-out { to { opacity: 0; } }
 @keyframes channel-page-in { from { opacity: 0; transform: translateY(var(--page-slide-distance)); } }
 
+/* ── the sidebar's collapse ── */
+/* texts dissolve like a puff of smoke and condense back once there is room */
+.side-puff {
+  transform-origin: left center;
+  transition:
+    opacity   var(--reveal-dur) var(--resize-ease),
+    filter    var(--reveal-dur) var(--resize-ease),
+    transform var(--reveal-dur) var(--resize-ease);
+}
+[data-collapsed="true"] .side-puff {
+  opacity: 0;
+  filter: blur(6px);
+  transform: scale(1.06);
+  transition-duration: 200ms;
+}
+/* notification badge (03): the live dot pops over the photo as the count leaves */
+.side-dot {
+  opacity: 0;
+  transform: scale(0);
+  filter: blur(var(--badge-blur));
+  transition:
+    transform var(--badge-pop-close-dur)  var(--badge-close-ease),
+    opacity   var(--badge-fade-close-dur) var(--badge-close-ease),
+    filter    var(--badge-pop-close-dur)  var(--badge-close-ease);
+}
+[data-collapsed="true"] .side-dot {
+  opacity: 1;
+  transform: scale(1);
+  filter: blur(0);
+  transition:
+    transform var(--badge-pop-dur)  var(--badge-pop-ease) 100ms,
+    opacity   var(--badge-fade-dur) var(--badge-pop-ease) 100ms,
+    filter    var(--badge-pop-dur)  var(--badge-pop-ease) 100ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .side-puff, .side-dot { filter: none !important; transform: none !important; transition: opacity 150ms ease !important; }
+}
+
 /* ── card resize (01): the chat slides out of the window ── */
 /* its slot shrinks and the chat keeps its width, so it leaves by the right edge while the
    video takes the space */

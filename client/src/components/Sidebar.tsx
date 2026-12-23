@@ -31,7 +31,7 @@ export function Sidebar({ channels, isCollapsed, onToggle }: Props) {
       )}
     >
       <div className="relative flex h-12 shrink-0 items-center overflow-hidden">
-        <h2 className={cn('whitespace-nowrap pl-5 text-sm font-semibold', FADES_OUT)}>{t('rail_title')}</h2>
+        <h2 className="side-puff whitespace-nowrap pl-5 text-sm font-semibold">{t('rail_title')}</h2>
         {/* 6 px left when collapsed: centered over the photos */}
         <span className="absolute right-3 transition-transform duration-[var(--resize-dur)] ease-[var(--resize-ease)] motion-reduce:transition-none group-data-[collapsed=true]/side:-translate-x-1.5">
           <button
@@ -64,7 +64,6 @@ export function Sidebar({ channels, isCollapsed, onToggle }: Props) {
 
 // collapsing lives in css, not React: no repaint of hundreds of rows
 const WHEN_COLLAPSED_HIDE = 'group-data-[collapsed=true]/side:hidden'
-const FADES_OUT = 'transition-opacity duration-150 group-data-[collapsed=true]/side:opacity-0'
 const slideBackground = (list: HTMLUListElement | null) => (list ? hoverBackground(list, 'a', 'inset-x-2 rounded-lg bg-surface') : undefined)
 /** the text keeps its width and the row clips it */
 const ROW = 'relative flex h-13 items-center gap-3 overflow-hidden rounded-lg px-3'
@@ -124,7 +123,7 @@ const SidebarBody = memo(function SidebarBody({ channels }: { channels: Async<Ch
 function OfflineLabel() {
   return (
     <li role="presentation" className="overflow-hidden whitespace-nowrap px-3 pb-1 pt-4 text-xs font-medium text-subtle">
-      <span className={FADES_OUT}>{t('offline_channels')}</span>
+      <span className="side-puff inline-block">{t('offline_channels')}</span>
     </li>
   )
 }
@@ -132,17 +131,18 @@ function OfflineLabel() {
 function ChannelRow({ channel: c }: { channel: Channel }) {
   const isLive = Boolean(c.stream)
   return (
-    <li>
+    // rows off screen are not painted, so hundreds of them can collapse at once
+    <li className="[contain-intrinsic-height:52px] [content-visibility:auto]">
       <a
         href={PATHS.channel(c.login)}
         title={c.name}
-        className={ROW}
+        className={cn(ROW, '-outline-offset-2')}
       >
         <span className="relative shrink-0">
           <Avatar src={c.avatar} name={c.name} isLazy className={cn('size-8 text-sm', !isLive && 'opacity-50 grayscale')} />
-          {isLive && <span className="absolute -bottom-0.5 -right-0.5 hidden size-2.5 rounded-full bg-live ring-2 ring-panel group-data-[collapsed=true]/side:block" aria-hidden="true" />}
+          {isLive && <span className="side-dot absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full bg-live ring-2 ring-panel" aria-hidden="true" />}
         </span>
-        <span className={cn('flex items-center gap-3', ROW_TEXT)}>
+        <span className={cn('side-puff flex items-center gap-3', ROW_TEXT)}>
           <RowText channel={c} />
         </span>
       </a>
