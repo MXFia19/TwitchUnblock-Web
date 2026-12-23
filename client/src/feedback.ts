@@ -8,7 +8,7 @@ import { SITE_VERSION } from '../../public/assets/js/usage.js'
 import { toast } from './engine'
 import { lang, t, ui } from './i18n'
 import { watching } from './journal'
-import { read, write } from './lib/storage'
+import { forget, read, write } from './lib/storage'
 import { shrinkImage } from './lib/shrinkImage'
 import { noteHealth, playerReport } from './player/engine-player'
 import { getSession, subscribeSession } from './session'
@@ -28,7 +28,7 @@ export type Message = { f: 'u' | 'a'; m?: string; s?: string; at: number; ph?: n
 type Remote = { id: string; status?: string; updatedAt?: number; lastFrom?: 'u' | 'a'; thread?: Message[]; closed?: boolean; full?: boolean; gone?: boolean }
 
 /** saved with the same key and fields as the previous interface */
-export type Report = Omit<Remote, 'gone'> & { token: string; at: number; kind: Kind; text: string; seen?: number }
+export type Report = Omit<Remote, 'gone'> & { token: string; at: number; kind: Kind; text: string; seen?: number; /** the Twitch account it is signed with */ user?: string }
 
 // ── saved ──
 
@@ -169,11 +169,12 @@ export async function send() {
   const message = draft.message.trim()
   if (current.isBusy || !attached) return
   if (message.length < MIN_LENGTH) return set({ note: t('fb_short') })
-  const { status, login } = getSession()
+  const { status, login, userId } = getSession()
   const name = draft.name.trim().replace(/\s+/g, ' ')
   const signature = status === 'in' && login
     ? draft.isSigned && { name: login, nameSource: 'twitch' }
     : name && { name, nameSource: 'pseudo' }
+  const user = signature && signature.nameSource === 'twitch' ? userId ?? undefined : undefined
   set({ isBusy: true, note: '' })
   try {
     const sent = (await api.sendFeedback({
@@ -181,9 +182,10 @@ export async function send() {
       platform: 'web', version: SITE_VERSION, info: attached.info, photos: draft.photos, errors: attached.errors,
       ...(attached.journal.length ? { journal: attached.journal } : {}),
     })) as { id?: string; token?: string; photosDropped?: number }
-    if (sent.id && sent.token) {
+    // signed out meanwhile: it waits in the account
+    if (sent.id && sent.token && (!user || getSession().userId === user)) {
       const at = Date.now()
-      saveReports([{ id: sent.id, token: sent.token, at, kind: draft.kind, text: message.slice(0, 200), status: 'new', updatedAt: at, lastFrom: 'u', seen: at }, ...savedReports()])
+      saveReports([{ id: sent.id, token: sent.token, at, kind: draft.kind, text: message.slice(0, 200), status: 'new', updatedAt: at, lastFrom: 'u', seen: at, user }, ...savedReports()])
     }
     set({ isOpen: false, draft: { ...current.draft, ...NO_TEXT } })
     if (sent.photosDropped) toast(t('fb_sent_no_photos'), 'error')
@@ -276,16 +278,28 @@ async function recover() {
     const at = i.at || i.updatedAt || Date.now()
     const text = i.thread?.find((m) => m.f !== 'a' && m.m)?.m ?? ''
     // read already: no badge for every old one
-    return { ...update({ id: i.id, token: i.token, at, kind: i.kind ?? 'other', text: text.slice(0, 200) }, i), seen: now(i) }
+    return { ...update({ id: i.id, token: i.token, at, kind: i.kind ?? 'other', text: text.slice(0, 200) }, i), seen: now(i), user: userId }
   })
   if (added.length) saveReports([...savedReports(), ...added].toSorted((a, b) => b.at - a.at))
+}
+
+/** on a shared computer, signed reports leave with their account. recover() brings them back */
+function dropOtherAccounts() {
+  const { status, userId } = getSession()
+  if (status !== 'in' && status !== 'out') return
+  const mine = savedReports().filter((r) => !r.user || (status === 'in' && r.user === userId))
+  if (mine.length === savedReports().length) return
+  forget(RECOVERED_KEY)
+  saveReports(mine)
+  if (current.view.name === 'thread') show({ name: 'mine' })
 }
 
 const FIRST_REFRESH_MS = 4000
 const REFRESH_EVERY_MS = 3 * 60_000
 
 export function startFeedback() {
+  dropOtherAccounts()
   setTimeout(() => void refresh(), FIRST_REFRESH_MS)
   setInterval(() => { if (!document.hidden) void refresh() }, REFRESH_EVERY_MS)
-  subscribeSession(() => void recover())
+  subscribeSession(() => { dropOtherAccounts(); void recover() })
 }
