@@ -10,6 +10,7 @@ import {
 } from '../feedback'
 import type { IconName } from '../icons'
 import { lang, t, ui } from '../i18n'
+import { SLIDE } from '../lib/slide'
 import { cn } from '../lib/cn'
 import { hoverBackground } from '../lib/hoverBackground'
 import { useSession } from '../session'
@@ -26,13 +27,6 @@ const statusLabel = (status = 'new') => t(`fb_status_${status}`)
 const when = (at: number) => new Date(at).toLocaleString(lang(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
 const DEPTH: Record<View['name'], number> = { form: 0, mine: 1, log: 1, thread: 2 }
-
-/** page side-by-side (08) */
-const SLIDE = {
-  from: (side: number) => ({ opacity: 0, x: 8 * side, filter: 'blur(3px)' }),
-  shown: { opacity: 1, x: 0, filter: 'blur(0px)' },
-  to: (side: number) => ({ opacity: 0, x: -8 * side, filter: 'blur(3px)' }),
-}
 
 /** the button that opened a page leaves with the old one */
 const takeFocus = (page: HTMLElement | null) => { if (page?.closest('dialog')?.open) page.focus({ preventScroll: true }) }
