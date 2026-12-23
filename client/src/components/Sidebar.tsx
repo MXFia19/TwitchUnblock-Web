@@ -23,6 +23,7 @@ export function Sidebar({ channels, isCollapsed, onToggle }: Props) {
   return (
     <aside
       data-chrome
+      data-tour="following"
       aria-label={t('rail_title')}
       data-collapsed={isCollapsed}
       data-tip-side={isCollapsed ? 'right' : undefined}

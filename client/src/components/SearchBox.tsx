@@ -66,7 +66,7 @@ export function SearchBox() {
 
   return (
     <>
-      <label ref={box} className="flex h-10 min-w-0 flex-1 cursor-text items-center gap-2 rounded-xl bg-surface pl-4 pr-3 text-sm text-subtle shadow-field transition-shadow duration-150 focus-within:shadow-field-focus">
+      <label ref={box} data-tour="search" className="flex h-10 min-w-0 flex-1 cursor-text items-center gap-2 rounded-xl bg-surface pl-4 pr-3 text-sm text-subtle shadow-field transition-shadow duration-150 focus-within:shadow-field-focus">
         <span className="sr-only">{t('search')}</span>
         {/* placeholder=" " lets :placeholder-shown tell when it is empty */}
         <span className="relative flex min-w-0 flex-1">

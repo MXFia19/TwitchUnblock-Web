@@ -97,7 +97,17 @@
 .t-dialog.t-drawer[open] { transform: none; }
 @starting-style { .t-dialog.t-drawer[open] { opacity: 1; transform: translateY(100%); } }
 
+/* the guided tour: the veil fades, the bubble grows, and from step to step both travel (01) */
+.t-dialog.t-tour, .t-dialog.t-tour[open] { transform: none; }
+.t-tour::backdrop { background: none; }
+.t-tour-veil { transition: clip-path var(--resize-dur) var(--resize-ease); }
+.t-tour-bubble { transition: transform var(--resize-dur) var(--resize-ease); }
+.t-tour-panel { transform: scale(var(--modal-scale-close)); transition: transform var(--modal-open-dur) var(--modal-ease); }
+.t-tour[open] .t-tour-panel { transform: none; }
+@starting-style { .t-tour[open] .t-tour-panel { transform: scale(var(--modal-scale)); } }
+
 @media (prefers-reduced-motion: reduce) {
+  .t-tour-veil, .t-tour-bubble, .t-tour-panel { transition: none !important; }
   .t-modal, .t-dialog, .t-dialog::backdrop { transition: none !important; }
 }
 

@@ -74,6 +74,33 @@ const UI = {
   allHidden: ['You’ve hidden every live channel here.', 'Tu as masqué toutes les chaînes en live ici.', 'Ocultaste todos los canales en directo de aquí.', 'Hai nascosto tutti i canali in diretta qui.', 'Вы скрыли здесь все каналы в эфире.', '你已隱藏這裡所有直播中的頻道。', 'أخفيت كل القنوات المباشرة هنا.'],
   photoUnreadable: ['Couldn’t open that image. Try a JPG or PNG.', 'Impossible d’ouvrir cette image. Essaie un JPG ou un PNG.', 'No se pudo abrir esa imagen. Prueba con un JPG o PNG.', 'Impossibile aprire l’immagine. Prova con un JPG o un PNG.', 'Не удалось открыть изображение. Попробуйте JPG или PNG.', '無法開啟該圖片。請改用 JPG 或 PNG。', 'تعذّر فتح الصورة. جرّب JPG أو PNG.'],
   removePhoto: ['Remove screenshot', 'Retirer la capture', 'Quitar captura', 'Rimuovi lo screenshot', 'Убрать скриншот', '移除截圖', 'إزالة لقطة الشاشة'],
+  tourFollowing: [
+    'The channels you follow, live ones first. No account needed: use “{follow}” on any channel.',
+    'Les chaînes que tu suis, les lives d’abord. Pas besoin de compte : utilise « {follow} » sur une chaîne.',
+    'Los canales que sigues, primero los que están en directo. No necesitas cuenta: usa «{follow}» en cualquier canal.',
+    'I canali che segui, prima quelli in diretta. Non serve un account: usa «{follow}» su qualsiasi canale.',
+    'Каналы, которые вы отслеживаете: сначала те, что в эфире. Аккаунт не нужен: нажмите «{follow}» на любом канале.',
+    '你追隨的頻道，直播中的排在前面。不需要帳號：在任何頻道點「{follow}」即可。',
+    'القنوات التي تتابعها، والمباشرة أولًا. لا تحتاج إلى حساب: استخدم «{follow}» في أي قناة.',
+  ],
+  tourBrowse: [
+    '{explore} has every category. {multi} plays up to {n} channels at once.',
+    '{explore} réunit toutes les catégories. {multi} lit jusqu’à {n} chaînes à la fois.',
+    '{explore} reúne todas las categorías. {multi} reproduce hasta {n} canales a la vez.',
+    '{explore} raccoglie tutte le categorie. {multi} riproduce fino a {n} canali insieme.',
+    '«{explore}»: все категории. «{multi}»: до {n} каналов одновременно.',
+    '「{explore}」有所有分類。「{multi}」可同時播放最多 {n} 個頻道。',
+    '«{explore}»: كل الفئات. «{multi}»: حتى {n} قنوات في الوقت نفسه.',
+  ],
+  tourAccount: [
+    'Logging in is optional: it brings the channels you follow and lets you chat. Your settings are here too, and so is this tour.',
+    'La connexion est facultative : elle récupère les chaînes que tu suis et te permet d’écrire dans le chat. Tes réglages sont ici aussi, avec cette visite.',
+    'Iniciar sesión es opcional: trae los canales que sigues y te deja escribir en el chat. Aquí también están tus ajustes y este recorrido.',
+    'L’accesso è facoltativo: porta i canali che segui e ti fa scrivere in chat. Qui trovi anche le impostazioni e questo tour.',
+    'Входить не обязательно: вход загрузит каналы, которые вы отслеживаете, и позволит писать в чат. Здесь же настройки и этот тур.',
+    '登入為選用：可帶入你追隨的頻道，並在聊天室發言。設定和這個導覽也在這裡。',
+    'تسجيل الدخول اختياري: يجلب القنوات التي تتابعها ويتيح لك الكتابة في الدردشة. هنا أيضًا إعداداتك وهذه الجولة.',
+  ],
 } satisfies Record<string, string[]>
 
 type UiKey = keyof typeof UI

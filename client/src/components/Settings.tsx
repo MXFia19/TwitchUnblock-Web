@@ -8,6 +8,7 @@ import { openHidden } from '../lists'
 import { openNotifications } from '../push'
 import { useSession } from '../session'
 import { syncSettings } from '../settings-sync'
+import { openTour } from '../tour'
 import { isTv } from '../tv/remote'
 import { onShareUsage } from '../usage'
 import type { IconName } from '../icons'
@@ -62,6 +63,7 @@ export function Settings() {
       {!isTv && <div key="backup"><WindowRow icon="archive" label={t('backup')} onOpen={openBackup} /></div>}
       <div key="usage"><PrefSwitch row={USAGE} onChange={onShareUsage} /></div>
       <div key="feedback"><WindowRow icon="bug" label={t('feedback_short')} count={unread} onOpen={() => openFeedback()} /></div>
+      <div key="tour"><WindowRow icon="route" label={t('replay_tutorial')} onOpen={openTour} /></div>
     </SharedLayoutBg>
   )
 }

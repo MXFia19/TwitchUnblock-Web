@@ -7,7 +7,6 @@ import { popoverDropdown } from '../lib/surface'
 import { Icon } from './Icon'
 import { SharedLayoutBg } from './SharedLayoutBg'
 
-const MENU_ID = 'language-menu'
 const GAP_PX = 6
 const MARGIN_PX = 16
 /** tall enough for every language */
@@ -28,8 +27,8 @@ function place(menu: HTMLElement, trigger: HTMLElement) {
   })
 }
 
-/** a popover inside the account menu */
-export function LanguageMenu() {
+/** a popover inside the account menu, or the tour */
+export function LanguageMenu({ id = 'language-menu' }: { id?: string }) {
   const { prefs, savePrefs } = playerPrefs()
   const trigger = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
@@ -45,12 +44,12 @@ export function LanguageMenu() {
     return () => document.removeEventListener('scroll', onScroll, true)
   }, [])
 
-  const pick = (id: string) => {
+  const pick = (picked: string) => {
     menu.current?.hidePopover()
-    if (id === current) return
-    prefs.lang = id || null
+    if (picked === current) return
+    prefs.lang = picked || null
     savePrefs()
-    changeLang(id)
+    changeLang(picked)
   }
 
   return (
@@ -58,7 +57,7 @@ export function LanguageMenu() {
       <button
         ref={trigger}
         type="button"
-        popoverTarget={MENU_ID}
+        popoverTarget={id}
         className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium"
       >
         <Icon name="globe" className="size-[18px] text-muted" />
@@ -67,7 +66,7 @@ export function LanguageMenu() {
         <Icon name="chevron-down" className="size-4 text-muted" />
       </button>
       <div
-        id={MENU_ID}
+        id={id}
         ref={(el) => { menu.current = el; return popoverDropdown(el) }}
         popover="auto"
         onBeforeToggle={(e) => { if (e.newState === 'open' && trigger.current) place(e.currentTarget, trigger.current) }}

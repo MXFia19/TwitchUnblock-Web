@@ -23,7 +23,7 @@ export function TopBar({ current }: { current: string }) {
         <a href={PATHS.home} aria-label="TwitchUnblock" className="press grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-accent-fg md:ml-[calc(max(0.75rem,env(safe-area-inset-left))-6px)]">
           <Logo />
         </a>
-        <nav className="flex shrink-0 items-center gap-4 whitespace-nowrap max-md:hidden lg:gap-6">
+        <nav data-tour="browse" className="flex shrink-0 items-center gap-4 whitespace-nowrap max-md:hidden lg:gap-6">
           {nav(videos).map((item) => (
             <a key={item.page} href={item.href} aria-current={current === item.page ? 'page' : undefined} className={NAV_LINK}>
               {item.label}
@@ -36,7 +36,7 @@ export function TopBar({ current }: { current: string }) {
 
       <div className="flex shrink-0 items-center justify-end gap-1">
         <DownloadStatus />
-        <AccountButton />
+        <div data-tour="account" className="flex items-center gap-1"><AccountButton /></div>
       </div>
     </header>
   )

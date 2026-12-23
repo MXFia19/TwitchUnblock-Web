@@ -15,11 +15,12 @@ const tabs = (multi: string): { href: string; label: string; icon: IconName }[] 
 export function TabBar({ current }: { current: string }) {
   const multi = PATHS.multi(useMulti().tiles.map((x) => x.key))
   return (
-    <nav className="grid shrink-0 grid-cols-4 border-t border-line bg-panel pb-[env(safe-area-inset-bottom)] md:hidden">
+    <nav data-tour="browse" className="grid shrink-0 grid-cols-4 border-t border-line bg-panel pb-[env(safe-area-inset-bottom)] md:hidden">
       {tabs(multi).map((tab) => (
         <a
           key={tab.href}
           href={tab.href}
+          data-tour={tab.href === PATHS.following ? 'following' : undefined}
           aria-current={current === tab.href ? 'page' : undefined}
           className="flex h-14 flex-col items-center justify-center gap-1 text-xs font-medium text-muted aria-[current=page]:text-accent-hi"
         >
