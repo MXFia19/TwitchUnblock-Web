@@ -26,6 +26,8 @@ export function Tabs({ tabs, label }: { tabs: Tab[]; label: string }) {
     }
     // the first position and any resize are not animated
     const observer = new ResizeObserver(() => {
+      // it also reports when it starts, with the pill already on its way
+      if (el.style.width === `${current.offsetWidth}px`) return
       el.style.transition = 'none'
       place()
       void el.offsetWidth
