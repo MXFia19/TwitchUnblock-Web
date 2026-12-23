@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { applyChatPrefs } from '../chat/engine-chat'
 import { playerPrefs, subscribePrefs } from '../engine'
+import { openFeedback, useUnread } from '../feedback'
 import { t, ui } from '../i18n'
 import { openNotifications } from '../push'
 import { useSession } from '../session'
@@ -45,16 +46,18 @@ const USAGE: Row = { key: 'shareUsage', label: 'share_usage', icon: 'chart-colum
 
 export function Settings() {
   const isSignedIn = useSession().status === 'in'
+  const unread = useUnread()
   return (
     <SharedLayoutBg data-tip-side="left">
       {GROUPS.flatMap((g) => [
         ...g.rows.map((r) => <div key={r.key}><PrefSwitch row={r} /></div>),
         <div key={g.title} className="pointer-events-none my-1 h-px bg-line" />,
       ])}
-      {!isTv && <div key="notifications"><NotificationsRow /></div>}
+      {!isTv && <div key="notifications"><WindowRow icon="bell" label={t('push_title')} onOpen={openNotifications} /></div>}
       <div key="language"><LanguageMenu /></div>
       {isSignedIn && <div key="sync"><PrefSwitch row={SYNC} onChange={(isOn) => { if (isOn) syncSettings({ isPull: true }) }} /></div>}
       <div key="usage"><PrefSwitch row={USAGE} onChange={onShareUsage} /></div>
+      <div key="feedback"><WindowRow icon="bug" label={t('feedback_short')} count={unread} onOpen={() => openFeedback()} /></div>
     </SharedLayoutBg>
   )
 }
@@ -103,12 +106,15 @@ function PrefSwitch({ row, onChange }: { row: Row; onChange?: (isOn: boolean) =>
   )
 }
 
-/** opens their own window */
-function NotificationsRow() {
+type WindowRowProps = { icon: IconName; label: string; count?: number; onOpen: () => void }
+
+/** opens its own window */
+function WindowRow({ icon, label, count = 0, onOpen }: WindowRowProps) {
   return (
-    <button type="button" aria-haspopup="dialog" onClick={openNotifications} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium">
-      <Icon name="bell" className="size-[18px] text-muted" />
-      <span className="flex-1">{t('push_title')}</span>
+    <button type="button" aria-haspopup="dialog" onClick={onOpen} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium">
+      <Icon name={icon} className="size-[18px] text-muted" />
+      <span className="flex-1">{label}</span>
+      {count > 0 && <span aria-label={t('fb_unread', { n: count })} className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-xs font-medium tabular-nums text-accent-fg">{count}</span>}
       <Icon name="chevron-right" className="size-4 text-muted rtl:-scale-x-100" />
     </button>
   )

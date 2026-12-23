@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { DownloadDialog } from './components/DownloadDialog'
+import { FeedbackDialog } from './components/FeedbackDialog'
 import { Home } from './components/Home'
 import { NotificationsDialog } from './components/NotificationsDialog'
 import { Sidebar } from './components/Sidebar'
@@ -73,6 +74,7 @@ export default function App() {
       {!WATCH_PAGES.includes(route.page) && <TabBar current={NAV_OF[route.page] ?? ''} />}
       <DownloadDialog />
       <NotificationsDialog channels={channels} />
+      <FeedbackDialog />
     </div>
   )
 }

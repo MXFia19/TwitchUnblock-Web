@@ -183,12 +183,12 @@ function Slider({ range, duration, onChange }: SliderProps) {
   )
 }
 
-type ButtonProps = { onClick: () => void; children: ReactNode; isMain?: boolean; isDisabled?: boolean }
+type ButtonProps = { onClick?: () => void; children: ReactNode; isMain?: boolean; isDisabled?: boolean; isSubmit?: boolean }
 
-export function Button({ onClick, children, isMain, isDisabled }: ButtonProps) {
+export function Button({ onClick, children, isMain, isDisabled, isSubmit }: ButtonProps) {
   return (
     <button
-      type="button"
+      type={isSubmit ? 'submit' : 'button'}
       onClick={onClick}
       disabled={isDisabled}
       className={cn(

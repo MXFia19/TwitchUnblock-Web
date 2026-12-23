@@ -3,10 +3,10 @@ import { t } from '../i18n'
 import { resizeToContent } from '../lib/surface'
 import { Icon } from './Icon'
 
-type Props = { isOpen: boolean; onClose: () => void; title: string; subtitle?: string; children: ReactNode }
+type Props = { isOpen: boolean; onClose: () => void; title: string; subtitle?: string; onBack?: () => void; children: ReactNode }
 
 /** a centered window. native: Esc and focus come for free, and its height follows the content */
-export function Dialog({ isOpen, onClose, title, subtitle, children }: Props) {
+export function Dialog({ isOpen, onClose, title, subtitle, onBack, children }: Props) {
   const titleId = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -28,6 +28,7 @@ export function Dialog({ isOpen, onClose, title, subtitle, children }: Props) {
           <div ref={resizeToContent} className="t-resize overflow-hidden">
             <div className="p-5">
               <div className="flex items-start gap-3">
+                {onBack && <button type="button" onClick={onBack} aria-label={t('back')} className="press -ml-1.5 -mr-1 -mt-1 grid size-9 shrink-0 place-items-center rounded-lg text-muted hover:text-fg"><Icon name="chevron-left" className="rtl:-scale-x-100" /></button>}
                 <div className="min-w-0 flex-1">
                   <h2 id={titleId} className="text-balance text-lg font-medium">{title}</h2>
                   {subtitle && <p title={subtitle} className="truncate text-sm text-muted">{subtitle}</p>}

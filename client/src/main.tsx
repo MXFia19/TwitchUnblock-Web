@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { toast } from '../../public/assets/js/util.js'
 import App from './App'
 import { followOtherTabs } from './engine'
+import { startFeedback } from './feedback'
 import './index.css'
 // after App, so it wins over the engine's css
 import './transitions.css'
@@ -30,6 +31,7 @@ startProgressSync()
 startSession()
 startUsage()
 startPush()
+startFeedback()
 startRemote()
 
 // installable. a stream notification opens its channel here (sw.js)
