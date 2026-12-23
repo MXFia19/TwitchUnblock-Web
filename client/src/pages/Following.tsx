@@ -1,6 +1,7 @@
 import { Avatar } from '../components/Avatar'
+import { PinButton } from '../components/CardButtons'
 import { EmptyState } from '../components/EmptyState'
-import { StreamGrid } from '../components/StreamGrid'
+import { ON_TITLE, StreamGrid } from '../components/StreamGrid'
 import type { Channel, Stream } from '../engine'
 import { t, ui } from '../i18n'
 import type { Async } from '../lib/useAsync'
@@ -21,6 +22,7 @@ export function Following({ channels }: { channels: Async<Channel[]> }) {
           <StreamGrid
             isLoading={channels.status === 'loading'}
             streams={live}
+            button={(s) => <PinButton login={s.login} name={s.name} className={ON_TITLE} />}
             empty={<EmptyState icon="users" title={t(list.length ? 'no_live_followed' : 'offline_none')} link={{ href: PATHS.explore, label: ui('exploreCategories') }} />}
           />
         )}
@@ -34,13 +36,14 @@ function OfflineList({ channels }: { channels: Channel[] }) {
   return (
     <section aria-labelledby="following-offline">
       <h2 id="following-offline" className="mb-4 text-balance text-lg font-medium">{t('offline_channels')}</h2>
-      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5 2xl:grid-cols-6">
+      <ul data-moves className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5 2xl:grid-cols-6">
         {channels.map((c) => (
-          <li key={c.login}>
-            <a href={PATHS.channel(c.login)} title={c.name} className="flex items-center gap-3 rounded-lg p-2 transition-colors duration-150 hover:bg-surface">
+          <li key={c.login} className="group/item relative">
+            <a href={PATHS.channel(c.login)} title={c.name} className="flex items-center gap-3 rounded-lg p-2 pr-10 transition-colors duration-150 hover:bg-surface">
               <Avatar src={c.avatar} name={c.name} isLazy className="size-9 text-sm opacity-60 grayscale" />
               <span className="truncate text-sm text-muted">{c.name}</span>
             </a>
+            <PinButton login={c.login} name={c.name} className="inset-y-0 right-1.5 my-auto" />
           </li>
         ))}
       </ul>

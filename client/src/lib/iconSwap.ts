@@ -1,5 +1,5 @@
-const ENTER: Keyframe[] = [{ opacity: 0, transform: 'scale(0.25)', filter: 'blur(4px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }]
-const TIMING: KeyframeAnimationOptions = { duration: 250, easing: 'cubic-bezier(0.2, 0, 0, 1)' }
+export const ENTER: Keyframe[] = [{ opacity: 0, transform: 'scale(0.25)', filter: 'blur(4px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }]
+export const TIMING: KeyframeAnimationOptions = { duration: 250, easing: 'cubic-bezier(0.2, 0, 0, 1)' }
 
 /** icon swap (09) for buttons whose svg the engine replaces: the old one fades under the new one */
 export function iconSwap(button: HTMLElement) {

@@ -5,7 +5,10 @@ import { cn } from '../lib/cn'
 import { hoverBackground } from '../lib/hoverBackground'
 import { t, ui, useLang } from '../i18n'
 import { PATHS } from '../router'
+import { usePinned } from '../lists'
 import { Avatar } from './Avatar'
+import { PinButton } from './CardButtons'
+import { PinMark } from './PinMark'
 import { Viewers } from './Viewers'
 
 type Props = {
@@ -53,7 +56,7 @@ export function Sidebar({ channels, isCollapsed, onToggle }: Props) {
         <ul aria-hidden="true" className={cn('t-skel-skeleton overflow-hidden px-2 pt-1', isLoading && 'is-pulsing')}>
           <SkeletonRows />
         </ul>
-        <ul ref={slideBackground} aria-busy={isLoading} className="t-skel-content isolate overflow-y-auto overscroll-contain px-2 pb-4 pt-1">
+        <ul ref={slideBackground} data-moves aria-busy={isLoading} className="t-skel-content isolate overflow-y-auto overscroll-contain px-2 pb-4 pt-1">
           {!isLoading && <SidebarBody channels={channels} />}
         </ul>
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-4 bg-panel [-webkit-mask-image:linear-gradient(to_top,black,transparent)]" />
@@ -64,7 +67,7 @@ export function Sidebar({ channels, isCollapsed, onToggle }: Props) {
 
 // collapsing lives in css, not React: no repaint of hundreds of rows
 const WHEN_COLLAPSED_HIDE = 'group-data-[collapsed=true]/side:hidden'
-const slideBackground = (list: HTMLUListElement | null) => (list ? hoverBackground(list, 'a', 'inset-x-2 rounded-lg bg-surface') : undefined)
+const slideBackground = (list: HTMLUListElement | null) => (list ? hoverBackground(list, 'li:has(a)', 'inset-x-2 rounded-lg bg-surface') : undefined)
 /** the text keeps its width and the row clips it */
 const ROW = 'relative flex h-13 items-center gap-3 overflow-hidden rounded-lg px-3'
 const ROW_TEXT = 'w-[180px] shrink-0'
@@ -132,7 +135,7 @@ function ChannelRow({ channel: c }: { channel: Channel }) {
   const isLive = Boolean(c.stream)
   return (
     // rows off screen are not painted, so hundreds of them can collapse at once
-    <li className="[contain-intrinsic-height:52px] [content-visibility:auto]">
+    <li className="group/item relative [contain-intrinsic-height:52px] [content-visibility:auto]">
       <a
         href={PATHS.channel(c.login)}
         title={c.name}
@@ -146,20 +149,27 @@ function ChannelRow({ channel: c }: { channel: Channel }) {
           <RowText channel={c} />
         </span>
       </a>
+      <PinButton isQuiet login={c.login} name={c.name} className={cn('inset-y-0 right-2 my-auto pointer-coarse:hidden', WHEN_COLLAPSED_HIDE)} />
     </li>
   )
 }
 
 function RowText({ channel: c }: { channel: Channel }) {
   const s = c.stream
+  const isPinned = usePinned().includes(c.login)
   return (
     <>
       <span className="min-w-0 flex-1">
-        <span className={cn('block truncate text-sm font-medium', !s && 'text-muted')}>{c.name}</span>
+        <span className={cn('flex items-center gap-1.5 text-sm font-medium', !s && 'text-muted')}>
+          <span className="truncate">{c.name}</span>
+          {/* takes no room while unpinned */}
+          <PinMark isOn={isPinned} className={cn('size-3 text-subtle', !isPinned && '-mr-4.5')} />
+        </span>
         <span title={s?.game || undefined} className="block truncate text-xs text-subtle">{s ? s.game || t('live_now') : t('offline')}</span>
       </span>
       {s && (
-        <Viewers value={s.viewers} className="shrink-0 text-muted" />
+        // its place goes to the pin
+        <Viewers value={s.viewers} className="shrink-0 text-muted transition-opacity duration-150 group-hover/item:opacity-0 group-has-[button:focus-visible]/item:opacity-0" />
       )}
     </>
   )

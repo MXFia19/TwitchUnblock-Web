@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { Stream } from '../engine'
 import { t, ui } from '../i18n'
 import { cardEntrance } from '../lib/cardEntrance'
+import { cn } from '../lib/cn'
 import { viewersLabel, viewersShort } from '../lib/format'
 import { PATHS } from '../router'
 import { Avatar } from './Avatar'
@@ -9,15 +10,18 @@ import { SkeletonReveal } from './SkeletonReveal'
 
 export const GRID = 'card-grid grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4'
 
-type Props = { isLoading: boolean; streams: Stream[]; empty: ReactNode; footer?: ReactNode }
+/** a button level with the card's title */
+export const ON_TITLE = '-right-1.5 bottom-[26px]'
 
-export function StreamGrid({ isLoading, streams, empty, footer }: Props) {
+type Props = { isLoading: boolean; streams: Stream[]; empty: ReactNode; footer?: ReactNode; /** over each card */ button?: (s: Stream) => ReactNode }
+
+export function StreamGrid({ isLoading, streams, empty, footer, button }: Props) {
   return (
     <SkeletonReveal isLoading={isLoading} skeleton={<StreamSkeleton />}>
       {streams.length ? (
         <>
-          <ul ref={cardEntrance} className={GRID}>
-            {streams.map((s) => <StreamCard key={s.login} stream={s} />)}
+          <ul ref={cardEntrance} data-moves className={GRID}>
+            {streams.map((s) => <StreamCard key={s.login} stream={s} button={button?.(s)} />)}
           </ul>
           {footer}
         </>
@@ -50,9 +54,9 @@ export function StreamSkeleton({ hasPhoto = true }: { hasPhoto?: boolean }) {
   )
 }
 
-function StreamCard({ stream: s }: { stream: Stream }) {
+function StreamCard({ stream: s, button }: { stream: Stream; button?: ReactNode }) {
   return (
-    <li>
+    <li className="group/item relative">
       <a href={PATHS.channel(s.login)} className="group block focus-visible:outline-none">
         <span className="relative block aspect-video overflow-hidden rounded-xl bg-surface ring-2 ring-transparent transition-[box-shadow] duration-150 group-hover:ring-accent group-focus-visible:ring-accent">
           {s.thumb && <img src={s.thumb} alt="" loading="lazy" className="img-edge size-full rounded-xl object-cover" />}
@@ -64,13 +68,14 @@ function StreamCard({ stream: s }: { stream: Stream }) {
         </span>
         <span className="mt-3 flex gap-3">
           <Avatar src={s.avatar} name={s.name} isLazy className="size-9 text-sm" />
-          <span className="min-w-0 flex-1">
+          <span className={cn('min-w-0 flex-1', button && 'pr-8')}>
             <span title={s.title || s.name} className="block truncate text-sm font-medium">{s.title || s.name}</span>
             <span title={s.name} className="block truncate text-xs text-muted">{s.name}</span>
             <span title={s.game || undefined} className="block truncate text-xs text-subtle">{s.game || ui('noCategory')}</span>
           </span>
         </span>
       </a>
+      {button}
     </li>
   )
 }

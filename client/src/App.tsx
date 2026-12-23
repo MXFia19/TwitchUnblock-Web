@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { DownloadDialog } from './components/DownloadDialog'
 import { FeedbackDialog } from './components/FeedbackDialog'
 import { Home } from './components/Home'
@@ -18,6 +18,7 @@ import { followedLogins, getAccountFollows, getChannels, subscribeFollows, type 
 import { sortFollowed } from './lib/sortFollowed'
 import { t, useLang } from './i18n'
 import { useAsync, type Async } from './lib/useAsync'
+import { pinnedFirst, usePinned } from './lists'
 import { followsRead } from './push'
 import { PATHS, routeOf, useHref, type Route } from './router'
 import { useSession } from './session'
@@ -49,7 +50,9 @@ export default function App() {
   const userId = session.status === 'in' ? session.userId : null
   const local = useSyncExternalStore(subscribeFollows, followedLogins)
   const load = useCallback(() => loadFollowed(userId, local), [userId, local])
-  const channels = useAsync(session.status === 'checking' ? null : load, CHANNELS_EVERY_MS)
+  const loaded = useAsync(session.status === 'checking' ? null : load, CHANNELS_EVERY_MS)
+  const pins = usePinned()
+  const channels = useMemo(() => (loaded.status === 'ready' ? { ...loaded, data: pinnedFirst(loaded.data, pins) } : loaded), [loaded, pins])
   const route = routeOf(new URL(href, location.origin)) ?? { page: 'home' }
   const title = route.page === 'channel' || route.page === 'videos' || route.page === 'clips' || route.page === 'schedule' ? `${route.login} - TwitchUnblock` : route.page === 'multi' ? `${t('multi_title')} - TwitchUnblock` : 'TwitchUnblock'
   useEffect(() => { document.title = title }, [title])
