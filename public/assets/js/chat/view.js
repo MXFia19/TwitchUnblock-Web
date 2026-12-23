@@ -1653,8 +1653,7 @@ export class ChatView {
   setStatus(state) {
     const s = this.el.status
     s.dataset.state = state
-    s.textContent = state === 'connecting' ? t('chat_connecting')
-      : state === 'disconnected' ? t('chat_disconnected')
+    s.textContent = state === 'disconnected' ? t('chat_disconnected')
       : state === 'offline' ? t('offline') : ''
   }
 
@@ -1966,7 +1965,7 @@ export class ChatView {
     this.el.login.hidden = writable || Boolean(this.o.prefs.hideAccount && !s.login && !s.token)
     if (writable) {
       const ready = Boolean(this.client?.canSend)
-      this.el.input.placeholder = ready ? t('chat_send_ph') : t('chat_connecting')
+      this.el.input.placeholder = t('chat_send_ph')
       this.el.input.disabled = !ready
       this.el.send.disabled = !ready
     } else {

@@ -1,5 +1,8 @@
 /** a quiet channel: stop waiting for its first message */
 const MAX_WAIT_MS = 4000
+/** enough lines for the whole screen, the rest is clipped */
+const LINE_PX = 26
+const LINES = Math.ceil(Math.max(screen.height, innerHeight) / LINE_PX)
 const WIDTHS = [72, 54, 88, 40, 66, 80, 48, 92, 60, 74, 44, 84, 56, 70, 90, 50, 64, 78]
 
 /** skeleton reveal (14) until the first message. returns what starts it again */
@@ -9,9 +12,9 @@ export function chatLoading(root: HTMLElement) {
   const skeleton = document.createElement('div')
   skeleton.className = 'chat-skel'
   skeleton.setAttribute('aria-hidden', 'true')
-  skeleton.append(...WIDTHS.map((width) => {
+  skeleton.append(...Array.from({ length: LINES }, (_, i) => {
     const line = document.createElement('span')
-    line.style.width = `${width}%`
+    line.style.width = `${WIDTHS[i % WIDTHS.length]}%`
     return line
   }))
   list.after(skeleton)
