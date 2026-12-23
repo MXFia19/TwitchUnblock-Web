@@ -1230,6 +1230,7 @@ export class Player {
             <div class="p-volume">
               <button class="p-btn p-mute" type="button">${icon('volume', 21)}</button>
               <input class="p-vol" type="range" min="0" max="1" step="0.05" aria-label="volume">
+              <span class="p-vol-val" aria-hidden="true"></span>
             </div>
             <span class="p-time vod-only"></span>
             <button class="p-live live-only" type="button"><span class="dot"></span><span class="p-live-text"></span></button>
@@ -1253,7 +1254,7 @@ export class Player {
       spinner: q('.p-spinner'), flash: q('.p-flash'), unmute: q('.p-unmute'),
       ui: q('.p-ui'), big: q('.p-big'), progress: q('.p-progress'), buffer: q('.p-buffer'),
       played: q('.p-played'), knob: q('.p-knob'), tip: q('.p-tip'), thumb: q('.p-thumb'),
-      play: q('.p-play'), back: q('.p-back'), fwd: q('.p-fwd'), mute: q('.p-mute'), vol: q('.p-vol'),
+      play: q('.p-play'), back: q('.p-back'), fwd: q('.p-fwd'), mute: q('.p-mute'), vol: q('.p-vol'), volVal: q('.p-vol-val'),
       time: q('.p-time'), live: q('.p-live'), liveText: q('.p-live-text'), latency: q('.p-latency'),
       backLive: q('.p-back-live'),
       quality: q('.p-quality'), qLabel: q('.p-q-label'), qSpeed: q('.p-q-speed'), chat: q('.p-chat'), pip: q('.p-pip'), fs: q('.p-fs'), theatre: q('.p-theatre'), chapBtn: q('.p-chapters'), chapLabel: q('.p-chap-label'),
@@ -1378,6 +1379,7 @@ export class Player {
       e.stopPropagation()
       v.volume = Number(this.el.vol.value)
       v.muted = v.volume === 0
+      this.showVolumeValue()
     })
     this.el.vol.addEventListener('click', (e) => e.stopPropagation())
     this.el.menu.addEventListener('click', (e) => this.onMenuClick(e))
@@ -2146,6 +2148,7 @@ export class Player {
     // Sonde de silence annulée (requêtes et ligne de journal après fermeture).
     this.loadToken = (this.loadToken ?? 0) + 1
     clearTimeout(this.silenceTimer)
+    clearTimeout(this.volValTimer)
     this.destroyHls()
     this.health = null
     this.endAdBreak()
@@ -2904,6 +2907,21 @@ export class Player {
     this.el.unmute.hidden = true
   }
 
+  // Valeur du volume (0 à 100) au-dessus du curseur pendant qu'on le bouge,
+  // partie 1 s après le dernier mouvement.
+  showVolumeValue() {
+    const vol = this.el.vol, out = this.el.volVal
+    if (!out) return
+    const f = Number(vol.value)
+    out.textContent = String(Math.round(f * 100))
+    // Centre du bouton du curseur (environ 14 px de large).
+    const thumb = 14
+    out.style.left = `${vol.offsetLeft + thumb / 2 + f * Math.max(0, vol.offsetWidth - thumb)}px`
+    out.classList.add('show')
+    clearTimeout(this.volValTimer)
+    this.volValTimer = setTimeout(() => out.classList.remove('show'), 1000)
+  }
+
   flash(text) {
     const f = this.el.flash
     f.textContent = text
@@ -2929,6 +2947,8 @@ export class Player {
     this.el.mute.title = t(muted ? 'unmute' : 'mute')
     if (document.activeElement !== this.el.vol) this.el.vol.value = String(muted ? 0 : v.volume)
     this.el.vol.style.setProperty('--fill', `${(muted ? 0 : v.volume) * 100}%`)
+    // Lecteurs d'écran : « 50 % » plutôt que « 0,5 ».
+    this.el.vol.setAttribute('aria-valuetext', `${Math.round((muted ? 0 : v.volume) * 100)} %`)
     // Son remis pendant une pause pub : choix respecté jusqu'à sa fin.
     if (this.adMuted && !v.muted) { this.adMuted = false; this.adKeepSound = true }
     // Son remis, d'où que ce soit (pastille, curseur, flèche Haut, M) : le

@@ -6,6 +6,18 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.23e',
+    items: {
+      it: ['Lettore: mentre sposti il cursore del volume, sopra appare il suo valore (da 0 a 100).'],
+      fr: ['Lecteur : pendant que tu bouges le curseur du volume, sa valeur (de 0 à 100) s’affiche au-dessus.'],
+      en: ['Player: while you move the volume slider, its value (0 to 100) shows above it.'],
+      es: ['Reproductor: mientras mueves el control del volumen, su valor (de 0 a 100) aparece encima.'],
+      ru: ['Плеер: пока вы двигаете ползунок громкости, над ним видно её значение (от 0 до 100).'],
+      'zh-Hant': ['播放器：拖動音量滑桿時，上方會顯示目前的數值（0 到 100）。'],
+      ar: ['المشغّل: أثناء تحريك شريط مستوى الصوت، تظهر قيمته (من 0 إلى 100) فوقه.'],
+    },
+  },
+  {
     version: '2026.12.23d',
     items: {
       it: ['Punti canale: “Evidenzia il mio messaggio” e “Invia un messaggio in modalità solo abbonati”, le ricompense di Twitch, ora sono tra le ricompense del canale, al prezzo scelto dal canale (la seconda solo quando la chat è riservata agli abbonati e tu non lo sei). Serve TwitchUnblock Connect 0.7.4.'],
