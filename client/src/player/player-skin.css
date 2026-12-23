@@ -212,3 +212,18 @@ html:not(.tv) .player:focus-visible, html:not(.tv) .player :focus-visible { outl
 
 .player.has-played .p-spinner { animation: p-spinner-in 150ms ease 300ms backwards; }
 @keyframes p-spinner-in { from { opacity: 0; } }
+
+/* ── ad break ── */
+.player .p-adbreak {
+  gap: 2px; padding: 10px 14px; border: 0; border-radius: 12px;
+  background: var(--color-panel); box-shadow: var(--shadow-float);
+  font-size: 13px; text-align: center; text-wrap: pretty;
+  transition: margin-top 200ms ease, opacity 250ms var(--ease-smooth-out), translate 250ms var(--ease-smooth-out), display 250ms allow-discrete;
+}
+.player .p-adbreak[hidden] { opacity: 0; translate: 0 -8px; }
+@starting-style { .player .p-adbreak:not([hidden]) { opacity: 0; translate: 0 -8px; } }
+.player .p-adbreak-title { font-weight: 600; }
+.player .p-adbreak-sub { color: var(--color-muted); }
+/* it offers the browser extension, which this page does not use */
+.player .p-adbreak-hint { display: none; }
+@media (prefers-reduced-motion: reduce) { .player .p-adbreak { transition: none; } }
