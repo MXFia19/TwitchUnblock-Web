@@ -8,6 +8,7 @@ import { PATHS } from '../router'
 import { CategoryGrid } from './CategoryGrid'
 import { ContinueWatching } from './ContinueWatching'
 import { HeroCarousel, HeroSkeleton } from './HeroCarousel'
+import { News } from './News'
 import { SkeletonReveal } from './SkeletonReveal'
 
 /** more than this is too long to browse by hand */
@@ -20,6 +21,7 @@ export function Home({ channels }: Props) {
   return (
     <div className="mx-auto flex max-w-[1600px] flex-col gap-10 pb-10 pt-4 md:pt-6">
       <div>
+        <News />
         <LiveSection channels={channels} />
         <ContinueWatching />
       </div>

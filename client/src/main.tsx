@@ -12,6 +12,7 @@ import { startJournal } from './journal'
 import { startMulti } from './multi/engine-multi'
 import { adoptEngineToast } from './lib/surface'
 import { startTooltips } from './lib/tooltip'
+import { startNews } from './news'
 import { startProgressSync } from './progress-sync'
 import { openNotification, startPush } from './push'
 import { startRouter } from './router'
@@ -32,6 +33,7 @@ startSession()
 startUsage()
 startPush()
 startFeedback()
+startNews()
 startRemote()
 
 // installable. a stream notification opens its channel here (sw.js)
