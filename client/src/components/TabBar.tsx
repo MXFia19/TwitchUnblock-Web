@@ -12,11 +12,11 @@ const tabs = (multi: string): { href: string; label: string; icon: IconName }[] 
   { href: multi, label: t('multi_title'), icon: 'layout-dashboard' },
 ]
 
-/** phone navigation */
+/** navigation for phones and small tablets */
 export function TabBar({ current }: { current: string }) {
   const multi = PATHS.multi(useMulti().tiles.map((x) => x.key))
   return (
-    <nav className="grid shrink-0 grid-cols-4 border-t border-line bg-panel pb-[env(safe-area-inset-bottom)] sm:hidden">
+    <nav className="grid shrink-0 grid-cols-4 border-t border-line bg-panel pb-[env(safe-area-inset-bottom)] md:hidden">
       {tabs(multi).map((tab) => (
         <a
           key={tab.href}

@@ -11,17 +11,17 @@ const nav = () => [
   { href: PATHS.explore, label: ui('explore') },
 ]
 
-const NAV_LINK = 'text-lg font-medium text-muted transition-colors duration-150 hover:text-fg aria-[current=page]:text-fg'
+const NAV_LINK = 'font-medium lg:text-lg text-muted transition-colors duration-150 hover:text-fg aria-[current=page]:text-fg'
 
 export function TopBar({ current }: { current: string }) {
   return (
     <header data-chrome className="flex h-16 shrink-0 items-center gap-4 px-4 md:grid md:grid-cols-[minmax(max-content,1fr)_minmax(0,420px)_1fr] md:gap-6 md:px-6">
-      <div className="flex min-w-0 items-center gap-6 md:gap-10">
+      <div className="flex min-w-0 items-center gap-6 lg:gap-10">
         {/* centered over the photos of the sidebar, which has this same margin */}
         <a href={PATHS.home} aria-label="TwitchUnblock" className="press grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-accent-fg md:ml-[calc(max(0.75rem,env(safe-area-inset-left))-6px)]">
           <Logo />
         </a>
-        <nav className="flex shrink-0 items-center gap-6 whitespace-nowrap max-sm:hidden">
+        <nav className="flex shrink-0 items-center gap-4 whitespace-nowrap max-md:hidden lg:gap-6">
           {nav().map((item) => (
             <a key={item.href} href={item.href} aria-current={current === item.href ? 'page' : undefined} className={NAV_LINK}>
               {item.label}
