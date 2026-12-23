@@ -12,9 +12,14 @@ const globals = new Map()   // nom → emote
  *  promise, retry }. Plusieurs chats peuvent être ouverts à la fois
  *  (multi-live, « Un chat sous chaque vidéo ») : chacun lit celles de sa
  *  chaîne, par le `channelId` des fonctions ci-dessous. Une chaîne reste tant
- *  qu'un chat ouvert l'affiche, et la dernière chargée jusqu'au chargement
- *  suivant (rouverte sans relecture). */
+ *  qu'un chat ouvert l'affiche, plus les KEEP_UNHELD dernières qu'aucun
+ *  n'affiche (rouvertes sans relecture). Ordre de la Map : la plus récente
+ *  en dernier. */
 const channels = new Map()
+/** Chaînes gardées sans chat qui les affiche : un chat rouvert sur l'une
+ *  d'elles (onglet du multi-live repris, « Un chat sous chaque vidéo »
+ *  coupé puis rallumé, ✕ d'un des deux chats) relisait ses emotes. */
+const KEEP_UNHELD = 4
 /** Chat (client LiveChat ou VodChat) → id de la chaîne qu'il affiche. */
 const holders = new Map()
 /** Chaîne du dernier chat chargé : celle des appels sans `channelId`. */
@@ -83,17 +88,20 @@ export function loadGlobalEmotes() {
 /** Emotes de la chaîne du chat `holder` : la lecture en cours (ou finie) est
  *  rendue aux appels suivants pour la même chaîne — le second rendait la
  *  main tout de suite, avant les emotes (messages affichés sans elles). Les
- *  chaînes qu'aucun chat n'affiche plus sont oubliées : sans identifiant
- *  (infos de la chaîne indisponibles), les emotes de la chaîne précédente
- *  restaient affichées. */
+ *  chaînes qu'aucun chat n'affiche plus sont oubliées, sauf les dernières
+ *  (KEEP_UNHELD). Sans identifiant (infos de la chaîne indisponibles), le
+ *  chat n'a pas d'emotes de chaîne : celles de la précédente restaient
+ *  affichées. */
 export function loadChannelEmotes(channelId, login, holder = null) {
   const id = idOf(channelId)
   holders.set(holder, id)
   lastChannelId = id
+  const known = id ? channels.get(id) : undefined
+  if (known) { channels.delete(id); channels.set(id, known) }
   const held = new Set(holders.values())
-  for (const key of channels.keys()) if (!held.has(key)) channels.delete(key)
+  const unheld = [...channels.keys()].filter((key) => !held.has(key))
+  for (const key of unheld.slice(0, -KEEP_UNHELD)) channels.delete(key)
   if (!id) return Promise.resolve()
-  const known = channels.get(id)
   if (known && !known.retry) return known.promise
   /** `shadowed` : emote FFZ ou 7TV recouverte par une emote BTTV du même nom
    *  ajoutée en direct, remise quand celle-ci est retirée (elle disparaissait

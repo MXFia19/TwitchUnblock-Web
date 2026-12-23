@@ -6,6 +6,18 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.23a',
+    items: {
+      it: ['Multi-live, «Una chat sotto ogni video»: la × di una chat ora chiude solo quella chat (le chiudeva entrambe); l’altra resta, da sola accanto al mosaico. Su un telefono tenuto in orizzontale, ogni chat mostra ora diverse righe di messaggi invece di una sola.', 'Pulsante per segnalare un problema nascosto dalla barra in alto: il pallino di una nuova risposta appare sull’ingranaggio delle Impostazioni.'],
+      fr: ['Multi-live, « Un chat sous chaque vidéo » : le ✕ d’un chat ne ferme plus que ce chat (il fermait les deux) ; l’autre reste, seul à côté de la mosaïque. Sur un téléphone tenu en largeur, chaque chat montre maintenant plusieurs lignes de messages au lieu d’une seule.', 'Bouton pour signaler un bug masqué dans la barre du haut : la pastille d’une nouvelle réponse s’affiche sur la roue des Réglages.'],
+      en: ['Multi-live, “A chat under each video”: the × of a chat now closes only that chat (it closed both); the other one stays, alone next to the mosaic. On a phone held sideways, each chat now shows several lines of messages instead of one.', 'Bug report button hidden from the top bar: the badge for a new reply now shows on the Settings gear.'],
+      es: ['Multi-live, «Un chat debajo de cada vídeo»: la × de un chat ahora cierra solo ese chat (cerraba los dos); el otro se queda, solo, junto al mosaico. En un móvil en horizontal, cada chat muestra ahora varias líneas de mensajes en lugar de una sola.', 'Botón de informar de un error oculto en la barra superior: el aviso de una nueva respuesta aparece en la rueda de Ajustes.'],
+      ru: ['Мульти-просмотр, «Чат под каждым видео»: крестик чата теперь закрывает только этот чат (раньше закрывались оба); второй остаётся — один, рядом с мозаикой. На телефоне в горизонтальном положении в каждом чате теперь видно несколько строк сообщений, а не одна.', 'Кнопка сообщения об ошибке скрыта с верхней панели: значок нового ответа теперь появляется на шестерёнке настроек.'],
+      'zh-Hant': ['多直播「每部影片下方各有聊天室」：聊天室的 × 現在只會關閉該聊天室（之前會兩個一起關閉）；另一個會留下，單獨顯示在拼貼畫面旁。手機橫放時，每個聊天室現在能顯示好幾行訊息，而不是只有一行。', '頂端列隱藏了回報問題的按鈕時：新回覆的標記會改顯示在「設定」齒輪上。'],
+      ar: ['البث المباشر المتعدد، «دردشة تحت كل فيديو»: زر × في الدردشة يغلق الآن تلك الدردشة فقط (كان يغلق الاثنتين)؛ وتبقى الأخرى وحدها بجانب شبكة الفيديوهات. على الهاتف في الوضع الأفقي، تعرض كل دردشة الآن عدة أسطر من الرسائل بدلًا من سطر واحد.', 'عند إخفاء زر الإبلاغ عن خطأ من الشريط العلوي: تظهر شارة الرد الجديد على ترس الإعدادات.'],
+    },
+  },
+  {
     version: '2026.12.22f',
     items: {
       it: ['Multi-live: nuova impostazione «Una chat sotto ogni video» in Impostazioni → Chat, disattivata di default. Con due video su uno schermo più largo che alto, ognuno ha la sua chat sotto (la replica chat per un VOD), invece di una sola chat accanto al mosaico. Il pulsante a due colonne in cima al mosaico la attiva o la disattiva.'],

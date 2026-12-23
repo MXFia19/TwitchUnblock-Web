@@ -1382,10 +1382,24 @@ html.multi-open { overflow: hidden; }
     height: min(calc((100vw - 12px) * 9 / 32), calc((100vh - 60px) * 0.6));
     height: min(calc((100cqw - 4px) * 9 / 32), 60cqh);
   }
-  /* Écran bas (téléphone tenu en largeur) : la vidéo s'arrête à la moitié,
-     le chat garde de quoi montrer quelques messages au-dessus de son champ. */
+  /* Écran bas (téléphone tenu en largeur) : à la moitié de la hauteur, il ne
+     restait qu'une ligne de messages à chaque chat (844 × 390 : 26 px entre
+     son en-tête et son champ). La vidéo s'arrête à 40 %, l'en-tête et le
+     champ se resserrent, les modes du salon et la carte des drops
+     s'effacent : quatre lignes environ (118 px à 844 × 390). */
   @container multi-split (max-height: 420px) {
-    .multi.split .mtile { height: min(calc((100cqw - 4px) * 9 / 32), 50cqh); }
+    .multi.split .mtile { height: min(calc((100cqw - 4px) * 9 / 32), 40cqh); }
+    .multi.split .chat-head { height: 32px; padding-left: 10px; }
+    .multi.split .chat-head .icon-btn.sm { height: 28px; }
+    .multi.split .chat-empty { top: 32px; padding: 12px; }
+    .multi.split .chat-modes, .multi.split .chat-drops { display: none; }
+    .multi.split .chat-composer { padding: 5px 6px; }
+    .multi.split .chat-input { height: 30px; }
+    .multi.split .chat-login { height: 32px; font-size: 13px; }
+  }
+  /* Même écran bas : la barre de la mosaïque se resserre aussi. */
+  @media (max-height: 460px) {
+    .multi.split .multi-head { height: 44px; }
   }
   .multi.split .multi-chat { grid-row: 2; width: auto; min-width: 0; border-left: 0; border-top: 1px solid var(--line); }
   .multi.split .multi-chat[data-col="1"] { grid-column: 1; }
@@ -2218,6 +2232,11 @@ html.touring { overflow: hidden; }
 html.hd-no-discord .topbar .discord-btn,
 html.hd-no-kofi .topbar .kofi-btn,
 html.hd-no-feedback .topbar .feedback-btn { display: none; }
+/* Sa pastille « nouvelle réponse » passe alors sur la roue des Réglages
+   (updateFeedbackBadges), qui mène à la carte de signalement. */
+.topbar .settings-btn { position: relative; }
+.topbar .settings-btn .fb-dot { display: none; position: absolute; top: -3px; right: -3px; }
+html.hd-no-feedback .topbar .settings-btn .fb-dot { display: inline-grid; }
 @media (min-width: 1200px) {
   html.rail-on .follow-rail {
     position: fixed; z-index: 49; left: 0; bottom: 0;

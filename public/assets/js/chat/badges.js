@@ -16,9 +16,14 @@ let globalsPromise = null
 /** Badges propres aux chaînes, par login : { badges, titles, promise, retry }.
  *  Plusieurs chats peuvent être ouverts à la fois (multi-live, « Un chat sous
  *  chaque vidéo ») : chacun lit ceux de sa chaîne, par le `login` des
- *  fonctions ci-dessous. Gardés tant qu'un chat ouvert affiche la chaîne, et
- *  ceux de la dernière chargée jusqu'au chargement suivant. */
+ *  fonctions ci-dessous. Gardés tant qu'un chat ouvert affiche la chaîne,
+ *  plus ceux des KEEP_UNHELD dernières qu'aucun n'affiche. Ordre de la Map :
+ *  la plus récente en dernier. */
 const channels = new Map()
+/** Chaînes gardées sans chat qui les affiche : un chat rouvert sur l'une
+ *  d'elles (onglet du multi-live repris, « Un chat sous chaque vidéo »
+ *  coupé puis rallumé, ✕ d'un des deux chats) relisait ses badges. */
+const KEEP_UNHELD = 4
 /** Chat (client LiveChat ou VodChat) → login de la chaîne qu'il affiche. */
 const holders = new Map()
 /** Chaîne du dernier chat chargé : celle des appels sans `login`. */
@@ -50,16 +55,19 @@ export function loadGlobalBadges() {
 /** Badges propres à la chaîne du chat `holder`. La lecture en cours (ou
  *  finie) est rendue aux appels suivants pour la même chaîne : le second
  *  rendait la main avant eux. Les chaînes qu'aucun chat n'affiche plus sont
- *  oubliées : sans login (chaîne d'une VOD inconnue), ceux de la chaîne
- *  précédente s'appliquaient à tort. */
+ *  oubliées, sauf les dernières (KEEP_UNHELD). Sans login (chaîne d'une VOD
+ *  inconnue), le chat n'a pas de badges de chaîne : ceux de la précédente
+ *  s'appliquaient à tort. */
 export function loadChannelBadges(login, holder = null) {
   const key = login || null
   holders.set(holder, key)
   lastLogin = key
+  const known = key ? channels.get(key) : undefined
+  if (known) { channels.delete(key); channels.set(key, known) }
   const held = new Set(holders.values())
-  for (const k of channels.keys()) if (!held.has(k)) channels.delete(k)
+  const unheld = [...channels.keys()].filter((k) => !held.has(k))
+  for (const k of unheld.slice(0, -KEEP_UNHELD)) channels.delete(k)
   if (!key) return Promise.resolve()
-  const known = channels.get(key)
   if (known && !known.retry) return known.promise
   const rec = { badges: {}, titles: {}, promise: null, retry: false }
   channels.set(key, rec)

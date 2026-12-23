@@ -990,7 +990,24 @@ export async function getAvatars(logins) {
   }
 }
 
-export async function getVodMeta(id) {
+/** Lectures des infos d'une VOD en cours, par id : la tuile d'une VOD du
+ *  multi-live et son chat les demandaient en même temps (deux requêtes
+ *  identiques, quatre avec un chat sous chaque vidéo). Partagée tant
+ *  qu'elle n'a pas répondu ; rien n'est gardé ensuite (la durée d'une VOD
+ *  encore en cours d'enregistrement change). */
+const vodMetaPending = new Map()
+
+export function getVodMeta(id) {
+  const key = String(id)
+  let pending = vodMetaPending.get(key)
+  if (!pending) {
+    pending = readVodMeta(key).finally(() => vodMetaPending.delete(key))
+    vodMetaPending.set(key, pending)
+  }
+  return pending
+}
+
+async function readVodMeta(id) {
   const data = await gql(`query($id: ID!) {
     video(id: $id) {
       id title lengthSeconds createdAt

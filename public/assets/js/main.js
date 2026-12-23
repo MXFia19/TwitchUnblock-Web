@@ -5234,6 +5234,8 @@ const multiChats = [{ sel: '#multi-chat', view: null, key: null }, { sel: '#mult
 let multiChatPick = null
 /** Infos des VODs des tuiles (chaîne du chat rejoué). */
 const multiVodMeta = new Map()
+/** Id Twitch des chaînes dont un chat du multi-live a été ouvert (login → id). */
+const multiChannelIds = new Map()
 /** Dernière position enregistrée de chaque VOD des tuiles. */
 const multiSaved = new Map()
 /** Plus large que haut (la mosaïque couvre l'écran) : « Un chat sous chaque
@@ -5327,11 +5329,14 @@ async function openMultiChat(slot, entry) {
     session: () => session,
     // `{ mod: true }` : « Activer les outils de modération » (chat).
     onLogin: (opts) => login(opts),
-    onHide: () => setMultiChat(false),
+    onHide: () => hideMultiChat(slot),
   })
   applyStatic($(slot.sel))
   if (entry.vod) {
+    // Lue en même temps par la tuile : une seule requête (api.getVodMeta),
+    // gardée pour une réouverture du chat.
     const meta = multiVodMeta.get(entry.vod) ?? await api.getVodMeta(entry.vod).catch(() => null)
+    if (meta) multiVodMeta.set(entry.vod, meta)
     if (slot.key !== key) return
     slot.view.openVod({
       videoId: entry.vod,
@@ -5341,10 +5346,17 @@ async function openMultiChat(slot, entry) {
     })
     return
   }
+  // Id de la chaîne déjà connu (onglet repris, mode à deux chats allumé ou
+  // coupé, ✕) : pas de nouvelle lecture des infos de la chaîne.
   const channel = entry.login
-  const info = await api.getChannelInfo(channel).catch(() => null)
+  let channelId = multiChannelIds.get(channel) ?? null
+  if (!channelId) {
+    const info = await api.getChannelInfo(channel).catch(() => null)
+    channelId = info?.id ?? null
+    if (channelId) multiChannelIds.set(channel, channelId)
+  }
   if (slot.key !== key) return
-  slot.view.openLive({ channel, channelId: info?.id ?? null })
+  slot.view.openLive({ channel, channelId })
 }
 
 /** Onglets au-dessus du chat de la mosaïque, dès deux vidéos : une par
@@ -5382,6 +5394,19 @@ function setMultiChat(on) {
   const entry = multi.audibleEntry()
   multiChats[0].key = null
   showMultiChat(multi.isOpen() ? entry : null)
+}
+
+/** ✕ d'un chat du multi-live. Avec « Un chat sous chaque vidéo », il ne
+ *  ferme que ce chat-là (il fermait les deux, tout le chat du multi-live) :
+ *  le mode s'arrête, comme par son bouton, et l'autre chat reste seul à
+ *  côté de la mosaïque, sur sa vidéo — une colonne sans chat laisserait un
+ *  vide sous sa vidéo. Sinon, le chat du multi-live se coupe, comme avant. */
+function hideMultiChat(slot) {
+  if (!$('#multi').classList.contains('split')) return setMultiChat(false)
+  const kept = multiChats.find((s) => s !== slot)?.key ?? null
+  const audible = multi.audibleEntry()
+  multiChatPick = kept && kept !== (audible ? multi.keyOf(audible) : null) ? kept : null
+  setMultiSplitChat(false)
 }
 
 /** « Un chat sous chaque vidéo » : réglage, et bouton de la mosaïque. */
@@ -7635,10 +7660,13 @@ const fbUnread = (r) => r.lastFrom === 'a' && (r.updatedAt || 0) > (r.seen || 0)
 // attendu, il n'est plus relu tout seul. Une réponse d'ici le remet au suivi.
 const fbClosed = (r) => (r.status === 'done' || r.status === 'refused') && r.lastFrom === 'a'
 
-/** Pastille « nouvelle réponse » sur chaque bouton de retour. */
+/** Pastille « nouvelle réponse » sur chaque bouton de retour, et sur la roue
+ *  des Réglages de la barre du haut : affichée là seulement quand le bouton
+ *  « Bug ou idée » y est masqué (Réglages → Apparence → En-tête), sinon la
+ *  pastille ne se voyait plus nulle part hors des Réglages (styles.css). */
 function updateFeedbackBadges() {
   const n = myFeedback().filter(fbUnread).length
-  for (const b of $$('[data-action="feedback"], [data-fb-mine]')) {
+  for (const b of $$('[data-action="feedback"], [data-fb-mine], .topbar .settings-btn')) {
     let dot = b.querySelector('.fb-dot')
     if (!n) { dot?.remove(); continue }
     if (!dot) { dot = document.createElement('span'); dot.className = 'fb-dot'; b.appendChild(dot) }

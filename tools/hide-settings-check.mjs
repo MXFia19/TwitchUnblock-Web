@@ -14,7 +14,8 @@
 //  - boutons de la barre du haut (Discord, Ko-fi, signalements) : réglage
 //    propre à l'appareil (hiddenHeader), classes posées par le script en
 //    ligne d'index.html avant le premier affichage, feuille de style, et
-//    chaque bouton toujours dans Réglages → À propos ;
+//    chaque bouton toujours dans Réglages → À propos ; « Bug ou idée »
+//    masqué, la pastille d'une nouvelle réponse sur la roue des Réglages ;
 //  - textes dans les 7 langues du site, SITE_VERSION et nouveautés.
 // Lancer : node tools/hide-settings-check.mjs (Node 22 ou plus).
 import { test } from 'node:test'
@@ -274,6 +275,19 @@ test('barre du haut : classes posées avant le premier affichage, et la feuille 
   const css = read('public/assets/styles.css')
   assert.match(css, /html\.hd-no-discord \.topbar \.discord-btn,\nhtml\.hd-no-kofi \.topbar \.kofi-btn,\nhtml\.hd-no-feedback \.topbar \.feedback-btn \{ display: none; \}/)
   assert.match(main, /classList\.toggle\(`hd-no-\$\{k\}`, headerHidden\(k\)\)/)
+})
+
+test('« Bug ou idée » masqué : la pastille des réponses passe sur la roue des Réglages', () => {
+  const html = read('public/index.html')
+  const topbar = html.slice(html.indexOf('<div class="topbar-actions">'), html.indexOf('</header>'))
+  assert.match(topbar, /<button class="icon-btn settings-btn" type="button" data-action="settings"/)
+  // Posée sur la roue comme sur les boutons de retour…
+  assert.match(main, /for \(const b of \$\$\('\[data-action="feedback"\], \[data-fb-mine\], \.topbar \.settings-btn'\)\)/)
+  // … mais visible là seulement quand le bouton de la barre est masqué.
+  const css = read('public/assets/styles.css')
+  assert.match(css, /\.topbar \.settings-btn \.fb-dot \{ display: none;[^}\n]*\}/)
+  assert.match(css, /html\.hd-no-feedback \.topbar \.settings-btn \.fb-dot \{ display: inline-grid; \}/)
+  assert.ok(css.indexOf('.topbar .settings-btn .fb-dot {') > css.indexOf('.fb-dot { display: inline-grid;'), 'après la règle générale de la pastille')
 })
 
 // ── Textes, version, nouveautés ──────────────────────────────────────────
