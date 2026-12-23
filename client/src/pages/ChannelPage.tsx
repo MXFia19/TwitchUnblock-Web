@@ -1,6 +1,7 @@
 import { useCallback, useMemo } from 'react'
 import { Avatar } from '../components/Avatar'
 import { ChannelAbout } from '../components/ChannelAbout'
+import { ClapperArt } from '../components/ClapperArt'
 import { ClipList } from '../components/ClipList'
 import { CollectionList } from '../components/CollectionList'
 import { EmptyState } from '../components/EmptyState'
@@ -125,7 +126,7 @@ function VideoList({ login, filter, isChannelLoading, liveSince }: ListProps) {
       videos={videos}
       empty={isArchive
         ? <EmptyState icon="video" title={t('no_vod')} link={{ href: PATHS.clips(login), label: ui('seeClips') }} />
-        : <EmptyState icon="star" title={t('no_highlights')} link={{ href: PATHS.videos(login), label: t('see_vods') }} />}
+        : <EmptyState art={<ClapperArt className="w-36" />} title={t('no_highlights')} link={{ href: PATHS.videos(login), label: t('see_vods') }} />}
       footer={<LoadMore pages={pages} />}
     />
   )
