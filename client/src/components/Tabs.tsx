@@ -15,6 +15,8 @@ export function Tabs({ tabs, label }: { tabs: Tab[]; label: string }) {
     const place = () => {
       el.style.width = `${current.offsetWidth}px`
       el.style.transform = `translateX(${current.offsetLeft}px)`
+      // on phones they do not all fit
+      nav.current?.scrollTo({ left: current.offsetLeft - current.offsetWidth })
     }
     // the first position and any resize are not animated
     const observer = new ResizeObserver(() => {
