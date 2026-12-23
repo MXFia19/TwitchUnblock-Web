@@ -370,8 +370,8 @@
 
 .t-badge {
   position: absolute;
-  top: var(--badge-top, 1px);
-  right: var(--badge-right, 1px);
+  top: 1px;
+  right: 1px;
   pointer-events: none;
   will-change: transform;
 }
