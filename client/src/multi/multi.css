@@ -56,7 +56,7 @@
 
 .mt-top {
   position: absolute; inset: 0 0 auto; z-index: 2;
-  display: flex; align-items: center; gap: 10px; padding: 10px 10px 40px;
+  display: flex; align-items: center; gap: 10px; padding: 8px 8px 40px 10px;
   background: linear-gradient(rgb(0 0 0 / 0.85), rgb(0 0 0 / 0.6) 50%, transparent);
   font-size: 14px; line-height: 18px;
 }
@@ -75,16 +75,18 @@
 .mt-title:empty { display: none; }
 /* only on the tv, which has no volume of its own: tv.css */
 .mt-sound {
-  display: none; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 8px;
-  background: rgb(0 0 0 / 0.5); transition: background-color 150ms ease;
+  display: none; place-items: center; flex: none; width: 56px; height: 56px; border-radius: 10px;
+  transition: color 150ms ease;
 }
-.mtile.audible .mt-sound { background: var(--color-accent); }
+.mtile.audible .mt-sound { color: var(--color-accent-hi); }
 .mt-sound > svg { grid-area: 1 / 1; }
 .mt-top .pill { flex: none; padding: 2px 6px; border-radius: 6px; background: rgb(0 0 0 / 0.5); font-size: 12px; }
-.mt-gap { flex: 1; }
-.mt-btns { display: flex; }
+/* as tall as the buttons, so nothing moves when they go */
+.mt-gap { flex: 1; height: 36px; }
+/* same as the player's .p-btn, under them */
+.mt-btns { display: flex; gap: 2px; }
 .mtile .icon-btn {
-  display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px; color: rgb(255 255 255 / 0.86);
+  display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 10px; color: rgb(255 255 255 / 0.86);
   transition: background-color 150ms ease, color 150ms ease, transform 160ms var(--ease-out-strong);
 }
 .mtile .icon-btn:active { transform: scale(0.96); }
@@ -127,8 +129,9 @@
 
 /* narrow tiles: first out go what the keys and the double click already do */
 .mtile .player .p-bar { height: 40px; }
+@container (max-width: 456px) { .mtile .icon-btn { width: 34px; margin-inline: -1px; } }
 @container (max-width: 280px) {
-  .mt-top { gap: 8px; padding: 8px 8px 24px; }
+  .mt-top { gap: 8px; padding: 2px 8px 24px; }
   .mt-photo { width: 24px; height: 24px; font-size: 12px; }
   .mt-title { display: none; }
 }
@@ -137,7 +140,7 @@
 @container player-bar (max-width: 240px) { .mtile .player .p-time { display: none; } }
 
 @media (hover: hover) and (pointer: fine) {
-  .mtile .icon-btn:hover { background: rgb(255 255 255 / 0.14); color: #fff; }
+  .mtile .icon-btn:hover { background: rgb(255 255 255 / 0.1); color: #fff; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -48,10 +48,12 @@ html.tv .player :is(.p-pip, .p-volume) { display: none; }
 html.tv .mt-top { gap: 14px; font-size: 18px; line-height: 24px; }
 html.tv .mt-photo { width: 44px; height: 44px; }
 html.tv .mt-title { font-size: 16px; line-height: 20px; }
-html.tv .mtile .icon-btn { width: 44px; height: 44px; }
+html.tv .mt-gap { height: 56px; }
+html.tv .mtile .icon-btn { width: 56px; height: 56px; }
+html.tv .mtile :is(.icon-btn, .mt-sound) .ic { width: 28px; height: 28px; }
 html.tv .mt-state { font-size: 16px; }
 /* without a volume, this is what gives the sound */
-html.tv .mtile .mt-sound { display: grid; width: 40px; height: 40px; }
+html.tv .mtile .mt-sound { display: grid; }
 /* the remote only reaches what takes clicks. the focus brings the controls into view */
 html.tv .mtile :is(.mt-btns, .player .p-bottom) { pointer-events: auto; }
 html.tv .mtile .player .p-bottom { left: 12px; right: 12px; bottom: 6px; }

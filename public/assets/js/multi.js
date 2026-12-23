@@ -421,9 +421,9 @@ function mountTile(entry) {
       <span class="mt-gap"></span>
       <button class="mt-sound" type="button" data-mt="sound" aria-label="${esc(t('unmute'))}"></button>
       <span class="mt-btns">
-        <button class="icon-btn xs" type="button" data-mt="earlier" title="${esc(t('multi_earlier'))}">${icon('chevronLeft', 15)}</button>
-        <button class="icon-btn xs" type="button" data-mt="watch" title="${esc(t('multi_open'))}">${icon('external', 14)}</button>
-        <button class="icon-btn xs" type="button" data-mt="remove" title="${esc(t('multi_remove'))}">${icon('x', 15)}</button>
+        <button class="icon-btn xs" type="button" data-mt="earlier" title="${esc(t('multi_earlier'))}">${icon('arrowLeft', 20)}</button>
+        <button class="icon-btn xs" type="button" data-mt="watch" title="${esc(t('multi_open'))}">${icon('external', 20)}</button>
+        <button class="icon-btn xs" type="button" data-mt="remove" title="${esc(t('multi_remove'))}">${icon('x', 20)}</button>
       </span>
     </div>`
   const tile = { key, entry, el, video: $('video', el), hls: null, timer: null, token: 0, restarts: 0 }
