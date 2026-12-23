@@ -300,9 +300,9 @@
 /* the pill is a ::before (chat-motion.ts): the engine rebuilds the tabs */
 :root {
   --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
-  --tabs-dur: 250ms;
-  /* it crosses the screen: easing out did nearly all of the way in the first frames */
-  --tabs-ease: var(--ease-in-out-strong);
+  --tabs-dur: 280ms;
+  /* a stronger curve does almost half of the way in one frame, and it looks like a jump */
+  --tabs-ease: cubic-bezier(0.4, 0, 0.2, 1);
 }
 .emote-tabs::before {
   content: ''; position: absolute; top: 3px; bottom: 3px; left: 0; z-index: 0;
@@ -335,9 +335,10 @@
     gap       var(--tabs-dur) var(--tabs-ease),
     font-size var(--tabs-dur) var(--tabs-ease),
     opacity   var(--tabs-dur) var(--tabs-ease),
-    color     var(--tabs-dur) var(--tabs-ease),
+    color     var(--tab-light, 150ms ease),
     transform 160ms var(--ease-out-strong);
 }
+.t-chat-tab[aria-current] { --tab-light: var(--tabs-dur) var(--tabs-ease); }
 .t-chat-tab > :first-child {
   transition: width var(--tabs-dur) var(--tabs-ease), height var(--tabs-dur) var(--tabs-ease), box-shadow 150ms ease;
 }
@@ -346,7 +347,8 @@
   [data-ready] > .t-chat-tab:not([data-grown]) { flex-grow: 0; padding-inline: 0; opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .emote-tabs::before, .t-tabs-pill, .t-chat-tabs, .t-chat-tab, .t-chat-tab > :first-child { transition: none !important; }
+  .emote-tabs::before, .t-tabs-pill, .t-chat-tabs, .t-chat-tab > :first-child { transition: none !important; }
+  .t-chat-tab { transition: color 150ms ease !important; }
 }
 
 /* ── Notification badge (03-notification-badge.md) ── */
