@@ -4,7 +4,7 @@ import { cn } from '../lib/cn'
 import { resizeToContent } from '../lib/surface'
 import { Icon } from './Icon'
 
-type Props = { isOpen: boolean; onClose: () => void; title: string; subtitle?: string; onBack?: () => void; /** rises from the bottom edge */ isDrawer?: boolean; children: ReactNode }
+type Props = { isOpen: boolean; onClose: () => void; title: string; subtitle?: string; onBack?: () => void; /** rises from the bottom edge and stays on it */ isDrawer?: boolean; children: ReactNode }
 
 /** a centered window or a drawer. native: Esc and focus come for free, and its height follows the content */
 export function Dialog({ isOpen, onClose, title, subtitle, onBack, isDrawer, children }: Props) {
@@ -23,7 +23,7 @@ export function Dialog({ isOpen, onClose, title, subtitle, onBack, isDrawer, chi
       onPointerDown={(e) => { if (e.target === e.currentTarget) onClose() }}
       className={cn(
         't-dialog m-auto w-[min(480px,calc(100vw-24px))] overflow-hidden rounded-2xl bg-panel text-fg shadow-float ring-1 ring-line',
-        isDrawer && 't-drawer mb-3 max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none max-sm:pb-[env(safe-area-inset-bottom)] sm:w-[520px]',
+        isDrawer && 't-drawer mb-0 w-full max-w-none rounded-b-none pb-[env(safe-area-inset-bottom)] sm:w-[520px]',
       )}
     >
       <div className="relative">
