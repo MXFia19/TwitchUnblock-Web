@@ -177,7 +177,7 @@ test('site et app TV : les liens des VODs ne se demandent que par getVodLinks', 
   ]
   const users = files.filter((f) => read(f).includes('/api/get-m3u8'))
   assert.deepEqual(users, ['public/assets/js/api.js'])
-  for (const f of ['public/assets/js/main.js', 'public/assets/js/multi.js', 'webos/src/watch.js']) {
+  for (const f of ['public/assets/js/multi.js', 'webos/src/watch.js']) {
     assert.match(read(f), /api\.getVodLinks\(/, f)
   }
 })

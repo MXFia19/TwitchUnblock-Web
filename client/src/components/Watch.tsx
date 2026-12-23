@@ -23,7 +23,7 @@ type Phase =
 
 type Props = { login: string; followed: Async<Channel[]> }
 
-/** how often to check the channel is still live, like main.js */
+/** how often to check the channel is still live */
 const INFO_EVERY_MS = 30_000
 
 /** a channel's stream */

@@ -197,17 +197,8 @@ test('Site : adresses sans paramètres ni signature, opération GQL, en-têtes r
   assert.equal(journal.scrub('Authorization: OAuth abcdefghijklmnop'), 'Authorization: OAuth …')
 })
 
-test('Site : réglage coupé par défaut, câblé au formulaire, aux réponses et à la fenêtre du journal', () => {
+test('Site : réglage coupé par défaut', () => {
   assert.match(read('public/assets/js/store.js'), /detailedLog:\s*false/)
-  const main = read('public/assets/js/main.js')
-  assert.match(main, /journal\.setDetailed\(store\.prefs\.detailedLog\)/)
-  assert.match(main, /journal\.installFetchTrace\(\)/)
-  assert.match(main, /journal\.startWatch\(\)/)
-  assert.match(main, /journal\.isDetailed\(\) \? \{ journal: journal\.journalForReport\(\) \} : \{\}/)
-  assert.match(main, /api\.replyFeedback\(\{[^}]*\.\.\.\(lines\.length \? \{ journal: lines \} : \{\}\)/)
-  assert.match(main, /data-errlog-detailed/)
-  // Le journal détaillé n'est ni sauvegardé ni repris des réglages par défaut d'une installation.
-  assert.doesNotMatch(main.slice(main.indexOf('const BACKUP_SETTINGS')), /^\s*detailedLog:/m)
 })
 
 // ── Câblage des apps ──────────────────────────────────────────────────────

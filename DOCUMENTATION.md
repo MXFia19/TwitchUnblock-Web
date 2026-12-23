@@ -248,7 +248,7 @@ Without the extension, with its connection to the site turned off, or on a phone
 - A closed list of operations, every argument checked on both sides (channel login, amounts from 1 to 250,000…): no free GQL request, no generic relay. Every answer is checked again by the site before use; a malformed one is an error, never a guess.
 - Spending points (bets, paid poll votes, rewards) and voting need a real click: the site sends the request inside the click on **Confirm**, **Vote** or **Redeem**, and the extension refuses it otherwise, or when *Predictions, votes and rewards from the site* is off. Its settings are only changed in its own window, never by the page.
 - Since 0.3.0, **one real click per spend**: the content script keeps the page's trusted clicks (`isTrusted`, which no page script can fake); a spend, a follow, a clip or a badge choice needs one less than 5 s old and not already used — the browser's activation, true for a few seconds after any click, used to let several through
-- **Content-Security-Policy** (a `<meta>` tag in `public/index.html` and `public/classic.html`, so it holds on any host: Cloudflare Pages, Docker): only the site's own scripts, hls.js from its two CDNs, and, by their SHA-256, each page's inline scripts and the three `onerror` handlers the scripts write into the HTML; no plugins (`object-src 'none'`), no `<base>` (`base-uri 'none'`). `node tools/csp-check.mjs` checks it (`--fix` rewrites it), and the *Docker image* workflow runs it
+- **Content-Security-Policy** (a `<meta>` tag in `public/index.html`, so it holds on any host: Cloudflare Pages, Docker): only the site's own scripts, hls.js from its two CDNs, and, by their SHA-256, each page's inline scripts and the three `onerror` handlers the scripts write into the HTML; no plugins (`object-src 'none'`), no `<base>` (`base-uri 'none'`). `node tools/csp-check.mjs` checks it (`--fix` rewrites it), and the *Docker image* workflow runs it
 - The extension limits the pace itself (reads at most once per 3 s per channel, one minute watched per 50 s, one drops pulse per 8 s, one clip per 10 s, 60 requests a minute in all; the higher-qualities playlists on their own budget, 240 a minute, read from Twitch at most once a second each).
 - The account's events (0.3.0) come from Twitch's Hermes, to which only the extension connects, with the session; the page gets a closed list of numbers and ids (balance, gain, chest claimed, prediction result, drop progress), checked by the content script and again by the site.
 - Higher qualities (0.2.0) are the one thing more that reaches the page: the account's live playlists, **rewritten** by the extension — playback tags, ad breaks without Twitch's tracking attributes, and the addresses of the video segments on Twitch's CDN. The playback token, the usher address and the playlists' own addresses stay in the extension; the page only gets a random id per quality, valid for that Twitch session (6 h at most). A segment address gives a few seconds of that live and nothing about the account. No `declarativeNetRequest`: the page gets no right to read Twitch by itself.
@@ -319,7 +319,7 @@ An app for LG TVs, made for the remote. It's packaged: the app itself is in the 
 
 **Build it yourself**: `npm install -g esbuild@0.28.2 @webos-tools/cli@3.2.6`, then `node tools/build-webos.mjs --package`: it checks `webos/appinfo.json` and the icons, bundles `webos/src/main.js` and the website's modules into one script (esbuild, for Chromium 79: an installed app runs from `file://`, where webOS refuses ES modules), adds hls.js (the website's version, its SRI hash checked), and writes `build/webos/twitchunblock-webos-<version>.ipk` with the Homebrew Channel manifest. Without `--package`, the app is left in `build/webos/app`, ready to open in a browser through a local web server (`--no-minify` keeps the script readable, for `ares-inspect`). The *webOS app* workflow (`.github/workflows/webos.yml`) does the same on every push to `main` or the test branch that touches `webos/`, `tools/build-webos.mjs` or the website's modules; on `main`, it also publishes the `webos-v<version>` release (never marked as the latest: the extension's install links point to the latest release) and the Homebrew Channel repository (`webos-repo` branch). A new version needs a new `version` in `webos/appinfo.json`: the Homebrew Channel only offers a different version number.
 
-**The website's TV mode** stays for TV browsers (the LG browser, or any TV with a browser): it turns on by itself on webOS (a user agent with `Web0S`), and with `?tv=1` in any browser (kept for the session; `?tv=0` turns it off). The logic is in `public/assets/js/tv.js`, the styles in `public/assets/tv.css`, loaded only in TV mode (everything under `html.tv`, nothing changes outside it):
+**The website's TV mode** stays for TV browsers (the LG browser, or any TV with a browser): it turns on by itself on webOS (a user agent with `Web0S`), and with `?tv=1` in any browser (kept for the session; `?tv=0` turns it off). The logic is in `public/assets/js/tv.js`, the styles in `client/src/tv/tv.css` (everything under `html.tv`, nothing changes outside it):
 - **Arrows** move to the nearest item in that direction, **OK** activates it. **Back** (or Backspace / Esc on a keyboard) closes what's open — a text field being typed in, a sheet (a settings page goes back to the menu first), a chat card, the player's menu, full screen, the multi-live, the player — or goes back a page; on the home page it scrolls back to the top, then quits the app
 - Text fields are read-only while you move over them, so the TV keyboard doesn't pop up at every step: **OK** opens one for typing
 - In the player, with the controls hidden or the focus on the video: **left / right** go back / forward 10 s, **OK** pauses or resumes, **up / down** move into the control bar (play/pause, ±10 s, quality, chat, theatre, full screen), which stays up while you move in it. The remote's play, pause, rewind, fast-forward and stop keys work too
@@ -553,13 +553,10 @@ button in the website's top bar leads there too.
 client/              Source of the interface (React, TypeScript, Tailwind), built into public/ (see Interface)
 public/              The website, served as-is by Cloudflare Pages (no build step on the server)
   index.html         The interface, built from client/index.html: don't edit it here
-  classic.html       The previous interface, for what the new one doesn't have yet (see Interface)
   apps.html          Apps page (/apps): features, a phone to tour the app, install on each device
   assets/
     app/             The interface's script and styles, built from client/: don't edit them here
-    styles.css       Styles of classic.html
     js/
-      main.js        Navigation, home, streamer page, settings
       player.js      Video player (hls.js)
       multi.js       Multi-live: up to four lives and VODs side by side
       download.js    Download a VOD or a part of it
@@ -576,7 +573,7 @@ public/              The website, served as-is by Cloudflare Pages (no build ste
       silence.js     VODs with no sound on Twitch (empty audio track): the probe
       slowrelay.js   Video relay too slow for a VOD: the detection (two segments in a row slower than their length), noted in the error log
       connect-update.js  Its “new version available” line
-      tv.js          TV mode: remote control, focus, player keys (styles in assets/tv.css)
+      tv.js          TV mode: remote control, focus, player keys (what is open on screen: client/src/tv/)
       chat/          Chat: IRC, emotes, badges, pinned message, hype train, VOD replay,
                      the extension's points, rewards, bets, polls, raids and drops (connect-live.js)
       dashboard/     The owner's dashboard: charts (charts.js), minutes (page.js), hours and days (history.js), live sources (sources.js), outside use of the proxy (outside.js), shared parts (base.js)
@@ -626,7 +623,7 @@ bun run build    # writes public/index.html and public/assets/app/
 
 **Commit the result of `bun run build`** with the change: the host serves `public/` as it is. After a change to an inline script of a page, run `node tools/csp-check.mjs --fix` before the build. To log in on localhost with another Twitch app, put `VITE_TWITCH_CLIENT_ID=…` in `client/.env.local` (never committed).
 
-What the interface doesn't have yet opens in `public/classic.html`, at the same address: VODs, clips, a channel's other sections, multi-live, the update and install pages, and TV mode. The first script of `client/index.html` decides which one opens.
+It needs popovers: Chrome 114, Safari 17, Firefox 125 or later (LG TVs from 2025). Older browsers get a line pointing to the apps, written by the last script of `client/index.html`.
 
 ---
 

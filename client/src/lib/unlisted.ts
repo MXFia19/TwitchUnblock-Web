@@ -2,7 +2,7 @@ import type { Video } from '../engine'
 
 const SAME_STREAM_MS = 15 * 60_000
 
-/** past streams without a video, like main.js: no thumbnail of theirs and none that starts at that
+/** past streams without a video: no thumbnail of theirs and none that starts at that
  *  time. while more pages are left, older ones wait */
 export function unlistedVideos(streams: Video[], listed: Video[], hasMore: boolean, liveSince: number): Video[] {
   const oldest = hasMore && listed.length ? Math.min(...listed.map((v) => v.date)) : -Infinity

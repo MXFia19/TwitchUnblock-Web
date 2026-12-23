@@ -1,4 +1,4 @@
-// same flow as main.js: Twitch popup → index.html posts the token → checked and saved here
+// Twitch popup → index.html posts the token → checked and saved here
 import { useSyncExternalStore } from 'react'
 import { toast } from '../../public/assets/js/util.js'
 import { t } from './i18n'
@@ -7,7 +7,7 @@ import {
   type LoginOptions,
 } from './engine'
 
-/** same shape as main.js's session: the engine's chat reads it as is */
+/** the engine's chat reads this shape as is */
 export type Session = {
   /** offline: there is a token, but Twitch does not answer */
   status: 'checking' | 'offline' | 'out' | 'in'
