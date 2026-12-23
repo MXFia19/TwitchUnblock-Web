@@ -14,7 +14,7 @@ import { SharedLayoutBg } from './SharedLayoutBg'
 import { Toggle } from './Toggle'
 
 /** engine preferences (store.js) that can change here */
-type PrefKey = 'lowLatency' | 'clickPause' | 'bgDataSaver' | 'chatSync' | 'timestamps' | 'hideBots' | 'hideGiftSubs' | 'syncSettings' | 'shareUsage'
+type PrefKey = 'lowLatency' | 'clickPause' | 'bgDataSaver' | 'adBackup' | 'chatSync' | 'timestamps' | 'hideBots' | 'hideGiftSubs' | 'syncSettings' | 'shareUsage'
 
 /** label and label_sub are i18n.js keys */
 type Row = { key: PrefKey; label: string; icon: IconName }
@@ -26,6 +26,7 @@ const GROUPS: { title: string; rows: Row[] }[] = [
       { key: 'lowLatency', label: 'low_latency', icon: 'zap' },
       { key: 'clickPause', label: 'click_pause', icon: 'circle-pause' },
       { key: 'bgDataSaver', label: 'bg_saver', icon: 'leaf' },
+      { key: 'adBackup', label: 'ad_backup', icon: 'megaphone-off' },
     ],
   },
   {
@@ -65,6 +66,8 @@ const LEAVES_DEVICE: PrefKey[] = ['syncSettings', 'shareUsage']
 function hintOf({ key, label }: Row) {
   // the engine's text also promises pinned and hidden channels, and there are none here
   if (key === 'syncSettings') return ui('syncSettingsSub')
+  // the engine's text is too long for a tooltip
+  if (key === 'adBackup') return ui('adBackupSub')
   return HAS_HINT.includes(key) ? t(`${label}_sub`) : undefined
 }
 
@@ -92,7 +95,7 @@ function PrefSwitch({ row, onChange }: { row: Row; onChange?: (isOn: boolean) =>
     >
       <Icon name={row.icon} className="size-[18px] text-muted" />
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium">{t(row.label)}</span>
+        <span className="block text-sm font-medium">{row.key === 'adBackup' ? ui('adBackup') : t(row.label)}</span>
         {LEAVES_DEVICE.includes(row.key) && <span className="mt-0.5 hidden text-pretty text-xs text-muted pointer-coarse:block">{hint}</span>}
       </span>
       <Toggle isOn={isOn} />
