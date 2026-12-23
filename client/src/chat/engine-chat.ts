@@ -5,7 +5,7 @@ import { playerPrefs } from '../engine'
 import { followHidden } from '../lib/surface'
 import { navigate, PATHS } from '../router'
 import { subscribeLang } from '../i18n'
-import { getSession, signIn } from '../session'
+import { getSession, signIn, subscribeSession } from '../session'
 import { chatLoading } from './chat-loading'
 import { chatMotion } from './chat-motion'
 
@@ -86,6 +86,18 @@ export function mountChat(host: HTMLElement, hooks: Hooks): { chat: EngineChat; 
     if (active === hooks) { active = null; root.remove() }
   }
   return { chat, release }
+}
+
+/** reconnects the chat when the account changes. a new photo does not count */
+export function followSession(chat: EngineChat) {
+  const sessionKey = () => { const s = getSession(); return `${s.token}|${s.login}|${s.canChat}` }
+  let lastKey = sessionKey()
+  return subscribeSession(() => {
+    const key = sessionKey()
+    if (key === lastKey) return
+    lastKey = key
+    chat.sessionChanged()
+  })
 }
 
 export const applyChatPrefs = () => shared?.chat.applyPrefs()

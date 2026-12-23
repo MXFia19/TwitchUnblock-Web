@@ -1,12 +1,11 @@
 import { useCallback, useState } from 'react'
-import { mountChat } from '../chat/engine-chat'
+import { followSession, mountChat } from '../chat/engine-chat'
 import { getChannelInfo, getLive, getSchedule, knownChannel, linksAvoiding, type Channel, type LiveInfo, type LiveLinks } from '../engine'
 import { t, ui } from '../i18n'
 import { nextStreamLabel } from '../lib/schedule'
 import { useAsync, type Async } from '../lib/useAsync'
 import { mountPlayer, type EnginePlayer } from '../player/engine-player'
 import { navigate, PATHS } from '../router'
-import { getSession, subscribeSession } from '../session'
 import { ChannelAbout } from './ChannelAbout'
 import { Viewers } from './Viewers'
 import { WatchFrame, type FrameControls, type Hosts } from './WatchFrame'
@@ -77,15 +76,7 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     onHide: () => cb.setChat(false),
     onOpenChannel: (l) => { navigate(PATHS.channel(l)) },
   })
-  // reconnect the chat when the account changes. a new photo does not count
-  const sessionKey = () => { const s = getSession(); return `${s.token}|${s.login}|${s.canChat}` }
-  let lastKey = sessionKey()
-  const stopSession = subscribeSession(() => {
-    const key = sessionKey()
-    if (key === lastKey) return
-    lastKey = key
-    chat.sessionChanged()
-  })
+  const stopSession = followSession(chat)
 
   const endLive = (info: LiveInfo) => {
     clearInterval(infoTimer)
