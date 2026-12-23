@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import type { Category } from '../engine'
 import { t, ui } from '../i18n'
+import { cardEntrance } from '../lib/cardEntrance'
 import { viewersLabel, viewersShort } from '../lib/format'
 import type { Pages } from '../lib/usePages'
 import { PATHS } from '../router'
 import { LoadMore } from './LoadMore'
 import { SkeletonReveal } from './SkeletonReveal'
 
-const GRID = 'grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 md:gap-4'
+const GRID = 'card-grid grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 md:gap-4'
 
 export function CategoryGrid({ categories }: { categories: Pages<Category> }) {
   return (
@@ -49,7 +50,7 @@ function CategoryContent({ categories }: { categories: Pages<Category> }) {
   }
   return (
     <>
-      <ul className={GRID}>
+      <ul ref={cardEntrance} className={GRID}>
         {categories.items.map((c) => <CategoryCard key={c.id} category={c} />)}
       </ul>
       <LoadMore pages={categories} />

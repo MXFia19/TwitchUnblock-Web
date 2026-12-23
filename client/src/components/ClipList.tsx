@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import { formatClock, getClips, type Clip, type ClipRange } from '../engine'
 import { t, ui } from '../i18n'
+import { cardEntrance } from '../lib/cardEntrance'
 import { dateLabel } from '../lib/format'
 import { usePages } from '../lib/usePages'
 import { PATHS } from '../router'
@@ -21,7 +22,7 @@ export function ClipList({ login, range }: { login: string; range: ClipRange }) 
     <SkeletonReveal isLoading={pages.first.status === 'loading'} skeleton={<StreamSkeleton hasPhoto={false} />}>
       {pages.items.length ? (
         <>
-          <ul className={GRID}>{pages.items.map((c) => <ClipCard key={c.slug} clip={c} login={login} />)}</ul>
+          <ul ref={cardEntrance} className={GRID}>{pages.items.map((c) => <ClipCard key={c.slug} clip={c} login={login} />)}</ul>
           <LoadMore pages={pages} />
         </>
       ) : (

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { formatDuration, isUnlisted, knownChannel, watchedRatio, type Video } from '../engine'
 import { t, ui } from '../i18n'
+import { cardEntrance } from '../lib/cardEntrance'
 import { dateLabel, viewersShort } from '../lib/format'
 import { videoTile } from '../multi/engine-multi'
 import { PATHS } from '../router'
@@ -16,7 +17,7 @@ export function VideoGrid({ isLoading, videos, empty, footer }: Props) {
     <SkeletonReveal isLoading={isLoading} skeleton={<StreamSkeleton hasPhoto={false} />}>
       {videos.length ? (
         <>
-          <ul className={GRID}>{videos.map((v) => <RecordedCard key={v.id} video={v} />)}</ul>
+          <ul ref={cardEntrance} className={GRID}>{videos.map((v) => <RecordedCard key={v.id} video={v} />)}</ul>
           {footer}
         </>
       ) : empty}

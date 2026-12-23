@@ -526,11 +526,25 @@
     visibility var(--reveal-dur);
 }
 .watch-loading.is-done { visibility: hidden; opacity: 0; }
-/* messages over the player, and cards from the next page */
-.watch-message, .card-grid > li, .download-status { transition: opacity var(--reveal-dur) var(--reveal-ease); }
+/* messages over the player */
+.watch-message, .download-status { transition: opacity var(--reveal-dur) var(--reveal-ease); }
 @starting-style {
-  .watch-message, .card-grid > li, .download-status { opacity: 0; }
+  .watch-message, .download-status { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .watch-loading, .watch-message, .card-grid > li, .download-status { transition: none; }
+  .watch-loading, .watch-message, .download-status { transition: none; }
+}
+
+/* cards play it one by one as they come into view (lib/cardEntrance.ts) */
+@media (prefers-reduced-motion: no-preference) {
+  .card-grid > li {
+    transition:
+      opacity var(--reveal-dur) var(--reveal-ease),
+      filter  var(--reveal-dur) var(--reveal-ease);
+  }
+  .card-grid > li[data-waiting] {
+    opacity: 0;
+    filter: blur(var(--reveal-blur));
+    transition: none;
+  }
 }

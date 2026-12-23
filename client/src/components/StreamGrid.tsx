@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Stream } from '../engine'
 import { t, ui } from '../i18n'
+import { cardEntrance } from '../lib/cardEntrance'
 import { viewersLabel, viewersShort } from '../lib/format'
 import { liveTile } from '../multi/engine-multi'
 import { PATHS } from '../router'
@@ -17,7 +18,7 @@ export function StreamGrid({ isLoading, streams, empty, footer }: Props) {
     <SkeletonReveal isLoading={isLoading} skeleton={<StreamSkeleton />}>
       {streams.length ? (
         <>
-          <ul className={GRID}>
+          <ul ref={cardEntrance} className={GRID}>
             {streams.map((s) => <StreamCard key={s.login} stream={s} />)}
           </ul>
           {footer}

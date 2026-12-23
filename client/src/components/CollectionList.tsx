@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import { getCollections, type Collection } from '../engine'
 import { t, ui } from '../i18n'
+import { cardEntrance } from '../lib/cardEntrance'
 import { useAsync } from '../lib/useAsync'
 import { PATHS } from '../router'
 import { EmptyState } from './EmptyState'
@@ -16,7 +17,7 @@ export function CollectionList({ login }: { login: string }) {
   return (
     <SkeletonReveal isLoading={lists.status === 'loading'} skeleton={<StreamSkeleton hasPhoto={false} />}>
       {lists.status === 'ready' && (lists.data.length
-        ? <ul className={GRID}>{lists.data.map((c) => <CollectionCard key={c.id} collection={c} />)}</ul>
+        ? <ul ref={cardEntrance} className={GRID}>{lists.data.map((c) => <CollectionCard key={c.id} collection={c} />)}</ul>
         : <EmptyState icon="list-video" title={t('no_playlists')} link={{ href: PATHS.videos(login), label: t('see_vods') }} />)}
     </SkeletonReveal>
   )
