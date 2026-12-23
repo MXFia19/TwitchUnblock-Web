@@ -1,6 +1,6 @@
 import { t } from '../i18n'
 import { cn } from '../lib/cn'
-import { toggleTile, useMulti, type Tile } from '../multi/engine-multi'
+import { addTile, toggleTile, useMulti, type Tile } from '../multi/engine-multi'
 import { Icon } from './Icon'
 
 type Props = {
@@ -11,7 +11,7 @@ type Props = {
   className?: string
 }
 
-/** adds a stream or a video to the multi-live, or takes it out */
+/** adds a stream or a video and goes to the multi-live, or takes it out */
 export function MultiToggle({ tile, title, position, className }: Props) {
   const isIn = useMulti().tiles.some((x) => x.key === tile.key)
   const label = t(isIn ? 'multi_remove' : 'multi_add')
@@ -21,7 +21,7 @@ export function MultiToggle({ tile, title, position, className }: Props) {
       aria-pressed={isIn}
       aria-label={label}
       title={label}
-      onClick={() => toggleTile(tile, { title, at: position?.() })}
+      onClick={() => (isIn ? toggleTile(tile) : addTile(tile, { title, at: position?.() }))}
       className={cn('press grid place-items-center', className)}
     >
       <Icon name="plus" className={cn(SWAP, isIn && HIDDEN)} />

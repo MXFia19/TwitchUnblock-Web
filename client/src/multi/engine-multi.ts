@@ -111,6 +111,13 @@ export function toggleTile({ key, vod, login, name }: Tile, { title = '', at = 0
   multi.toggle(login, name)
 }
 
+/** goes to the multi-live once it is in. with four already, the engine says so and nothing moves */
+export function addTile(tile: Tile, from: { title?: string; at?: number }) {
+  toggleTile(tile, from)
+  const keys = state.tiles.map((x) => x.key)
+  if (keys.includes(tile.key)) navigate(PATHS.multi(keys))
+}
+
 export const liveTile = (login: string, name: string): Tile => ({ key: login, vod: '', login, name })
 export const videoTile = (id: string, login: string, name: string): Tile => ({ key: `v:${id}`, vod: id, login, name })
 
