@@ -9,6 +9,7 @@ const LANG_ORDER = ['en', 'fr', 'es', 'it', 'ru', 'zh-Hant', 'ar']
 const UI = {
   reconnect: ['Reconnect', 'Reconnecter', 'Reconectar', 'Riconnetti', 'Подключиться снова', '重新連線', 'إعادة الاتصال'],
   signIn: ['Log in', 'Se connecter', 'Iniciar sesión', 'Accedi', 'Войти', '登入', 'تسجيل الدخول'],
+  removeWatched: ['Remove from Continue watching', 'Retirer de Reprendre', 'Quitar de Seguir viendo', 'Rimuovi da Continua a guardare', 'Убрать из «Продолжить просмотр»', '從繼續觀看中移除', 'إزالة من متابعة المشاهدة'],
   previous: ['Previous', 'Précédent', 'Anterior', 'Precedente', 'Назад', '上一個', 'السابق'],
   retry: ['Try again', 'Réessayer', 'Reintentar', 'Riprova', 'Повторить', '重試', 'إعادة المحاولة'],
   trending: ['Trending', 'Tendances', 'Tendencias', 'Tendenze', 'В тренде', '熱門', 'الرائج'],

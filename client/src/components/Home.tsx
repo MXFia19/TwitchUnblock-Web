@@ -6,6 +6,7 @@ import { useAsync, type Async } from '../lib/useAsync'
 import { useTopCategories } from '../lib/useTopCategories'
 import { PATHS } from '../router'
 import { CategoryGrid } from './CategoryGrid'
+import { ContinueWatching } from './ContinueWatching'
 import { HeroCarousel, HeroSkeleton } from './HeroCarousel'
 import { Icon } from './Icon'
 import { SkeletonReveal } from './SkeletonReveal'
@@ -26,7 +27,10 @@ export function Home({ channels }: Props) {
   const categories = useTopCategories()
   return (
     <div className="mx-auto flex max-w-[1600px] flex-col gap-10 pb-10 pt-4 md:pt-6">
-      <LiveSection channels={channels} />
+      <div>
+        <LiveSection channels={channels} />
+        <ContinueWatching />
+      </div>
 
       <nav aria-label={t('nav_categories')} className="grid grid-cols-2 gap-3 px-4 md:px-14 lg:grid-cols-4">
         {shortcuts().map((s) => (

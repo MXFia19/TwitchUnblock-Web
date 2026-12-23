@@ -36,6 +36,7 @@ export type Category = {
 }
 
 type Store = {
+  history: { term: string; type: string; display: string; thumb?: string; streamer?: string }[]
   prefs: { localFollows?: string[] } & Record<string, unknown>
   savePrefs: () => void
   onPrefsSaved: (() => void) | null
@@ -354,6 +355,17 @@ export function resumePoint(id: string, length: number) {
   const at = store.getProgress(progressKey(id))
   const total = length || store.getLength(progressKey(id))
   return at < 10 || (total && at > total - 30) ? 0 : at
+}
+
+export type UnfinishedVideo = { id: string; title: string; thumb: string; streamer: string; at: number; length: number }
+
+/** left halfway, last watched first */
+export function unfinishedVideos(): UnfinishedVideo[] {
+  return store.history.flatMap(({ term: id, type, display, thumb = '', streamer = '' }) => {
+    const length = store.getLength(id)
+    const at = type === 'vod' ? resumePoint(id, length) : 0
+    return at ? [{ id, title: display, thumb, streamer, at, length }] : []
+  })
 }
 
 /** in seconds */
