@@ -1,11 +1,11 @@
 import { AnimatePresence, motion, MotionConfig } from 'motion/react'
-import { useEffect, useState, type ClipboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useState, type ClipboardEvent, type FormEvent, type ReactNode } from 'react'
 import { clearErrors, errorLines } from '../../../public/assets/js/errlog.js'
 import { clearTrace, journalLines, scrub, setDetailed, traceCount } from '../../../public/assets/js/journal.js'
 import { feedbackPhotoUrl } from '../../../public/assets/js/api.js'
 import { playerPrefs } from '../engine'
 import {
-  addPhotos, closeFeedback, describe, isUnread, KINDS, MAX_LENGTH, MAX_PHOTOS, refreshThread, send, sendReply, setDraft, setReply, show, useFeedback,
+  addPhotos, closeFeedback, describe, isTooShort, isUnread, KINDS, MAX_LENGTH, MAX_PHOTOS, refreshThread, send, sendReply, setDraft, setReply, show, useFeedback,
   type Kind, type Message, type Report, type View,
 } from '../feedback'
 import type { IconName } from '../icons'
@@ -17,7 +17,7 @@ import { CopyButton } from './CopyButton'
 import { Dialog } from './Dialog'
 import { Button } from './DownloadSetup'
 import { Icon } from './Icon'
-import { RadioChips } from './RadioChips'
+import { PillRadios } from './PillRadios'
 import { Toggle } from './Toggle'
 
 /** the engine's texts start with an emoji */
@@ -47,7 +47,7 @@ export function FeedbackDialog() {
   const title = { form: t('feedback'), mine: t('fb_mine'), log: t('errlog_title'), thread: thread ? kindLabel(thread.kind) : t('fb_mine') }[view.name]
   const back = view.name === 'form' ? undefined : () => show({ name: view.name === 'thread' ? 'mine' : 'form' })
   return (
-    <Dialog isDrawer isOpen={isOpen} onClose={closeFeedback} title={title} subtitle={thread && statusLabel(thread.status)} onBack={back}>
+    <Dialog isDrawer isOpen={isOpen} onClose={closeFeedback} title={title} subtitle={view.name === 'form' ? t('feedback_sub') : thread && statusLabel(thread.status)} onBack={back}>
       {opened > 0 && (
         <MotionConfig reducedMotion="user" transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}>
           {/* a new key each time it opens: the first page does not slide */}
@@ -88,27 +88,49 @@ function Note() {
   return note ? <p role="alert" className="text-pretty rounded-lg bg-live/15 px-3 py-2 text-sm">{note}</p> : null
 }
 
+const ASK = {
+  bug: { icon: 'bug', label: 'askBug', hint: 'askBugHint' },
+  idea: { icon: 'lightbulb', label: 'askIdea', hint: 'askIdeaHint' },
+  other: { icon: 'message-square', label: 'askOther', hint: 'askOtherHint' },
+} as const
+
+const LABEL = 'mb-1.5 block text-sm font-medium'
+
+function submit(e: FormEvent<HTMLFormElement>, message: string) {
+  e.preventDefault()
+  if (isTooShort(message)) e.currentTarget.querySelector('textarea')?.focus()
+  void send()
+}
+
 function Form() {
-  const { draft, attached, isBusy, reports } = useFeedback()
+  const { draft, attached, isBusy, isShort, reports } = useFeedback()
+  const id = useId()
+  const ask = ASK[draft.kind]
   const session = useSession()
   const login = session.status === 'in' ? session.login : null
   const unread = reports.filter(isUnread).length
   return (
     <>
-      <form onSubmit={(e) => { e.preventDefault(); void send() }} className="grid gap-4">
-        <RadioChips name="feedback-kind" label={t('feedback_short')} options={KINDS.map((id) => ({ id, label: kindLabel(id) }))} value={draft.kind} onChange={(id) => setDraft({ kind: id as Kind })} />
-        <textarea
-          value={draft.message}
-          onChange={(e) => setDraft({ message: e.target.value })}
-          onPaste={(e) => pastePhotos(e, 'draft')}
-          rows={5}
-          maxLength={MAX_LENGTH}
-          aria-label={t(`fb_ph_${draft.kind}`)}
-          placeholder={t(`fb_ph_${draft.kind}`)}
-          className={cn(FIELD, 'resize-none py-2.5')}
-        />
-        <Photos where="draft" photos={draft.photos} />
-        {login ? (
+      <form onSubmit={(e) => submit(e, draft.message)} className="grid gap-5">
+        <PillRadios name="feedback-kind" label={t('feedback_short')} options={KINDS.map((kind) => ({ id: kind, label: kindLabel(kind), icon: ASK[kind].icon }))} value={draft.kind} onChange={(kind) => setDraft({ kind: kind as Kind })} />
+        <div>
+          <label htmlFor={`${id}-message`} className={LABEL}>{ui(ask.label)}</label>
+          <textarea
+            id={`${id}-message`}
+            value={draft.message}
+            onChange={(e) => setDraft({ message: e.target.value })}
+            onPaste={(e) => pastePhotos(e, 'draft')}
+            rows={4}
+            maxLength={MAX_LENGTH}
+            aria-invalid={isShort}
+            aria-describedby={`${id}-hint`}
+            placeholder={t(`fb_ph_${draft.kind}`)}
+            className={cn(FIELD, 'resize-none py-2.5')}
+          />
+          <p id={`${id}-hint`} role={isShort ? 'alert' : undefined} className={cn('mb-3 mt-1.5 text-pretty text-xs text-muted', isShort && 'rounded-lg bg-live/15 px-3 py-2 text-sm text-fg')}>{isShort ? t('fb_short') : ui(ask.hint)}</p>
+          <Photos where="draft" photos={draft.photos} />
+        </div>
+        {login && (
           <button type="button" role="switch" aria-checked={draft.isSigned} onClick={() => setDraft({ isSigned: !draft.isSigned })} className="flex w-full items-start gap-4 text-left">
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-medium">{t('fb_sign')}</span>
@@ -116,10 +138,20 @@ function Form() {
             </span>
             <Toggle isOn={draft.isSigned} />
           </button>
-        ) : (
-          <input value={draft.name} onChange={(e) => setDraft({ name: e.target.value })} maxLength={30} autoComplete="nickname" aria-label={t('fb_name_ph')} placeholder={t('fb_name_ph')} className={cn(FIELD, 'h-10')} />
         )}
-        <input value={draft.contact} onChange={(e) => setDraft({ contact: e.target.value })} maxLength={100} autoComplete="off" aria-label={t('fb_contact_ph')} placeholder={t('fb_contact_ph')} className={cn(FIELD, 'h-10')} />
+        <div className={cn('grid gap-x-3 gap-y-5', !login && 'sm:grid-cols-2')}>
+          {!login && (
+            <label>
+              <span className={LABEL}>{t('fb_name_ph')}</span>
+              <input value={draft.name} onChange={(e) => setDraft({ name: e.target.value })} maxLength={30} autoComplete="nickname" className={cn(FIELD, 'h-10')} />
+            </label>
+          )}
+          <div>
+            <label htmlFor={`${id}-contact`} className={LABEL}>{t('fb_contact_ph')}</label>
+            <input id={`${id}-contact`} aria-describedby={`${id}-contact-hint`} value={draft.contact} onChange={(e) => setDraft({ contact: e.target.value })} maxLength={100} autoComplete="off" className={cn(FIELD, 'h-10')} />
+            <p id={`${id}-contact-hint`} className="mt-1.5 text-pretty text-xs text-muted">{ui('contactHint')}</p>
+          </div>
+        </div>
         {attached && <p className="wrap-anywhere text-pretty text-xs text-muted">{t('fb_info')} {describe(attached)}</p>}
         <Note />
         <Button isMain isSubmit isDisabled={isBusy}>{t('fb_send')}</Button>

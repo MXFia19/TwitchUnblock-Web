@@ -325,7 +325,7 @@
     width     var(--tabs-dur) var(--tabs-ease);
 }
 /* the text lights up as the pill arrives */
-.t-tabs-pill ~ [aria-current] { transition: transform 160ms var(--ease-out-strong), color var(--tabs-dur) var(--tabs-ease); }
+.t-tabs-pill ~ :is([aria-current], :has(:checked)) { transition: transform 160ms var(--ease-out-strong), color var(--tabs-dur) var(--tabs-ease); }
 /* card resize (01) for the multi-live's: they make room for each other at the pill's pace */
 .t-chat-tabs {
   display: grid;

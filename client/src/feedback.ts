@@ -18,6 +18,7 @@ export type Kind = (typeof KINDS)[number]
 export const MAX_PHOTOS = 3
 export const MAX_LENGTH = 2000
 const MIN_LENGTH = 5
+export const isTooShort = (message: string) => message.trim().length < MIN_LENGTH
 const MAX_ERRORS = 20
 const MAX_JOURNAL = 400
 
@@ -65,13 +66,15 @@ type Feedback = {
   isBusy: boolean
   /** an error, next to the button */
   note: string
+  /** sent with too little text. shown under the field */
+  isShort: boolean
   reports: Report[]
 }
 
 const NO_TEXT: Text = { message: '', photos: [] }
 
 let current: Feedback = {
-  isOpen: false, opened: 0, view: { name: 'form' }, attached: null, isBusy: false, note: '', reply: NO_TEXT, reports: savedReports(),
+  isOpen: false, opened: 0, view: { name: 'form' }, attached: null, isBusy: false, note: '', isShort: false, reply: NO_TEXT, reports: savedReports(),
   draft: { ...NO_TEXT, kind: 'bug', contact: '', name: String(read(NAME_KEY, '')), isSigned: read(SIGN_KEY, 1) === 1 },
 }
 const listeners = new Set<() => void>()
@@ -126,7 +129,7 @@ export function openFeedback(kind?: Kind) {
 export const closeFeedback = () => set({ isOpen: false })
 
 export function show(view: View) {
-  set({ view, note: '' })
+  set({ view, note: '', isShort: false })
   if (view.name === 'form') set({ attached: attach() })
   if (view.name === 'mine') void recover().then(() => refresh())
   if (view.name === 'thread') {
@@ -139,7 +142,7 @@ export function show(view: View) {
 export function setDraft(next: Partial<Draft>) {
   if (next.name !== undefined) write(NAME_KEY, next.name)
   if (next.isSigned !== undefined) write(SIGN_KEY, Number(next.isSigned))
-  set({ draft: { ...current.draft, ...next }, note: '' })
+  set({ draft: { ...current.draft, ...next }, note: '', isShort: false })
 }
 export const setReply = (next: Partial<Text>) => set({ reply: { ...current.reply, ...next }, note: '' })
 
@@ -168,7 +171,7 @@ export async function send() {
   const { draft, attached } = current
   const message = draft.message.trim()
   if (current.isBusy || !attached) return
-  if (message.length < MIN_LENGTH) return set({ note: t('fb_short') })
+  if (isTooShort(message)) return set({ note: '', isShort: true })
   const { status, login, userId } = getSession()
   const name = draft.name.trim().replace(/\s+/g, ' ')
   const signature = status === 'in' && login
