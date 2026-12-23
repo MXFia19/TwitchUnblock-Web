@@ -18,7 +18,8 @@ export function TopBar({ current, isMulti }: Props) {
   return (
     <header data-chrome className="flex h-16 shrink-0 items-center gap-4 px-4 md:grid md:grid-cols-[minmax(max-content,1fr)_minmax(0,420px)_1fr] md:gap-6 md:px-6">
       <div className="flex min-w-0 items-center gap-6 md:gap-10">
-        <a href={PATHS.home} aria-label="TwitchUnblock" className="press grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-accent-fg">
+        {/* centered over the photos of the sidebar, which has this same margin */}
+        <a href={PATHS.home} aria-label="TwitchUnblock" className="press grid size-9 shrink-0 place-items-center rounded-lg bg-accent text-accent-fg md:ml-[calc(max(0.75rem,env(safe-area-inset-left))-6px)]">
           <Logo />
         </a>
         <nav className="flex shrink-0 items-center gap-6 whitespace-nowrap max-sm:hidden">
