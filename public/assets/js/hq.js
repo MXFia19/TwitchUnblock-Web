@@ -87,6 +87,17 @@ export const browserCodecs = () => (codecsOnce ??= detectCodecs().catch(() => ['
 /** « H.264 · HEVC · AV1 » (réglages), comme l'app. */
 export const codecLabel = (list) => [...list].reverse().map((c) => CODEC_NAMES[c] ?? c).join(' · ')
 
+/** Navigateur où TwitchUnblock Connect ne peut pas s'installer : tous ceux
+ *  de l'iPhone et de l'iPad (un iPad se dit souvent « Macintosh » : écran
+ *  tactile), et Safari sur Mac. `nav` : navigator (un faux dans les
+ *  vérifications). */
+export function noExtensionBrowser(nav = globalThis.navigator) {
+  const ua = nav?.userAgent ?? ''
+  if (/iPhone|iPad|iPod/.test(ua)) return true
+  if (/Macintosh/.test(ua) && (nav?.maxTouchPoints ?? 0) > 1) return true
+  return /Safari\//.test(ua) && /Version\/\d/.test(ua) && !/(Chrom(e|ium)|Edg|Firefox|OPR)\//.test(ua)
+}
+
 /** Famille vidéo d'un attribut CODECS : h264, h265 ou av1 ; 'audio' sans
  *  vidéo ; null si inconnue. */
 export function videoFamily(codecs) {
@@ -160,21 +171,24 @@ export function buildHq(variants, codecs, { canPlay = defaultCanPlay, any = fals
  * plus, format inconnu). `hq` : réglage « Qualités supérieures » ; `relay` :
  * segments par le relais sur cet appareil ; `conn` : état de connect.js ;
  * `codecs` : browserCodecs ; `got` : réponse de la liste du compte
- * ({ variants } ou { error }), s'il y en a eu une. `action` : la page des
- * réglages qui y remédie (player, connect), ou relay (retenter sans le
- * relais).
+ * ({ variants } ou { error }), s'il y en a eu une. `safari` : un navigateur
+ * où l'extension ne s'installe pas (noExtensionBrowser). `action` : la page des réglages qui y remédie
+ * (player, connect), ou relay (retenter sans le relais).
+ * L'extension d'abord : sans elle, le réglage n'est pas affiché (main.js,
+ * hqSettingInner), et « allume le réglage » envoyait chercher un réglage
+ * introuvable — sur Safari, pour toujours (fb_mxy3fhtp).
  */
-export function hqMissing({ format, hq, relay, conn, codecs, got }) {
+export function hqMissing({ format, hq, relay, conn, codecs, got, safari = false }) {
   if (!(format?.height > 1080)) return null
   const q = `${format.height}p${format.fps >= 1 ? Math.round(format.fps) : ''}`
   const fam = videoFamily(format.codec)
   const codec = fam === 'h265' || fam === 'av1' ? CODEC_NAMES[fam] : ''
   const why = (reason, action = null, e = '') => ({ reason, action, q, codec, e })
-  if (!hq) return why('setting', 'player')
-  if (relay) return why('relay', 'relay')
-  if (conn?.availability !== 'on') return why('ext', 'connect')
+  if (conn?.availability !== 'on') return safari ? why('ext_safari') : why('ext', 'connect')
   if (!versionAtLeast(conn.version)) return why('ext_old', 'connect')
   if (conn.session === null) return why('ext_login', 'connect')
+  if (!hq) return why('setting', 'player')
+  if (relay) return why('relay', 'relay')
   if (codec && !(codecs || []).includes(fam)) return why('codec')
   if (got?.error === 'timeout') return why('slow')
   if (got?.error) return why('error', 'connect', String(got.error).slice(0, 40))

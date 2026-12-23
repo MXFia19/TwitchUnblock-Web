@@ -6,8 +6,8 @@ import * as api from './api.js'
 import { startChannelPreview, stopChannelPreview, update as updateChannelPreview } from './chanpreview.js'
 import { DEFAULT_PREFS, qualityPrefOf, store } from './store.js'
 import { LANGS, applyStatic, deviceLang, initLang, setLang, sourceName, t, lang } from './i18n.js'
-import { Player, QUALITY_PREFS, blockHintKey, loadHls, pickQuality, qualityText, segmentProxyOn, validQualityPref, validSpeed } from './player.js'
-import { HqLive, browserCodecs, buildHq, codecLabel, hqAvailable, hqCanAsk, hqMissing } from './hq.js'
+import { Player, QUALITY_PREFS, blockHintKey, isArchiveLiveUrl, loadHls, pickQuality, qualityText, segmentProxyOn, validQualityPref, validSpeed } from './player.js'
+import { HqLive, browserCodecs, buildHq, codecLabel, hqAvailable, hqCanAsk, hqMissing, noExtensionBrowser, videoFamily } from './hq.js'
 import { AdBackup, fetchPlaylist } from './adbackup.js'
 import { CHAT_ALT_COLORS, ChatView, FAVORITE_EMOTES_MAX, HIDDEN_EMOTES_MAX, timeLabel, validEmoteCode } from './chat/view.js'
 import { linkifyHtml } from './chat/message.js'
@@ -5156,6 +5156,7 @@ function setupPlayer() {
     // « Réessayer sans le relais » (menu de qualité) : le direct relancé, ses
     // segments de nouveau demandés au CDN de Twitch.
     onReload: () => { if (state.watch?.kind === 'live') openLive(state.watch.login) },
+    onArchiveLive: () => playArchiveLive(),
     // Qualités supérieures (hq.js) : playlists du flux du compte par
     // l'extension, pauses pub et erreur fatale de ce flux.
     hqText: (url) => state.watch?.hq?.text(url) ?? Promise.reject(new Error('hq: none')),
@@ -5545,14 +5546,16 @@ function switchWorker(base) {
     .then((links) => {
       if (state.watch !== w) return
       if (!links?.links || !Object.keys(links.links).length) throw new Error('none')
-      w.links = links.links
-      w.variants = links.variants ?? {}
+      // Direct lu par la VOD en cours : elle reste (archiveLiveLinks).
+      const use = w.kind === 'live' ? withArchive(w, links.links, links.variants ?? {}) : { links: links.links, variants: links.variants ?? {} }
+      w.links = use.links
+      w.variants = use.variants
       if (w.kind === 'live') w.source = links.source
       // Qualités supérieures : ce sont les liens de la source habituelle, que
       // le contrôleur ne lit que s'ils jouent déjà (pause pub).
       if (w.hq) w.hq.updateAdFree({ links: w.links, variants: w.variants, source: links.source })
       else {
-        playLinks(w, links.links, w.variants)
+        playLinks(w, w.links, w.variants)
         if (w.kind === 'live') player.setLiveSource(links.source)
       }
     })
@@ -5702,8 +5705,10 @@ async function reloadLiveSource() {
   if (state.watch !== w || seq !== liveReloads) return
   const workerOk = Boolean(links?.links && Object.keys(links.links).length)
   if (workerOk) {
-    w.links = links.links
-    w.variants = links.variants ?? {}
+    // Direct lu par la VOD en cours : elle reste (archiveLiveLinks).
+    const use = withArchive(w, links.links, links.variants ?? {})
+    w.links = use.links
+    w.variants = use.variants
     w.source = links.source
   }
   const viaProxy = ask ? await startProxy(w, ask, { force: true }) : null
@@ -5727,7 +5732,7 @@ async function reloadLiveSource() {
     toast(t('src_now', { s: sourceName(viaProxy.hqSource) }), 'info')
     return
   }
-  player.swapLinks(links.links, w.variants, { quality })
+  player.swapLinks(w.links, w.variants, { quality })
   player.setLiveSource(links.source)
   if (links.source) toast(t('src_now', { s: sourceName(links.source) }), 'info')
 }
@@ -5953,19 +5958,103 @@ async function startHq(token, ask, { adFreeOnly = false } = {}) {
  *  et, s'il y en a une, la page des réglages qui y remédie. */
 async function showHqMissing(token) {
   const [format, codecs] = await Promise.all([api.getStreamFormat(token.login).catch(() => null), browserCodecs()])
-  if (state.watch !== token) return
-  const m = hqMissing({ format, hq: store.prefs.higherQualities, relay: segmentProxyOn(), conn: connect.state(), codecs, got: token.hqGot })
+  // Déjà par la VOD en cours (archiveLiveLinks) : son avis reste.
+  if (state.watch !== token || token.archived) return
+  const m = hqMissing({ format, hq: store.prefs.higherQualities, relay: segmentProxyOn(), conn: connect.state(), codecs, got: token.hqGot, safari: noExtensionBrowser() })
   if (!m) return
   // Relais : ce qui bloque d'habitude les serveurs de Twitch ici, et comment
   // les laisser passer (Firefox, Brave, bloqueur).
   const hint = m.reason === 'relay' ? ` ${t(blockHintKey())}` : ''
-  player.setQualityNote({ label: `${m.q} (Source)`, text: t(`hq_why_${m.reason}`, { q: m.q, codec: m.codec, e: m.e }) + hint, action: m.action })
+  // Le même original par la VOD en cours, avec du retard : proposé si la
+  // chaîne garde ses VODs et que ce navigateur décode son codec (sinon le
+  // menu le dit déjà : raison « codec »).
+  const alt = token.archiveId && !token.archiveFailed && m.reason !== 'codec' ? t('q_archive_offer', { q: m.q }) : null
+  player.setQualityNote({ label: `${m.q} (Source)`, text: t(`hq_why_${m.reason}`, { q: m.q, codec: m.codec, e: m.e }) + hint, action: m.action, alt })
 }
 
 /** Liens d'un direct sans autre qualité vidéo que la Source (le son à part). */
 function sourceOnly(links) {
   const video = Object.keys(links ?? {}).filter((k) => !/^(auto|audio_only|audio)$/i.test(k))
   return video.length === 1
+}
+
+// ── Direct par la VOD en cours d'enregistrement ───────────────────────────
+// Pendant un direct, Twitch écrit déjà sa VOD sur le CDN, dans la qualité
+// d'origine, à 12-20 s du direct (mesuré le 23/12/2026). Le Worker la donne
+// sans compte (get-m3u8 : liste d'usher, sinon le secours du CDN ; l'original
+// au-dessus de 1080p : cdnOriginal). Deux usages :
+//  - une chaîne qui n'envoie que sa Source, au-dessus de ce que Twitch donne
+//    sans compte (1440p sans transcodage, maximum_resolution FULL_HD) : la
+//    liste du direct n'a que le son, l'image restait noire (fb_mxzol1jo) ;
+//  - le 1440p demandé dans le menu des qualités là où le flux du compte
+//    manque (Safari, sans l'extension : fb_mxy3fhtp).
+// Ses playlists et segments passent par le relais, comme une VOD (pas par le
+// Worker : son quota) ; le lecteur se tient plus loin du bord
+// (LIVE_ARCHIVE_EXTRA). Lecteur principal seulement.
+
+/** Le son seul : aucune qualité vidéo dans les liens d'un direct. */
+function audioOnlyLive(links) {
+  const keys = Object.keys(links ?? {})
+  return keys.some((k) => /^(audio_only|audio)$/i.test(k)) && keys.every((k) => /^(auto|audio_only|audio)$/i.test(k))
+}
+
+/** L'original de la VOD en cours `archiveId`, pour le lire comme un direct :
+ *  { links: { Source }, variants }, ou null — chaîne qui ne garde pas ses
+ *  VODs, original introuvable, ou en HEVC/AV1 que ce navigateur ne décode pas
+ *  en matériel (comme withoutUndecodableSource pour les VODs). */
+async function archiveLiveLinks(archiveId) {
+  if (!archiveId) return null
+  const got = await api.getVodLinks(archiveId).catch(() => null)
+  const url = got?.links?.Source
+  if (!url || !isArchiveLiveUrl(url)) return null
+  const fam = videoFamily(got.variants?.Source?.codecs)
+  if ((fam === 'h265' || fam === 'av1') && !(await browserCodecs()).includes(fam)) return null
+  return { links: { Source: url }, variants: got.variants?.Source ? { Source: got.variants.Source } : {} }
+}
+
+/** Liens d'un direct relus (autre source, autre Worker) avec la VOD en cours
+ *  qu'il lit déjà ; sans vidéo à côté, l'« Auto » du son seul est retiré —
+ *  la préférence « Auto » le reprenait, et l'image redevenait noire. */
+function withArchive(w, links, variants) {
+  if (!w?.archived) return { links, variants }
+  const live = audioOnlyLive(links) ? Object.fromEntries(Object.entries(links).filter(([k]) => !/^auto$/i.test(k))) : links
+  return { links: { ...live, ...w.archived.links }, variants: { ...variants, ...w.archived.variants } }
+}
+
+/** Hauteur de la VOD en cours lue (« 1440p »), pour les phrases du menu. */
+function archiveQ(w) {
+  const v = w?.archived?.variants?.Source
+  return v?.h > 0 ? `${v.h}p` : 'Source'
+}
+
+/** « Lire en 1440p avec du retard » (menu des qualités, showHqMissing) : la
+ *  VOD en cours remplace le flux du direct pour cette lecture, ses qualités
+ *  restent dans le menu pour revenir au temps réel. */
+async function playArchiveLive(w = state.watch) {
+  if (w?.kind !== 'live' || w.archiveBusy) return
+  w.archiveBusy = true
+  const got = await archiveLiveLinks(w.archiveId).finally(() => { w.archiveBusy = false })
+  if (state.watch !== w) return
+  if (!got) {
+    // Plus proposé pour ce direct (showHqMissing).
+    w.archiveFailed = true
+    player.setQualityNote({ ...(player.qualityNote || {}), alt: null })
+    return toast(t('q_archive_none'), 'error')
+  }
+  // Flux du compte ou proxy : la VOD en cours l'emporte, pour cette lecture.
+  if (w.hq) {
+    w.hq.destroy()
+    w.hq = null
+    player.forgetAdBreaks()
+  }
+  w.archived = got
+  const use = withArchive(w, w.links ?? {}, w.variants ?? {})
+  w.links = use.links
+  w.variants = use.variants
+  // Sa phrase tant qu'elle joue ; la raison d'avant revient avec le temps réel.
+  player.setQualityNote({ ...(player.qualityNote || {}), archiveText: t('q_archive_live', { q: archiveQ(w) }) })
+  player.swapLinks(w.links, w.variants, { quality: 'Source' })
+  logError('lecteur', `${w.login} : direct par la VOD en cours (${got.variants?.Source?.h || '?'}p), demandé dans le menu`)
 }
 
 /** Délai ajouté par la chaîne (Player.channelDelay) : avis une fois par
@@ -6333,8 +6422,26 @@ async function openLive(rawLogin, { links: ready = null, keepChat = false, stayM
   token.adBackup = makeAdBackup(token)
   countLive(hq?.hqSource ?? null)
   journal.step('direct', 'Source choisie', `${login} · ${hq ? hq.sourceId() : links.source || '?'} · ${Object.keys((hq ? hq.current() : links).links || {}).length} qualité(s)`)
+  // Le son seul (chaîne en 1440p sans autre qualité, au-delà de ce que Twitch
+  // donne sans compte) : l'image par la VOD en cours, si la chaîne la garde.
+  const noVideo = !hq && audioOnlyLive(links.links)
+  if (noVideo) {
+    token.archiveId = info?.stream?.archiveVideo?.id || null
+    const got = await archiveLiveLinks(token.archiveId)
+    if (state.watch !== token) return
+    if (got) {
+      token.archived = got
+      const use = withArchive(token, token.links, token.variants)
+      token.links = use.links
+      token.variants = use.variants
+      logError('lecteur', `${login} : son seul chez Twitch sans compte, image par la VOD en cours (${got.variants?.Source?.h || '?'}p)`)
+    } else {
+      token.archiveFailed = true
+      logError('lecteur', `${login} : son seul chez Twitch sans compte, pas de VOD en cours à lire`)
+    }
+  }
   $('#watch-loading').hidden = true
-  const play = hq ? hq.current() : { links: links.links, variants: token.variants }
+  const play = hq ? hq.current() : { links: token.links, variants: token.variants }
   player.load({ links: play.links, variants: play.variants, kind: 'live' })
   player.setLiveSource(hq ? hq.sourceId() : links.source)
   // Une seule qualité vidéo chez Twitch (chaîne sans transcodage, souvent un
@@ -6342,11 +6449,15 @@ async function openLive(rawLogin, { links: ready = null, keepChat = false, stayM
   // qui passait pour un bug de la source Bulgarie (jpuper, 19/11). Dit dans
   // le menu ; showHqMissing, plus bas, ne vise que les chaînes au-dessus de
   // 1080p, qui ont toujours d'autres qualités.
-  if (!hq && sourceOnly(play.links)) player.setQualityNote({ text: t('q_source_only'), action: null })
+  if (token.archived) player.setQualityNote({ text: t('q_archive_novideo', { q: archiveQ(token) }), action: null })
+  else if (!hq && sourceOnly(play.links)) player.setQualityNote({ text: t('q_source_only'), action: null })
+  // Le son seul, sans VOD en cours : dit tout de suite (l'image reste noire) ;
+  // showHqMissing, plus bas, donne la raison et le remède dans le menu.
+  if (noVideo && !token.archived) toast(t('q_no_video'), 'info', 15000)
   tellRelaysBlocked()
   // La chaîne diffuse au-dessus de 1080p mais pas ici : pourquoi, dans le
   // menu de qualité (comme twitch.tv).
-  if (!hq || !store.prefs.higherQualities) showHqMissing(token).catch(() => {})
+  if (!token.archived && (!hq || !store.prefs.higherQualities)) showHqMissing(token).catch(() => {})
   // Passée en direct pendant son chat hors ligne : le même chat continue.
   if (!(keepChat && chat.goLive(login))) chat.openLive({ channel: login, channelId: info?.id ?? null })
   renderLiveInfo(info, links)
@@ -8432,6 +8543,8 @@ function connectSectionInner() {
  *  par ce navigateur s'affichent une fois connus. */
 let hqCodecsText = ''
 function hqSettingInner() {
+  // iPhone, iPad, Safari : pas d'extension possible, pas de lien qui y mène.
+  if (!hqAvailable(connect.state()) && noExtensionBrowser()) return `<p class="muted small hq-need">${esc(t('hq_needs_ext_safari'))}</p>`
   if (!hqAvailable(connect.state())) {
     return `<p class="muted small hq-need">${esc(t('hq_needs_ext'))}
       <a href="${installUrlFor(connect.state())}" target="_blank" rel="noopener">${esc(t('hq_get_ext'))}</a></p>`

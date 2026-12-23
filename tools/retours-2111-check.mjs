@@ -232,7 +232,7 @@ test('site : Source seule, délai, relais bloqués, tags masqués', () => {
   assert.match(main, /cat\.streams\.filter\(showsCatStream\)/)
   assert.match(main, /\/\^\[\\p\{L\}\\p\{N\}\]\{1,25\}\$\/u/)
   const player = read('public/assets/js/player.js')
-  assert.match(player, /if \(note\.label\) html \+=/)
+  assert.match(player, /if \(note\.label( && !hasArchive)?\) html \+=/)
   assert.match(player, /if \(relaysBlocked\(\)\) html \+=/)
 })
 

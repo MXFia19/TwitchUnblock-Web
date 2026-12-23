@@ -7,7 +7,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { HQ_CODECS, OPS, cleanArgs, normalize, timeoutFor } from '../public/assets/js/connect.js'
 import {
-  EDGE_WINDOW, HQ_MIN_VERSION, HqLive, buildHq, codecLabel, detectCodecs, edgeAdWait, hqAvailable, hqCanAsk, hqMissing, isHqUrl,
+  EDGE_WINDOW, HQ_MIN_VERSION, HqLive, buildHq, codecLabel, detectCodecs, edgeAdWait, hqAvailable, hqCanAsk, hqMissing, isHqUrl, noExtensionBrowser,
   versionAtLeast, videoFamily,
 } from '../public/assets/js/hq.js'
 
@@ -535,6 +535,22 @@ test('hqMissing : pourquoi la chaîne dépasse 1080p mais pas le direct, dans l�
   assert.deepEqual(r({ got: { error: 'integrity' } }), { reason: 'error', action: 'connect', q: '1440p60', codec: 'HEVC', e: 'integrity' })
   assert.equal(r().reason, 'not_offered')
   assert.equal(r({ format: { height: 1440, fps: 0, codec: '' } }).q, '1440p')
+  // L'extension avant le réglage : sans elle, le réglage n'est pas affiché.
+  assert.equal(r({ hq: false, conn: { availability: 'absent' } }).reason, 'ext', 'pas d’extension : pas de renvoi vers un réglage absent')
+  assert.deepEqual(r({ hq: false, conn: { availability: 'absent' }, safari: true }), { reason: 'ext_safari', action: null, q: '1440p60', codec: 'HEVC', e: '' })
+  assert.equal(r({ safari: true }).reason, 'not_offered', 'extension branchée (navigateur mal reconnu) : la suite normale')
+})
+
+test('noExtensionBrowser : Safari, iPhone et iPad, pas Chrome, Edge ni Firefox', () => {
+  const nav = (userAgent, maxTouchPoints = 0) => ({ userAgent, maxTouchPoints })
+  const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)'
+  assert.equal(noExtensionBrowser(nav(`${mac} Version/26.4 Safari/605.1.15`)), true, 'Safari sur Mac')
+  assert.equal(noExtensionBrowser(nav(`${mac} Version/26.4 Safari/605.1.15`, 5)), true, 'iPad qui se dit Mac')
+  assert.equal(noExtensionBrowser(nav('Mozilla/5.0 (iPhone; CPU iPhone OS 27_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/159.0 Mobile/15E148 Safari/604.1')), true, 'Chrome sur iPhone')
+  assert.equal(noExtensionBrowser(nav('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36')), false, 'Chrome sur Mac')
+  assert.equal(noExtensionBrowser(nav('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0')), false, 'Edge')
+  assert.equal(noExtensionBrowser(nav('Mozilla/5.0 (Macintosh; Intel Mac OS X 15.0; rv:146.0) Gecko/20100101 Firefox/146.0')), false, 'Firefox sur Mac')
+  assert.equal(noExtensionBrowser(nav('Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0 Mobile Safari/537.36')), false, 'Android : l’avis habituel')
 })
 
 test('dernier recours (aucune source habituelle) : une erreur fatale reste au lecteur, aucune bascule', async () => {
