@@ -53,7 +53,7 @@
   background: rgb(0 0 0 / 0.5); transition: background-color 150ms ease;
 }
 .mtile.audible .mt-sound { background: var(--color-accent); }
-.mt-sound > svg, .mtile [data-mt='play'] > svg { grid-area: 1 / 1; }
+.mt-sound > svg { grid-area: 1 / 1; }
 .mt-top .pill { flex: none; padding: 2px 6px; border-radius: 6px; background: rgb(0 0 0 / 0.5); font-size: 12px; }
 .mt-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 2px rgb(0 0 0 / 0.6); }
 .mt-gap { flex: 1; }
@@ -81,49 +81,38 @@
   animation: var(--animate-spin);
 }
 
-/* ── recorded videos ── */
-/* a line with the progress, and the controls on the one that sounds */
-.mt-progress { position: absolute; inset: auto 0 0; z-index: 2; height: 3px; background: rgb(255 255 255 / 0.25); pointer-events: none; }
-.mt-progress span { display: block; width: 0; height: 100%; background: #fff; }
-.mt-paused {
-  position: absolute; top: 50%; left: 50%; z-index: 1; display: grid; place-items: center; width: 48px; height: 48px;
-  border-radius: 50%; background: rgb(0 0 0 / 0.6); translate: -50% -50%; opacity: 0; pointer-events: none; transition: opacity 150ms ease;
+/* ── controls ── */
+/* the player's own, drawn over the engine's video. clicks elsewhere are for the tile */
+.mtile .player { z-index: 1; background: none; user-select: none; }
+.mtile .player, .mtile .player .p-ui { pointer-events: none; }
+.mtile .player:is(.ui, .paused) :is(.p-bottom, .p-big) { pointer-events: auto; }
+.mtile .player .p-bottom { left: 8px; right: 8px; bottom: 2px; }
+.mtile .player .p-big { width: 52px; height: 52px; }
+.mtile:has(> .player:not(.ui, .paused)) { cursor: none; }
+/* nothing to control behind an error. over a finished video, the bar still goes back */
+.mt-state:has([data-mt='retry']) ~ .player { display: none; }
+.mt-state:not([hidden]) ~ .player .p-big { display: none; }
+.mtile .player .p-menu {
+  position: fixed; inset: auto; margin: 0; width: min(312px, 100vw - 24px); color: var(--color-fg); animation: none;
 }
-.mtile.paused:not(.audible) .mt-paused { opacity: 1; }
-.mt-bottom {
-  position: absolute; inset: auto 0 0; z-index: 2; display: none; align-items: center; padding: 24px 12px 6px 6px;
-  background: linear-gradient(transparent, rgb(0 0 0 / 0.75)); font-size: 12px; font-weight: 500; cursor: default;
-}
-.mtile.vod.audible .mt-bottom { display: flex; }
-.mt-time { flex: none; margin: 0 10px 0 4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.mt-total { color: rgb(255 255 255 / 0.6); }
-.mt-seek { position: relative; flex: 1; min-width: 40px; height: 24px; cursor: pointer; touch-action: none; }
-.mt-seek::before, .mt-seek span { content: ''; position: absolute; top: 10px; left: 0; height: 4px; border-radius: 2px; }
-.mt-seek::before { right: 0; background: rgb(255 255 255 / 0.3); }
-.mt-seek span { width: 0; background: #fff; }
-.mt-seek:focus-visible { border-radius: 4px; }
 
-/* narrow tiles: the length goes first, then the time */
-@container (max-width: 380px) { .mt-total { display: none; } }
-@container (max-width: 240px) { .mt-time { display: none; } }
+/* who sounds is always in view, the rest comes with the controls */
+.mtile:not(.audible) .mt-sound { display: none; }
+.mt-btns { transition: opacity 150ms ease; }
+.mtile:has(> .player:not(.ui, .paused)) .mt-btns { position: absolute; right: 8px; opacity: 0; pointer-events: none; }
 
-/* ── on hover ── */
+/* narrow tiles: first out go what the keys and the double click already do */
+.mtile .player .p-bar { height: 40px; }
+@container player-bar (max-width: 400px) { .mtile .player .p-time { font-size: 12px; } }
+@container player-bar (max-width: 330px) { .mtile .player .p-pip { display: none; } }
+@container player-bar (max-width: 240px) { .mtile .player .p-time { display: none; } }
+
 @media (hover: hover) and (pointer: fine) {
   .mtile .icon-btn:hover { background: rgb(255 255 255 / 0.14); color: #fff; }
-  .mt-btns, .mt-bottom, .mt-progress { transition: opacity 150ms ease; }
-  /* out of the way, so the name has the whole line */
-  .mtile:not(:hover, :focus-within) .mt-btns { position: absolute; right: 8px; opacity: 0; }
-  .mtile:not(:hover, :focus-within, .paused) .mt-bottom { opacity: 0; }
-  .mtile.vod.audible:is(:hover, :focus-within, .paused) .mt-progress { opacity: 0; }
-}
-/* touch: a tap gives the sound and the buttons */
-@media (hover: none) {
-  .mtile:not(.audible) .mt-btns { display: none; }
-  .mtile.vod.audible .mt-progress { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mtile, .mt-paused, .mt-btns, .mt-bottom, .mt-progress { transition: none; }
+  .mtile, .mt-btns { transition: none; }
   .mtile .icon-btn:active { transform: none; }
   .mt-state .spinner { animation: none; }
 }

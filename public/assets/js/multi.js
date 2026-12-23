@@ -10,7 +10,7 @@ import * as api from './api.js'
 import { t } from './i18n.js'
 import { bufferConfig, failedProxy, heightOf, liveRequestUrl, loadHls, mediaFixAllowed, noteDirectSegmentError, recoverMedia, sortQualities } from './player.js'
 import { store } from './store.js'
-import { $, esc, formatClock, icon, toast, twitchTime } from './util.js'
+import { $, esc, icon, toast, twitchTime } from './util.js'
 
 export const MULTI_MAX = 4
 const KEY = 'tu_multi'
@@ -110,6 +110,8 @@ function parseInput(raw) {
  * @param {(entry: object, t: number, d: number, o: { final: boolean, save: boolean }) => void} o.onVodTime
  *        position d'une tuile VOD ; `save` une fois la lecture partie, `final` à la pause, à la fin et au retrait
  * @param {() => void} [o.onChange]  the selection changed
+ * @param {(tile: { key: string, entry: object, el: HTMLElement, video: HTMLVideoElement }) => void} [o.onTile]
+ *        a new tile, to draw its controls
  * @param {boolean} [o.isPage]  a page of its own: Escape does not close it
  */
 export function init(o) {
@@ -136,9 +138,6 @@ export function init(o) {
     if (b === 'earlier') return moveEarlier(key)
     if (b === 'retry') return restart(key)
     if (b === 'replay') return replay(key)
-    if (b === 'play') return togglePlay(key)
-    if (b === 'back' || b === 'fwd') return seekBy(key, b === 'back' ? -10 : 10)
-    if (b === 'seek') return // au pointeur, plus bas
     if (b === 'watch') {
       const entry = find(key)
       if (!entry) return
@@ -151,40 +150,12 @@ export function init(o) {
       close({ url: false })
       return hooks.onWatch?.(entry, at > 1 ? at : null)
     }
-    if (e.target.closest('.mt-bottom')) return
     setAudible(key)
-  })
-  // Barre de position d'une VOD : un clic, ou glisser ; la vidéo ne saute
-  // qu'au lâcher (un saut à chaque mouvement rechargerait sans cesse).
-  grid.addEventListener('pointerdown', (e) => {
-    const bar = e.target.closest('[data-mt="seek"]')
-    const tile = tiles.get(bar?.closest('.mtile')?.dataset.key)
-    if (!bar || !tile || e.button !== 0) return
-    e.preventDefault()
-    try { bar.setPointerCapture(e.pointerId) } catch {}
-    const ratio = (ev) => {
-      const r = bar.getBoundingClientRect()
-      return r.width ? Math.min(1, Math.max(0, (ev.clientX - r.left) / r.width)) : 0
-    }
-    tile.dragging = true
-    showTime(tile, ratio(e) * durationOf(tile))
-    const move = (ev) => showTime(tile, ratio(ev) * durationOf(tile))
-    const end = (ev) => {
-      bar.removeEventListener('pointermove', move)
-      bar.removeEventListener('pointerup', end)
-      bar.removeEventListener('pointercancel', end)
-      tile.dragging = false
-      if (ev.type === 'pointerup') seekTo(tile.key, ratio(ev) * durationOf(tile))
-      else showTime(tile)
-    }
-    bar.addEventListener('pointermove', move)
-    bar.addEventListener('pointerup', end)
-    bar.addEventListener('pointercancel', end)
   })
   // Double-clic : la tuile en plein écran (et retour).
   grid.addEventListener('dblclick', (e) => {
     const tile = e.target.closest('.mtile')
-    if (!tile || e.target.closest('[data-mt], .mt-bottom')) return
+    if (!tile || e.target.closest('[data-mt]')) return
     if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {})
     else tile.requestFullscreen?.().catch(() => {})
   })
@@ -211,16 +182,16 @@ export function init(o) {
     if (n && n <= list.length) return setAudible(keyOf(list[n - 1]))
     if (e.key === 'm' || e.key === 'M') {
       const tile = tiles.get(audible)
-      if (tile) tile.video.muted = !tile.video.muted
-      return refreshSound()
+      if (tile) toggleSound(audible)
+      return
     }
-    // VOD qui a le son : Espace ou K (lecture/pause), ← et → (10 s).
-    if (!tiles.get(audible)?.entry.vod) return
+    // Vidéo qui a le son : Espace ou K (lecture/pause) ; VOD : ← et → (10 s).
+    if (!tiles.has(audible)) return
     if (e.code === 'KeyK' || (e.code === 'Space' && !e.target.closest?.('button, a'))) {
       e.preventDefault()
       return togglePlay(audible)
     }
-    if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
+    if (tiles.get(audible).entry.vod && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) {
       e.preventDefault()
       return seekBy(audible, e.code === 'ArrowLeft' ? -10 : 10)
     }
@@ -426,7 +397,7 @@ function sync() {
 function refitVodQualities() {
   for (const tile of tiles.values()) {
     if (!tile.entry?.vod || !tile.vodLinks || (tile.state !== null && tile.state !== 'loading')) continue
-    if (pickByCount(tile.vodLinks, tile.vodVariants ?? {}) === tile.vodUrl) continue
+    if (linkFor(tile, tile.vodLinks, tile.vodVariants) === tile.vodUrl) continue
     const next = ++tile.token
     stopMedia(tile)
     setState(tile, 'loading')
@@ -439,7 +410,6 @@ function mountTile(entry) {
   const el = document.createElement('div')
   el.className = entry.vod ? 'mtile vod' : 'mtile'
   el.dataset.key = key
-  const btn = (mt, name, label) => `<button class="icon-btn sm" type="button" data-mt="${mt}" title="${esc(t(label))}" aria-label="${esc(t(label))}">${icon(name, 18)}</button>`
   el.innerHTML = `
     <video playsinline webkit-playsinline muted></video>
     <div class="mt-state"><span class="spinner"></span></div>
@@ -450,21 +420,14 @@ function mountTile(entry) {
       <span class="mt-gap"></span>
       <span class="mt-btns">
         <button class="icon-btn xs" type="button" data-mt="earlier" title="${esc(t('multi_earlier'))}">${icon('chevronLeft', 15)}</button>
-        <button class="icon-btn xs" type="button" data-mt="watch" title="${esc(t('multi_open'))}">${icon('maximize', 14)}</button>
+        <button class="icon-btn xs" type="button" data-mt="watch" title="${esc(t('multi_open'))}">${icon('external', 14)}</button>
         <button class="icon-btn xs" type="button" data-mt="remove" title="${esc(t('multi_remove'))}">${icon('x', 15)}</button>
       </span>
-    </div>
-    ${entry.vod ? `
-    <span class="mt-paused">${icon('pause', 22)}</span>
-    <div class="mt-progress"><span></span></div>
-    <div class="mt-bottom">
-      ${btn('back', 'back10', 'back10')}${btn('play', 'play', 'play')}${btn('fwd', 'fwd10', 'fwd10')}
-      <span class="mt-time"><span></span><span class="mt-total"></span></span>
-      <div class="mt-seek" data-mt="seek" role="slider" tabindex="0" aria-label="${esc(t('multi_seek'))}" aria-valuemin="0"><span></span></div>
-    </div>` : ''}`
+    </div>`
   const tile = { key, entry, el, video: $('video', el), hls: null, timer: null, token: 0, restarts: 0 }
   tiles.set(key, tile)
   $('#multi-grid').appendChild(el)
+  hooks.onTile?.(tile)
   start(tile)
 }
 
@@ -480,21 +443,23 @@ function start(tile) {
 }
 
 /** `avoid` : Worker qui ne répondait plus (retryLive) — les liens sont
- *  redemandés aux autres d'abord. */
-async function startLive(tile, { avoid = null } = {}) {
+ *  redemandés aux autres d'abord. `known`: links to play again, in another quality */
+async function startLive(tile, { avoid = null, known = null } = {}) {
   const token = ++tile.token
   stopMedia(tile)
   setState(tile, 'loading')
   // Comme openLive : « missing », aucune source n'a de direct (404) ou nom
   // refusé (400) ; « failed », une autre erreur du Worker (5xx), qui passait
   // pour « Hors ligne » alors que la chaîne était en live.
-  const res = await api.getLive(tile.entry.login, { avoid }).catch((e) => ({ error: e?.status === 404 || e?.status === 400 ? 'missing' : e?.status ? 'failed' : 'network' }))
+  const res = known ?? await api.getLive(tile.entry.login, { avoid }).catch((e) => ({ error: e?.status === 404 || e?.status === 400 ? 'missing' : e?.status ? 'failed' : 'network' }))
   if (tile.token !== token) return
   const links = res?.links
   if (!links || res.error || !Object.keys(links).length) {
     return setState(tile, res?.error === 'network' ? t('err_network') : res?.error === 'failed' ? t('err_live') : t('multi_offline'), true)
   }
-  const url = pickLink(links, res.variants)
+  const url = linkFor(tile, links, res.variants)
+  tile.live = res
+  tile.liveUrl = url
   tile.source = res.source
   // Hors du relais principal (écarté) : par un Worker, ou par le relais de
   // Sofia — sauf pour la source « bg », dont il est la source. La tuile
@@ -641,7 +606,7 @@ async function attachVod(tile, links, variants, at, token) {
   tile.vodLinks = links
   tile.vodVariants = variants
   tile.startAt = at
-  const url = pickByCount(links, variants)
+  const url = linkFor(tile, links, variants)
   tile.vodUrl = url
   const v = tile.video
   tile.ready = false
@@ -652,11 +617,9 @@ async function attachVod(tile, links, variants, at, token) {
     setState(tile, null)
   }
   v.onwaiting = () => { if (tile.token === token) setState(tile, 'loading') }
-  v.onplay = v.onpause = () => markPaused(tile)
   v.ontimeupdate = () => {
     if (tile.token !== token) return
     if (v.currentTime > 0) tile.pos = v.currentTime
-    showTime(tile)
     report(tile)
   }
   v.onended = () => {
@@ -665,7 +628,6 @@ async function attachVod(tile, links, variants, at, token) {
     tile.userPaused = true
     report(tile, true)
     setState(tile, 'ended')
-    markPaused(tile)
   }
 
   const Hls = await loadHls()
@@ -745,6 +707,10 @@ async function attachVod(tile, links, variants, at, token) {
   }
 }
 
+/** the quality picked in the tile's menu, or the one that suits it */
+const linkFor = (tile, links, variants = {}) =>
+  links[tile.quality] ?? (tile.entry.vod ? pickByCount(links, variants) : pickLink(links, variants))
+
 /** Direct : « Auto » (le lecteur choisit selon la taille de la tuile) ;
  *  sinon comme une VOD. */
 function pickLink(links, variants) {
@@ -780,13 +746,11 @@ async function play(tile) {
       if (tile.token !== token) return
       if (v.currentTime > 0) tile.ready = true
       setState(tile, null)
-      markPaused(tile)
-      showTime(tile)
     }
     if (v.readyState >= 1) shown()
     else v.addEventListener('loadedmetadata', shown, { once: true })
     v.addEventListener('canplay', shown, { once: true })
-    return markPaused(tile)
+    return
   }
   try {
     await v.play()
@@ -811,7 +775,7 @@ async function play(tile) {
   }
 }
 
-function setAudible(key) {
+export function setAudible(key) {
   const changed = audible !== key
   audible = key
   for (const [k, tile] of tiles) {
@@ -821,6 +785,14 @@ function setAudible(key) {
   }
   refreshSound()
   if (changed || !$('#multi').classList.contains('chat-ready')) hooks.onAudible?.(find(key) ?? null)
+}
+
+/** gives a tile the sound, or mutes the one that has it */
+export function toggleSound(key) {
+  if (audible !== key) return setAudible(key)
+  const v = tiles.get(key).video
+  v.muted = !v.muted
+  refreshSound()
 }
 
 function refreshSound() {
@@ -833,19 +805,22 @@ function refreshSound() {
   }
 }
 
-// ── Commandes d'une VOD ──────────────────────────────────────────────────
-function togglePlay(key) {
+// ── Commandes d'une tuile ────────────────────────────────────────────────
+export function togglePlay(key) {
   const tile = tiles.get(key)
-  if (!tile?.entry.vod) return
+  if (!tile) return
   const v = tile.video
-  if (v.ended) return replay(key)
+  if (v.ended) return tile.entry.vod ? replay(key) : restart(key)
   if (v.paused) {
     tile.userPaused = false
+    // a stream comes back at its live edge
+    const edge = tile.entry.vod ? 0 : tile.hls?.liveSyncPosition
+    if (edge > v.currentTime) v.currentTime = edge
     v.play().catch(() => {})
   } else {
     tile.userPaused = true
     v.pause()
-    report(tile, true)
+    if (tile.entry.vod) report(tile, true)
   }
 }
 
@@ -859,12 +834,12 @@ function replay(key) {
   tile.video.play().catch(() => {})
 }
 
-function seekBy(key, delta) {
+export function seekBy(key, delta) {
   const tile = tiles.get(key)
   if (tile) seekTo(key, (tile.video.currentTime || 0) + delta)
 }
 
-function seekTo(key, time) {
+export function seekTo(key, time) {
   const tile = tiles.get(key)
   if (!tile?.entry.vod) return
   const d = durationOf(tile)
@@ -873,12 +848,11 @@ function seekTo(key, time) {
   // reste en pause, le bouton la relance).
   if (tile.state === 'ended') setState(tile, null)
   try { tile.video.currentTime = to } catch {}
-  showTime(tile)
 }
 
 /** Durée de la VOD : celle du média, sinon la fin de ce qui est lisible
  *  (VOD en cours en HLS natif), sinon celle que donne Twitch. */
-function durationOf(tile) {
+export function durationOf(tile) {
   const v = tile.video
   if (Number.isFinite(v.duration) && v.duration > 0) return v.duration
   const s = v.seekable
@@ -886,32 +860,25 @@ function durationOf(tile) {
   return tile.meta?.lengthSeconds || 0
 }
 
-/** Temps et barres d'une tuile VOD ; `at` : position montrée pendant un glissé. */
-function showTime(tile, at) {
-  if (!tile.entry.vod || (tile.dragging && at === undefined)) return
-  const cur = at ?? tile.video.currentTime ?? 0
-  const d = durationOf(tile)
-  const pct = d > 0 ? `${Math.min(100, (cur / d) * 100).toFixed(2)}%` : '0%'
-  $('.mt-progress span', tile.el).style.width = pct
-  $('.mt-seek span', tile.el).style.width = pct
-  $('.mt-time span', tile.el).textContent = formatClock(cur)
-  $('.mt-total', tile.el).textContent = d > 0 ? ` / ${formatClock(d)}` : ''
-  const seek = $('.mt-seek', tile.el)
-  seek.setAttribute('aria-valuemax', String(Math.round(d)))
-  seek.setAttribute('aria-valuenow', String(Math.round(cur)))
-  seek.setAttribute('aria-valuetext', formatClock(cur))
+/** for a tile's menu: its qualities, best first, and the one that plays */
+export function qualitiesOf(key) {
+  const tile = tiles.get(key)
+  const links = (tile?.entry.vod ? tile.vodLinks : tile?.live?.links) ?? {}
+  const url = tile?.entry.vod ? tile.vodUrl : tile?.liveUrl
+  const keys = sortQualities(Object.keys(links), tile?.entry.vod ? tile.vodVariants : tile?.live?.variants)
+  return { keys, current: keys.find((k) => links[k] === url) ?? '' }
 }
 
-function markPaused(tile) {
-  const v = tile.video
-  const paused = v.paused && !v.ended
-  tile.el.classList.toggle('paused', paused)
-  const b = $('[data-mt="play"]', tile.el)
-  if (!b) return
-  const label = t(v.paused ? 'play' : 'pause')
-  b.innerHTML = icon(v.paused ? 'play' : 'pause', 18)
-  b.title = label
-  b.setAttribute('aria-label', label)
+/** plays on in that quality, and keeps it if the tile restarts */
+export function setQuality(key, quality) {
+  const tile = tiles.get(key)
+  if (!tile || quality === qualitiesOf(key).current) return
+  tile.quality = quality
+  if (!tile.entry.vod) return startLive(tile, { known: tile.live })
+  const token = ++tile.token
+  stopMedia(tile)
+  setState(tile, 'loading')
+  attachVod(tile, tile.vodLinks, tile.vodVariants ?? {}, tile.pos > 0 ? tile.pos : (tile.startAt ?? 0), token)
 }
 
 /** Position d'une tuile VOD pour main.js (progression, chat rejoué). */

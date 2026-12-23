@@ -16,8 +16,8 @@ const popover = () => last('[popover="auto"]:popover-open')
 const engineLayer = () => last(ENGINE_LAYERS)
 const active = () => document.activeElement as HTMLElement | null
 
-/** null when a message covers it */
-const player = () => ($('main .watch-message') ? null : $('main .player'))
+/** null when a message covers it. the tiles of the multi-live are chosen one by one instead */
+const player = () => ($('main .watch-message') ? null : $('main .player:not(.mtile *)'))
 
 /** where the arrows move: what is on top, or the page */
 const scope = () =>
@@ -29,7 +29,7 @@ function first(root: HTMLElement): HTMLElement | null {
   const main = $('main')
   if (!main || $('.t-skel:not(.is-revealed)', main)) return player()
   const reachable = (candidates(main) as HTMLElement[]).filter(visible)
-  return player() ?? reachable.find((el) => el.closest('.hero, .card-grid')) ?? reachable[0] ?? null
+  return player() ?? reachable.find((el) => el.closest('.hero, .card-grid, .mtile')) ?? reachable[0] ?? null
 }
 
 function scroller(el: Element) {

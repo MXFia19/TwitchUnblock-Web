@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 
 /** panels the engine opens over the player and the chat */
-export const ENGINE_LAYERS = ['.p-menu', '.emote-picker', '.user-card', '.bot-cmds', '.chat-users', '.chat-info', '.chat-rewards']
+export const ENGINE_LAYERS = ['.p-menu:not([popover])', '.emote-picker', '.user-card', '.bot-cmds', '.chat-users', '.chat-info', '.chat-rewards']
   .map((s) => `${s}:not([hidden])`).join(', ')
 /** what Esc closes before leaving theatre mode */
 const OPEN_LAYER = `${ENGINE_LAYERS}, .chat-suggest:not([hidden]), dialog[open], [popover="auto"]:popover-open`

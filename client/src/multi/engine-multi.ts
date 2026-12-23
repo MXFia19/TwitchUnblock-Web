@@ -6,6 +6,7 @@ import { subscribeLang, t } from '../i18n'
 import { iconSwap } from '../lib/iconSwap'
 import { navigate, PATHS, replaceUrl } from '../router'
 import { countPlay } from '../usage'
+import { tileControls } from './tile-controls'
 
 export const MAX_TILES = multi.MULTI_MAX as number
 
@@ -66,6 +67,7 @@ export function startMulti() {
     isPage: true,
     onChange: () => update({ tiles: (multi.entries() as Entry[]).map(toTile) }),
     onAudible: (e: Entry | null) => update({ audible: e ? toTile(e).key : '' }),
+    onTile: tileControls,
     onList: () => { dress(); glide() },
     onUrl: (path: string | null) => replaceUrl(path ?? PATHS.multi()),
     onWatch: (e: Entry, at: number | null) => navigate(e.vod ? PATHS.video(e.vod, '', at ?? 0) : PATHS.channel(e.login ?? '')),
@@ -128,7 +130,7 @@ export const multiLink = multi.shareUrl as () => string
 /** where a recorded video is, in seconds */
 export const tilePosition = (tile: Tile) => multi.positionOf({ vod: tile.vod }) as number
 
-const LABELS = { sound: 'unmute', earlier: 'multi_earlier', watch: 'multi_open', remove: 'multi_remove', back: 'back10', fwd: 'fwd10' }
+const LABELS = { sound: 'unmute', earlier: 'multi_earlier', watch: 'multi_open', remove: 'multi_remove' }
 
 /** names and animates what the engine draws */
 function dress() {
@@ -140,7 +142,8 @@ function dress() {
   }
   for (const tile of grid.querySelectorAll<HTMLElement>('.mtile:not([data-dressed])')) {
     tile.dataset.dressed = ''
-    for (const el of tile.querySelectorAll<HTMLElement>('.mt-sound, [data-mt="play"]')) iconSwap(el)
+    const sound = tile.querySelector<HTMLElement>('.mt-sound')
+    if (sound) iconSwap(sound)
   }
 }
 
