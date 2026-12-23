@@ -27,7 +27,7 @@ const CHANNELS_EVERY_MS = 60_000
 
 const SIDEBAR_KEY = 'unblock.sidebarCollapsed'
 
-const NAV_OF: Partial<Record<Route['page'], string>> = { home: PATHS.home, following: PATHS.following, explore: PATHS.explore }
+const NAV_OF: Partial<Record<Route['page'], string>> = { home: PATHS.home, following: PATHS.following, explore: PATHS.explore, multi: PATHS.multi() }
 
 /** the player and chat take the whole height */
 const WATCH_PAGES: Route['page'][] = ['channel', 'video', 'clip', 'multi']
@@ -64,7 +64,7 @@ export default function App() {
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-bg">
-      <TopBar current={NAV_OF[route.page] ?? ''} isMulti={route.page === 'multi'} />
+      <TopBar current={NAV_OF[route.page] ?? ''} />
       <div className="flex min-h-0 flex-1">
         <Sidebar channels={channels} isCollapsed={isCollapsed} onToggle={toggleSidebar} />
         <main key={pageKey(route, href)} className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden">

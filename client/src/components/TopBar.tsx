@@ -1,5 +1,4 @@
 import { t, ui } from '../i18n'
-import { cn } from '../lib/cn'
 import { PATHS } from '../router'
 import { AccountButton } from './AccountButton'
 import { DownloadStatus } from './DownloadStatus'
@@ -12,9 +11,9 @@ const nav = () => [
   { href: PATHS.explore, label: ui('explore') },
 ]
 
-type Props = { current: string; isMulti: boolean }
+const NAV_LINK = 'text-lg font-medium text-muted transition-colors duration-150 hover:text-fg aria-[current=page]:text-fg'
 
-export function TopBar({ current, isMulti }: Props) {
+export function TopBar({ current }: { current: string }) {
   return (
     <header data-chrome className="flex h-16 shrink-0 items-center gap-4 px-4 md:grid md:grid-cols-[minmax(max-content,1fr)_minmax(0,420px)_1fr] md:gap-6 md:px-6">
       <div className="flex min-w-0 items-center gap-6 md:gap-10">
@@ -24,18 +23,11 @@ export function TopBar({ current, isMulti }: Props) {
         </a>
         <nav className="flex shrink-0 items-center gap-6 whitespace-nowrap max-sm:hidden">
           {nav().map((item) => (
-            <a
-              key={item.href}
-              href={item.href}
-              aria-current={current === item.href ? 'page' : undefined}
-              className={cn(
-                'text-lg font-medium text-muted transition-colors duration-150 hover:text-fg',
-                'aria-[current=page]:text-fg',
-              )}
-            >
+            <a key={item.href} href={item.href} aria-current={current === item.href ? 'page' : undefined} className={NAV_LINK}>
               {item.label}
             </a>
           ))}
+          <MultiLink isCurrent={current === PATHS.multi()} className={NAV_LINK} />
         </nav>
       </div>
 
@@ -43,8 +35,6 @@ export function TopBar({ current, isMulti }: Props) {
 
       <div className="flex shrink-0 items-center justify-end gap-1">
         <DownloadStatus />
-        {/* phones have it at the bottom */}
-        <MultiLink isCurrent={isMulti} className="max-sm:hidden" />
         <AccountButton />
       </div>
     </header>
