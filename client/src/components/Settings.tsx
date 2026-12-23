@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { applyChatPrefs } from '../chat/engine-chat'
 import { playerPrefs } from '../engine'
 import { t } from '../i18n'
+import { openNotifications } from '../push'
+import { isTv } from '../tv/remote'
 import { onShareUsage } from '../usage'
 import type { IconName } from '../icons'
 import { Icon } from './Icon'
@@ -44,6 +46,7 @@ export function Settings() {
         ...g.rows.map((r) => <div key={r.key}><PrefSwitch row={r} /></div>),
         <div key={g.title} className="pointer-events-none my-1 h-px bg-line" />,
       ])}
+      {!isTv && <div key="notifications"><NotificationsRow /></div>}
       <div key="language"><LanguageMenu /></div>
       <div key="usage"><PrefSwitch row={USAGE} onChange={onShareUsage} /></div>
     </SharedLayoutBg>
@@ -78,6 +81,17 @@ function PrefSwitch({ row, onChange }: { row: Row; onChange?: (isOn: boolean) =>
         <span className="block text-sm font-medium">{t(row.label)}</span>
       </span>
       <Toggle isOn={isOn} />
+    </button>
+  )
+}
+
+/** opens their own window */
+function NotificationsRow() {
+  return (
+    <button type="button" aria-haspopup="dialog" onClick={openNotifications} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium">
+      <Icon name="bell" className="size-[18px] text-muted" />
+      <span className="flex-1">{t('push_title')}</span>
+      <Icon name="chevron-right" className="size-4 text-muted rtl:-scale-x-100" />
     </button>
   )
 }

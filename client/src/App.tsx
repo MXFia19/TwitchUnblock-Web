@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { DownloadDialog } from './components/DownloadDialog'
 import { Home } from './components/Home'
+import { NotificationsDialog } from './components/NotificationsDialog'
 import { Sidebar } from './components/Sidebar'
 import { TabBar } from './components/TabBar'
 import { TopBar } from './components/TopBar'
@@ -16,6 +17,7 @@ import { followedLogins, getAccountFollows, getChannels, subscribeFollows, type 
 import { sortFollowed } from './lib/sortFollowed'
 import { t, useLang } from './i18n'
 import { useAsync, type Async } from './lib/useAsync'
+import { followsRead } from './push'
 import { PATHS, routeOf, useHref, type Route } from './router'
 import { useSession } from './session'
 
@@ -31,8 +33,9 @@ const WATCH_PAGES: Route['page'][] = ['channel', 'video', 'clip', 'multi']
 
 /** channels followed on Twitch first, then the ones followed on this device */
 async function loadFollowed(userId: string | null, local: string[]) {
-  const account = userId ? await getAccountFollows(userId).catch(() => []) : []
-  const follows = [...new Set([...account, ...local])]
+  const account = userId ? await getAccountFollows(userId).catch(() => null) : []
+  followsRead(userId, account)
+  const follows = [...new Set([...(account ?? []), ...local])]
   return sortFollowed(await getChannels(follows), follows)
 }
 
@@ -69,6 +72,7 @@ export default function App() {
       </div>
       {!WATCH_PAGES.includes(route.page) && <TabBar current={NAV_OF[route.page] ?? ''} />}
       <DownloadDialog />
+      <NotificationsDialog channels={channels} />
     </div>
   )
 }

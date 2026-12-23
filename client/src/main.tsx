@@ -9,6 +9,7 @@ import { t } from './i18n'
 import { startMulti } from './multi/engine-multi'
 import { adoptEngineToast } from './lib/surface'
 import { startTooltips } from './lib/tooltip'
+import { startPush } from './push'
 import { navigate, startRouter } from './router'
 import { startSession } from './session'
 import { startRemote } from './tv/remote'
@@ -20,6 +21,7 @@ startRouter()
 startMulti()
 startSession()
 startUsage()
+startPush()
 startRemote()
 
 // installable. a stream notification opens its channel here (sw.js)
