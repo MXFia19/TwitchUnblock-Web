@@ -40,6 +40,9 @@ export function smoothResume(list: HTMLElement, resume: HTMLElement, view: Engin
     glide()
   }
 
+  // late images push the last message down, which is not the reader scrolling up
+  list.addEventListener('load', () => { if (chat.stick) jump() }, true)
+
   // the reader takes over
   const stop = () => {
     if (!frame) return
