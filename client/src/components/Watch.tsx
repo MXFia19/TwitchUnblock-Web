@@ -108,7 +108,7 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     if (document.hidden) return
     const info = await getChannelInfo(login).catch(() => null)
     if (!isCurrent || !info) return
-    if (info.stream) { misses = 0; return cb.setPhase({ kind: 'playing', info }) }
+    if (info.stream) { misses = 0; setHeading(player, info); return cb.setPhase({ kind: 'playing', info }) }
     if (++misses >= 2) endLive(info)
   }
 
@@ -129,6 +129,10 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
   }
 }
 
+/** again on every refresh: the title can change midway */
+const setHeading = (player: EnginePlayer, { name, avatar, stream }: LiveInfo) =>
+  player.setHeading({ name, title: stream?.title, game: stream?.game, avatar })
+
 /** fills `current` with the links, so a dead relay can be swapped. null if the page is gone */
 async function startLive(login: string, player: EnginePlayer, current: LiveLinks, isCurrent: () => boolean): Promise<Phase | null> {
   try {
@@ -144,7 +148,7 @@ async function startLive(login: string, player: EnginePlayer, current: LiveLinks
     }
     countLive(live.source)
     Object.assign(current, live)
-    player.setHeading({ name: info.name, title: info.stream.title, game: info.stream.game, avatar: info.avatar })
+    setHeading(player, info)
     player.load({ links: live.links, variants: live.variants, kind: 'live' })
     player.setLiveSource(live.source)
     return { kind: 'playing', info }

@@ -5,6 +5,7 @@ import { rememberVideo, savedProgress, saveProgress } from '../engine'
 import { subscribeLang, t } from '../i18n'
 import { blurIn } from '../lib/blurIn'
 import { iconSwap } from '../lib/iconSwap'
+import { clearMedia, showMedia } from '../player/media-keys'
 import { navigate, PATHS, replaceUrl } from '../router'
 import { countPlay } from '../usage'
 import { tileControls, type EngineTile } from './tile-controls'
@@ -21,13 +22,15 @@ export type Tile = {
   login: string
   name: string
   avatar?: string
+  title?: string
 }
 
 type Entry = { vod?: string; login?: string; channel?: string; name: string; title?: string }
 type Meta = { title: string; lengthSeconds: number; previewThumbnailURL: string; owner: { displayName: string } | null } | null
 
 /** by key. the engine only knows the names */
-const owners = new Map<string, TileOwner>()
+const owners = new Map<string, TileOwner & { title: string }>()
+const videos = new Map<string, HTMLVideoElement>()
 
 const toTile = (e: Entry): Tile => ({
   key: multi.keyOf(e) as string,
@@ -48,7 +51,23 @@ const subscribe = (fn: () => void) => {
 function update(next: Partial<MultiState>) {
   state = { ...state, ...next }
   for (const fn of listeners) fn()
+  mediaKeys()
 }
+
+/** they go to the one that sounds */
+function mediaKeys() {
+  const tile = state.tiles.find((x) => x.key === state.audible)
+  const video = videos.get(state.audible)
+  if (!multi.isOpen()) return
+  if (!tile || !video) return clearMedia()
+  const { key, vod } = tile
+  showMedia(tile, {
+    video,
+    toggle: () => multi.togglePlay(key),
+    ...(vod && { seekBy: (seconds) => multi.seekBy(key, seconds), seekTo: (seconds) => multi.seekTo(key, seconds) }),
+  })
+}
+
 export const useMulti = () => useSyncExternalStore(subscribe, () => state)
 
 /** one for the whole visit, like the player. the engine looks for it by id, so it never leaves the page */
@@ -77,9 +96,10 @@ export function startMulti() {
     onChange: refresh,
     onAudible: (e: Entry | null) => update({ audible: e ? toTile(e).key : '' }),
     onTile: (tile: EngineTile & { entry: Entry }) => {
+      videos.set(tile.key, tile.video)
       tileControls(tile)
-      void tileHeader(tile.el, tile.entry, ({ name, avatar }) => {
-        owners.set(tile.key, { name, avatar })
+      void tileHeader(tile.el, tile.entry, ({ name, avatar }, title) => {
+        owners.set(tile.key, { name, avatar, title })
         refresh()
       })
     },
@@ -109,6 +129,7 @@ export function mountMulti(host: HTMLElement) {
   host.append(root)
   return () => {
     multi.close({ url: false })
+    clearMedia()
     document.body.append(root)
   }
 }

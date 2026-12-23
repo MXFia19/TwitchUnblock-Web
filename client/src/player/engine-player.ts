@@ -8,17 +8,20 @@ import { playerPrefs } from '../engine'
 import { openFeedback } from '../feedback'
 import { subscribeLang } from '../i18n'
 import { countAdBreak } from '../usage'
+import { clearMedia, showMedia, type Heading } from './media-keys'
 import { settingsMenu } from './settings-menu'
 import { addShortcuts } from './shortcuts'
 
 export type EnginePlayer = {
   video: HTMLVideoElement
+  kind: 'live' | 'vod'
   links: Record<string, string>
   load: (o: { links: Record<string, string>; variants?: Record<string, unknown>; kind: 'live' | 'vod'; startAt?: number; clip?: boolean }) => void
   swapLinks: (links: Record<string, string>, variants?: Record<string, unknown>, o?: { quality?: string | null }) => void
   /** which one serves the stream, for the ad count */
   setLiveSource: (id: string | null | undefined) => void
-  setHeading: (o: { name?: string; title?: string; game?: string; avatar?: string }) => void
+  /** over the video, and in the system's media controls */
+  setHeading: (o: Heading & { game?: string }) => void
   setChapters: (list: unknown[]) => void
   setMuted: (list: unknown[]) => void
   /** real time of day, ms */
@@ -26,6 +29,7 @@ export type EnginePlayer = {
   setStoryboard: (sb: unknown) => void
   /** how far behind the video is, in seconds. the chat syncs to it */
   chatDelay: () => number
+  togglePlay: () => void
   seekBy: (seconds: number) => void
   togglePiP: () => void
   /** saves it and applies it */
@@ -113,6 +117,7 @@ function createShared() {
   addShortcuts(root, player, areKeysActive)
   spinnerPatience(root, player.video)
   volumeSlider(root)
+  mediaKeys(player)
   for (const el of root.querySelectorAll<HTMLElement>('.p-play, .p-big, .p-mute')) iconSwap(el)
   return { root, player }
 }
@@ -139,6 +144,25 @@ function volumeSlider(root: HTMLElement) {
   slider.addEventListener('pointerup', () => slider.blur())
 }
 
+/** what is playing goes where its heading goes */
+function mediaKeys(player: EnginePlayer) {
+  const { video } = player
+  const setHeading = player.setHeading.bind(player)
+  let heading: Heading = {}
+  const show = () => {
+    if (!heading.name && !heading.title) return clearMedia()
+    showMedia(heading, {
+      video,
+      toggle: () => player.togglePlay(),
+      seekBy: (seconds) => player.seekBy(seconds),
+      seekTo: player.kind === 'live' ? undefined : (seconds) => { video.currentTime = seconds },
+    })
+  }
+  player.setHeading = (next) => { setHeading(next); heading = next; show() }
+  // the heading comes before the video, still with the previous one's kind
+  video.addEventListener('loadedmetadata', show)
+}
+
 /** for the reports. null with no player on screen */
 export const playerReport = () => (active && shared ? shared.player.debugInfo() : null)
 export const noteHealth = () => { if (active) shared?.player.flushHealth() }
@@ -153,7 +177,7 @@ export function mountPlayer(host: HTMLElement, hooks: Hooks): { player: EnginePl
   player.setHeading({})
   const release = () => {
     player.destroy()
-    if (active === hooks) { active = null; root.remove() }
+    if (active === hooks) { active = null; root.remove(); player.setHeading({}) }
   }
   return { player, release }
 }
