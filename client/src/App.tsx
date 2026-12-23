@@ -60,7 +60,7 @@ export default function App() {
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-bg">
-      <TopBar current={NAV_OF[route.page] ?? ''} />
+      <TopBar current={NAV_OF[route.page] ?? ''} isMulti={route.page === 'multi'} />
       <div className="flex min-h-0 flex-1">
         <Sidebar channels={channels} isCollapsed={isCollapsed} onToggle={toggleSidebar} />
         <main key={pageKey(route, href)} className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden">

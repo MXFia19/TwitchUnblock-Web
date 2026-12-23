@@ -4,6 +4,7 @@ import { PATHS } from '../router'
 import { AccountButton } from './AccountButton'
 import { DownloadStatus } from './DownloadStatus'
 import { Logo } from './Logo'
+import { MultiLink } from './MultiLink'
 import { SearchBox } from './SearchBox'
 
 const nav = () => [
@@ -11,9 +12,9 @@ const nav = () => [
   { href: PATHS.explore, label: ui('explore') },
 ]
 
-type Props = { current: string }
+type Props = { current: string; isMulti: boolean }
 
-export function TopBar({ current }: Props) {
+export function TopBar({ current, isMulti }: Props) {
   return (
     <header data-chrome className="flex h-16 shrink-0 items-center gap-4 px-4 md:grid md:grid-cols-[minmax(max-content,1fr)_minmax(0,420px)_1fr] md:gap-6 md:px-6">
       <div className="flex min-w-0 items-center gap-6 md:gap-10">
@@ -41,6 +42,8 @@ export function TopBar({ current }: Props) {
 
       <div className="flex shrink-0 items-center justify-end gap-1">
         <DownloadStatus />
+        {/* phones have it at the bottom */}
+        <MultiLink isCurrent={isMulti} className="max-sm:hidden" />
         <AccountButton />
       </div>
     </header>
