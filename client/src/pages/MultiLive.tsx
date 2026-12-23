@@ -24,7 +24,7 @@ type Props = {
 export function MultiLive({ videos, followed }: Props) {
   const { tiles, audible } = useMulti()
   const host = useRef<HTMLDivElement>(null)
-  const [isTheatre, toggleTheatre] = useTheatre()
+  const [isTheatre, toggleTheatre] = useTheatre({ isAnimated: true })
   const [isChatOn, setIsChatOn] = useState(() => playerPrefs().prefs.multiChat !== false)
   // a tab shows another chat until the sound moves
   const [picked, setPicked] = useState({ key: '', audible: '' })

@@ -508,6 +508,45 @@
 @keyframes channel-page-out { to { opacity: 0; } }
 @keyframes channel-page-in { from { opacity: 0; transform: translateY(var(--page-slide-distance)); } }
 
+/* ── card resize (01) for the multi-live's theatre mode (lib/useTheatre.ts) ── */
+[data-theatre-move] header[data-chrome] { view-transition-name: top-bar; }
+[data-theatre-move] aside[data-chrome] { view-transition-name: side-bar; }
+[data-theatre-move] .chat-slide > aside { view-transition-name: chat; }
+[data-theatre-move] .multi-bar { view-transition-name: multi-bar; }
+[data-theatre-move] .multi-bar > h1 { view-transition-name: multi-name; }
+[data-theatre-move] .multi-bar > [role='group'] { view-transition-name: multi-places; }
+[data-theatre-move] .multi-bar > :last-child { view-transition-name: multi-buttons; }
+[data-theatre-move] .mtile:nth-child(1) { view-transition-name: tile-1; }
+[data-theatre-move] .mtile:nth-child(2) { view-transition-name: tile-2; }
+[data-theatre-move] .mtile:nth-child(3) { view-transition-name: tile-3; }
+[data-theatre-move] .mtile:nth-child(4) { view-transition-name: tile-4; }
+[data-theatre-move]::view-transition-group(*) {
+  animation-duration: var(--resize-dur);
+  animation-timing-function: var(--resize-ease);
+}
+[data-theatre-move]::view-transition-old(multi-bar),
+[data-theatre-move]::view-transition-new(multi-bar) { width: 100%; height: 100%; }
+/* only their live copy: videos keep playing while they grow, and the chat is not seen twice */
+[data-theatre-move]::view-transition-old(chat),
+[data-theatre-move]::view-transition-old(tile-1),
+[data-theatre-move]::view-transition-old(tile-2),
+[data-theatre-move]::view-transition-old(tile-3),
+[data-theatre-move]::view-transition-old(tile-4) { display: none; }
+[data-theatre-move]::view-transition-new(chat),
+[data-theatre-move]::view-transition-new(tile-1),
+[data-theatre-move]::view-transition-new(tile-2),
+[data-theatre-move]::view-transition-new(tile-3),
+[data-theatre-move]::view-transition-new(tile-4) { animation: none; }
+/* the two bars exist only outside it */
+[data-theatre-move]::view-transition-old(top-bar) { animation: leave-up var(--resize-dur) var(--resize-ease) both; }
+[data-theatre-move]::view-transition-new(top-bar) { animation: enter-down var(--resize-dur) var(--resize-ease) both; }
+[data-theatre-move]::view-transition-old(side-bar) { animation: leave-left var(--resize-dur) var(--resize-ease) both; }
+[data-theatre-move]::view-transition-new(side-bar) { animation: enter-right var(--resize-dur) var(--resize-ease) both; }
+@keyframes leave-up { to { transform: translateY(-100%); } }
+@keyframes enter-down { from { transform: translateY(-100%); } }
+@keyframes leave-left { to { transform: translateX(-110%); } }
+@keyframes enter-right { from { transform: translateX(-110%); } }
+
 /* ── the sidebar's collapse ── */
 /* texts dissolve like a puff of smoke and condense back once there is room */
 .side-puff {

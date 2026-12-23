@@ -24,7 +24,7 @@ export function MultiBar({ followed, isChatOn, onChat, isTheatre, onTheatre }: P
   return (
     <header
       className={cn(
-        'flex h-12 shrink-0 items-center gap-4 px-4',
+        'multi-bar flex h-12 shrink-0 items-center gap-4 px-4',
         !isEmpty && 'lg:mb-2 lg:rounded-2xl lg:bg-panel lg:pr-1.5 lg:ring-1 lg:ring-inset lg:ring-line',
         isTheatre && 'lg:mb-0 lg:rounded-none lg:ring-0',
       )}
