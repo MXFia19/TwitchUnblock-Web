@@ -15,7 +15,8 @@ let latest: ViewTransition | undefined
 /** each piece travels to its new place, and both bars leave by their edge (transitions.css) */
 function move(change: () => void) {
   const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches
-  if (isStill || document.hidden || !document.startViewTransition) return change()
+  // in full screen it changes out of sight
+  if (isStill || document.hidden || document.fullscreenElement || !document.startViewTransition) return change()
   const root = document.documentElement
   root.setAttribute('data-theatre-move', '')
   const transition = document.startViewTransition(() => flushSync(change))
@@ -26,12 +27,9 @@ function move(change: () => void) {
 }
 
 /** theatre mode lives on <html>, so css can hide both bars */
-export function useTheatre({ isAnimated = false } = {}) {
+export function useTheatre() {
   const [isTheatre, setIsTheatre] = useState(storedTheatre)
-  const change = useCallback((next: (v: boolean) => boolean) => {
-    if (isAnimated) move(() => setIsTheatre(next))
-    else setIsTheatre(next)
-  }, [isAnimated])
+  const change = useCallback((next: (v: boolean) => boolean) => move(() => setIsTheatre(next)), [])
   useEffect(() => {
     try { localStorage.setItem(THEATRE_KEY, isTheatre ? '1' : '0') } catch { /* no storage */ }
     if (!isTheatre) return

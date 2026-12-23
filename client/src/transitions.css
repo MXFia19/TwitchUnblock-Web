@@ -508,10 +508,11 @@
 @keyframes channel-page-out { to { opacity: 0; } }
 @keyframes channel-page-in { from { opacity: 0; transform: translateY(var(--page-slide-distance)); } }
 
-/* ── card resize (01) for the multi-live's theatre mode (lib/useTheatre.ts) ── */
+/* ── card resize (01) for theatre mode (lib/useTheatre.ts) ── */
 [data-theatre-move] header[data-chrome] { view-transition-name: top-bar; }
 [data-theatre-move] aside[data-chrome] { view-transition-name: side-bar; }
 [data-theatre-move] .chat-slide > aside { view-transition-name: chat; }
+[data-theatre-move] .watch-frame { view-transition-name: player; }
 [data-theatre-move] .multi-bar { view-transition-name: multi-bar; }
 [data-theatre-move] .multi-bar > h1 { view-transition-name: multi-name; }
 [data-theatre-move] .multi-bar > [role='group'] { view-transition-name: multi-places; }
@@ -528,15 +529,22 @@
 [data-theatre-move]::view-transition-new(multi-bar) { width: 100%; height: 100%; }
 /* only their live copy: videos keep playing while they grow, and the chat is not seen twice */
 [data-theatre-move]::view-transition-old(chat),
+[data-theatre-move]::view-transition-old(player),
 [data-theatre-move]::view-transition-old(tile-1),
 [data-theatre-move]::view-transition-old(tile-2),
 [data-theatre-move]::view-transition-old(tile-3),
 [data-theatre-move]::view-transition-old(tile-4) { display: none; }
 [data-theatre-move]::view-transition-new(chat),
+[data-theatre-move]::view-transition-new(player),
 [data-theatre-move]::view-transition-new(tile-1),
 [data-theatre-move]::view-transition-new(tile-2),
 [data-theatre-move]::view-transition-new(tile-3),
 [data-theatre-move]::view-transition-new(tile-4) { animation: none; }
+/* its shape changes, the picture's does not: going in the black bands start cropped, and going
+   out they are the background */
+[data-theatre-move]::view-transition-group(player) { background: #000; }
+[data-theatre-move]::view-transition-new(player) { width: 100%; height: 100%; object-fit: contain; overflow: clip; }
+[data-theatre-move][data-theatre]::view-transition-new(player) { object-fit: cover; }
 /* the two bars exist only outside it */
 [data-theatre-move]::view-transition-old(top-bar) { animation: leave-up var(--resize-dur) var(--resize-ease) both; }
 [data-theatre-move]::view-transition-new(top-bar) { animation: enter-down var(--resize-dur) var(--resize-ease) both; }

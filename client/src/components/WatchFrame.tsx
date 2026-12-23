@@ -60,7 +60,7 @@ export function WatchFrame({ mount, overlay, isLoading, header, about }: Props) 
         <div
           ref={frame}
           className={cn(
-            'relative mx-auto aspect-video w-full overflow-hidden bg-black lg:max-w-[calc((100dvh-200px)*16/9)] lg:rounded-2xl',
+            'watch-frame relative mx-auto aspect-video w-full overflow-hidden bg-black lg:max-w-[calc((100dvh-200px)*16/9)] lg:rounded-2xl',
             isTheatre && 'lg:aspect-auto lg:h-full lg:max-w-none lg:rounded-none',
           )}
         >
