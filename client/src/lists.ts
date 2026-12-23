@@ -6,8 +6,9 @@ import type { Async } from './lib/useAsync'
 export type HiddenChannel = { login: string; name: string; at: number }
 export type HiddenCategory = { id: string; name: string; box: string; at: number }
 
-const MAX_CHANNELS = 500
-const MAX_CATEGORIES = 200
+export const MAX_PINNED = 300
+export const MAX_CHANNELS = 500
+export const MAX_CATEGORIES = 200
 
 type Lists = { pinned: string[]; hiddenChannels: HiddenChannel[]; hiddenCategories: HiddenCategory[] }
 
@@ -28,7 +29,7 @@ export const useHiddenCategories = () => useList('hiddenCategories')
 
 export function togglePin(login: string) {
   const pins = read('pinned')
-  save('pinned', pins.includes(login) ? pins.filter((l) => l !== login) : [...pins, login])
+  save('pinned', pins.includes(login) ? pins.filter((l) => l !== login) : [...pins, login].slice(-MAX_PINNED))
 }
 
 /** live channels stay before offline ones, each part with its pinned channels first */

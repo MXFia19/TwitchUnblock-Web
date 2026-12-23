@@ -69,9 +69,8 @@ const HAS_HINT: PrefKey[] = ['lowLatency', 'bgDataSaver', 'chatSync', 'shareUsag
 const LEAVES_DEVICE: PrefKey[] = ['syncSettings', 'shareUsage']
 
 function hintOf({ key, label }: Row) {
-  // the engine's text also promises pinned and hidden channels, and those stay in this browser
+  // the engine's texts are too long for a tooltip
   if (key === 'syncSettings') return ui('syncSettingsSub')
-  // the engine's text is too long for a tooltip
   if (key === 'adBackup') return ui('adBackupSub')
   return HAS_HINT.includes(key) ? t(`${label}_sub`) : undefined
 }

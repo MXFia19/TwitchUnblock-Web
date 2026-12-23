@@ -1,12 +1,15 @@
-// the chat settings and the vod speed follow the twitch account, here and in the iphone app. the
-// worker keeps them with the date of their last change, and the newest wins
+// the chat settings, the vod speed and the pinned and hidden channels follow the twitch account, here
+// and in the iphone app. the worker keeps three sections, each with the date of its last change: the
+// newest settings win, and the lists of both sides are merged
 import * as api from '../../public/assets/js/api.js'
 import { CHAT_ALT_COLORS, FAVORITE_EMOTES_MAX, HIDDEN_EMOTES_MAX, validEmoteCode } from '../../public/assets/js/chat/view.js'
 import { validSpeed } from '../../public/assets/js/player.js'
 import { DEFAULT_PREFS } from '../../public/assets/js/store.js'
 import { applyChatPrefs } from './chat/engine-chat'
 import { playerPrefs, storedToken, subscribePrefs } from './engine'
+import { mergeHidden, mergePins, type Stamps } from './lib/mergeLists'
 import { read, write } from './lib/storage'
+import { MAX_CATEGORIES, MAX_CHANNELS, MAX_PINNED, type HiddenCategory, type HiddenChannel } from './lists'
 import { getSession, subscribeSession } from './session'
 
 type Settings = Record<string, unknown>
@@ -70,30 +73,119 @@ function sumOf(value: unknown) {
   return `${(h >>> 0).toString(36)}.${text.length}`
 }
 
+// ── sections ──
+
+const pins = list(MAX_PINNED, login)
+
+type Hidden = { channels: HiddenChannel[]; categories: HiddenCategory[] }
+
+const name = (v: unknown, or: string) => (typeof v === 'string' ? v.trim().slice(0, 100) : '') || or
+const entries = <T>(v: unknown, clean: (x: Record<string, unknown>) => T | null) =>
+  (Array.isArray(v) ? v : []).flatMap((x) => (x && Number.isFinite(x.at) ? clean(x) ?? [] : []))
+
+function hidden(v: unknown): Hidden {
+  const { channels, categories } = (v ?? {}) as Record<string, unknown>
+  return {
+    channels: entries(channels, (x) => {
+      const id = login(String(x.login))
+      return id ? { login: id, name: name(x.name, id), at: x.at as number } : null
+    }),
+    categories: entries(categories, (x) => {
+      const id = String(x.id)
+      const box = String(x.box ?? '')
+      return /^\d+$/.test(id) ? { id, name: name(x.name, id), box: box.startsWith('https://') ? box : '', at: x.at as number } : null
+    }),
+  }
+}
+
+type Section = {
+  /** as the worker keeps it */
+  from: (prefs: Settings) => unknown
+  /** back to this browser's settings, only what it knows */
+  toPrefs: (data: unknown) => Settings
+  merge: (mine: unknown, theirs: unknown, base: unknown) => unknown
+  /** what the next merge needs to remember */
+  baseOf: (data: unknown) => unknown
+}
+
+const byLogin = (c: HiddenChannel) => c.login
+const byId = (c: HiddenCategory) => c.id
+
+const SECTIONS = {
+  common: {
+    from: shared,
+    toPrefs: (data) => Object.fromEntries(KEYS.flatMap((k) => {
+      const value = Object.hasOwn(data as Settings, k) ? SHARED[k]?.((data as Settings)[k]) : undefined
+      return value === undefined ? [] : [[k, value]]
+    })),
+    merge: (_, theirs) => withMyLists(theirs as Settings),
+    baseOf: () => null,
+  },
+  pinned: {
+    from: (prefs) => prefs.pinned ?? [],
+    toPrefs: (data) => ({ pinned: pins(data) ?? [] }),
+    merge: (mine, theirs, base) => mergePins(mine as string[], pins(theirs) ?? [], base as string[] | null, MAX_PINNED),
+    baseOf: (data) => pins(data) ?? [],
+  },
+  hidden: {
+    from: (prefs) => ({ channels: prefs.hiddenChannels ?? [], categories: prefs.hiddenCategories ?? [] }),
+    toPrefs: (data) => {
+      const { channels, categories } = hidden(data)
+      return { hiddenChannels: channels, hiddenCategories: categories }
+    },
+    merge: (mine, theirs, base) => {
+      const [here, there] = [mine as Hidden, hidden(theirs)]
+      const was = base as { c?: Stamps; g?: Stamps } | null
+      return {
+        channels: mergeHidden(here.channels, there.channels, was?.c ?? null, byLogin, MAX_CHANNELS),
+        categories: mergeHidden(here.categories, there.categories, was?.g ?? null, byId, MAX_CATEGORIES),
+      }
+    },
+    baseOf: (data) => {
+      const { channels, categories } = hidden(data)
+      return { c: channels.map((c) => [c.login, c.at]), g: categories.map((c) => [c.id, c.at]) }
+    },
+  },
+} satisfies Record<string, Section>
+
+type Name = keyof typeof SECTIONS
+const NAMES = Object.keys(SECTIONS) as Name[]
+const section = (n: Name): Section => SECTIONS[n]
+const mineOf = (n: Name) => section(n).from(playerPrefs().prefs)
+
 // ── what this browser remembers. the previous interface used the same keys ──
 
-type State = {
-  /** the account the dates belong to */
-  owner: string | null
+type SectionState = {
   /** last change here, in ms. 0: none yet for this account */
   at: number
   /** the server's date at the last exchange */
   server: number
-  /** fingerprint of the settings at `at` */
+  /** fingerprint at `at` */
   sum: string | null
+  /** the server's list at the last exchange */
+  base: unknown
 }
+
+type State = { /** the account the dates belong to */ owner: string | null; sections: Record<Name, SectionState> }
 
 const STATE_KEY = 'tu_prefs_sync'
 const stashKey = (userId: string) => `tu_prefs_acct_${userId}`
 
-type SavedState = { owner?: string; sec?: { common?: { at?: number; srv?: number; sum?: string } } }
+const perSection = <T>(make: (n: Name) => T) => Object.fromEntries(NAMES.map((n) => [n, make(n)])) as Record<Name, T>
+
+type SavedState = { owner?: string; sec?: Partial<Record<Name, { at?: number; srv?: number; sum?: string; base?: unknown }>> }
 
 function readState(): State {
   const { owner, sec } = read<SavedState>(STATE_KEY, {})
-  const { at, srv, sum } = sec?.common ?? {}
-  return { owner: owner ?? null, at: Number(at) || 0, server: Number(srv) || 0, sum: sum ?? null }
+  const sections = perSection((n) => {
+    const { at, srv, sum, base } = sec?.[n] ?? {}
+    return { at: Number(at) || 0, server: Number(srv) || 0, sum: sum ?? null, base: base ?? null }
+  })
+  return { owner: owner ?? null, sections }
 }
-const writeState = ({ owner, at, server, sum }: State) => write(STATE_KEY, { owner, sec: { common: { at, srv: server, sum } } })
+
+const writeState = ({ owner, sections }: State) =>
+  write(STATE_KEY, { owner, sec: perSection((n) => ({ at: sections[n].at, srv: sections[n].server, sum: sections[n].sum, base: sections[n].base })) })
 
 /** a setting that joined the list is not a change made here */
 function onlyGrew(sum: string) {
@@ -107,43 +199,50 @@ function onlyGrew(sum: string) {
 }
 
 /** dates what changed since the last fingerprint. the first one is only a starting point */
-function noteChanges(state: State) {
-  const sum = sumOf(shared())
-  if (state.sum === sum) return
-  if (state.sum !== null && !onlyGrew(state.sum)) state.at = Math.max(Date.now(), state.server + 1)
-  state.sum = sum
+function noteChanges({ sections }: State) {
+  for (const n of NAMES) {
+    const s = sections[n]
+    const sum = sumOf(mineOf(n))
+    if (s.sum === sum) continue
+    if (s.sum !== null && !(n === 'common' && onlyGrew(s.sum))) s.at = Math.max(Date.now(), s.server + 1)
+    s.sum = sum
+  }
 }
 
 /** another account signed in: each one keeps its own settings, or they would end up in the other */
 function adopt(state: State, userId: string) {
   if (state.owner === userId) return
   if (state.owner) swapAccount(state.owner, userId)
-  Object.assign(state, { owner: userId, at: 0, server: 0, sum: sumOf(shared()) })
+  state.owner = userId
+  state.sections = perSection((n) => ({ at: 0, server: 0, sum: sumOf(mineOf(n)), base: null }))
 }
 
+/** flat, as the previous interface kept them */
+const LIST_KEYS = ['pinned', 'hiddenChannels', 'hiddenCategories']
+
 function swapAccount(from: string, to: string) {
-  write(stashKey(from), shared())
-  apply({ ...shared(DEFAULTS), ...read<Settings>(stashKey(to), {}) })
+  const { prefs } = playerPrefs()
+  write(stashKey(from), { ...shared(), ...Object.fromEntries(LIST_KEYS.map((k) => [k, prefs[k] ?? []])) })
+  const saved = read<Settings>(stashKey(to), {})
+  apply({ common: { ...shared(DEFAULTS), ...saved }, pinned: SECTIONS.pinned.from(saved), hidden: SECTIONS.hidden.from(saved) })
   try { localStorage.removeItem(stashKey(to)) } catch { /* no storage */ }
 }
 
-function apply(settings: Settings) {
+function apply(data: Partial<Record<Name, unknown>>) {
   const { prefs, savePrefs } = playerPrefs()
-  for (const k of KEYS) {
-    const value = Object.hasOwn(settings, k) ? SHARED[k]?.(settings[k]) : undefined
-    if (value !== undefined) prefs[k] = value
-  }
+  for (const n of NAMES) if (n in data) Object.assign(prefs, section(n).toPrefs(data[n]))
   savePrefs()
-  applyChatPrefs()
+  if ('common' in data) applyChatPrefs()
 }
 
 // ── exchange with the worker ──
 
-type Copy = { at: number; data: Settings }
+type Copy = { at: number; data: unknown }
+type Copies = Partial<Record<Name, Copy>>
 
-function validCopy(answer: { sections?: { common?: Copy } } | null) {
-  const copy = answer?.sections?.common
-  return copy && copy.at > 0 && copy.data && typeof copy.data === 'object' && !Array.isArray(copy.data) ? copy : null
+function validCopy(answer: { sections?: Copies } | null, n: Name) {
+  const copy = answer?.sections?.[n]
+  return copy && copy.at > 0 && copy.data && typeof copy.data === 'object' && Array.isArray(copy.data) === (n === 'pinned') ? copy : null
 }
 
 /** first time on this account: what it has, plus the lists of this browser */
@@ -154,41 +253,65 @@ function withMyLists(theirs: Settings): Settings {
 }
 
 /** takes the server's copy when it wins. returns the date to send ours with, or null */
-function settle(state: State, copy: Copy | null): number | null {
+function settle(n: Name, s: SectionState, copy: Copy | null): number | null {
+  const { from, merge, baseOf } = section(n)
   // the defaults are never sent. date 1: any change made elsewhere wins
-  if (!copy) return state.at || (sumOf(shared()) === sumOf(shared(DEFAULTS)) ? null : 1)
-  const isFirst = state.at === 0
-  if (!isFirst && state.at > state.server) {
-    if (copy.at === state.server || copy.at < state.at) return state.at
-    // sent while a tab was closing, without waiting for the answer
-    if (copy.at === state.at) { state.server = copy.at; return null }
-  } else if (!isFirst && copy.at === state.server) return null
+  if (!copy) return s.at || (sumOf(mineOf(n)) === sumOf(from(DEFAULTS)) ? null : 1)
+  const isFirst = s.at === 0
+  const isMineNew = s.at > s.server
+  const isTheirsNew = copy.at !== s.server
+  if (!isFirst && !isTheirsNew) return isMineNew ? s.at : null
+  const seen = { server: copy.at, base: baseOf(copy.data) }
+  // sent while a tab was closing, without waiting for the answer
+  if (!isFirst && copy.at === s.at) { Object.assign(s, seen); return null }
+  if (n === 'common' && isMineNew && copy.at < s.at) return s.at
 
-  const next = isFirst ? withMyLists(copy.data) : copy.data
-  apply(next)
+  const isMerged = isFirst || (isMineNew && n !== 'common')
+  const next = isMerged ? merge(mineOf(n), copy.data, s.base) : copy.data
+  apply({ [n]: next })
   const isSame = sumOf(next) === sumOf(copy.data)
-  Object.assign(state, { sum: sumOf(shared()), server: copy.at, at: isSame ? copy.at : Math.max(Date.now(), copy.at + 1) })
-  return isSame ? null : state.at
+  Object.assign(s, seen, { sum: sumOf(mineOf(n)), at: isSame ? copy.at : Math.max(Date.now(), copy.at + 1) })
+  return isSame ? null : s.at
+}
+
+/** the worker takes 64 KB */
+const MAX_SENT = 60_000
+
+/** the oldest hidden ones stay only here when they do not fit */
+function fit(copies: Copies): Copies {
+  const { hidden: h } = copies
+  if (!h || JSON.stringify(copies).length <= MAX_SENT) return copies
+  const { channels, categories } = h.data as Hidden
+  if (!channels.length && !categories.length) return copies
+  const most = <T>(all: T[]) => all.slice(0, Math.floor(all.length * 0.9))
+  return fit({ ...copies, hidden: { at: h.at, data: { channels: most(channels), categories: most(categories) } } })
 }
 
 /** true when the server had something newer */
-async function send(userId: string, at: number): Promise<boolean> {
-  const before = readState().at
-  const answer = await api.prefsPush(userId, { common: { at, data: shared() } })
+async function send(userId: string, copies: Copies): Promise<boolean> {
+  const before = readState().sections
+  const answer = await api.prefsPush(userId, fit(copies))
   const state = readState()
   if (!answer || getSession().userId !== userId || state.owner !== userId) return false
-  const copy = validCopy(answer)
-  if (!copy || !answer.accepted?.includes('common')) return true
-  // changed again meanwhile: it goes in the next one
-  if (state.at === before) state.at = copy.at
-  writeState({ ...state, server: copy.at })
-  return false
+  let isRefused = false
+  for (const n of Object.keys(copies) as Name[]) {
+    const copy = validCopy(answer, n)
+    if (!copy || !answer.accepted?.includes(n)) { isRefused = true; continue }
+    const s = state.sections[n]
+    // changed again meanwhile: it goes in the next one
+    if (s.at === before[n].at) s.at = copy.at
+    Object.assign(s, { server: copy.at, base: section(n).baseOf(copy.data) })
+  }
+  writeState(state)
+  return isRefused
 }
 
 type Options = { /** read even with nothing to send */ isPull?: boolean; isRetry?: boolean }
 
 /** no token: signed out in another tab */
 const isOn = () => Boolean(storedToken()) && playerPrefs().prefs.syncSettings !== false
+
+const isWaiting = (s: SectionState) => s.at > s.server
 
 async function exchange({ isPull = false, isRetry = false }: Options) {
   const { userId } = getSession()
@@ -199,16 +322,20 @@ async function exchange({ isPull = false, isRetry = false }: Options) {
     writeState(state)
     return state
   }
-  const { at, server } = note()
-  if (!userId || !isOn() || (!isPull && at <= server)) return
+  const { sections } = note()
+  if (!userId || !isOn() || (!isPull && !NAMES.some((n) => isWaiting(sections[n])))) return
   // nothing is sent without reading first
   const answer = await api.prefsPull(userId)
   if (!answer || getSession().userId !== userId || !isOn()) return
   const state = note()
-  const sendAt = settle(state, validCopy(answer))
+  const copies: Copies = {}
+  for (const n of NAMES) {
+    const at = settle(n, state.sections[n], validCopy(answer, n))
+    if (at !== null) copies[n] = { at, data: mineOf(n) }
+  }
   writeState(state)
-  if (sendAt === null) return
-  if ((await send(userId, sendAt)) && !isRetry) queued = { isPull: true, isRetry: true }
+  if (!Object.keys(copies).length) return
+  if ((await send(userId, copies)) && !isRetry) queued = { isPull: true, isRetry: true }
 }
 
 let running: Promise<void> | null = null
@@ -230,7 +357,8 @@ export function syncSettings(options: Options = {}) {
 
 let timer = 0
 
-/** sends what was waiting, without reading: the tab may be closing */
+/** sends what was waiting: the tab may be closing. the settings go without reading first, but the lists
+ *  would erase what another device changed */
 export async function flushSettings() {
   if (!timer) return
   clearTimeout(timer)
@@ -239,7 +367,10 @@ export async function flushSettings() {
   const state = readState()
   noteChanges(state)
   writeState(state)
-  if (userId && isOn() && state.owner === userId && state.at > state.server) await send(userId, state.at)
+  if (!userId || !isOn() || state.owner !== userId) return
+  const { common, ...lists } = state.sections
+  if (Object.values(lists).some(isWaiting)) syncSettings()
+  if (isWaiting(common)) await send(userId, { common: { at: common.at, data: shared() } })
 }
 
 export function startSettingsSync() {
