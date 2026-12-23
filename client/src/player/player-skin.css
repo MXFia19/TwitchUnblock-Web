@@ -84,6 +84,21 @@
   .player:not(.paused) .p-big { display: grid; visibility: hidden; opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
 }
 
+/* the bar follows the width of the video, not the window's: next to the sidebar and
+   the chat it can be as narrow as on a phone */
+.player .p-bar { container: player-bar / inline-size; }
+@container player-bar (max-width: 640px) {
+  .player :is(.p-volume .p-vol, .p-chap-label) { display: none; }
+}
+@container player-bar (max-width: 520px) {
+  .player :is(.p-latency, .p-q-label) { display: none; }
+  .player .p-time { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+}
+@container player-bar (max-width: 440px) {
+  .player :is(.p-back, .p-fwd) { display: none; }
+  .player .p-btn:not(.p-chapters) { width: 34px; margin-inline: -1px; }
+}
+
 /* icon swap: both icons share the spot */
 .player :is(.p-play, .p-big, .p-mute) { display: grid; place-items: center; }
 .player .p-btn > svg, .player .p-big > svg { grid-area: 1 / 1; }
