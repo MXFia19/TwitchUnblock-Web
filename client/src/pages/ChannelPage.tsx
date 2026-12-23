@@ -4,26 +4,32 @@ import { ChannelAbout } from '../components/ChannelAbout'
 import { ClipList } from '../components/ClipList'
 import { CollectionList } from '../components/CollectionList'
 import { EmptyState } from '../components/EmptyState'
+import { Icon } from '../components/Icon'
 import { LoadMore } from '../components/LoadMore'
+import { ScheduleList } from '../components/ScheduleList'
 import { Tabs } from '../components/Tabs'
 import { VideoGrid } from '../components/VideoGrid'
 import { ACTION, FollowButton } from '../components/WatchParts'
 import { Viewers } from '../components/Viewers'
-import { getChannelInfo, getHighlights, getPastStreams, getVideos, knownChannel, type Channel, type ClipRange, type LiveInfo, type Video } from '../engine'
+import { getChannelInfo, getHighlights, getPastStreams, getSchedule, getVideos, knownChannel, type Channel, type ClipRange, type LiveInfo, type Video } from '../engine'
 import { t, ui } from '../i18n'
 import { cn } from '../lib/cn'
+import { hasSchedule, nextStreamLabel } from '../lib/schedule'
 import { unlistedVideos } from '../lib/unlisted'
 import { useAsync, type Async } from '../lib/useAsync'
 import { usePages } from '../lib/usePages'
 import { PATHS, type VideoFilter } from '../router'
 
-type Props = { login: string; filter: VideoFilter | 'clips'; range?: ClipRange; followed: Async<Channel[]> }
+type Props = { login: string; filter: VideoFilter | 'clips' | 'schedule'; range?: ClipRange; followed: Async<Channel[]> }
 
 const RANGE_LABELS: [ClipRange, string][] = [['24hr', 'period_day'], ['7d', 'period_week'], ['30d', 'period_month'], ['all', 'period_all']]
 
-/** /login/videos and /login/clips: the channel, its videos and what it says about itself */
+/** /login/videos, /login/clips and /login/schedule: the channel, its videos and what it says about itself */
 export function ChannelPage({ login, filter, range = '7d', followed }: Props) {
   const channel = useAsync(useCallback(() => getChannelInfo(login), [login]))
+  const id = channel.status === 'ready' ? channel.data?.id : undefined
+  const schedule = useAsync(useMemo(() => (id ? () => getSchedule(login, id) : null), [login, id]))
+  const plans = schedule.status === 'ready' && hasSchedule(schedule.data) ? schedule.data : null
   if (channel.status === 'ready' && !channel.data) return <Missing login={login} />
   const info = channel.status === 'ready' ? channel.data : knownChannel(login)
   const tabs = [
@@ -31,16 +37,18 @@ export function ChannelPage({ login, filter, range = '7d', followed }: Props) {
     { href: PATHS.videos(login, 'highlights'), label: t('highlights'), isCurrent: filter === 'highlights' },
     { href: PATHS.clips(login), label: t('clips'), isCurrent: filter === 'clips' },
     { href: PATHS.videos(login, 'collections'), label: t('playlists'), isCurrent: filter === 'collections' },
+    ...(plans || filter === 'schedule' ? [{ href: PATHS.schedule(login), label: t('sched_tab'), isCurrent: filter === 'schedule' }] : []),
   ]
   return (
     <div className="mx-auto max-w-[1600px] px-4 pb-10 pt-4 md:px-14 md:pt-6">
-      <Header login={login} info={info} followed={followed} />
+      <Header login={login} info={info} followed={followed} next={plans && nextStreamLabel(plans)} />
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <Tabs tabs={tabs} label={t('vods')} />
         {filter === 'clips' && <Tabs tabs={RANGE_LABELS.map(([r, key]) => ({ href: PATHS.clips(login, r), label: t(key), isCurrent: r === range }))} label={ui('clipRange')} />}
       </div>
       {filter === 'clips' && <ClipList key={range} login={login} range={range} />}
       {filter === 'collections' && <CollectionList login={login} />}
+      {filter === 'schedule' && <ScheduleList login={login} schedule={schedule} />}
       {(filter === 'archives' || filter === 'highlights') && (
         <VideoList
           key={filter}
@@ -55,7 +63,15 @@ export function ChannelPage({ login, filter, range = '7d', followed }: Props) {
   )
 }
 
-function Header({ login, info, followed }: { login: string; info: LiveInfo | null; followed: Async<Channel[]> }) {
+type HeaderProps = {
+  login: string
+  info: LiveInfo | null
+  followed: Async<Channel[]>
+  /** when it is offline */
+  next: string | null
+}
+
+function Header({ login, info, followed, next }: HeaderProps) {
   const live = info?.stream
   return (
     <header className="mb-6 flex flex-wrap items-center gap-4">
@@ -69,6 +85,12 @@ function Header({ login, info, followed }: { login: string; info: LiveInfo | nul
             <span title={live.title} className="truncate text-muted">{live.title}</span>
             <Viewers value={live.viewers} className="shrink-0 text-muted" />
           </p>
+        )}
+        {!live && next && (
+          <a href={PATHS.schedule(login)} className="mt-1 flex w-fit max-w-full items-center gap-1.5 text-sm text-muted transition-colors duration-150 hover:text-fg">
+            <Icon name="calendar" className="size-4" />
+            <span title={next} className="truncate">{next}</span>
+          </a>
         )}
       </div>
       <div className="flex shrink-0 gap-2 max-sm:w-full">

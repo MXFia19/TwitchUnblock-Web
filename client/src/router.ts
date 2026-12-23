@@ -1,4 +1,4 @@
-// the site's own urls, same as Twitch's. index.html sends the rest (schedule, multi…)
+// the site's own urls, same as Twitch's. index.html sends the rest (multi…)
 // to classic.html, and its script must match routeOf
 import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
@@ -11,6 +11,7 @@ export type Route =
   | { page: 'category'; slug: string }
   | { page: 'channel'; login: string }
   | { page: 'videos'; login: string; filter: VideoFilter }
+  | { page: 'schedule'; login: string }
   | { page: 'clips'; login: string; range: ClipRange }
   /** `login` is '' in short links */
   | { page: 'clip'; slug: string; login: string }
@@ -29,6 +30,7 @@ export const PATHS = {
   channel: (login: string) => `/${login}`,
   videos: (login: string, filter: VideoFilter = 'archives') => `/${login}/videos${filter === 'archives' ? '' : `?filter=${filter}`}`,
   video: (id: string, login: string, at = 0) => (isUnlisted(id) ? `/${login}/videos/${id}` : `/videos/${id}`) + (at ? `?t=${Math.floor(at)}s` : ''),
+  schedule: (login: string) => `/${login}/schedule`,
   /** ?collection= is Twitch's own */
   inCollection: (id: string, collection: string) => `/videos/${id}?collection=${collection}`,
   clips: (login: string, range: ClipRange = '7d') => `/${login}/clips${range === '7d' ? '' : `?range=${range}`}`,
@@ -79,6 +81,7 @@ export function routeOf(url: URL): Route | null {
     const range = url.searchParams.get('range') ?? ''
     return { page: 'clips', login: first, range: Object.hasOwn(CLIP_RANGES, range) ? (range as ClipRange) : '7d' }
   }
+  if (b.toLowerCase() === 'schedule' && !c) return { page: 'schedule', login: first }
   if (b) return null
   return { page: 'channel', login: first }
 }
@@ -87,7 +90,7 @@ const listeners = new Set<() => void>()
 const draw = () => { for (const fn of listeners) fn() }
 
 /** what looks the same on screen counts as one page */
-const LAYOUTS: Partial<Record<Route['page'], string>> = { channel: 'watch', video: 'recording', clip: 'recording', videos: 'channel', clips: 'channel' }
+const LAYOUTS: Partial<Record<Route['page'], string>> = { channel: 'watch', video: 'recording', clip: 'recording', videos: 'channel', clips: 'channel', schedule: 'channel' }
 const here = () => LAYOUTS[routeOf(new URL(location.href))?.page ?? 'home'] ?? ''
 let shown = here()
 

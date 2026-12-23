@@ -46,7 +46,7 @@ export default function App() {
   const load = useCallback(() => loadFollowed(userId, local), [userId, local])
   const channels = useAsync(session.status === 'checking' ? null : load, CHANNELS_EVERY_MS)
   const route = routeOf(new URL(href, location.origin)) ?? { page: 'home' }
-  const title = route.page === 'channel' || route.page === 'videos' || route.page === 'clips' ? `${route.login} - TwitchUnblock` : 'TwitchUnblock'
+  const title = route.page === 'channel' || route.page === 'videos' || route.page === 'clips' || route.page === 'schedule' ? `${route.login} - TwitchUnblock` : 'TwitchUnblock'
   useEffect(() => { document.title = title }, [title])
   const [isCollapsed, setIsCollapsed] = useState(() => localStorage.getItem(SIDEBAR_KEY) === '1')
 
@@ -75,7 +75,7 @@ export default function App() {
 /** every page starts at the top. a channel's lists are one page, so its tabs slide, and so is a
  *  collection, so full screen stays on from one video to the next */
 function pageKey(route: Route, href: string) {
-  if (route.page === 'clips') return PATHS.videos(route.login)
+  if (route.page === 'clips' || route.page === 'schedule') return PATHS.videos(route.login)
   if (route.page === 'video' && route.collection) return route.collection
   return href.split('?')[0]
 }
@@ -84,6 +84,7 @@ function Page({ route, channels }: { route: Route; channels: Async<Channel[]> })
   if (route.page === 'channel') return <Watch login={route.login} followed={channels} />
   if (route.page === 'videos') return <ChannelPage login={route.login} filter={route.filter} followed={channels} />
   if (route.page === 'clips') return <ChannelPage login={route.login} filter="clips" range={route.range} followed={channels} />
+  if (route.page === 'schedule') return <ChannelPage login={route.login} filter="schedule" followed={channels} />
   if (route.page === 'clip') return <WatchClip slug={route.slug} login={route.login} followed={channels} />
   if (route.page === 'video') return <WatchVideo id={route.id} login={route.login} at={route.at} collection={route.collection} followed={channels} />
   if (route.page === 'following') return <Following channels={channels} />
