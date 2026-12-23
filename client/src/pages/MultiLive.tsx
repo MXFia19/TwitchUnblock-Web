@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { followSession, mountChat } from '../chat/engine-chat'
 import { ADD_ID } from '../components/AddVideos'
 import { ChatPanel } from '../components/ChatPanel'
-import { Icon } from '../components/Icon'
 import { MosaicArt } from '../components/MosaicArt'
 import { MultiBar } from '../components/MultiBar'
 import { Tabs } from '../components/Tabs'
@@ -88,8 +87,7 @@ function Empty() {
     <div className="grid flex-1 place-content-center justify-items-center px-6 text-center">
       <MosaicArt className="w-72 max-w-full md:w-88" />
       <p className="mt-6 text-balance text-lg font-medium">{ui('multiEmpty', { n: String(MAX_TILES) })}</p>
-      <p className="mt-1 max-w-sm text-pretty text-sm text-muted">{ui('multiEmptySub')}</p>
-      <button type="button" popoverTarget={ADD_ID} className="press mt-5 inline-flex h-10 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-accent-fg shadow-depth hover:bg-accent-hi"><Icon name="plus" className="size-4" />{ui('add')}</button>
+      <button type="button" popoverTarget={ADD_ID} className="press mt-5 inline-flex h-10 items-center rounded-lg bg-accent px-4 text-sm font-medium text-accent-fg shadow-depth hover:bg-accent-hi">{ui('chooseChannels')}</button>
     </div>
   )
 }
