@@ -1,25 +1,16 @@
 import { useCallback } from 'react'
 import { getTopStreams, type Channel, type Stream } from '../engine'
 import { t, ui, useLang } from '../i18n'
-import type { IconName } from '../icons'
 import { useAsync, type Async } from '../lib/useAsync'
 import { useTopCategories } from '../lib/useTopCategories'
 import { PATHS } from '../router'
 import { CategoryGrid } from './CategoryGrid'
 import { ContinueWatching } from './ContinueWatching'
 import { HeroCarousel, HeroSkeleton } from './HeroCarousel'
-import { Icon } from './Icon'
 import { SkeletonReveal } from './SkeletonReveal'
 
 /** more than this is too long to browse by hand */
 const MAX_LIVE_SLIDES = 20
-
-const shortcuts = (): { label: string; href: string; icon: IconName }[] => [
-  { label: ui('games'), href: PATHS.explore, icon: 'grid-2x2' },
-  { label: 'IRL', href: PATHS.category('just-chatting'), icon: 'message-square' },
-  { label: ui('music'), href: PATHS.category('music'), icon: 'radio' },
-  { label: 'Esports', href: PATHS.explore, icon: 'users' },
-]
 
 type Props = { channels: Async<Channel[]> }
 
@@ -31,15 +22,6 @@ export function Home({ channels }: Props) {
         <LiveSection channels={channels} />
         <ContinueWatching />
       </div>
-
-      <nav aria-label={t('nav_categories')} className="grid grid-cols-2 gap-3 px-4 md:px-14 lg:grid-cols-4">
-        {shortcuts().map((s) => (
-          <a key={s.label} href={s.href} className="press flex h-12 items-center justify-between rounded-xl bg-accent px-4 font-medium shadow-depth text-accent-fg hover:bg-accent-hi">
-            {s.label}
-            <Icon name={s.icon} className="opacity-80" />
-          </a>
-        ))}
-      </nav>
 
       <section aria-labelledby="trending-title" className="px-4 md:px-14">
         <h2 id="trending-title" className="mb-4 text-balance text-lg font-medium">{ui('trending')}</h2>

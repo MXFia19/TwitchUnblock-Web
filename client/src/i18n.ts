@@ -16,8 +16,6 @@ const UI = {
   explore: ['Browse', 'Explorer', 'Explorar', 'Esplora', 'Обзор', '瀏覽', 'استكشاف'],
   exploreSub: ['Live categories, most watched first.', 'Catégories en live, les plus regardées d’abord.', 'Categorías en directo, de más a menos espectadores.', 'Categorie in diretta, dalle più viste.', 'Категории в эфире, сначала самые популярные.', '直播中的分類，依觀眾人數排序。', 'الفئات المباشرة، الأكثر مشاهدة أولًا.'],
   exploreCategories: ['Browse categories', 'Explorer les catégories', 'Explorar categorías', 'Esplora le categorie', 'Смотреть категории', '瀏覽分類', 'استكشاف الفئات'],
-  games: ['Games', 'Jeux', 'Juegos', 'Giochi', 'Игры', '遊戲', 'الألعاب'],
-  music: ['Music', 'Musique', 'Música', 'Musica', 'Музыка', '音樂', 'الموسيقى'],
   channels: ['Channels', 'Chaînes', 'Canales', 'Canali', 'Каналы', '頻道', 'القنوات'],
   searchPlaceholder: ['Search a channel or category', 'Chercher une chaîne ou une catégorie', 'Buscar canal o categoría', 'Cerca un canale o una categoria', 'Найти канал или категорию', '搜尋頻道或分類', 'ابحث عن قناة أو فئة'],
   clearSearch: ['Clear search', 'Effacer la recherche', 'Borrar la búsqueda', 'Cancella la ricerca', 'Очистить поиск', '清除搜尋', 'مسح البحث'],
