@@ -324,7 +324,7 @@ const hostOf = (u) => { try { return new URL(u).host } catch { return '?' } }
 async function getMaster(base, usher) {
   const url = api.withProxyToken(proxyLink(base, usher))
   try {
-    const res = await fetchTimeout(url, { cache: 'no-store' }, 8000)
+    const res = await fetchTimeout(url, api.tokenInit(url, { cache: 'no-store' }), 8000)
     if (!res.ok) return { ok: false, status: res.status }
     const text = await res.text()
     return text.includes('#EXT-X-STREAM-INF') ? { ok: true, text, url } : { ok: false, status: res.status }

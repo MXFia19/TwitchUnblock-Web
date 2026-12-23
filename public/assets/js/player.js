@@ -9,7 +9,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 import { lang, sourceName, t } from './i18n.js'
-import { API_URL, RELAY_BASE, WORKER_BASES, directUrl, paintStoryboard, fixProxiedUrl, linkMoved, liveSourceOrder, playbackBase, proxyBaseOf, proxyLink, proxyTokenRefused, relayHosts, relaysBlocked, vpsRelayOf, withProxyToken } from './api.js'
+import { API_URL, RELAY_BASE, WORKER_BASES, directUrl, paintStoryboard, fixProxiedUrl, linkMoved, liveSourceOrder, playbackBase, proxyBaseOf, proxyLink, proxyTokenRefused, relayHosts, relaysBlocked, tokenInit, vpsRelayOf, withProxyToken } from './api.js'
 import { probeVodSilence, silenceTargets } from './silence.js'
 import { SlowRelayWatch, fragTiming } from './slowrelay.js'
 import { $, esc, formatClock, icon, isIOS, toast } from './util.js'
@@ -3288,7 +3288,7 @@ export class Player {
     if (!link) return
     const base = proxyBaseOf(link) ?? vpsRelayOf(link)
     const wrap = (u) => (base ? proxyLink(base, u, true) : u)
-    const verdict = await probeVodSilence({ raw: directUrl(link), wrap }).catch(() => 'unknown')
+    const verdict = await probeVodSilence({ raw: directUrl(link), wrap, fetchImpl: (u, init) => fetch(u, tokenInit(u, init)) }).catch(() => 'unknown')
     if (token !== this.loadToken || verdict !== 'silent') return
     this.silentVod = true
     logError('lecteur', 'VOD sans son chez Twitch : piste audio vide (silence à 10, 50 et 90 %)')

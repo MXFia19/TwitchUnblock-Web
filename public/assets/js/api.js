@@ -8,7 +8,7 @@ import { logError } from './errlog.js'
 import { browserCodecs, videoFamily } from './hq.js'
 import { setSourceNames } from './i18n.js'
 import { cleanSources, completeOrder, orderToSave, storeSources, storedSources } from './sources.js'
-import { createProxyTokens } from './proxytoken.js'
+import { createProxyTokens, tokenInit } from './proxytoken.js'
 
 // Auto-hébergement : public/config.js peut remplacer l'adresse du Worker
 // (« same-origin » = le site et le Worker servis ensemble, comme sous Docker)
@@ -139,8 +139,12 @@ function proxyTokenGroup(url) {
 let tokenStorage = null
 try { tokenStorage = typeof localStorage === 'undefined' ? null : localStorage } catch {}
 const proxyTokens = createProxyTokens({ groupOf: proxyTokenGroup, storage: tokenStorage })
-/** Jeton d'une réponse JSON de `base` ({ tu, tuExp }), gardé s'il y en a un. */
-const noteProxyToken = (base, data) => proxyTokens.note(base, data)
+/** Jeton d'une réponse JSON de `base` ({ tu, tuExp }), gardé s'il y en a un
+ *  et si `from` (res.url) est bien un serveur du même groupe. */
+const noteProxyToken = (base, data, from) => proxyTokens.note(base, data, from)
+/** Options de fetch d'une adresse qui peut porter le jeton : aucune
+ *  redirection suivie avec lui (proxytoken.js). */
+export { tokenInit }
 /** Adresse prête à partir : une adresse /api/proxy de nos serveurs reçoit le
  *  jeton valable s'il lui en manque un ou si le sien a expiré ; toute autre
  *  reste telle quelle. Sans jeton connu, partie sans (un jeton est demandé
@@ -466,7 +470,7 @@ export async function workerJson(path, { timeout = 0, avoid = null } = {}) {
     }
     // Jeton du proxy donné avec les liens (direct, VOD, VOD récupérée).
     const data = await res.json()
-    noteProxyToken(base, data)
+    noteProxyToken(base, data, res.url)
     return data
   }
   // Aucun Worker joignable : erreur sans statut, affichée comme un problème
@@ -1097,7 +1101,7 @@ async function relayLive(id, login) {
       return j?.code === 'geo_blocked' ? { geo: true } : null
     }
     const data = await r.json()
-    noteProxyToken(relay, data)
+    noteProxyToken(relay, data, r.url)
     return data?.links && typeof data.links === 'object' && Object.keys(data.links).length ? { ...data, source: id } : null
   } catch {
     // Peut-être un relais remplacé depuis : la liste est relue (2 min au moins
@@ -1161,7 +1165,7 @@ export async function autoplayLive(login) {
   const timer = setTimeout(() => ctrl.abort(), 5000)
   let text = ''
   try {
-    const r = await fetch(auto, { cache: 'no-store', signal: ctrl.signal })
+    const r = await fetch(auto, tokenInit(auto, { cache: 'no-store', signal: ctrl.signal }))
     if (!r.ok) return null
     text = await r.text()
   } catch {
@@ -1364,7 +1368,7 @@ async function vpsVodLinks(path, avoid = null) {
       }
       if (!res.ok) continue
       const data = await res.json()
-      noteProxyToken(base, data)
+      noteProxyToken(base, data, res.url)
       if (!data?.links || !Object.keys(data.links).length) continue
       console.info(`[TwitchUnblock] Workers injoignables : liens de la VOD par le relais ${base === SOFIA_BASE ? 'de Sofia' : 'principal'}`)
       return data
@@ -2254,7 +2258,8 @@ async function loadStoryboard(id) {
     let list
     try {
       await proxyTokenReady(base)
-      const res = await fetch(proxyLink(base, info.href), { signal: AbortSignal.timeout?.(8000) })
+      const link = proxyLink(base, info.href)
+      const res = await fetch(link, tokenInit(link, { signal: AbortSignal.timeout?.(8000) }))
       if (!res.ok) continue
       list = JSON.parse(await res.text())
     } catch {

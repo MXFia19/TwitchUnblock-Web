@@ -6,6 +6,18 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.23b',
+    items: {
+      it: ['Il sito invia meno richieste al mio server, che ha un limite giornaliero: resta disponibile più facilmente nelle ore di punta.', 'Sicurezza: il codice temporaneo che accompagna i video non viene più inviato a un altro server se una richiesta del sito viene reindirizzata.'],
+      fr: ['Le site envoie moins de requêtes à mon serveur, qui a une limite par jour : il reste plus facilement disponible aux heures chargées.', 'Sécurité : le code temporaire qui accompagne les vidéos n’est plus envoyé à un autre serveur si une requête du site est redirigée.'],
+      en: ['The site sends fewer requests to my server, which has a daily limit: it stays available more easily at busy times.', 'Security: the temporary code that goes with videos is no longer sent to another server if one of the site’s requests is redirected.'],
+      es: ['El sitio envía menos solicitudes a mi servidor, que tiene un límite diario: sigue disponible con más facilidad en las horas punta.', 'Seguridad: el código temporal que acompaña a los vídeos ya no se envía a otro servidor si una solicitud del sitio se redirige.'],
+      ru: ['Сайт отправляет меньше запросов на мой сервер, у которого есть дневной лимит: в часы пик он реже оказывается недоступен.', 'Безопасность: временный код, который сопровождает видео, больше не отправляется на другой сервер, если запрос сайта перенаправлен.'],
+      'zh-Hant': ['網站傳送到我的伺服器的請求變少了（伺服器有每日上限），尖峰時段更容易保持可用。', '安全性：網站的請求被重新導向時，影片附帶的臨時代碼不會再傳送到其他伺服器。'],
+      ar: ['يرسل الموقع طلبات أقل إلى خادمي الذي له حد يومي: يبقى متاحًا بسهولة أكبر في أوقات الذروة.', 'الأمان: لم يعد الرمز المؤقت المرافق للفيديوهات يُرسل إلى خادم آخر إذا أُعيد توجيه أحد طلبات الموقع.'],
+    },
+  },
+  {
     version: '2026.12.23a',
     items: {
       it: ['Multi-live, «Una chat sotto ogni video»: la × di una chat ora chiude solo quella chat (le chiudeva entrambe); l’altra resta, da sola accanto al mosaico. Su un telefono tenuto in orizzontale, ogni chat mostra ora diverse righe di messaggi invece di una sola.', 'Pulsante per segnalare un problema nascosto dalla barra in alto: il pallino di una nuova risposta appare sull’ingranaggio delle Impostazioni.'],

@@ -12,14 +12,17 @@
 //    linkMoved et les liens déplacés d'un relais à l'autre ; liveRequestUrl
 //    (player.js) ; aucune différence quand le serveur n'en donne pas ;
 //  - le site et l'app TV LG branchés (player.js, download.js, main.js,
-//    webos/src/websession.js).
+//    webos/src/websession.js) ;
+//  - redirections, avec deux vrais serveurs locaux : le jeton ne suit pas,
+//    et celui d'un autre serveur n'est pas gardé.
 // api.js et player.js sont importés avec un faux navigateur (window,
 // localStorage) et un faux fetch : aucune requête ne part.
 // Lancer : node tools/proxy-token-check.mjs (Node 22 ou plus).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { ASK_TIMEOUT_MS, RENEW_MS, TOKEN_TTL_MS, createProxyTokens, tokenOf, withTokenParam } from '../public/assets/js/proxytoken.js'
+import http from 'node:http'
+import { ASK_TIMEOUT_MS, RENEW_MS, TOKEN_TTL_MS, createProxyTokens, tokenInit, tokenOf, withTokenParam } from '../public/assets/js/proxytoken.js'
 
 const ROOT = new URL('../', import.meta.url)
 const read = (path) => readFileSync(new URL(path, ROOT), 'utf8').replace(/\r\n/g, '\n')
@@ -286,6 +289,51 @@ test('jeton refusé (403 X-TU-Token) : plus renvoyé, un autre demandé', async 
   assert.equal(store.add(u), `${proxied(RELAY)}&tu=${T2}`)
 })
 
+// ── Redirections ──────────────────────────────────────────────────────────
+const realFetch = globalThis.fetch
+const listen = (handler) => new Promise((resolve) => {
+  const s = http.createServer(handler).listen(0, '127.0.0.1', () => resolve({ base: `http://127.0.0.1:${s.address().port}`, close: () => { s.closeAllConnections(); s.close() } }))
+})
+
+test('redirection vers un autre serveur : le jeton ne suit pas, le sien n’est pas gardé', async () => {
+  const seen = []
+  const other = await listen((req, res) => {
+    seen.push(req.url)
+    res.setHeader('Content-Type', 'application/json')
+    res.end(JSON.stringify({ tu: T2, tuExp: Date.now() + 24 * H }))
+  })
+  const ours = await listen((req, res) => { res.writeHead(302, { Location: other.base + req.url }); res.end() })
+  try {
+    const store = createProxyTokens({ groupOf: (u) => (new URL(u).origin === ours.base ? { group: 'official', base: ours.base } : null), fetchImpl: realFetch })
+    // GET /api/token redirigé : pas suivi, rien de gardé.
+    assert.equal(await store.ask(ours.base), false)
+    assert.equal(store.current(ours.base), null)
+    // Requête avec le jeton : échoue, l'autre serveur ne voit rien.
+    store.note(ours.base, { tu: T1, tuExp: Date.now() + 24 * H })
+    const link = store.link(ours.base, VOD_PLAYLIST, true)
+    assert.equal(tokenOf(link), T1)
+    await assert.rejects(realFetch(link, tokenInit(link, { cache: 'no-store' })))
+    assert.deepEqual(seen, [])
+    // Réponse JSON arrivée d'ailleurs (liens d'un direct ou d'une VOD).
+    const res = await realFetch(`${ours.base}/api/get-m3u8?id=1`)
+    assert.equal(store.note(ours.base, await res.json(), res.url), false)
+    assert.equal(store.current(ours.base), T1)
+  } finally { ours.close(); other.close() }
+})
+
+test('note : réponse d’un serveur du même groupe acceptée, tokenInit sans jeton inchangé', () => {
+  const { store, clock } = makeStore()
+  const t = (tu) => ({ tu, tuExp: clock.t + 24 * H })
+  assert.equal(store.note(WORKER, t(T1), `${WORKER}/api/get-live?name=x`), true)
+  assert.equal(store.note(WORKER, t(T1), `${RELAY}/api/get-live?name=x`), true, 'entre nos serveurs')
+  assert.equal(store.note(WORKER, t(T2), 'https://ailleurs.example/api/get-live'), false)
+  assert.equal(store.note(CUSTOM, t(TC), `${WORKER}/api/get-live`), false, 'autre groupe')
+  assert.equal(store.note(WORKER, t(T1), ''), true, 'adresse inconnue')
+  const init = { cache: 'no-store' }
+  assert.equal(tokenInit(proxied(RELAY), init), init)
+  assert.deepEqual(tokenInit(`${proxied(RELAY)}&tu=${T1}`, init), { cache: 'no-store', redirect: 'error' })
+})
+
 // ── api.js et player.js ───────────────────────────────────────────────────
 const storage = new Map()
 globalThis.localStorage = {
@@ -446,15 +494,23 @@ test('branchements : site, téléchargements, applis externes, app TV LG', () =>
     assert.deepEqual(built, [], `${name} : adresse /api/proxy fabriquée sans proxyLink`)
   }
   assert.match(api, /moved = proxyTokens\.add\(/)
-  assert.match(api, /noteProxyToken\(base, data\)/)
-  assert.match(api, /noteProxyToken\(relay, data\)/)
+  assert.equal(api.match(/noteProxyToken\(base, data, res\.url\)/g)?.length, 2)
+  assert.match(api, /noteProxyToken\(relay, data, r\.url\)/)
+  // Requêtes de la page avec le jeton : aucune redirection suivie.
+  assert.match(api, /fetch\(auto, tokenInit\(auto,/)
+  assert.match(api, /fetch\(link, tokenInit\(link,/)
+  assert.match(player, /fetchImpl: \(u, init\) => fetch\(u, tokenInit\(u, init\)\)/)
+  assert.match(read('public/assets/js/adbackup.js'), /fetch\(url, tokenInit\(url,/)
   assert.match(player, /return withProxyToken\(fixed\)/)
   assert.match(player, /proxyTokenRefused/)
-  assert.match(read('public/assets/js/download.js'), /fetch\(withProxyToken\(url\)/)
+  const download = read('public/assets/js/download.js')
+  assert.match(download, /const link = withProxyToken\(url\)\n/)
+  assert.equal(download.match(/fetch\(link, tokenInit\(link/g)?.length, 2)
   const main = read('public/assets/js/main.js')
   assert.match(main, /api\.withProxyToken\(link\)/)
   assert.match(main, /fetchPlaylist\(api\.withProxyToken\(url\)/)
   const tv = read('webos/src/websession.js')
   assert.match(tv, /api\.withProxyToken\(proxyLink\(base, usher\)\)/)
+  assert.match(tv, /fetchTimeout\(url, api\.tokenInit\(url,/)
   assert.match(tv, /api\.proxyTokenReady\(/)
 })

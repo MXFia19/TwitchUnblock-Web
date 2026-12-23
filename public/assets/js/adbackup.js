@@ -28,6 +28,7 @@
 // autre : la source habituelle d'abord, puis celui qui n'est pas joué.
 
 import { EDGE_WINDOW, edgeAdWait } from './hq.js'
+import { tokenInit } from './proxytoken.js'
 
 const RETRY_MS = 20_000          // une recherche toutes les 20 s au plus
 const RETRY_MAX_MS = 60_000      //   puis 40 s, puis une par minute, tant que la pause dure
@@ -44,7 +45,7 @@ export async function fetchPlaylist(url, timeoutMs = READ_TIMEOUT_MS) {
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), timeoutMs)
   try {
-    const r = await fetch(url, { cache: 'no-store', signal: ctrl.signal })
+    const r = await fetch(url, tokenInit(url, { cache: 'no-store', signal: ctrl.signal }))
     return r.ok ? await r.text() : null
   } catch {
     return null

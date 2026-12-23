@@ -20,6 +20,9 @@
 //     n'est connu, ou qu'il reste moins d'1 h au dernier. Une fois, puis pas
 //     avant 10 min sur ce serveur (1 h après un 404 : fonction coupée, ou
 //     relais encore sans clé) ;
+//   - redirections : une requête de la page qui porte un jeton n'en suit
+//     aucune (`tokenInit`), et un jeton arrivé d'un autre serveur n'est pas
+//     gardé (`note`). Nos serveurs ne redirigent jamais /api/proxy ;
 //   - sans jeton (serveur d'avant, fonction coupée) : les adresses partent
 //     telles quelles, rien ne change.
 //  Rien ici ne touche à la page : tools/proxy-token-check.mjs le charge dans
@@ -45,6 +48,15 @@ const isProxyPath = (u) => /\/api\/proxy$/.test(u.pathname)
 /** Jeton que porte une adresse (paramètre `tu`), ou null. */
 export function tokenOf(url) {
   try { return new URL(url).searchParams.get('tu') } catch { return null }
+}
+
+/** Options de fetch pour cette adresse : avec un jeton, une redirection fait
+ *  échouer la requête au lieu d'emmener le jeton chez un autre serveur (une
+ *  page ne peut pas lire où elle mène). Sans jeton : `init` tel quel. Pas
+ *  pour le lecteur (XMLHttpRequest de hls.js, vidéo native, images) : le
+ *  navigateur y suit les redirections seul. */
+export function tokenInit(url, init = {}) {
+  return tokenOf(url) ? { ...init, redirect: 'error' } : init
 }
 
 /** L'adresse avec ce jeton à la place du sien, ou sans jeton (`tu` null).
@@ -109,9 +121,21 @@ export function createProxyTokens({ groupOf, fetchImpl = (...a) => fetch(...a), 
     return cur && cur.exp > now() ? cur : null
   }
 
-  /** Jeton d'une réponse JSON de `base` ({ tu, tuExp }). true s'il est pris. */
-  function note(base, data) {
+  /** Réponse venue d'un serveur du groupe `at` ? `from` : l'adresse qui a
+   *  vraiment répondu, redirections suivies (vide : inconnue, acceptée). */
+  function sameGroup(at, from) {
+    if (!from) return true
+    try {
+      const { origin } = new URL(from)
+      return origin === new URL(at.base).origin || groupOf(origin)?.group === at.group
+    } catch { return false }
+  }
+
+  /** Jeton d'une réponse JSON de `base` ({ tu, tuExp }). true s'il est pris ;
+   *  jamais s'il vient d'un autre serveur, par redirection (`from`). */
+  function note(base, data, from = '') {
     const at = groupOf(base)
+    if (at && !sameGroup(at, from)) return false
     const tu = data?.tu
     const exp = Number(data?.tuExp)
     const t = now()
@@ -133,7 +157,7 @@ export function createProxyTokens({ groupOf, fetchImpl = (...a) => fetch(...a), 
     const timer = setTimeout(() => ctrl.abort(), ASK_TIMEOUT_MS)
     const p = (async () => {
       try {
-        const res = await fetchImpl(`${at.base}/api/token`, { cache: 'no-store', signal: ctrl.signal })
+        const res = await fetchImpl(`${at.base}/api/token`, { cache: 'no-store', redirect: 'error', signal: ctrl.signal })
         if (res.status === 404) quiet.set(at.base, now() + ASK_OFF_MS)
         if (!res.ok) return false
         return note(at.base, await res.json())
