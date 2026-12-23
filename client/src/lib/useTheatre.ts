@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 
+/** panels the engine opens over the player and the chat */
+export const ENGINE_LAYERS = ['.p-menu', '.emote-picker', '.user-card', '.bot-cmds', '.chat-users', '.chat-info', '.chat-rewards']
+  .map((s) => `${s}:not([hidden])`).join(', ')
 /** what Esc closes before leaving theatre mode */
-const OPEN_LAYER = ['.p-menu', '.emote-picker', '.user-card', '.bot-cmds', '.chat-suggest', '.chat-users', '.chat-info', '.chat-rewards']
-  .map((s) => `${s}:not([hidden])`).concat('dialog[open]', '[popover="auto"]:popover-open').join(', ')
+const OPEN_LAYER = `${ENGINE_LAYERS}, .chat-suggest:not([hidden]), dialog[open], [popover="auto"]:popover-open`
 
 const THEATRE_KEY = 'tu_theatre'
 const storedTheatre = () => { try { return localStorage.getItem(THEATRE_KEY) === '1' } catch { return false } }
