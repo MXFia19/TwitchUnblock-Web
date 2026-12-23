@@ -35,6 +35,7 @@ const UI = {
   add: ['Add', 'Ajouter', 'Añadir', 'Aggiungi', 'Добавить', '新增', 'إضافة'],
   multiEmpty: ['Watch up to {n} videos at once', 'Regarde jusqu’à {n} vidéos à la fois', 'Mira hasta {n} vídeos a la vez', 'Guarda fino a {n} video insieme', 'Смотрите до {n} видео сразу', '同時觀看最多 {n} 部影片', 'شاهد حتى {n} فيديوهات معًا'],
   multiEmptySub: ['Mix streams and VODs. You hear one at a time.', 'Mélange lives et VODs. Le son vient d’une seule à la fois.', 'Combina directos y VODs. Se oye uno a la vez.', 'Combina dirette e VOD. Ne senti uno alla volta.', 'Совмещайте эфиры и записи. Звук идёт только от одного.', '可混合直播與 VOD，一次只播放一個聲音。', 'اجمع بين البث المباشر والتسجيلات. تسمع واحدًا في كل مرة.'],
+  syncSettingsSub: ['Chat settings and VOD speed: the same on every device with this account (website and iPhone app).', 'Réglages du chat et vitesse des VODs : les mêmes sur tous les appareils connectés à ce compte (site et app iPhone).', 'Ajustes del chat y velocidad de los VODs: los mismos en todos los dispositivos con esta cuenta (sitio y app de iPhone).', 'Impostazioni della chat e velocità dei VOD: le stesse su tutti i dispositivi con questo account (sito e app per iPhone).', 'Настройки чата и скорость VOD: одинаковые на всех устройствах с этим аккаунтом (сайт и приложение для iPhone).', '聊天室設定與 VOD 播放速度：登入此帳號的所有裝置都相同（網站與 iPhone App）。', 'إعدادات الدردشة وسرعة تسجيلات البث: نفسها على كل الأجهزة التي تستخدم هذا الحساب (الموقع وتطبيق iPhone).'],
 } satisfies Record<string, string[]>
 
 type UiKey = keyof typeof UI

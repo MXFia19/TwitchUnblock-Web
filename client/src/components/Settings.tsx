@@ -1,8 +1,10 @@
 import { useSyncExternalStore } from 'react'
 import { applyChatPrefs } from '../chat/engine-chat'
 import { playerPrefs, subscribePrefs } from '../engine'
-import { t } from '../i18n'
+import { t, ui } from '../i18n'
 import { openNotifications } from '../push'
+import { useSession } from '../session'
+import { syncSettings } from '../settings-sync'
 import { isTv } from '../tv/remote'
 import { onShareUsage } from '../usage'
 import type { IconName } from '../icons'
@@ -12,7 +14,7 @@ import { SharedLayoutBg } from './SharedLayoutBg'
 import { Toggle } from './Toggle'
 
 /** engine preferences (store.js) that can change here */
-type PrefKey = 'lowLatency' | 'clickPause' | 'bgDataSaver' | 'chatSync' | 'timestamps' | 'hideBots' | 'hideGiftSubs' | 'shareUsage'
+type PrefKey = 'lowLatency' | 'clickPause' | 'bgDataSaver' | 'chatSync' | 'timestamps' | 'hideBots' | 'hideGiftSubs' | 'syncSettings' | 'shareUsage'
 
 /** label and label_sub are i18n.js keys */
 type Row = { key: PrefKey; label: string; icon: IconName }
@@ -37,9 +39,11 @@ const GROUPS: { title: string; rows: Row[] }[] = [
   },
 ]
 
+const SYNC: Row = { key: 'syncSettings', label: 'sync_settings', icon: 'cloud-check' }
 const USAGE: Row = { key: 'shareUsage', label: 'share_usage', icon: 'chart-column' }
 
 export function Settings() {
+  const isSignedIn = useSession().status === 'in'
   return (
     <SharedLayoutBg data-tip-side="left">
       {GROUPS.flatMap((g) => [
@@ -48,16 +52,27 @@ export function Settings() {
       ])}
       {!isTv && <div key="notifications"><NotificationsRow /></div>}
       <div key="language"><LanguageMenu /></div>
+      {isSignedIn && <div key="sync"><PrefSwitch row={SYNC} onChange={(isOn) => { if (isOn) syncSettings({ isPull: true }) }} /></div>}
       <div key="usage"><PrefSwitch row={USAGE} onChange={onShareUsage} /></div>
     </SharedLayoutBg>
   )
 }
 
 const HAS_HINT: PrefKey[] = ['lowLatency', 'bgDataSaver', 'chatSync', 'shareUsage']
+/** what leaves the device has to be readable without a mouse too */
+const LEAVES_DEVICE: PrefKey[] = ['syncSettings', 'shareUsage']
+
+function hintOf({ key, label }: Row) {
+  // the engine's text also promises pinned and hidden channels, and there are none here
+  if (key === 'syncSettings') return ui('syncSettingsSub')
+  return HAS_HINT.includes(key) ? t(`${label}_sub`) : undefined
+}
 
 function PrefSwitch({ row, onChange }: { row: Row; onChange?: (isOn: boolean) => void }) {
   const { prefs, savePrefs } = playerPrefs()
   const isOn = useSyncExternalStore(subscribePrefs, () => Boolean(prefs[row.key]))
+
+  const hint = hintOf(row)
 
   const toggle = () => {
     prefs[row.key] = !isOn
@@ -72,14 +87,13 @@ function PrefSwitch({ row, onChange }: { row: Row; onChange?: (isOn: boolean) =>
       role="switch"
       aria-checked={isOn}
       onClick={toggle}
-      title={HAS_HINT.includes(row.key) ? t(`${row.label}_sub`) : undefined}
+      title={hint}
       className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left"
     >
       <Icon name={row.icon} className="size-[18px] text-muted" />
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-medium">{t(row.label)}</span>
-        {/* what it sends has to be readable without a mouse too */}
-        {row.key === 'shareUsage' && <span className="mt-0.5 hidden text-pretty text-xs text-muted pointer-coarse:block">{t('share_usage_sub')}</span>}
+        {LEAVES_DEVICE.includes(row.key) && <span className="mt-0.5 hidden text-pretty text-xs text-muted pointer-coarse:block">{hint}</span>}
       </span>
       <Toggle isOn={isOn} />
     </button>
