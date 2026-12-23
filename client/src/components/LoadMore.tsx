@@ -9,7 +9,9 @@ export function LoadMore({ pages: c }: { pages: Pages<unknown> }) {
   // observe again after each page: if the end is still in view, load another
   useEffect(() => {
     if (!end.current || !hasMore || hasMoreError || isLoadingMore) return
-    const io = new IntersectionObserver((e) => { if (e[0]?.isIntersecting) loadMore() }, { rootMargin: '800px 0px' })
+    // <main> is what scrolls: the margin only counts against it
+    const ahead = { root: end.current.closest('main'), rootMargin: '800px 0px' }
+    const io = new IntersectionObserver((e) => { if (e[0]?.isIntersecting) loadMore() }, ahead)
     io.observe(end.current)
     return () => io.disconnect()
   }, [hasMore, hasMoreError, isLoadingMore, loadMore])
