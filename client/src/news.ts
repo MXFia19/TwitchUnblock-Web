@@ -6,15 +6,11 @@ import { t } from './i18n'
 import type { Kind } from './feedback'
 import { read, write } from './lib/storage'
 
-export const REACTIONS = ['👍', '❤️', '🔥', '😂', '👎']
-
 const AGAIN_MS = 5 * 60_000
 /** a longer timer would go off at once */
 const MAX_WAIT_MS = 24 * 60 * 60_000
 const CLOSED_KEYS = { announcement: 'tu_ann_dismissed', poll: 'tu_poll_dismissed' }
-const REACTED_KEY = 'tu_ann_reacted'
 const MAX_CLOSED = 20
-const MAX_REACTED = 10
 
 export type Announcement = { id: string; title: string; message: string; link: string | null; action?: 'bug' | 'idea' | 'feedback'; until: number }
 export type Poll = { id: string; question: string; options: string[]; multi: boolean; until: number; ended: boolean }
@@ -24,18 +20,16 @@ type PollState = { poll: Poll | null; mine: number[] | null; results: { voters: 
 type News = PollState & {
   announcement: Announcement | null
   closed: string[]
-  reaction: string | null
   /** picked, not sent yet. null: your vote */
   picks: number[] | null
   isEditing: boolean
   isSending: boolean
-  /** errors, next to the buttons */
-  reactionNote: string
+  /** error, next to the buttons */
   pollNote: string
 }
 
 let current: News = {
-  announcement: null, poll: null, mine: null, results: null, reaction: null, picks: null, isEditing: false, isSending: false, reactionNote: '', pollNote: '',
+  announcement: null, poll: null, mine: null, results: null, picks: null, isEditing: false, isSending: false, pollNote: '',
   closed: [...read<string[]>(CLOSED_KEYS.announcement, []), ...read<string[]>(CLOSED_KEYS.poll, [])],
 }
 const listeners = new Set<() => void>()
@@ -74,39 +68,9 @@ class Refused extends Error {
 
 // ── announcement ──
 
-const reactions = () => read<Record<string, string>>(REACTED_KEY, {})
-
 async function loadAnnouncement() {
   const { announcement } = await ask<{ announcement: Announcement | null }>('/api/announcement?p=web')
-  set({ announcement, reaction: (announcement && reactions()[announcement.id]) ?? null })
-}
-
-function saveReaction(id: string, reaction: string | null) {
-  const { [id]: _, ...others } = reactions()
-  write(REACTED_KEY, Object.fromEntries(Object.entries(reaction ? { ...others, [id]: reaction } : others).slice(-MAX_REACTED)))
-  if (current.announcement?.id === id) set({ reaction })
-}
-
-let sending = Promise.resolve()
-let lastTap = 0
-
-/** shown at once and taken back if refused. the same one again removes it */
-export function react(id: string, emoji: string) {
-  const before = current.reaction
-  const next = before === emoji ? null : emoji
-  const tap = ++lastTap
-  set({ reactionNote: '' })
-  saveReaction(id, next)
-  // one after the other: the last tap has to arrive last
-  sending = sending.then(async () => {
-    try {
-      await ask('/api/announcement/react', { announcementId: id, id: installId(), emoji: next })
-    } catch {
-      if (tap !== lastTap) return
-      saveReaction(id, before)
-      set({ reactionNote: t('react_failed') })
-    }
-  })
+  set({ announcement })
 }
 
 // ── poll ──

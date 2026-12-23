@@ -5,7 +5,7 @@ import { openFeedback } from '../feedback'
 import type { IconName } from '../icons'
 import { lang, t } from '../i18n'
 import { cn } from '../lib/cn'
-import { changeVote, closeNews, isOver, pick, react, REACTIONS, reportKinds, useNews, vote, type Announcement, type Poll } from '../news'
+import { changeVote, closeNews, isOver, pick, reportKinds, useNews, vote, type Announcement, type Poll } from '../news'
 import { Icon } from './Icon'
 
 /** transitions.dev: smooth out */
@@ -52,38 +52,21 @@ function Card({ icon, label, title, onClose, children }: CardProps) {
 }
 
 function AnnouncementCard({ announcement: a }: { announcement: Announcement }) {
-  const { reaction, reactionNote } = useNews()
   const kinds = reportKinds(a)
   return (
     <Card icon="megaphone" label="TwitchUnblock" title={a.title} onClose={() => closeNews('announcement', a.id)}>
       {a.message && <p className="max-w-prose whitespace-pre-line text-pretty text-sm text-muted wrap-anywhere">{a.message}</p>}
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-        {(kinds.length > 0 || a.link) && (
-          <div className="flex flex-wrap gap-2">
-            {kinds.map((kind, i) => (
-              <button key={kind} type="button" onClick={() => openFeedback(kind)} className={cn(BUTTON, i ? OTHER : MAIN)}>
-                <Icon name={kind === 'idea' ? 'lightbulb' : 'bug'} className="size-4" />
-                {t(`announcement_${kind}`)}
-              </button>
-            ))}
-            {a.link && <a href={a.link} target="_blank" rel="noopener" className={cn(BUTTON, kinds.length ? OTHER : MAIN)}>{t('announcement_open')}</a>}
-          </div>
-        )}
-        <div role="group" aria-label={t('react')} className="-ms-2 flex gap-0.5">
-          {REACTIONS.map((emoji) => (
-            <button
-              key={emoji}
-              type="button"
-              aria-pressed={reaction === emoji}
-              onClick={() => react(a.id, emoji)}
-              className={cn('press grid size-10 place-items-center rounded-full text-lg', reaction === emoji ? 'bg-raised shadow-field' : 'hover:bg-surface')}
-            >
-              {emoji}
+      {(kinds.length > 0 || a.link) && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {kinds.map((kind, i) => (
+            <button key={kind} type="button" onClick={() => openFeedback(kind)} className={cn(BUTTON, i ? OTHER : MAIN)}>
+              <Icon name={kind === 'idea' ? 'lightbulb' : 'bug'} className="size-4" />
+              {t(`announcement_${kind}`)}
             </button>
           ))}
+          {a.link && <a href={a.link} target="_blank" rel="noopener" className={cn(BUTTON, kinds.length ? OTHER : MAIN)}>{t('announcement_open')}</a>}
         </div>
-      </div>
-      <Note text={reactionNote} />
+      )}
     </Card>
   )
 }
