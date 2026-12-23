@@ -6,3 +6,7 @@ export function read<T>(key: string, fallback: T): T {
 export function write(key: string, value: unknown) {
   try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* no storage */ }
 }
+
+export function forget(key: string) {
+  try { localStorage.removeItem(key) } catch { /* no storage */ }
+}

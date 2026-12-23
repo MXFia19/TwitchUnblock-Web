@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react'
 import * as api from '../../public/assets/js/api.js'
 import { store } from '../../public/assets/js/store.js'
 import { storedToken, subscribeWatched } from './engine'
-import { read, write } from './lib/storage'
+import { forget, read, write } from './lib/storage'
 import { getSession, subscribeSession } from './session'
 
 type Watched = { term: string; type: string; addedAt?: number }
@@ -22,29 +22,59 @@ const READY_MS = 3000
 const FRESH_MS = 60_000
 /** as the engine's own list */
 const HISTORY_MAX = 30
+/** the worker takes no more */
+const REMOVALS_PER_SEND = 50
 
 // ── what this browser remembers. the previous interface used the same keys ──
 
 const OWNER_KEY = 'tu_history_owner'
 const REMOVALS_KEY = 'tu_sync_gens'
-const stashKey = (userId: string) => `tu_history_acct_${userId}`
+const PENDING_KEY = 'tu_sync_resets'
+const historyStash = (userId: string) => `tu_history_acct_${userId}`
+const progressStash = (userId: string) => `tu_progress_acct_${userId}`
 
 function removalsOf(userId: string): Removals {
   const saved = read<{ userId?: string; gens?: Removals }>(REMOVALS_KEY, {})
   return (saved.userId === userId && saved.gens) || {}
 }
 
-/** what was watched with another account stays out of this one */
-function claimHistory(userId: string) {
+/** removed here and not sent yet */
+function pendingOf(userId: string): string[] {
+  const saved = read<{ userId?: string; ids?: string[] }>(PENDING_KEY, {})
+  return (saved.userId === userId && saved.ids) || []
+}
+
+function historyOwner() {
   const owner = read<string | number | null>(OWNER_KEY, null)
-  if (owner !== null && String(owner) !== userId) {
-    write(stashKey(String(owner)), store.history)
-    store.history = []
-  }
-  store.history = merged(store.history, read<Watched[]>(stashKey(userId), []))
+  return owner === null ? null : String(owner)
+}
+
+/** what an account watched waits under its name: the next person here does not see it or send it */
+function putAway(owner: string) {
+  const progress = store.allProgress() as Record<string, number>
+  write(historyStash(owner), store.history)
+  write(progressStash(owner), progress)
+  for (const id of Object.keys(progress)) store.forgetProgress(id)
+  store.history = []
   store.saveHistory()
+  forget(OWNER_KEY)
+}
+
+function takeBack(userId: string) {
+  const owner = historyOwner()
+  if (owner && owner !== userId) putAway(owner)
+  store.history = merged(store.history, read<Watched[]>(historyStash(userId), []))
+  store.saveHistory()
+  takeFurthest(read<Record<string, number>>(progressStash(userId), {}))
   write(OWNER_KEY, userId)
-  try { localStorage.removeItem(stashKey(userId)) } catch { /* no storage */ }
+  forget(historyStash(userId))
+  forget(progressStash(userId))
+}
+
+function takeFurthest(progress: Record<string, number>) {
+  for (const [id, seconds] of Object.entries(progress)) {
+    if (seconds > store.getProgress(id)) store.setProgress(id, seconds)
+  }
 }
 
 /** newest first, each one once */
@@ -59,8 +89,8 @@ function merged(...lists: Watched[][]) {
 
 // ── reading ──
 
-/** the account's list. only in memory: this browser may be set to keep none */
-let theirs: Watched[] = []
+/** the part of the account's list this browser is set not to keep. sent back as it came */
+let unkept: Watched[] = []
 /** account already asked for, answered or not */
 let askedFor: string | null = null
 /** account that did answer. nothing is sent before: the worker replaces the whole list */
@@ -74,8 +104,13 @@ const subscribe = (fn: () => void) => {
   return () => { listeners.delete(fn) }
 }
 
-/** redraws the caller when the account's progress arrives */
+/** redraws the caller when the account's progress arrives, or a video is removed */
 export const useAccountProgress = () => useSyncExternalStore(subscribe, () => reads)
+
+function redraw() {
+  reads++
+  for (const fn of listeners) fn()
+}
 
 let reading = false
 async function pull() {
@@ -87,32 +122,35 @@ async function pull() {
   // another account signed in meanwhile
   if (getSession().userId !== userId) return void pull()
   if (copy) {
-    theirs = Array.isArray(copy.history) ? copy.history : []
-    takeProgress(userId, copy)
+    takeCopy(userId, copy)
     readFor = userId
-    isDirty = isDirty || isAhead(copy)
+    isDirty = isDirty || pendingOf(userId).length > 0 || isAhead(copy)
   }
   askedFor = userId
   lastRead = Date.now()
-  reads++
-  for (const fn of listeners) fn()
+  redraw()
 }
 
-function takeProgress(userId: string, { progress = {}, gens = {} }: Copy) {
+function takeCopy(userId: string, { history, progress = {}, gens = {} }: Copy) {
   const known = removalsOf(userId)
-  for (const [id, seconds] of Object.entries(progress)) {
-    if (seconds > store.getProgress(id)) store.setProgress(id, seconds)
-  }
+  const pending = new Set(pendingOf(userId))
+  const list = (Array.isArray(history) ? history : []).filter((h) => !pending.has(h.term))
+  takeFurthest(Object.fromEntries(Object.entries(progress).filter(([id]) => !pending.has(id))))
   // removed elsewhere: the point here is from before, even if it is further
   for (const [id, count] of Object.entries(gens)) {
-    if (count <= (known[id] ?? 0)) continue
+    if (pending.has(id) || count <= (known[id] ?? 0)) continue
     if (progress[id]) store.setProgress(id, progress[id])
     else store.forgetProgress(id)
+    if (!list.some((h) => h.term === id)) store.history = store.history.filter((h: Watched) => h.term !== id)
   }
   write(REMOVALS_KEY, { userId, gens: { ...known, ...gens } })
+  const hidden = store.hiddenTypes()
+  unkept = list.filter((h) => hidden.has(h.type))
+  store.history = merged(store.history, list.filter((h) => !hidden.has(h.type)))
+  store.saveHistory()
 }
 
-/** watched here without an account, or a last send that never arrived */
+/** watched or removed here without an account, or a last send that never arrived */
 function isAhead({ history = [], progress = {} }: Copy) {
   const { history: list, progress: mine } = outgoing()
   return list.some((h) => !history.some((x) => x.term === h.term)) || Object.entries(mine).some(([id, s]) => s > (progress[id] ?? 0))
@@ -149,7 +187,7 @@ let lastSend = 0
 
 /** only the videos in the list: the worker already has the rest */
 function outgoing() {
-  const history = merged(store.history, theirs)
+  const history = merged(store.history, unkept)
   const videos = history.filter((h) => h.type === 'vod').map((h) => [h.term, Math.round(store.getProgress(h.term))] as const)
   return { history, progress: Object.fromEntries(videos.filter(([, seconds]) => seconds > 0)) }
 }
@@ -159,15 +197,39 @@ export async function flushProgress(after = 0) {
   const { userId } = getSession()
   if (!isDirty || !userId || !storedToken() || Date.now() - lastSend < after) return
   if (readFor !== userId) return pull()
-  const data = { ...outgoing(), gens: removalsOf(userId) }
+  const reset = pendingOf(userId)
+  const data = { ...outgoing(), gens: removalsOf(userId), ...(reset.length > 0 && { reset }) }
   const body = JSON.stringify(data)
   isDirty = false
   if (body === lastBody) return
   lastBody = body
   lastSend = Date.now()
-  if ((await api.syncPush(userId, data)) || lastBody !== body) return
+  const answer = (await api.syncPush(userId, data)) as { gens?: Removals } | false
+  if (answer) return settleRemovals(userId, reset, answer.gens)
+  if (lastBody !== body) return
   lastBody = ''
   isDirty = true
+}
+
+/** only these: one removed elsewhere waits for the next read, which also corrects the point here */
+function settleRemovals(userId: string, sent: string[], gens: Removals = {}) {
+  if (!sent.length) return
+  const counts = Object.fromEntries(sent.flatMap((id) => (gens[id] ? [[id, gens[id]]] : [])))
+  write(REMOVALS_KEY, { userId, gens: { ...removalsOf(userId), ...counts } })
+  write(PENDING_KEY, { userId, ids: pendingOf(userId).filter((id) => !sent.includes(id)) })
+}
+
+/** out of the list, here and in the account. opened again, it starts over */
+export function removeWatched(id: string) {
+  store.removeHistory(id)
+  store.forgetProgress(id)
+  redraw()
+  // Twitch may not have confirmed the session yet
+  const userId = historyOwner()
+  if (!userId) return
+  write(PENDING_KEY, { userId, ids: [...new Set([...pendingOf(userId), id])].slice(-REMOVALS_PER_SEND) })
+  isDirty = true
+  void flushProgress()
 }
 
 /** a pause is a good moment: the video may go on in another device */
@@ -176,18 +238,28 @@ export const flushOnPause = () => void flushProgress(PAUSE_EVERY_MS)
 export function startProgressSync() {
   subscribeWatched(() => { isDirty = true })
   let lastUser: string | null = null
+  const tidy = () => {
+    const owner = historyOwner()
+    if (owner && !storedToken()) putAway(owner)
+  }
+  tidy()
   subscribeSession(() => {
+    tidy()
     const { userId } = getSession()
     if (userId === lastUser) return
     lastUser = userId
-    theirs = []
+    unkept = []
     askedFor = readFor = null
     isDirty = false
     lastBody = ''
-    if (!userId) return
-    claimHistory(userId)
-    void pull()
+    if (userId) {
+      takeBack(userId)
+      void pull()
+    }
+    redraw()
   })
+  // after the engine read it again (followOtherTabs)
+  window.addEventListener('storage', (e) => { if (e.key === 'twitch_vod_history') redraw() })
   setInterval(() => void flushProgress(SEND_EVERY_MS), CHECK_MS)
   document.addEventListener('visibilitychange', () => { if (document.hidden) void flushProgress() })
   window.addEventListener('pagehide', () => void flushProgress())
