@@ -30,6 +30,11 @@
   }
 }
 
+/* ── bar ── */
+.slot-in { animation: slot-in 200ms var(--ease-out-strong); }
+@keyframes slot-in { from { opacity: 0; scale: 0.8; } }
+@media (prefers-reduced-motion: reduce) { .slot-in { animation: none; } }
+
 /* ── with no videos ── */
 /* the pieces settle one after another, then the one that sounds hovers over its place */
 .iso-in { animation: iso-in 500ms var(--resize-ease) calc(var(--i) * 70ms) backwards; }

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { searchChannels, type Channel, type ChannelHit } from '../engine'
-import { t, ui } from '../i18n'
+import { t } from '../i18n'
 import { cn } from '../lib/cn'
 import { popoverDropdown, resizeToContent } from '../lib/surface'
 import type { Async } from '../lib/useAsync'
@@ -61,9 +61,8 @@ export function AddVideos({ followed, hasButton }: Props) {
   return (
     <>
       {hasButton && (
-        <button type="button" popoverTarget={ADD_ID} className="press inline-flex h-9 items-center gap-1.5 rounded-lg bg-surface pl-2 pr-3 text-sm font-medium shadow-field hover:bg-raised">
-          <Icon name="plus" className="size-4.5" />
-          {ui('add')}
+        <button type="button" popoverTarget={ADD_ID} aria-label={t('multi_add')} title={t('multi_add')} className="press grid size-7 shrink-0 place-items-center rounded-full bg-surface shadow-field hover:bg-raised">
+          <Icon name="plus" className="size-4" />
         </button>
       )}
       <div

@@ -1,17 +1,17 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { followSession, mountChat } from '../chat/engine-chat'
-import { AddVideos, ADD_ID } from '../components/AddVideos'
+import { ADD_ID } from '../components/AddVideos'
 import { ChatPanel } from '../components/ChatPanel'
 import { Icon } from '../components/Icon'
 import { MosaicArt } from '../components/MosaicArt'
+import { MultiBar } from '../components/MultiBar'
 import { Tabs } from '../components/Tabs'
-import { getChannelInfo, getVideoInfo, playerPrefs, toast, type Channel } from '../engine'
+import { getChannelInfo, getVideoInfo, playerPrefs, type Channel } from '../engine'
 import { t, ui } from '../i18n'
-import type { IconName } from '../icons'
 import { cn } from '../lib/cn'
 import type { Async } from '../lib/useAsync'
 import { useTheatre } from '../lib/useTheatre'
-import { MAX_TILES, mountMulti, multiLink, onTileTime, showMulti, tilePosition, useMulti, type Tile } from '../multi/engine-multi'
+import { MAX_TILES, mountMulti, onTileTime, showMulti, tilePosition, useMulti, type Tile } from '../multi/engine-multi'
 import '../multi/multi.css'
 import { navigate, PATHS } from '../router'
 
@@ -58,19 +58,7 @@ export function MultiLive({ videos, followed }: Props) {
   return (
     <div className={cn('relative flex h-full flex-col overflow-hidden lg:flex-row lg:p-3 lg:pt-0', isTheatre && 'lg:p-0')}>
       <div className={cn('flex min-w-0 flex-col lg:flex-1', isChatOpen ? 'max-lg:shrink-0' : 'min-h-0 flex-1')}>
-        <header className={cn('flex h-12 shrink-0 items-center gap-1 px-4 lg:px-1', isTheatre && 'lg:px-4')}>
-          <h1 className="text-lg font-medium">{t('multi_title')}</h1>
-          <span className="ml-1 mr-3 text-sm tabular-nums text-muted">{tiles.length}/{MAX_TILES}</span>
-          <AddVideos followed={followed} hasButton={!isEmpty && tiles.length < MAX_TILES} />
-          <span className="flex-1" />
-          {!isEmpty && (
-            <>
-              <BarButton icon="link" label={t('multi_share')} onClick={() => void copyLink()} />
-              <BarButton icon="message-square" label={t('multi_chat')} isOn={isChatOn} onClick={() => setChat(!isChatOn)} />
-              <BarButton icon="theatre" label={t('theatre')} isOn={isTheatre} onClick={toggleTheatre} className="max-lg:hidden" />
-            </>
-          )}
-        </header>
+        <MultiBar followed={followed} isChatOn={isChatOn} onChat={() => setChat(!isChatOn)} isTheatre={isTheatre} onTheatre={toggleTheatre} />
         <div ref={host} data-chat={isChatOpen} className={cn('multi-host', isEmpty ? 'hidden' : 'min-h-0', !isEmpty && !isChatOpen && 'max-lg:flex-1 max-lg:overflow-y-auto')} />
         {isEmpty && <Empty />}
       </div>
@@ -93,32 +81,6 @@ export function MultiLive({ videos, followed }: Props) {
       </ChatPanel>
     </div>
   )
-}
-
-function BarButton({ icon, label, isOn, onClick, className }: { icon: IconName; label: string; isOn?: boolean; onClick: () => void; className?: string }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      aria-pressed={isOn}
-      title={label}
-      className={cn('press grid size-10 place-items-center rounded-lg text-muted hover:bg-surface hover:text-fg aria-pressed:text-accent-hi', className)}
-    >
-      <Icon name={icon} />
-    </button>
-  )
-}
-
-async function copyLink() {
-  const url = multiLink()
-  try {
-    await navigator.clipboard.writeText(url)
-    toast(t('copied'), 'success')
-  } catch {
-    // no clipboard permission: at least it can be read
-    toast(url)
-  }
 }
 
 function Empty() {

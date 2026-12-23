@@ -139,6 +139,8 @@ export const videoTile = (id: string, login: string, name: string): Tile => ({ k
 
 /** a channel, or a video's link or number. false when it is neither */
 export const addToMulti = multi.addInput as (text: string) => boolean
+/** gives a tile the sound */
+export const listenTo = multi.setAudible as (key: string) => void
 /** with the time of each recorded video */
 export const multiLink = multi.shareUrl as () => string
 /** where a recorded video is, in seconds */
