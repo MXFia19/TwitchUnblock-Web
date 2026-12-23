@@ -79,6 +79,8 @@ function PrefSwitch({ row, onChange }: { row: Row; onChange?: (isOn: boolean) =>
       <Icon name={row.icon} className="size-[18px] text-muted" />
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-medium">{t(row.label)}</span>
+        {/* what it sends has to be readable without a mouse too */}
+        {row.key === 'shareUsage' && <span className="mt-0.5 hidden text-pretty text-xs text-muted pointer-coarse:block">{t('share_usage_sub')}</span>}
       </span>
       <Toggle isOn={isOn} />
     </button>
