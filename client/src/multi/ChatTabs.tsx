@@ -1,0 +1,76 @@
+import { AnimatePresence, usePresence } from 'motion/react'
+import { useEffect } from 'react'
+import { Avatar } from '../components/Avatar'
+import { t } from '../i18n'
+import { cn } from '../lib/cn'
+import type { Tile } from './engine-multi'
+
+type Props = {
+  tiles: Tile[]
+  /** whose chat shows */
+  shownKey: string
+  /** whose sound you hear. it gets a violet ring */
+  audible: string
+  onPick: (key: string) => void
+}
+
+/** once there is a choice, whose chat shows. the row makes room as channels come and go */
+export function ChatTabs({ tiles, shownKey, audible, onPick }: Props) {
+  const shown = tiles.findIndex((x) => x.key === shownKey)
+  return (
+    <div inert={tiles.length < 2} data-open={tiles.length > 1} className="t-chat-tabs shrink-0 px-3">
+      <div className="min-h-0 overflow-hidden">
+        <nav ref={markReady} aria-label={t('multi_chat')} className="relative isolate mt-2 flex rounded-full bg-panel p-1 ring-1 ring-inset ring-line">
+          {/* sized by css alone, so it turns into its new shape along with the tabs */}
+          <span
+            aria-hidden="true"
+            className="t-tabs-pill absolute inset-y-1 left-1 -z-10 rounded-full bg-raised"
+            style={{ width: `calc((100% - 0.5rem) / ${tiles.length})`, transform: `translateX(${shown * 100}%)` }}
+          />
+          <AnimatePresence>
+            {tiles.map((x) => (
+              <ChatTab key={x.key} tile={x} isShown={x.key === shownKey} isHeard={x.key === audible} isTight={tiles.length > 3} onPick={() => onPick(x.key)} />
+            ))}
+          </AnimatePresence>
+        </nav>
+      </div>
+    </div>
+  )
+}
+
+/** the tabs that were already there do not grow in */
+const markReady = (nav: HTMLElement | null) => {
+  const frame = requestAnimationFrame(() => nav?.setAttribute('data-ready', ''))
+  return () => cancelAnimationFrame(frame)
+}
+
+type TabProps = { tile: Tile; isShown: boolean; isHeard: boolean; isTight: boolean; onPick: () => void }
+
+function ChatTab({ tile, isShown, isHeard, isTight, onPick }: TabProps) {
+  const [isPresent, remove] = usePresence()
+  useEffect(() => {
+    if (isPresent) return
+    // --tabs-dur
+    const timer = setTimeout(remove, 250)
+    return () => clearTimeout(timer)
+  }, [isPresent, remove])
+  return (
+    <button
+      type="button"
+      onClick={onPick}
+      title={tile.name}
+      inert={!isPresent}
+      data-leaving={isPresent ? undefined : ''}
+      aria-current={isShown && isPresent ? 'true' : undefined}
+      className={cn(
+        't-chat-tab press flex h-8 min-w-0 grow basis-0 items-center justify-center gap-1.5 overflow-hidden rounded-full px-1.5 text-sm font-medium text-muted hover:text-fg',
+        // four names in the chat's width
+        isTight && 'gap-1 px-1 text-xs',
+        isShown && 'text-fg',
+      )}
+    >
+      <Avatar src={tile.avatar ?? ''} name={tile.name} className={cn('size-5 text-[10px]', isTight && 'size-4', isHeard && 'ring-2 ring-accent-hi')} />
+      <span className="truncate">{tile.name}</span>
+    </button>
+  )
+}

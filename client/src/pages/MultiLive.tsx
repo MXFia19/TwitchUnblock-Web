@@ -4,12 +4,12 @@ import { ADD_ID } from '../components/AddVideos'
 import { ChatPanel } from '../components/ChatPanel'
 import { MosaicArt } from '../components/MosaicArt'
 import { MultiBar } from '../components/MultiBar'
-import { Tabs } from '../components/Tabs'
 import { getChannelInfo, getVideoInfo, playerPrefs, type Channel } from '../engine'
-import { t, ui } from '../i18n'
+import { ui } from '../i18n'
 import { cn } from '../lib/cn'
 import type { Async } from '../lib/useAsync'
 import { useTheatre } from '../lib/useTheatre'
+import { ChatTabs } from '../multi/ChatTabs'
 import { MAX_TILES, mountMulti, onTileTime, showMulti, tilePosition, useMulti, type Tile } from '../multi/engine-multi'
 import '../multi/multi.css'
 import { navigate, PATHS } from '../router'
@@ -62,21 +62,7 @@ export function MultiLive({ videos, followed }: Props) {
         {isEmpty && <Empty />}
       </div>
       <ChatPanel isOpen={isChatOpen} isTheatre={isTheatre}>
-        {tiles.length > 1 && (
-          <div className="shrink-0 px-3 pt-2">
-            <Tabs
-              isWide
-              label={t('multi_chat')}
-              tabs={tiles.map((x) => ({
-                id: x.key,
-                label: x.name,
-                photo: { src: x.avatar ?? '', isHeard: x.key === audible },
-                isCurrent: x.key === shownKey,
-                onPick: () => setPicked({ key: x.key, audible }),
-              }))}
-            />
-          </div>
-        )}
+        {!isEmpty && <ChatTabs tiles={tiles} shownKey={shownKey} audible={audible} onPick={(key) => setPicked({ key, audible })} />}
         {isChatOpen && shown && <TileChat key={shown.key} tile={shown} onHide={() => setChat(false)} />}
       </ChatPanel>
     </div>

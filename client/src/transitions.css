@@ -320,8 +320,33 @@
 }
 /* the text lights up as the pill arrives */
 .t-tabs-pill ~ [aria-current] { transition: transform 160ms var(--ease-out-strong), color var(--tabs-dur) var(--tabs-ease); }
+/* card resize (01) for the multi-live's: they make room for each other at the pill's pace */
+.t-chat-tabs {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows var(--tabs-dur) var(--tabs-ease), opacity var(--tabs-dur) var(--tabs-ease);
+}
+.t-chat-tabs[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
+.t-chat-tabs .t-chat-tab {
+  transition:
+    flex-grow var(--tabs-dur) var(--tabs-ease),
+    padding   var(--tabs-dur) var(--tabs-ease),
+    gap       var(--tabs-dur) var(--tabs-ease),
+    font-size var(--tabs-dur) var(--tabs-ease),
+    opacity   var(--tabs-dur) var(--tabs-ease),
+    color     var(--tabs-dur) var(--tabs-ease),
+    transform 160ms var(--ease-out-strong);
+}
+.t-chat-tab > :first-child {
+  transition: width var(--tabs-dur) var(--tabs-ease), height var(--tabs-dur) var(--tabs-ease), box-shadow 150ms ease;
+}
+.t-chat-tab[data-leaving] { flex-grow: 0; padding-inline: 0; opacity: 0; }
+@starting-style {
+  [data-ready] > .t-chat-tab { flex-grow: 0; padding-inline: 0; opacity: 0; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .emote-tabs::before, .t-tabs-pill { transition: none !important; }
+  .emote-tabs::before, .t-tabs-pill, .t-chat-tabs, .t-chat-tab, .t-chat-tab > :first-child { transition: none !important; }
 }
 
 /* ── Notification badge (03-notification-badge.md) ── */
