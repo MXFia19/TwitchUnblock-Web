@@ -124,6 +124,7 @@ Discord bot and self-hosting, in detail. The short version is the
 - **Share** (under the player): copies the Twitch link of what's playing — a VOD at the current moment (`/videos/<id>?t=1h2m3s`), a live (`/<channel>`), a clip — or the site's own link to the same thing, which the site's router opens at that moment too; a message confirms the copy. On phones, the system share sheet opens instead (`navigator.share`). Not offered for rebuilt (deleted) VODs, which have no address
 
 ### Multi-live
+- Its own tab at the top, after Following and Browse, with a count of the videos in it
 - Up to **four videos side by side, lives and VODs mixed**: the “+” in the bar over the mosaic adds one, and the bar shows your picks
 - A live tile picks its quality from its size; a VOD tile plays 1080p alone, 720p with two tiles, 480p beyond — never above your preferred quality. Click a tile to hear it (or 1–4 on the keyboard, M to mute), again to pause it, double-click for fullscreen; the arrow on a tile moves it one place earlier (with three, the first one is the big one)
 - Each tile shows **whose it is**: the channel's photo and name, and the title of the stream or VOD. A violet ring marks the one you hear. The bar above has a place per video: click a photo to hear that one, or the “+” to add another
