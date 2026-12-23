@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react'
 import * as api from '../../public/assets/js/api.js'
 import { followedLogins, playerPrefs } from './engine'
 import { lang, subscribeLang } from './i18n'
+import { read, write } from './lib/storage'
 import { navigate, PATHS, routeOf } from './router'
 import { getSession } from './session'
 
@@ -31,12 +32,6 @@ type Saved = { on: boolean; hash?: string; at?: number; ep?: string; n?: number 
 const STATE_KEY = 'tu_push'
 const MUTED_KEY = 'tu_push_muted'
 
-function read<T>(key: string, fallback: T): T {
-  try { return JSON.parse(localStorage.getItem(key) ?? '') as T } catch { return fallback }
-}
-function write(key: string, value: unknown) {
-  try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* no storage */ }
-}
 const saved = () => read<Saved>(STATE_KEY, { on: false })
 const isOn = () => support === 'ready' && Notification.permission === 'granted' && saved().on
 

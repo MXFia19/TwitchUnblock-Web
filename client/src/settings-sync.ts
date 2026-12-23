@@ -6,6 +6,7 @@ import { validSpeed } from '../../public/assets/js/player.js'
 import { DEFAULT_PREFS } from '../../public/assets/js/store.js'
 import { applyChatPrefs } from './chat/engine-chat'
 import { playerPrefs, storedToken, subscribePrefs } from './engine'
+import { read, write } from './lib/storage'
 import { getSession, subscribeSession } from './session'
 
 type Settings = Record<string, unknown>
@@ -85,17 +86,12 @@ type State = {
 const STATE_KEY = 'tu_prefs_sync'
 const stashKey = (userId: string) => `tu_prefs_acct_${userId}`
 
-function read(key: string) {
-  try { return JSON.parse(localStorage.getItem(key) ?? 'null') } catch { return null }
-}
-function write(key: string, value: unknown) {
-  try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* no storage */ }
-}
+type SavedState = { owner?: string; sec?: { common?: { at?: number; srv?: number; sum?: string } } }
 
 function readState(): State {
-  const saved = read(STATE_KEY)
-  const { at, srv, sum } = saved?.sec?.common ?? {}
-  return { owner: saved?.owner ?? null, at: Number(at) || 0, server: Number(srv) || 0, sum: sum ?? null }
+  const { owner, sec } = read<SavedState>(STATE_KEY, {})
+  const { at, srv, sum } = sec?.common ?? {}
+  return { owner: owner ?? null, at: Number(at) || 0, server: Number(srv) || 0, sum: sum ?? null }
 }
 const writeState = ({ owner, at, server, sum }: State) => write(STATE_KEY, { owner, sec: { common: { at, srv: server, sum } } })
 
@@ -127,7 +123,7 @@ function adopt(state: State, userId: string) {
 
 function swapAccount(from: string, to: string) {
   write(stashKey(from), shared())
-  apply({ ...shared(DEFAULTS), ...read(stashKey(to)) })
+  apply({ ...shared(DEFAULTS), ...read<Settings>(stashKey(to), {}) })
   try { localStorage.removeItem(stashKey(to)) } catch { /* no storage */ }
 }
 
