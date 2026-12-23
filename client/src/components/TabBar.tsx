@@ -24,7 +24,7 @@ export function TabBar({ current }: { current: string }) {
           aria-current={current === tab.href ? 'page' : undefined}
           className="flex h-14 flex-col items-center justify-center gap-1 text-xs font-medium text-muted aria-[current=page]:text-accent-hi"
         >
-          <span className="relative px-3">
+          <span className="relative px-3 [--badge-right:4px] [--badge-top:-7px]">
             <Icon name={tab.icon} />
             {tab.href === multi && <MultiCount />}
           </span>

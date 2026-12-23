@@ -341,8 +341,8 @@
 
 .t-badge {
   position: absolute;
-  top: 0;
-  right: -2px;
+  top: var(--badge-top, 1px);
+  right: var(--badge-right, 1px);
   pointer-events: none;
   will-change: transform;
 }

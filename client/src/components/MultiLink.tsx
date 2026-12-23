@@ -2,6 +2,7 @@ import { t } from '../i18n'
 import { cn } from '../lib/cn'
 import { MAX_TILES, useMulti } from '../multi/engine-multi'
 import { PATHS } from '../router'
+import { CountBadge } from './CountBadge'
 import { Icon } from './Icon'
 
 /** the multi-live, with how many videos wait in it */
@@ -22,14 +23,4 @@ export function MultiLink({ isCurrent, className }: { isCurrent: boolean; classN
   )
 }
 
-/** notification badge (03) */
-export function MultiCount() {
-  const count = useMulti().tiles.length
-  return (
-    <span aria-hidden="true" data-open={count > 0} className="t-badge">
-      <span className="t-badge-dot grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[11px] font-medium leading-none tabular-nums text-accent-fg ring-2 ring-bg">
-        {count || ''}
-      </span>
-    </span>
-  )
-}
+export const MultiCount = () => <CountBadge count={useMulti().tiles.length} />
