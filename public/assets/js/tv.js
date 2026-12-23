@@ -52,11 +52,20 @@ function detect() {
 
 if (tvMode) {
   document.documentElement.classList.add('tv')
+  polyfill()
+}
+
+/** the new interface's own answers (client/src/tv/remote.ts), null on the old page */
+let page = null
+
+/** the new interface keeps two pages under one path */
+const here = () => (page ? location.pathname + location.search : location.pathname)
+
+function loadStyles() {
   const css = document.createElement('link')
   css.rel = 'stylesheet'
   css.href = '/assets/tv.css'
   document.head.append(css)
-  polyfill()
 }
 
 /** Moteurs des TV LG (Chromium 87 sur webOS 22, 94 sur webOS 23) : ce dont
@@ -82,9 +91,11 @@ function polyfill() {
 }
 
 /** Appelé une fois par main.js, au démarrage. */
-export function initTv() {
+export function initTv(own = null) {
   if (!tvMode || initTv.done) return
   initTv.done = true
+  page = own
+  if (!page) loadStyles()
   window.addEventListener('keydown', onKey, true)
   document.addEventListener('focusin', remember)
   document.addEventListener('focusout', (e) => unlock(e.target))
@@ -99,8 +110,8 @@ export function initTv() {
  *  promène (8 s sans touche, elle se masque comme d'habitude). */
 let lastKeyAt = 0
 function keepControls() {
-  if (Date.now() - lastKeyAt > 8000 || !watchBig()) return
-  const p = $('#player')
+  if (Date.now() - lastKeyAt > 8000) return
+  const p = bigPlayer()
   if (p && $('.p-ui', p)?.contains(document.activeElement)) showControls(p)
 }
 
@@ -163,7 +174,7 @@ function isText(el) {
 }
 const editing = (el) => isText(el) && !el.readOnly
 
-function lock(el) {
+export function lock(el) {
   if (!isText(el) || el.readOnly || el.isContentEditable) return
   el.readOnly = true
   el.dataset.tvLock = '1'
@@ -215,8 +226,8 @@ function stepSelect(sel, step, wrap) {
 // ── Où l'on peut aller ─────────────────────────────────────────────────────
 const FOCUSABLE = 'a[href], button, input:not([type="hidden"]), select, textarea, summary, [tabindex], [contenteditable="true"], [contenteditable=""]'
 
-function visible(el) {
-  if (!el?.isConnected) return false
+export function visible(el) {
+  if (!el?.isConnected || el.closest('[inert]')) return false
   const r = el.getBoundingClientRect()
   if (r.width < 2 || r.height < 2) return false
   const cs = getComputedStyle(el)
@@ -224,7 +235,7 @@ function visible(el) {
   return cs.visibility !== 'hidden' && cs.pointerEvents !== 'none' && cs.opacity !== '0'
 }
 
-const candidates = (scope) => [...scope.querySelectorAll(FOCUSABLE)].filter((el) => el.tabIndex >= 0 && !el.disabled)
+export const candidates = (scope) => [...scope.querySelectorAll(FOCUSABLE)].filter((el) => el.tabIndex >= 0 && !el.disabled)
 
 const watchEl = () => $('#watch')
 const fullscreenEl = () => document.fullscreenElement || document.webkitFullscreenElement || null
@@ -233,6 +244,8 @@ const fullscreenEl = () => document.fullscreenElement || document.webkitFullscre
 function watchBig(watch = watchEl()) {
   return Boolean(watch && !watch.hidden && watch.classList.contains('open') && !watch.classList.contains('minimized'))
 }
+
+const bigPlayer = () => (page ? page.player() : watchBig() ? $('#player') : null)
 
 function sheetOpen() {
   const sheet = $('#sheet')
@@ -247,6 +260,7 @@ function overlay() {
 
 /** Là où les flèches se promènent : ce qui est ouvert par-dessus, sinon la page. */
 function scopeRoot() {
+  if (page) return page.scope()
   const sheet = sheetOpen()
   if (sheet) return sheet
   const tour = $('#tour')
@@ -270,8 +284,9 @@ const SIGN_KEYS = ['live', 'vod', 'clip', 'channel', 'cat', 'category', 'pick', 
 function signature(el) {
   try {
     if (el.id) return `#${CSS.escape(el.id)}`
-    const box = el.parentElement?.closest('[id]')
-    const pre = box && box !== document.body ? `#${CSS.escape(box.id)} ` : ''
+    // new interface: a channel is a link in the page and in the sidebar too
+    const box = el.parentElement?.closest(page ? 'main, aside, [id]' : '[id]')
+    const pre = box && box !== document.body ? `${box.id ? `#${CSS.escape(box.id)}` : box.tagName.toLowerCase()} ` : ''
     const tag = el.tagName.toLowerCase()
     for (const k of SIGN_KEYS) if (el.dataset[k] != null) return `${pre}${tag}[data-${k}="${CSS.escape(el.dataset[k])}"]`
     if (tag === 'a' && el.getAttribute('href')) return `${pre}a[href="${CSS.escape(el.getAttribute('href'))}"]`
@@ -294,8 +309,8 @@ function remember(e) {
   last = el
   memory.set(scope, el)
   if (scope !== document.body) return
-  pages.delete(location.pathname)
-  pages.set(location.pathname, el)
+  pages.delete(here())
+  pages.set(here(), el)
   if (pages.size > 40) pages.delete(pages.keys().next().value)
 }
 
@@ -312,6 +327,7 @@ function initialIn(scope) {
   const kept = alive(memory.get(scope), scope)
   if (kept && scope.contains(kept) && visible(kept)) return kept
   const first = (root, skip) => candidates(root).find((el) => (!skip || !el.closest(skip)) && visible(el))
+  if (page) return page.first(scope) ?? first(scope)
   const watch = watchEl()
   if (scope === watch || (scope === fullscreenEl() && scope.contains($('#player')))) {
     if (watch.classList.contains('error')) return first($('.watch-error', watch)) || $('#player')
@@ -328,7 +344,7 @@ function initialIn(scope) {
   return first(scope)
 }
 
-function focusEl(el, { reveal = true } = {}) {
+export function focusEl(el, { reveal = true } = {}) {
   if (!el) return false
   lock(el)
   try { el.focus({ preventScroll: true }) } catch { el.focus() }
@@ -344,7 +360,7 @@ function focusEl(el, { reveal = true } = {}) {
  *  le cacherait), centré quand il faut faire défiler. */
 function revealEl(el) {
   try { el.scrollIntoView({ block: 'nearest', inline: 'nearest' }) } catch {}
-  if (scopeRoot() !== document.body || el.closest('.topbar, .watch, .multi-bar')) return
+  if (page || scopeRoot() !== document.body || el.closest('.topbar, .watch, .multi-bar')) return
   const r = el.getBoundingClientRect()
   const top = ($('.topbar')?.getBoundingClientRect().bottom ?? 0) + 24
   const bottom = innerHeight - 24
@@ -360,14 +376,34 @@ function restore() {
   if (a && a !== document.body && scope.contains(a) && visible(a)) return
   focusEl(initialIn(scope))
 }
-const later = (ms = 260) => setTimeout(restore, ms)
+export const later = (ms = 260) => setTimeout(restore, ms)
 
 /** Précédent / suivant : l'élément d'où l'on était parti sur cette page. */
 function restorePage() {
+  if (page) return arrive(pages.get(here()))
   if (scopeRoot() !== document.body) return
   const el = alive(pages.get(location.pathname))
   if (el && visible(el)) focusEl(el)
   else restore()
+}
+
+const ARRIVE_MS = 4000
+
+/** new interface: a page draws as its data lands, so its element is awaited. a key ends the wait */
+function arrive(wanted) {
+  const at = lastKeyAt
+  const until = Date.now() + ARRIVE_MS
+  const look = () => {
+    if (lastKeyAt !== at || scopeRoot() !== document.body) return
+    const isLate = Date.now() > until
+    const el = (wanted && alive(wanted)) || (!wanted || isLate ? page.first(document.body) : null)
+    if (el && visible(el)) {
+      focusEl(el)
+      if (el === page.player()) showControls(el)
+    } else if (isLate) restore()
+    else setTimeout(look, 100)
+  }
+  look()
 }
 
 // ── Déplacement ────────────────────────────────────────────────────────────
@@ -416,7 +452,7 @@ function move(dir) {
   if (next) return focusEl(next)
   // Plus rien dans cette direction : le texte qui reste se lit en défilant.
   if (dir === 'up' || dir === 'down') {
-    const box = scope === document.body ? window : scope
+    const box = page ? page.scroller(a) : scope === document.body ? window : scope
     box.scrollBy?.(0, (dir === 'down' ? 1 : -1) * Math.round(innerHeight / 3))
   }
   return false
@@ -424,7 +460,7 @@ function move(dir) {
 
 // ── Lecteur ────────────────────────────────────────────────────────────────
 /** Commandes affichées comme au passage de la souris (player.js). */
-function showControls(p) {
+export function showControls(p) {
   if (!p) return
   try { p.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerType: 'mouse' })) } catch {}
 }
@@ -432,8 +468,8 @@ function showControls(p) {
 /** Flèches et OK sur la vidéo (commandes masquées, ou focus sur la vidéo). */
 function playerKey(k) {
   const watch = watchEl()
-  if (!watchBig(watch) || watch.classList.contains('error') || watch.classList.contains('ended')) return false
-  const p = $('#player')
+  if (!page && (watch?.classList.contains('error') || watch?.classList.contains('ended'))) return false
+  const p = bigPlayer()
   const scope = scopeRoot()
   if (!p || !scope.contains(p)) return false   // menu du lecteur ouvert
   const a = document.activeElement
@@ -469,6 +505,7 @@ function media(k) {
   // celle qui a le son ; seules les VODs ont lecture et sauts (leurs boutons).
   const multi = $('#multi')
   if (multi && !multi.hidden) {
+    if (k === 'stop' && page) return back()
     if (k === 'stop') { $('[data-action="multi-close"]', multi)?.click(); return true }
     const tile = document.activeElement?.closest?.('.mtile') ?? $('.mtile.audible', multi)
     const sel = k === 'rewind' ? '[data-mt="back"]' : k === 'forward' ? '[data-mt="fwd"]' : '[data-mt="play"]'
@@ -477,6 +514,15 @@ function media(k) {
     if (!btn || !v) return true
     if ((k === 'play' && !v.paused) || (k === 'pause' && v.paused)) return true
     btn.click()
+    return true
+  }
+  if (page) {
+    const root = page.player()
+    const playing = root && !$('video', root)?.paused
+    if (!root) return false
+    if (k === 'stop') return back()
+    if ((k === 'play' && playing) || (k === 'pause' && !playing)) return true
+    $(k === 'rewind' ? '.p-back' : k === 'forward' ? '.p-fwd' : '.p-play', root)?.click()
     return true
   }
   const watch = watchEl()
@@ -547,13 +593,14 @@ function ok(a) {
   }
   if (editing(a)) return false   // Entrée envoie le formulaire, comme d'habitude
   const before = scopeRoot()
+  const from = here()
   let handled = true
   if (a.tagName === 'SELECT') stepSelect(a, 1, true)
   else if (a.tagName === 'INPUT' && (a.type === 'checkbox' || a.type === 'radio')) a.click()
   else if (nativeEnter(a)) handled = false
   else a.click()
   // Ce qui s'est ouvert (feuille, menu, lecteur) prend le focus.
-  setTimeout(() => settle(before), 80)
+  setTimeout(() => (page && here() !== from ? arrive() : settle(before)), 80)
   return handled
 }
 
@@ -571,7 +618,7 @@ function settle(before) {
 // ── Retour ─────────────────────────────────────────────────────────────────
 /** Échap simulé, pour ce que le site ferme déjà sur Échap. Envoyé à un
  *  élément : le lecteur lit e.target.closest(), absent du document. */
-function escape(target = document.activeElement || document.body) {
+export function escape(target = document.activeElement || document.body) {
   target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }))
 }
 
@@ -584,6 +631,7 @@ function back() {
     else lock(a)
     return true
   }
+  if (page) return page.back()
   // Feuille (réglages, signalement…) : sa flèche retour, sinon fermée.
   const sheet = sheetOpen()
   if (sheet) {
@@ -655,7 +703,7 @@ function back() {
 }
 
 /** Page précédente ; s'il n'y en a pas (première page de la visite), l'accueil. */
-function historyBack() {
+export function historyBack() {
   const from = location.href
   let moved = false
   const onPop = () => { moved = true }
@@ -664,6 +712,7 @@ function historyBack() {
   setTimeout(() => {
     window.removeEventListener('popstate', onPop)
     if (moved || location.href !== from) return
+    if (page) return page.home()
     $('.nav [data-tab="discover"]')?.click()
     later()
   }, 450)
@@ -671,7 +720,7 @@ function historyBack() {
 
 /** Quitter l'app : comme Retour sur la première page d'une app webOS
  *  (question « Quitter ? » sur webOS 6 et plus, accueil avant). */
-function exitApp() {
+export function exitApp() {
   const sys = window.webOSSystem || window.PalmSystem
   try {
     if (sys && typeof sys.platformBack === 'function') {
