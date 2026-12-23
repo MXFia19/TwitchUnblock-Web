@@ -1,4 +1,5 @@
 // the member list and the bot commands, both drawn by the engine
+import { icon } from '../../../public/assets/js/util.js'
 import type { EngineChat } from './engine-chat'
 
 type Internals = EngineChat & { loadUsers: () => Promise<void> }
@@ -41,6 +42,9 @@ export function cleanCommands(box: HTMLElement) {
         if (node instanceof Text && node.data.search(VARIABLES) >= 0) node.data = node.data.replace(VARIABLES, '').replace(/ {2,}/g, ' ')
       }
       if (!text.textContent?.trim()) text.remove()
+    }
+    for (const name of box.querySelectorAll('.bot-cmd > code:not(:has(.t-copy))')) {
+      name.insertAdjacentHTML('beforeend', `<i class="t-copy" aria-hidden="true">${icon('copy', 13)}${icon('check', 13)}</i>`)
     }
   }).observe(box, { childList: true, subtree: true })
 }

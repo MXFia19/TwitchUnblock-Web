@@ -673,6 +673,18 @@
   .t-check > * { transition: opacity var(--check-box) ease-out; transform: none !important; filter: none !important; }
 }
 
+/* ── icon swap (09) for the copy buttons ── */
+/* the icon turns into a check for a moment */
+.t-copy { display: inline-grid; place-items: center; }
+.t-copy > svg {
+  grid-area: 1 / 1;
+  transition: opacity 250ms cubic-bezier(0.2, 0, 0, 1), transform 250ms cubic-bezier(0.2, 0, 0, 1), filter 250ms cubic-bezier(0.2, 0, 0, 1);
+}
+.t-copy > svg + svg { color: var(--color-accent-hi); }
+.t-copy:not(.copied, .copied *) > svg + svg,
+.t-copy:is(.copied, .copied *) > svg:first-child { opacity: 0; transform: scale(0.25); filter: blur(4px); }
+@media (prefers-reduced-motion: reduce) { .t-copy > svg { transition: opacity 150ms ease-out; transform: none !important; filter: none !important; } }
+
 /* ── skeleton reveal (14) for what is not a skeleton ── */
 .watch-loading {
   transition:

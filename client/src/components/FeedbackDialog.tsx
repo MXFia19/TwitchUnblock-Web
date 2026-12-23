@@ -13,6 +13,7 @@ import { lang, t, ui } from '../i18n'
 import { cn } from '../lib/cn'
 import { hoverBackground } from '../lib/hoverBackground'
 import { useSession } from '../session'
+import { CopyButton } from './CopyButton'
 import { Dialog } from './Dialog'
 import { Button } from './DownloadSetup'
 import { Icon } from './Icon'
@@ -295,7 +296,7 @@ function Log() {
   const { prefs, savePrefs } = playerPrefs()
   const [isDetailed, setIsDetailed] = useState(Boolean(prefs.detailedLog))
   const [lines, setLines] = useState(readLog)
-  const [copied, setCopied] = useState('')
+  const [hasFailed, setHasFailed] = useState(false)
 
   const toggle = () => {
     prefs.detailedLog = !isDetailed
@@ -304,12 +305,11 @@ function Log() {
     setIsDetailed(!isDetailed)
     setLines(readLog())
   }
-  const copy = () => navigator.clipboard.writeText([navigator.userAgent, ...lines].join('\n')).then(() => setCopied('errlog_copied'), () => setCopied('errlog_copy_failed'))
   const clear = () => {
     clearErrors()
     clearTrace()
     setLines(readLog())
-    setCopied('')
+    setHasFailed(false)
   }
 
   return (
@@ -328,9 +328,15 @@ function Log() {
           <Scroller>
             <pre tabIndex={0} className="wrap-anywhere max-h-64 overflow-y-auto overscroll-contain whitespace-pre-wrap p-3 text-xs text-muted">{lines.join('\n')}</pre>
           </Scroller>
-          {copied && <p role="status" className="text-pretty text-sm text-muted">{t(copied)}</p>}
+          {hasFailed && <p role="status" className="text-pretty text-sm text-muted">{t('errlog_copy_failed')}</p>}
           <div className="flex gap-2">
-            <Button onClick={() => void copy()}>{t('errlog_copy')}</Button>
+            <CopyButton
+              text={() => [navigator.userAgent, ...lines].join('\n')}
+              label={t('errlog_copy')}
+              done={t('errlog_copied')}
+              onFail={() => setHasFailed(true)}
+              className="size-10 bg-surface shadow-field hover:bg-raised"
+            />
             <Button onClick={clear}>{t('errlog_clear')}</Button>
           </div>
         </>

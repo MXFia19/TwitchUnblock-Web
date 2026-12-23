@@ -482,7 +482,7 @@ export class ChatView {
     for (const box of [this.el.list, this.el.pinned, this.el.card]) this.pressForInfo(box)
     // Fiche d'une emote ou d'un badge : copier, ajouter au message, favori,
     // masquer, fermer.
-    this.el.info.addEventListener('click', async (e) => {
+    this.el.info.addEventListener('click', (e) => {
       if (e.target.closest('[data-ci-close]')) { this.el.info.hidden = true; return }
       const hide = e.target.closest('[data-ci-hide]')
       if (hide) { this.el.info.hidden = true; this.hideEmote(hide.dataset.ciHide); return }
@@ -496,13 +496,7 @@ export class ChatView {
         return
       }
       const copy = e.target.closest('[data-ci-copy]')
-      if (copy) {
-        try {
-          await navigator.clipboard.writeText(copy.dataset.ciCopy)
-          $('span', copy).textContent = t('chat_info_copied')
-        } catch { /* presse-papiers refusé : le nom reste sélectionnable */ }
-        return
-      }
+      if (copy) return copyBotCommand(copy.dataset.ciCopy, copy)
       const ins = e.target.closest('[data-ci-insert]')
       if (ins) { this.insertText(ins.dataset.ciInsert); this.el.info.hidden = true; this.el.input.focus() }
     })
@@ -976,15 +970,12 @@ export class ChatView {
       if (source === 'twitch' && id) twitchId = id
       const fav = (this.o.prefs.favoriteEmotes ?? []).includes(name)
       html = `<img class="ci-img" src="${esc(e?.large ?? largeEmote(small, source))}" alt="${esc(name)}">
-        <strong class="ci-name">${esc(name)}</strong>
+        <div class="ci-head"><strong class="ci-name">${esc(name)}</strong><button class="icon-btn t-copy" type="button" data-ci-copy="${esc(name)}" aria-label="${esc(t('chat_info_copy'))}" title="${esc(t('chat_info_copy'))}">${icon('copy', 16)}${icon('check', 16)}</button></div>
         ${label ? `<p class="ci-src ci-type">${esc(label)}</p>` : ''}
         ${lines.map((l) => `<p class="ci-src">${esc(l)}</p>`).join('')}
         ${twitchId ? '<div class="ci-twitch"></div>' : ''}
         ${page && id ? `<a class="ci-link" href="${esc(page[1](encodeURIComponent(id)))}" target="_blank" rel="noopener noreferrer">${esc(t('emote_view_on', { p: page[0] }))}${icon('external', 12)}</a>` : ''}
-        <div class="ci-btns">
-          <button class="btn sm primary" type="button" data-ci-copy="${esc(name)}">${icon('copy', 15)}<span>${esc(t('chat_info_copy'))}</span></button>
-          ${canInsert ? `<button class="btn sm" type="button" data-ci-insert="${esc(name)}"><span>${esc(t('chat_info_insert'))}</span></button>` : ''}
-        </div>
+        ${canInsert ? `<div class="ci-btns"><button class="btn sm primary" type="button" data-ci-insert="${esc(name)}"><span>${esc(t('chat_info_insert'))}</span></button></div>` : ''}
         ${validEmoteCode(name) ? `<button class="btn sm ghost ci-fav${fav ? ' on' : ''}" type="button" data-ci-fav="${esc(name)}">${icon('star', 15)}<span>${esc(t(fav ? 'emote_fav_remove' : 'emote_fav_add'))}</span></button>
           <button class="btn sm ghost ci-hide" type="button" data-ci-hide="${esc(name)}">${icon('eyeOff', 15)}<span>${esc(t('emote_hide'))}</span></button>` : ''}`
     }

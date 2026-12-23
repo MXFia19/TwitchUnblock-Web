@@ -6,6 +6,7 @@ import type { Async } from '../lib/useAsync'
 import { listenTo, MAX_TILES, multiLink, useMulti } from '../multi/engine-multi'
 import { AddVideos } from './AddVideos'
 import { Avatar } from './Avatar'
+import { CopyButton } from './CopyButton'
 import { Icon } from './Icon'
 
 type Props = {
@@ -52,7 +53,7 @@ export function MultiBar({ followed, isChatOn, onChat, isTheatre, onTheatre }: P
       <span className="flex-1" />
       {!isEmpty && (
         <div className="flex shrink-0 items-center max-lg:-mr-2">
-          <BarButton icon="link" label={t('multi_share')} onClick={() => void copyLink()} />
+          <CopyButton icon="link" text={multiLink} label={t('multi_share')} done={t('copied')} onFail={(url) => toast(url)} className={BAR_BUTTON} />
           <BarButton icon="message-square" label={t('multi_chat')} isOn={isChatOn} onClick={onChat} />
           <BarButton icon="theatre" label={t('theatre')} isOn={isTheatre} onClick={onTheatre} className="max-lg:hidden" />
         </div>
@@ -60,6 +61,8 @@ export function MultiBar({ followed, isChatOn, onChat, isTheatre, onTheatre }: P
     </header>
   )
 }
+
+const BAR_BUTTON = 'size-9 text-muted hover:bg-surface hover:text-fg'
 
 function BarButton({ icon, label, isOn, onClick, className }: { icon: IconName; label: string; isOn?: boolean; onClick: () => void; className?: string }) {
   return (
@@ -69,20 +72,9 @@ function BarButton({ icon, label, isOn, onClick, className }: { icon: IconName; 
       aria-label={label}
       aria-pressed={isOn}
       title={label}
-      className={cn('press grid size-9 place-items-center rounded-lg text-muted hover:bg-surface hover:text-fg aria-pressed:text-accent-hi', className)}
+      className={cn('press grid place-items-center rounded-lg aria-pressed:text-accent-hi', BAR_BUTTON, className)}
     >
       <Icon name={icon} />
     </button>
   )
-}
-
-async function copyLink() {
-  const url = multiLink()
-  try {
-    await navigator.clipboard.writeText(url)
-    toast(t('copied'), 'success')
-  } catch {
-    // no clipboard permission: at least it can be read
-    toast(url)
-  }
 }

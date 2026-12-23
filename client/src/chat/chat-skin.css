@@ -219,6 +219,12 @@
 .chat .btn.ghost { border: 0; background: var(--card-hi); box-shadow: var(--shadow-field); }
 .chat .btn.ghost:hover { background: var(--surface); }
 
+/* ── an emote's card ── */
+/* the name stays centered, with the button beside it */
+.chat .ci-head { display: grid; grid-template-columns: 32px auto 32px; align-items: center; max-width: 100%; }
+.chat .ci-head .ci-name { grid-column: 2; }
+.chat .ci-head .icon-btn { width: 32px; height: 32px; }
+
 /* ── composer ── */
 .chat .chat-composer { padding: 6px 12px calc(12px + var(--safe-b)); border-top: 0; }
 .chat .chat-modes { gap: 6px; padding: 0 0 8px; }
@@ -280,7 +286,10 @@
   font-family: inherit; font-size: 13px; font-weight: 500; transition: background-color 150ms ease;
 }
 .chat .bot-cmd:hover code { background: var(--color-accent); }
-.chat .bot-cmd.copied code::after { color: inherit; }
+/* an account that can write gets the command in its field instead */
+.chat .bot-cmd.copied code::after,
+.chat:has(.chat-composer:not([hidden]) .chat-input-row:not([hidden]) .chat-input:enabled) .bot-cmd .t-copy { display: none; }
+.chat .bot-cmd .t-copy { margin-left: 6px; vertical-align: -2px; }
 .chat .bot-cmd span { max-width: 100%; -webkit-line-clamp: 2; }
 /* one line per link, long or not */
 .chat .bot-cmd a {
