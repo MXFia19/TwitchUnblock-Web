@@ -40,7 +40,7 @@ export function AddVideos({ followed, hasButton }: Props) {
     const pop = document.getElementById(ADD_ID)
     if (!pop?.matches(':popover-open')) return
     if (isFull) pop.hidePopover()
-    else placeUnder(pop)
+    else place(pop)
   }, [hasButton, isFull])
 
   const live = followed.status === 'ready' ? followed.data.filter((c) => c.stream) : []
@@ -71,8 +71,7 @@ export function AddVideos({ followed, hasButton }: Props) {
         popover="auto"
         role="dialog"
         aria-label={t('multi_add')}
-        data-origin="top-center"
-        onBeforeToggle={(e) => { if (e.newState === 'open') placeUnder(e.currentTarget) }}
+        onBeforeToggle={(e) => { if (e.newState === 'open') place(e.currentTarget) }}
         onToggle={(e) => {
           if (e.newState === 'closed') setQ('')
           // on touch screens the keyboard would cover the list
@@ -131,14 +130,18 @@ export function AddVideos({ followed, hasButton }: Props) {
   )
 }
 
-/** under the button that opens it, without leaving the window */
-function placeUnder(pop: HTMLElement) {
+/** under the button that opens it, or over it when the list would not fit */
+function place(pop: HTMLElement) {
   const button = document.querySelector(`[popovertarget="${ADD_ID}"]`)
   if (!button) return
   const r = button.getBoundingClientRect()
   const width = Math.min(352, innerWidth - 32)
-  pop.style.top = `${r.bottom + 8}px`
-  // for the list, below the 57 px of the field
-  pop.style.setProperty('--room', `${Math.max(120, innerHeight - r.bottom - 8 - 57 - 16)}px`)
+  const below = innerHeight - r.bottom
+  const isUp = below < 320 && r.top > below
+  pop.dataset.origin = isUp ? 'bottom-center' : 'top-center'
+  pop.style.top = isUp ? 'auto' : `${r.bottom + 8}px`
+  pop.style.bottom = isUp ? `${innerHeight - r.top + 8}px` : 'auto'
+  // for the list, without the 57 px of the field
+  pop.style.setProperty('--room', `${Math.max(120, (isUp ? r.top : below) - 8 - 57 - 16)}px`)
   pop.style.left = `${Math.max(16, Math.min(r.left + r.width / 2 - width / 2, innerWidth - width - 16))}px`
 }
