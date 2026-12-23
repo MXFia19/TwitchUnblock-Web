@@ -6,7 +6,8 @@ import { subscribeLang, t } from '../i18n'
 import { iconSwap } from '../lib/iconSwap'
 import { navigate, PATHS, replaceUrl } from '../router'
 import { countPlay } from '../usage'
-import { tileControls } from './tile-controls'
+import { tileControls, type EngineTile } from './tile-controls'
+import { tileHeader, type TileOwner } from './tile-header'
 
 export const MAX_TILES = multi.MULTI_MAX as number
 
@@ -18,16 +19,21 @@ export type Tile = {
   /** '' for a video whose channel is not known yet */
   login: string
   name: string
+  avatar?: string
 }
 
 type Entry = { vod?: string; login?: string; channel?: string; name: string; title?: string }
 type Meta = { title: string; lengthSeconds: number; previewThumbnailURL: string; owner: { displayName: string } | null } | null
+
+/** by key. the engine only knows the names */
+const owners = new Map<string, TileOwner>()
 
 const toTile = (e: Entry): Tile => ({
   key: multi.keyOf(e) as string,
   vod: e.vod ?? '',
   login: e.login ?? e.channel ?? '',
   name: e.name || e.login || e.vod || '',
+  ...owners.get(multi.keyOf(e) as string),
 })
 
 export type MultiState = { tiles: Tile[]; /** key of the one that sounds */ audible: string }
@@ -61,13 +67,21 @@ export function onTileTime(fn: (key: string, seconds: number) => void) {
   return () => { timeListeners.delete(fn) }
 }
 
+const refresh = () => update({ tiles: (multi.entries() as Entry[]).map(toTile) })
+
 export function startMulti() {
   document.body.append(root)
   multi.init({
     isPage: true,
-    onChange: () => update({ tiles: (multi.entries() as Entry[]).map(toTile) }),
+    onChange: refresh,
     onAudible: (e: Entry | null) => update({ audible: e ? toTile(e).key : '' }),
-    onTile: tileControls,
+    onTile: (tile: EngineTile & { entry: Entry }) => {
+      tileControls(tile)
+      void tileHeader(tile.el, tile.entry, ({ name, avatar }) => {
+        owners.set(tile.key, { name, avatar })
+        refresh()
+      })
+    },
     onList: () => { dress(); glide() },
     onUrl: (path: string | null) => replaceUrl(path ?? PATHS.multi()),
     onWatch: (e: Entry, at: number | null) => navigate(e.vod ? PATHS.video(e.vod, '', at ?? 0) : PATHS.channel(e.login ?? '')),

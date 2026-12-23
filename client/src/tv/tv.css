@@ -45,7 +45,9 @@ html.tv .player .p-menu > button { height: 56px; font-size: 19px; }
 html.tv .player :is(.p-pip, .p-volume) { display: none; }
 
 /* ── multi-live ── */
-html.tv .mt-top { gap: 14px; font-size: 18px; }
+html.tv .mt-top { gap: 14px; font-size: 18px; line-height: 24px; }
+html.tv .mt-photo { width: 44px; height: 44px; }
+html.tv .mt-title { font-size: 16px; line-height: 20px; }
 html.tv .mtile .icon-btn { width: 44px; height: 44px; }
 html.tv .mt-state { font-size: 16px; }
 /* without a volume, this is what gives the sound */

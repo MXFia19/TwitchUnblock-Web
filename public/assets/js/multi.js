@@ -336,11 +336,9 @@ function updateVod(entry, meta) {
   renderBar()
   hooks.onList?.()
   const tile = tiles.get(keyOf(entry))
-  const name = tile && $('.mt-name', tile.el)
-  if (name) {
-    name.textContent = entry.name || entry.vod
-    name.title = entry.title
-  }
+  if (!tile) return
+  $('.mt-name', tile.el).textContent = entry.name || entry.vod
+  $('.mt-title', tile.el).textContent = entry.title
 }
 
 // ── Mosaïque ─────────────────────────────────────────────────────────────
@@ -414,10 +412,14 @@ function mountTile(entry) {
     <video playsinline webkit-playsinline muted></video>
     <div class="mt-state"><span class="spinner"></span></div>
     <div class="mt-top">
-      <button class="mt-sound" type="button" data-mt="sound" aria-label="${esc(t('unmute'))}"></button>
+      <span class="mt-photo" aria-hidden="true"></span>
+      <span class="mt-who">
+        <span class="mt-name">${esc(entry.vod ? entry.name || entry.vod : entry.name || entry.login)}</span>
+        <span class="mt-title">${esc(entry.title ?? '')}</span>
+      </span>
       ${entry.vod ? '<span class="pill vod sm">VOD</span>' : ''}
-      <span class="mt-name"${entry.title ? ` title="${esc(entry.title)}"` : ''}>${esc(entry.vod ? entry.name || entry.vod : entry.name || entry.login)}</span>
       <span class="mt-gap"></span>
+      <button class="mt-sound" type="button" data-mt="sound" aria-label="${esc(t('unmute'))}"></button>
       <span class="mt-btns">
         <button class="icon-btn xs" type="button" data-mt="earlier" title="${esc(t('multi_earlier'))}">${icon('chevronLeft', 15)}</button>
         <button class="icon-btn xs" type="button" data-mt="watch" title="${esc(t('multi_open'))}">${icon('external', 14)}</button>
