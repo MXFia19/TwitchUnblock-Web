@@ -6,6 +6,7 @@ import type { IconName } from '../icons'
 import { Icon } from './Icon'
 import { LanguageMenu } from './LanguageMenu'
 import { SharedLayoutBg } from './SharedLayoutBg'
+import { Toggle } from './Toggle'
 
 /** engine preferences (store.js) that can change here */
 type PrefKey = 'lowLatency' | 'clickPause' | 'bgDataSaver' | 'chatSync' | 'timestamps' | 'hideBots' | 'hideGiftSubs'
@@ -50,15 +51,12 @@ const HAS_HINT: PrefKey[] = ['lowLatency', 'bgDataSaver', 'chatSync']
 function PrefSwitch({ row }: { row: Row }) {
   const { prefs, savePrefs } = playerPrefs()
   const [isOn, setIsOn] = useState(Boolean(prefs[row.key]))
-  // otherwise switches that are off play their bounce on mount
-  const [isTouched, setIsTouched] = useState(false)
 
   const toggle = () => {
     prefs[row.key] = !isOn
     savePrefs()
     applyChatPrefs()
     setIsOn(!isOn)
-    setIsTouched(true)
   }
 
   return (
@@ -74,12 +72,7 @@ function PrefSwitch({ row }: { row: Row }) {
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-medium">{t(row.label)}</span>
       </span>
-      <span
-        data-on={isOn}
-        className={`t-toggle ${isTouched ? 'is-init' : ''} block h-5 w-9 shrink-0 rounded-full p-0.5 ${isOn ? 'bg-accent' : 'bg-line-strong'}`}
-      >
-        <span className="t-toggle-thumb block size-4 rounded-full bg-white shadow-sm" />
-      </span>
+      <Toggle isOn={isOn} />
     </button>
   )
 }
