@@ -1,5 +1,6 @@
 // bridge to the engine (../public/assets/js). the ui only talks to this file
 import * as api from '../../public/assets/js/api.js'
+import { timeLabel as rawTimeLabel } from '../../public/assets/js/chat/view.js'
 import { startChannelPreview, stopChannelPreview } from '../../public/assets/js/chanpreview.js'
 import { initLang } from '../../public/assets/js/i18n.js'
 import { store as rawStore } from '../../public/assets/js/store.js'
@@ -335,6 +336,30 @@ export function saveProgress(id: string, seconds: number, length: number) {
 }
 
 export const rememberVideo = (v: VideoInfo) => store.addHistory(v.id, 'vod', v.title, { thumb: v.thumb, streamer: v.channel.name })
+
+// ── schedule ──
+
+/** ms */
+export type ScheduledStream = {
+  id: string; start: number; end: number | null; title: string; category: string; recurring: boolean; canceled: boolean
+}
+
+export type Schedule = {
+  /** four weeks, in order. the first ones may be over */
+  segments: ScheduledStream[]
+  /** now or later */
+  vacation: { start: number; end: number } | null
+}
+
+/** empty when the channel has none */
+export async function getSchedule(login: string, channelId: string): Promise<Schedule> {
+  const schedule = (await api.getChannelSchedule(login, channelId as unknown as null)) as Schedule | null
+  if (!schedule) throw new Error('refused')
+  return schedule
+}
+
+/** 12 or 24 hours, like the chat */
+export const timeLabel = (ms: number) => rawTimeLabel(ms, store.prefs.timeFormat as string)
 
 // ── clips ──
 
