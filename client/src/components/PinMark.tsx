@@ -1,19 +1,8 @@
-import { useLayoutEffect, useRef } from 'react'
-import { isStill } from '../chat/chat-motion'
+import { useRef } from 'react'
 import { cn } from '../lib/cn'
 import { ENTER, TIMING } from '../lib/iconSwap'
+import { useSwitched } from '../lib/useSwitched'
 import { Icon } from './Icon'
-
-/** runs when the value changes, not on the first render. from js: a row that moves down is inserted
- *  again, and that cancels its css transitions */
-export function useSwitched(value: boolean, run: () => void) {
-  const last = useRef(value)
-  useLayoutEffect(() => {
-    if (last.current === value) return
-    last.current = value
-    if (!isStill()) run()
-  })
-}
 
 /** the filled pin of a pinned channel. always there, so it can leave too */
 export function PinMark({ isOn, className }: { isOn: boolean; className?: string }) {

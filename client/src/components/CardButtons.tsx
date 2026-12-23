@@ -7,10 +7,11 @@ import { cn } from '../lib/cn'
 import { TIMING } from '../lib/iconSwap'
 import { moveItems } from '../lib/moveItems'
 import { undoToast } from '../lib/undoToast'
+import { useSwitched } from '../lib/useSwitched'
 import { hideCategory, hideChannel, showCategory, showChannel, togglePin, usePinned } from '../lists'
 import { isTv } from '../tv/remote'
 import { Icon } from './Icon'
-import { PinMark, useSwitched } from './PinMark'
+import { PinMark } from './PinMark'
 
 type Props = { icon: IconName; label: string; name: string; isPressed?: boolean; ref?: Ref<HTMLButtonElement>; children?: ReactNode; className?: string; onClick: (e: MouseEvent<HTMLButtonElement>) => void }
 
