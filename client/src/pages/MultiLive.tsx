@@ -3,6 +3,7 @@ import { followSession, mountChat } from '../chat/engine-chat'
 import { AddVideos, ADD_ID } from '../components/AddVideos'
 import { ChatPanel } from '../components/ChatPanel'
 import { Icon } from '../components/Icon'
+import { MosaicArt } from '../components/MosaicArt'
 import { Tabs } from '../components/Tabs'
 import { getChannelInfo, getVideoInfo, playerPrefs, toast, type Channel } from '../engine'
 import { t, ui } from '../i18n'
@@ -123,12 +124,10 @@ async function copyLink() {
 function Empty() {
   return (
     <div className="grid flex-1 place-content-center justify-items-center px-6 text-center">
-      <span className="grid size-14 place-items-center rounded-2xl bg-surface text-muted shadow-field">
-        <Icon name="layout-dashboard" className="size-6" />
-      </span>
-      <p className="mt-4 text-balance font-medium">{ui('multiEmpty', { n: String(MAX_TILES) })}</p>
+      <MosaicArt className="w-72 max-w-full md:w-88" />
+      <p className="mt-6 text-balance text-lg font-medium">{ui('multiEmpty', { n: String(MAX_TILES) })}</p>
       <p className="mt-1 max-w-sm text-pretty text-sm text-muted">{ui('multiEmptySub')}</p>
-      <button type="button" popoverTarget={ADD_ID} className="press mt-5 inline-flex h-9 items-center rounded-lg bg-accent px-3 text-sm font-medium text-accent-fg shadow-depth hover:bg-accent-hi">{ui('add')}</button>
+      <button type="button" popoverTarget={ADD_ID} className="press mt-5 inline-flex h-10 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-medium text-accent-fg shadow-depth hover:bg-accent-hi"><Icon name="plus" className="size-4" />{ui('add')}</button>
     </div>
   )
 }

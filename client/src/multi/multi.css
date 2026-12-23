@@ -30,6 +30,14 @@
   }
 }
 
+/* ── with no videos ── */
+/* the pieces settle one after another, then the one that sounds hovers over its place */
+.iso-in { animation: iso-in 500ms var(--resize-ease) calc(var(--i) * 70ms) backwards; }
+.iso-float { animation: iso-float 4s ease-in-out 700ms infinite alternate; translate: 0 -14px; }
+@keyframes iso-in { from { opacity: 0; translate: 0 -24px; } }
+@keyframes iso-float { to { translate: 0 -22px; } }
+@media (prefers-reduced-motion: reduce) { .iso-in, .iso-float { animation: none; } }
+
 /* ── tile ── */
 .mtile {
   position: relative; min-width: 0; min-height: 0; overflow: hidden; container-type: inline-size;
