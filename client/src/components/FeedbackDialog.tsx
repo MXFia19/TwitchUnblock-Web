@@ -103,56 +103,21 @@ function submit(e: FormEvent<HTMLFormElement>, message: string) {
 }
 
 function Form() {
-  const { draft, attached, isBusy, isShort, reports } = useFeedback()
-  const id = useId()
-  const ask = ASK[draft.kind]
-  const session = useSession()
-  const login = session.status === 'in' ? session.login : null
+  const { draft, isBusy, reports } = useFeedback()
+  const [last, setLast] = useState({ kind: draft.kind, side: 1 })
+  if (last.kind !== draft.kind) setLast({ kind: draft.kind, side: KINDS.indexOf(draft.kind) < KINDS.indexOf(last.kind) ? -1 : 1 })
   const unread = reports.filter(isUnread).length
   return (
     <>
       <form onSubmit={(e) => submit(e, draft.message)} className="grid gap-5">
         <PillRadios name="feedback-kind" label={t('feedback_short')} options={KINDS.map((kind) => ({ id: kind, label: kindLabel(kind), icon: ASK[kind].icon }))} value={draft.kind} onChange={(kind) => setDraft({ kind: kind as Kind })} />
-        <div>
-          <label htmlFor={`${id}-message`} className={LABEL}>{ui(ask.label)}</label>
-          <textarea
-            id={`${id}-message`}
-            value={draft.message}
-            onChange={(e) => setDraft({ message: e.target.value })}
-            onPaste={(e) => pastePhotos(e, 'draft')}
-            rows={4}
-            maxLength={MAX_LENGTH}
-            aria-invalid={isShort}
-            aria-describedby={`${id}-hint`}
-            placeholder={t(`fb_ph_${draft.kind}`)}
-            className={cn(FIELD, 'resize-none py-2.5')}
-          />
-          <p id={`${id}-hint`} role={isShort ? 'alert' : undefined} className={cn('mb-3 mt-1.5 text-pretty text-xs text-muted', isShort && 'rounded-lg bg-live/15 px-3 py-2 text-sm text-fg')}>{isShort ? t('fb_short') : ui(ask.hint)}</p>
-          <Photos where="draft" photos={draft.photos} />
+        <div className="relative">
+          <AnimatePresence initial={false} mode="popLayout" custom={last.side}>
+            <motion.div key={draft.kind} custom={last.side} variants={SLIDE} initial="from" animate="shown" exit="to" className="grid w-full gap-5">
+              <Fields kind={draft.kind} />
+            </motion.div>
+          </AnimatePresence>
         </div>
-        {login && (
-          <button type="button" role="switch" aria-checked={draft.isSigned} onClick={() => setDraft({ isSigned: !draft.isSigned })} className="flex w-full items-start gap-4 text-left">
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-medium">{t('fb_sign')}</span>
-              <span className="mt-0.5 block text-pretty text-sm text-muted">{t('fb_sign_sub', { login })}</span>
-            </span>
-            <Toggle isOn={draft.isSigned} />
-          </button>
-        )}
-        <div className={cn('grid gap-x-3 gap-y-5', !login && 'sm:grid-cols-2')}>
-          {!login && (
-            <label>
-              <span className={LABEL}>{t('fb_name_ph')}</span>
-              <input value={draft.name} onChange={(e) => setDraft({ name: e.target.value })} maxLength={30} autoComplete="nickname" className={cn(FIELD, 'h-10')} />
-            </label>
-          )}
-          <div>
-            <label htmlFor={`${id}-contact`} className={LABEL}>{t('fb_contact_ph')}</label>
-            <input id={`${id}-contact`} aria-describedby={`${id}-contact-hint`} value={draft.contact} onChange={(e) => setDraft({ contact: e.target.value })} maxLength={100} autoComplete="off" className={cn(FIELD, 'h-10')} />
-            <p id={`${id}-contact-hint`} className="mt-1.5 text-pretty text-xs text-muted">{ui('contactHint')}</p>
-          </div>
-        </div>
-        {attached && <p className="wrap-anywhere text-pretty text-xs text-muted">{t('fb_info')} {describe(attached)}</p>}
         <Note />
         <Button isMain isSubmit isDisabled={isBusy}>{t('fb_send')}</Button>
       </form>
@@ -160,6 +125,59 @@ function Form() {
         <PageRow icon="inbox" label={t('fb_mine')} count={unread || reports.length} isNew={unread > 0} onOpen={() => show({ name: 'mine' })} />
         <PageRow icon="terminal" label={t('errlog_title')} count={errorLines().length} onOpen={() => show({ name: 'log' })} />
       </div>
+    </>
+  )
+}
+
+/** `kind` comes from outside: the one that leaves keeps its own question */
+function Fields({ kind }: { kind: Kind }) {
+  const { draft, attached, isShort } = useFeedback()
+  const id = useId()
+  const ask = ASK[kind]
+  const session = useSession()
+  const login = session.status === 'in' ? session.login : null
+  return (
+    <>
+      <div>
+        <label htmlFor={`${id}-message`} className={LABEL}>{ui(ask.label)}</label>
+        <textarea
+          id={`${id}-message`}
+          value={draft.message}
+          onChange={(e) => setDraft({ message: e.target.value })}
+          onPaste={(e) => pastePhotos(e, 'draft')}
+          rows={4}
+          maxLength={MAX_LENGTH}
+          aria-invalid={isShort}
+          aria-describedby={`${id}-hint`}
+          placeholder={t(`fb_ph_${kind}`)}
+          className={cn(FIELD, 'resize-none py-2.5')}
+        />
+        <p id={`${id}-hint`} role={isShort ? 'alert' : undefined} className={cn('mb-3 mt-1.5 text-pretty text-xs text-muted', isShort && 'rounded-lg bg-live/15 px-3 py-2 text-sm text-fg')}>{isShort ? t('fb_short') : ui(ask.hint)}</p>
+        <Photos where="draft" photos={draft.photos} />
+      </div>
+      {login && (
+        <button type="button" role="switch" aria-checked={draft.isSigned} onClick={() => setDraft({ isSigned: !draft.isSigned })} className="flex w-full items-start gap-4 text-left">
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-medium">{t('fb_sign')}</span>
+            <span className="mt-0.5 block text-pretty text-sm text-muted">{t('fb_sign_sub', { login })}</span>
+          </span>
+          <Toggle isOn={draft.isSigned} />
+        </button>
+      )}
+      <div className={cn('grid gap-x-3 gap-y-5', !login && 'sm:grid-cols-2')}>
+        {!login && (
+          <label>
+            <span className={LABEL}>{t('fb_name_ph')}</span>
+            <input value={draft.name} onChange={(e) => setDraft({ name: e.target.value })} maxLength={30} autoComplete="nickname" className={cn(FIELD, 'h-10')} />
+          </label>
+        )}
+        <div>
+          <label htmlFor={`${id}-contact`} className={LABEL}>{t('fb_contact_ph')}</label>
+          <input id={`${id}-contact`} aria-describedby={`${id}-contact-hint`} value={draft.contact} onChange={(e) => setDraft({ contact: e.target.value })} maxLength={100} autoComplete="off" className={cn(FIELD, 'h-10')} />
+          <p id={`${id}-contact-hint`} className="mt-1.5 text-pretty text-xs text-muted">{ui('contactHint')}</p>
+        </div>
+      </div>
+      {attached && <p className="wrap-anywhere text-pretty text-xs text-muted">{t('fb_info')} {describe(attached)}</p>}
     </>
   )
 }
