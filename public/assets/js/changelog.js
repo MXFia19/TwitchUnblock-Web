@@ -6,6 +6,18 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.23f',
+    items: {
+      it: ['Arabo: traduzione corretta in tutto il sito (termini e formulazioni).'],
+      fr: ['Arabe : traduction corrigée sur tout le site (termes et tournures).'],
+      en: ['Arabic: corrected translation across the website (terms and wording).'],
+      es: ['Árabe: traducción corregida en todo el sitio (términos y redacción).'],
+      ru: ['Арабский: исправлен перевод на всём сайте (термины и формулировки).'],
+      'zh-Hant': ['阿拉伯文：修正了全站的翻譯（用語與措辭）。'],
+      ar: ['العربية: تم تصحيح الترجمة في الموقع بأكمله (المصطلحات والصياغة).'],
+    },
+  },
+  {
     version: '2026.12.23e',
     items: {
       it: ['Lettore: mentre sposti il cursore del volume, sopra appare il suo valore (da 0 a 100).'],

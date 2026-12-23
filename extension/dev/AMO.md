@@ -169,7 +169,7 @@ matches `manifest.json` (paragraphs joined, in English).
 > rewards, "Highlight My Message" and "Send a Message in Sub-Only Mode", when the channel
 > has them on — the message you write is sent to the channel's chat by Twitch, with the
 > channel's price. Like the other rewards, only after a real click and with the "Bets,
-> votes and rewards" setting on. No new permission.
+> votes and rewards" setting on. No new permission. Arabic: two messages reworded.
 
 ### 0.7.3
 

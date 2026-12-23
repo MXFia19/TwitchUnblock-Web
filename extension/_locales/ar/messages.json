@@ -49,7 +49,7 @@
     "message": "لا يوجد رمز سلامة بعد. يتم الحصول عليه عند أول إجراء يتطلب ذلك."
   },
   "permsMissing": {
-    "message": "لم يمنح المتصفح الإضافة جميع أذونات الوصول التي تحتاج إليها (twitch.tv وموقع TwitchUnblock)."
+    "message": "لم يمنح المتصفح الإضافة جميع صلاحيات الوصول التي تحتاج إليها (twitch.tv وموقع TwitchUnblock)."
   },
   "permsGrant": {
     "message": "السماح بالوصول"
@@ -108,7 +108,7 @@
     }
   },
   "diagSessionNone": {
-    "message": "لا توجد جلسة Twitch: ملف تعريف الارتباط auth-token مفقود. سجّل الدخول إلى twitch.tv."
+    "message": "لا توجد جلسة Twitch: ملف ارتباط auth-token مفقود. سجّل الدخول إلى twitch.tv."
   },
   "diagSessionInvalid": {
     "message": "رفض Twitch الجلسة لأنها منتهية الصلاحية أو غير صالحة."
