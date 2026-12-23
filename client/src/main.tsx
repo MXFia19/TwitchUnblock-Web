@@ -13,6 +13,7 @@ import { startTooltips } from './lib/tooltip'
 import { openNotification, startPush } from './push'
 import { startRouter } from './router'
 import { startSession } from './session'
+import { startSettingsSync } from './settings-sync'
 import { startRemote } from './tv/remote'
 import { startUsage } from './usage'
 
@@ -21,6 +22,7 @@ startTooltips()
 startRouter()
 followOtherTabs()
 startMulti()
+startSettingsSync()
 startSession()
 startUsage()
 startPush()

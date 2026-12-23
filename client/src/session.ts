@@ -6,6 +6,7 @@ import {
   getAvatar, loginUrl, markSignedOut, rememberModTools, revokeToken, setStoredToken, storedToken, validateToken,
   type LoginOptions,
 } from './engine'
+import { flushSettings } from './settings-sync'
 import { pingSignedIn } from './usage'
 
 /** the engine's chat reads this shape as is */
@@ -42,6 +43,7 @@ export function subscribeSession(fn: () => void) {
 export const useSession = () => useSyncExternalStore(subscribeSession, getSession)
 
 const RETRY_MS = 30_000
+const LAST_SEND_MS = 5000
 let retryTimer = 0
 /** goes up on every attempt, so a late answer cannot reopen a session */
 let attempt = 0
@@ -89,12 +91,14 @@ export function signIn(opts?: LoginOptions) {
 export function signOut() {
   // read before clearing: if Twitch never answered, it is only in storage
   const token = current.token ?? storedToken()
+  // needs the token, so it goes before clearing it and Twitch waits for it
+  const sent = Promise.race([flushSettings(), new Promise((done) => setTimeout(done, LAST_SEND_MS))])
   attempt++
   clearTimeout(retryTimer)
   markSignedOut()
   setStoredToken(null)
   update(SIGNED_OUT)
-  if (token) void revokeToken(token)
+  if (token) void sent.finally(() => revokeToken(token))
 }
 
 function onLoginMessage(e: MessageEvent) {
