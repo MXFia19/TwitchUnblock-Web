@@ -41,7 +41,7 @@
 .player .p-vol, .player .p-volume:hover .p-vol { width: 72px; margin: 0 8px 0 2px; opacity: 1; transition: none; }
 
 /* fixed-width digits */
-.player :is(.p-time, .p-latency, .p-q-label, .p-q-speed) {
+.player :is(.p-time, .p-latency, .p-q-speed) {
   font-variant-numeric: tabular-nums;
 }
 
@@ -66,12 +66,12 @@
 /* chapters: the list and its arrow */
 .player .p-chapters:not([hidden]) { display: flex; width: auto; gap: 4px; padding: 0 8px; }
 
-/* current quality, plain text beside the gear */
-.player .p-quality { width: auto; gap: 6px; padding: 0 8px; }
-.player .p-q-label, .player .p-q-speed {
-  font-size: 12px; font-weight: 500; letter-spacing: normal;
-}
-.player .p-q-speed:not(:empty) { color: rgb(255 255 255 / 0.6); }
+/* the gear alone: the quality is in its menu. only a changed speed shows beside it */
+.player .p-q-label { display: none; }
+.player .p-quality { gap: 6px; padding: 0; justify-content: center; }
+.player .p-quality:has(.p-q-speed:not(:empty)) { width: auto; padding: 0 8px; }
+.player .p-q-speed { font-size: 12px; font-weight: 500; letter-spacing: normal; color: rgb(255 255 255 / 0.6); }
+.player .p-q-label:not(:empty) + .p-q-speed::before { content: none; }
 
 .player .p-big {
   background: var(--color-accent); color: #fff; box-shadow: var(--shadow-depth);
@@ -87,11 +87,9 @@
 /* the bar follows the width of the video, not the window's: next to the sidebar and
    the chat it can be as narrow as on a phone */
 .player .p-bar { container: player-bar / inline-size; }
-@container player-bar (max-width: 640px) {
-  .player :is(.p-volume .p-vol, .p-chap-label) { display: none; }
-}
+@container player-bar (max-width: 640px) { .player :is(.p-volume .p-vol, .p-chap-label) { display: none; } }
 @container player-bar (max-width: 520px) {
-  .player :is(.p-latency, .p-q-label) { display: none; }
+  .player .p-latency { display: none; }
   .player .p-time { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
 }
 @container player-bar (max-width: 440px) {
