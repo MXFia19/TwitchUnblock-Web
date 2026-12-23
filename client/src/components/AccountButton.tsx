@@ -1,7 +1,9 @@
+import { useUnread } from '../feedback'
 import { t, ui } from '../i18n'
 import { popoverDropdown } from '../lib/surface'
 import { retrySession, signIn, signOut, useSession } from '../session'
 import { Avatar } from './Avatar'
+import { CountBadge } from './CountBadge'
 import { Icon } from './Icon'
 import { Settings } from './Settings'
 
@@ -11,6 +13,7 @@ const TEXT_BUTTON = 'press h-9 whitespace-nowrap rounded-lg bg-surface px-3 text
 /** account and settings in one menu. signed out, it only holds the settings */
 export function AccountButton() {
   const session = useSession()
+  const unread = useUnread()
 
   if (session.status === 'checking') {
     return <span className="size-9 animate-pulse rounded-full bg-surface" aria-label={t('loading')} />
@@ -27,10 +30,11 @@ export function AccountButton() {
       <button
         type="button"
         popoverTarget={MENU_ID}
-        aria-label={login ? `${t('account')}: ${login}` : t('settings')}
-        className="press grid size-10 place-items-center rounded-full text-muted hover:text-fg"
+        aria-label={[login ? `${t('account')}: ${login}` : t('settings'), unread > 0 && t('fb_unread', { n: unread })].filter(Boolean).join(', ')}
+        className="press relative grid size-10 place-items-center rounded-full text-muted hover:text-fg"
       >
         {login ? <Avatar src={session.avatar ?? ''} name={login} className="size-8 text-sm" /> : <Icon name="user" />}
+        <CountBadge count={unread} />
       </button>
       <AccountMenu login={login} avatar={session.avatar ?? ''} />
     </>
