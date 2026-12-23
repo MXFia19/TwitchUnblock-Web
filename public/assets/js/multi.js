@@ -210,7 +210,6 @@ function push(entry) {
   save()
   renderBar()
   if (isOpen()) { sync(); hooks.onUrl?.(sharePath(), true) }
-  toast(t('multi_added', { n: list.length, max: MULTI_MAX }), 'success')
   return true
 }
 
