@@ -13,9 +13,10 @@
 .multi-grid.n3 .mtile:first-child { grid-column: span 2; }
 
 @media (max-width: 63.98rem) {
-  .multi-grid { width: min(100vw, 70dvh * var(--shape)); max-width: 100%; gap: 4px; }
+  #multi { grid-template-columns: 100%; justify-items: center; }
+  .multi-grid { width: min(100%, 70dvh * var(--shape)); gap: 4px; }
   /* without the chat there is room for one under the other */
-  .multi-host[data-chat='false'] #multi { grid-template-columns: 100%; height: auto; }
+  .multi-host[data-chat='false'] #multi { height: auto; }
   .multi-host[data-chat='false'] .multi-grid { width: 100%; aspect-ratio: auto; grid-template: none; }
   .multi-host[data-chat='false'] .mtile:nth-child(n) { grid-column: auto; aspect-ratio: 16 / 9; }
 }
@@ -137,7 +138,7 @@
 }
 @container player-bar (max-width: 400px) { .mtile .player .p-time { font-size: 12px; } }
 @container player-bar (max-width: 330px) { .mtile .player .p-pip { display: none; } }
-@container player-bar (max-width: 240px) { .mtile .player .p-time { display: none; } }
+@container player-bar (max-width: 240px) { .mtile .player :is(.p-time, .p-live) { display: none; } }
 
 @media (hover: hover) and (pointer: fine) {
   .mtile .icon-btn:hover { background: rgb(255 255 255 / 0.1); color: #fff; }
