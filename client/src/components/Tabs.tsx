@@ -1,9 +1,11 @@
 import { useLayoutEffect, useRef } from 'react'
+import type { IconName } from '../icons'
 import { cn } from '../lib/cn'
+import { Icon } from './Icon'
 
-type Tab = { href: string; label: string; isCurrent?: boolean }
+type Tab = { label: string; isCurrent?: boolean; icon?: IconName } & ({ href: string } | { id: string; onPick: () => void })
 
-/** sliding tabs (16), as links */
+/** sliding tabs (16): links, or buttons with `onPick` */
 export function Tabs({ tabs, label }: { tabs: Tab[]; label: string }) {
   const nav = useRef<HTMLElement>(null)
   const pill = useRef<HTMLSpanElement>(null)
@@ -33,16 +35,13 @@ export function Tabs({ tabs, label }: { tabs: Tab[]; label: string }) {
   return (
     <nav ref={nav} aria-label={label} className="relative isolate flex w-fit max-w-full overflow-x-auto rounded-full bg-panel p-1 ring-1 ring-inset ring-line">
       <span ref={pill} aria-hidden="true" className="t-tabs-pill absolute inset-y-1 left-0 -z-10 rounded-full bg-raised" />
-      {tabs.map((tab) => (
-        <a
-          key={tab.href}
-          href={tab.href}
-          aria-current={tab.isCurrent ? 'page' : undefined}
-          className={cn('shrink-0 rounded-full px-3 py-1.5 sm:px-4 text-sm font-medium text-muted transition-colors duration-150 hover:text-fg', tab.isCurrent && 'text-fg')}
-        >
-          {tab.label}
-        </a>
-      ))}
+      {tabs.map((tab) => {
+        const className = cn('flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 sm:px-4 text-sm font-medium text-muted transition-colors duration-150 hover:text-fg', tab.isCurrent && 'text-fg')
+        const content = <>{tab.icon && <Icon name={tab.icon} className="size-4 text-accent-hi" />}{tab.label}</>
+        return 'href' in tab
+          ? <a key={tab.href} href={tab.href} aria-current={tab.isCurrent ? 'page' : undefined} className={className}>{content}</a>
+          : <button key={tab.id} type="button" onClick={tab.onPick} aria-current={tab.isCurrent ? 'true' : undefined} className={className}>{content}</button>
+      })}
     </nav>
   )
 }
