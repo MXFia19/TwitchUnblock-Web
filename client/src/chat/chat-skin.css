@@ -184,6 +184,7 @@
 .chat .emote-tabs button.active { background: none; box-shadow: none; color: var(--text); }
 .chat .emote-section { font-size: 12px; font-weight: 500; letter-spacing: normal; text-transform: none; color: var(--color-subtle); }
 .chat .emote-grid > .emote-cells:first-child { padding-top: 0; }
+.chat .emote-grid.is-leaving { position: absolute; left: 0; right: 0; overflow: hidden; pointer-events: none; }
 /* fade at both ends of the list */
 .chat .emote-picker-head::after, .chat .emote-picker::after {
   content: ''; position: absolute; left: 0; right: 0; z-index: 1; height: 12px; pointer-events: none;

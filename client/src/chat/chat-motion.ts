@@ -55,6 +55,8 @@ function emotePicker(picker: HTMLElement, tabs: HTMLElement, grid: HTMLElement, 
   new MutationObserver(movePill).observe(tabs, { childList: true })
   new ResizeObserver(movePill).observe(tabs)
 
+  slideTabs(picker, tabs, grid)
+
   // the engine empties the grid on close: wait until the panel has faded
   chat.hidePicker = () => {
     picker.hidden = true
@@ -73,6 +75,53 @@ function emotePicker(picker: HTMLElement, tabs: HTMLElement, grid: HTMLElement, 
     if (picker.hidden || !(e.target instanceof Element)) return
     if (!e.target.closest('.emote-picker, .chat-input-row, .chat-info')) chat.hidePicker()
   }, true)
+}
+
+/** page side-by-side (08): the emotes leave towards their tab and the new ones come from theirs */
+function slideTabs(picker: HTMLElement, tabs: HTMLElement, grid: HTMLElement) {
+  let leaving: HTMLElement | null = null
+  let side = 0
+
+  const slide = (el: HTMLElement, from: number, to: number) => {
+    const at = (x: number) => ({
+      opacity: x ? 0 : 1,
+      transform: `translateX(calc(var(--page-slide-distance) * ${x}))`,
+      filter: `blur(${x ? 'var(--page-blur)' : '0px'})`,
+    })
+    return el.animate([at(from), at(to)], { duration: cssMs('--page-slide-dur'), easing: cssEase('--page-slide-ease') })
+  }
+
+  // before the engine draws the other tab: keep its emotes, already loaded, in a layer on top
+  tabs.addEventListener('click', (e) => {
+    side = 0
+    const next = e.target instanceof Element && e.target.closest('[data-tab]')
+    const active = tabs.querySelector('.active')
+    if (!next || !active || next === active || isStill()) return
+    const all = [...tabs.children]
+    side = Math.sign(all.indexOf(next) - all.indexOf(active))
+    leaving?.remove()
+    const layer = document.createElement('div')
+    layer.className = 'emote-grid is-leaving'
+    layer.inert = true
+    layer.style.top = `${grid.offsetTop}px`
+    layer.style.height = `${grid.offsetHeight}px`
+    const { scrollTop } = grid
+    layer.append(...grid.childNodes)
+    picker.append(layer)
+    layer.scrollTop = scrollTop
+    leaving = layer
+  }, true)
+
+  // and once it has drawn it
+  tabs.addEventListener('click', () => {
+    const layer = leaving
+    if (!side || !layer) return
+    slide(layer, 0, -side).onfinish = () => {
+      layer.remove()
+      if (leaving === layer) leaving = null
+    }
+    slide(grid, side, 0)
+  })
 }
 
 /** card resize (01): the pinned message grows and shrinks */
