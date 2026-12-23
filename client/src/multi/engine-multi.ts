@@ -134,6 +134,8 @@ export const tilePosition = (tile: Tile) => multi.positionOf({ vod: tile.vod }) 
 
 const LABELS = { sound: 'unmute', earlier: 'multi_earlier', watch: 'multi_open', remove: 'multi_remove' }
 
+const isStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+
 /** names and animates what the engine draws */
 function dress() {
   for (const [action, label] of Object.entries(LABELS)) {
@@ -144,6 +146,8 @@ function dress() {
   }
   for (const tile of grid.querySelectorAll<HTMLElement>('.mtile:not([data-dressed])')) {
     tile.dataset.dressed = ''
+    // not in css: it would run again when the tile changes places
+    if (!isStill()) tile.animate([{ opacity: 0 }, {}], { duration: 400, easing: 'ease-in-out' })
     const sound = tile.querySelector<HTMLElement>('.mt-sound')
     if (sound) iconSwap(sound)
     const video = tile.querySelector('video')
@@ -159,7 +163,7 @@ function remember() { places = measure() }
 function glide() {
   const before = places
   remember()
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  if (isStill()) return
   for (const [el, to] of places) {
     const from = before.get(el)
     if (!from?.width || !to.width || (from.x === to.x && from.y === to.y && from.width === to.width)) continue

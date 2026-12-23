@@ -374,11 +374,13 @@ function sync() {
   for (const [key, tile] of tiles) {
     if (!find(key)) { destroyTile(tile); tiles.delete(key) }
   }
-  for (const entry of list) {
-    const tile = tiles.get(keyOf(entry))
-    if (tile) grid.appendChild(tile.el)
-    else mountTile(entry)
-  }
+  // Une tuile déjà à sa place n'est pas remise dans la page : la vidéo
+  // clignotait.
+  list.forEach((entry, i) => {
+    if (!tiles.has(keyOf(entry))) mountTile(entry)
+    const { el } = tiles.get(keyOf(entry))
+    if (grid.children[i] !== el) grid.insertBefore(el, grid.children[i] ?? null)
+  })
   grid.className = `multi-grid n${list.length}`
   const form = $('#multi-add-form')
   if (form) form.hidden = list.length >= MULTI_MAX
