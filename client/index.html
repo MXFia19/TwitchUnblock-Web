@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <!-- Scripts permis : voir tools/csp-check.mjs (--fix pour la réécrire). -->
-    <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-Rtnbhx5VfPkuyDvp+/4Dq1lUI3ntGlcGDAzyhPAlzx8=' 'sha256-Zya/5JJSnLzyxxr2lahuQKg6ScAEDynJlOr1TG0hVRY=' 'unsafe-hashes' 'sha256-QmnStxqso8h8q+Lzomn4sgX3wbb3qV2kCVbXCao+LKo=' 'sha256-9f8ZK5epjuMsYtXFjPqrgJI0L4QOAUYmJdHtT+RSH/c=' 'sha256-HEtgAEnR39SNMgVKr/R3ondtleYyoCfgCR4MmOCP4KU=' https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.20/hls.min.js; worker-src 'self' blob:; object-src 'none'; base-uri 'none'">
+    <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-8EzEsCNklYHeL8q2/WNEV8Mo5GW2tW6musl4hkdVD9I=' 'sha256-dtU65EXfMzfWkxZusxBKR4NFhJOHPP7s5OaPp1MascU=' 'sha256-7HCSQTkCR4js1HvtOpHhyJzYzUpwxPEKmBQ7d94JXAI=' 'unsafe-hashes' 'sha256-9f8ZK5epjuMsYtXFjPqrgJI0L4QOAUYmJdHtT+RSH/c=' 'sha256-HEtgAEnR39SNMgVKr/R3ondtleYyoCfgCR4MmOCP4KU=' https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.20/hls.min.js; worker-src 'self' blob:; object-src 'none'; base-uri 'none'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0f0c16" />
     <meta name="description" content="Regarder les lives et VODs Twitch sans abonnement, avec le chat." />
@@ -16,8 +16,8 @@
       // Retour de la connexion Twitch. Doit tourner avant tout le reste : dans
       // la popup, on transmet le jeton à la fenêtre d'origine puis on se ferme.
       // Sans popup (mobile, popup bloquée), on le range, et l'adresse redevient
-      // celle de la page d'où l'on était parti (rangée par login() dans
-      // main.js) : le direct ou la VOD en cours n'est plus perdu.
+      // celle de la page d'où l'on était parti (rangée par
+      // client/src/session.ts) : le direct ou la VOD en cours n'est plus perdu.
       (function () {
         var hash = location.hash
         var query = new URLSearchParams(location.search)
@@ -76,37 +76,41 @@
       })()
     </script>
     <script>
-      // the old page opens what this interface doesn't have yet, and the whole site on
-      // browsers without popovers (Chrome 113, Safari 16, LG TVs before 2025).
-      // must match routeOf (client/src/router.ts)
+      // "update the app", from the iPhone app. "?notif" comes with a notification
       (function () {
         var q = new URLSearchParams(location.search)
-        var isOld = !('popover' in HTMLElement.prototype)
-        var path = location.pathname
-        var filter = q.get('filter')
-        var isVideo = /^\/videos\/\d{6,}\/?$/i.test(path)
-          || /^\/(?!videos\/)[^/]+\/videos\/(\d{6,}|\d+-\d+)\/?$/i.test(path)
-          || (/^\/(?!videos\/)[^/]+\/videos\/?$/i.test(path) && (!filter || /^(archives|highlights|collections)$/.test(filter)))
-        var isClip = /^(\/(?!clip\/|videos\/|directory\/)[^/]+)?\/clip\/[\w-]{3,100}\/?$/i.test(path)
-          || /^\/(?!videos\/|directory\/)[^/]+\/clips\/?$/i.test(path)
-        var isSchedule = /^\/(?!videos\/|clip\/|directory\/)[^/]+\/schedule\/?$/i.test(path)
-        var id = q.has('id') ? q.get('id') : q.get('vod')
-        var isOther = ['update', 'install'].some(function (k) { return q.has(k) })
-          || (id !== null && !/^\d{6,}$/.test(id))
-          || (!isVideo && !isClip && !isSchedule && /^\/(?!directory\/)[^/]+\/[^/]+/i.test(path))
-        if (isOld || isOther) {
-          try { sessionStorage.setItem('tu_classic', location.pathname + location.search + location.hash) } catch (e) {}
-          location.replace('/classic.html')
-        } else if (q.has('notif')) {
-          q.delete('notif')
-          history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : ''))
-        }
+        if (q.has('update')) return location.replace('/apps#ios')
+        if (!q.has('notif')) return
+        q.delete('notif')
+        history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : ''))
       })()
     </script>
     <script src="/config.js"></script>
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      // no popovers (Chrome 113, Safari 16, LG TVs before 2025): the interface can't run
+      (function () {
+        if ('popover' in HTMLElement.prototype) return
+        var texts = {
+          en: ['This browser is too old for TwitchUnblock. Update it, or use the app.', 'See the apps'],
+          fr: ['Ce navigateur est trop ancien pour TwitchUnblock. Mets-le à jour ou utilise l’app.', 'Voir les apps'],
+          es: ['Este navegador es muy antiguo para TwitchUnblock. Actualízalo o usa la app.', 'Ver las apps'],
+          it: ['Questo browser è troppo vecchio per TwitchUnblock. Aggiornalo o usa l’app.', 'Vedi le app'],
+          ru: ['Этот браузер слишком старый для TwitchUnblock. Обновите его или используйте приложение.', 'Приложения'],
+          zh: ['這個瀏覽器太舊，無法使用 TwitchUnblock。請更新瀏覽器或使用 App。', '查看 App'],
+          ar: ['هذا المتصفح قديم جدًا على TwitchUnblock. حدّثه أو استخدم التطبيق.', 'عرض التطبيقات']
+        }
+        var code = (navigator.language || 'en').slice(0, 2)
+        var text = texts[code] || texts.en
+        document.body.innerHTML = '<div style="max-width:28rem;margin:0 auto;padding:20vh 24px;color:#efecf6;font:18px/1.5 sans-serif;text-align:center"><p></p><a href="/apps" autofocus style="color:#b79bff"></a></div>'
+        document.body.style.background = '#0f0c16'
+        document.body.dir = code === 'ar' ? 'rtl' : 'ltr'
+        document.querySelector('p').textContent = text[0]
+        document.querySelector('a').textContent = text[1]
+      })()
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

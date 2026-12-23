@@ -1,5 +1,4 @@
-// the site's own urls, same as Twitch's. index.html sends the rest (app updates…)
-// to classic.html, and its script must match routeOf
+// the site's own urls, same as Twitch's
 import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { CLIP_RANGES, isUnlisted, twitchTime, type ClipRange } from './engine'
@@ -41,7 +40,7 @@ export const PATHS = {
 }
 
 /** site pages, never a channel name */
-const OTHER_PAGES = ['apps', 'stats', 'dashboard', 'move', 'classic', 'videos', 'clip']
+const OTHER_PAGES = ['apps', 'stats', 'dashboard', 'move', 'videos', 'clip']
 
 const VIDEO_ID = /^\d{6,}$/
 const UNLISTED_ID = /^\d+-\d+$/
@@ -58,7 +57,6 @@ export function routeOf(url: URL): Route | null {
   if (channel && /^[a-z0-9_]{1,25}$/i.test(channel)) return { page: 'channel', login: channel.toLowerCase() }
   const clip = url.searchParams.get('clip')
   if (clip !== null) return clipRoute(clip)
-  if (['update', 'install'].some((k) => url.searchParams.has(k))) return null
   const at = twitchTime(url.searchParams.get('t'))
   const list = url.searchParams.get('collection') ?? ''
   const collection = COLLECTION_ID.test(list) ? list : ''
@@ -87,7 +85,6 @@ export function routeOf(url: URL): Route | null {
     return { page: 'clips', login: first, range: Object.hasOwn(CLIP_RANGES, range) ? (range as ClipRange) : '7d' }
   }
   if (b.toLowerCase() === 'schedule' && !c) return { page: 'schedule', login: first }
-  if (b) return null
   return { page: 'channel', login: first }
 }
 
