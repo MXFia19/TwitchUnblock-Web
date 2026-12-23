@@ -3,6 +3,7 @@ import { followedLogins, subscribeFollows, toggleFollow, type Channel } from '..
 import { t, ui } from '../i18n'
 import { cn } from '../lib/cn'
 import type { Async } from '../lib/useAsync'
+import { showChannel } from '../lists'
 import { PATHS } from '../router'
 import { Avatar } from './Avatar'
 import { Spinner } from './Spinner'
@@ -91,7 +92,7 @@ export function FollowButton({ login, followed, isPlain }: FollowProps) {
   const isOnTwitch = !isLocal && !isTouched && followed.status === 'ready' && followed.data.some((c) => c.login === login)
   if (isOnTwitch) return null
   return (
-    <button type="button" aria-pressed={isLocal} onClick={() => { setIsTouched(true); toggleFollow(login) }} className={cn(ACTION, !isLocal && !isPlain && 'bg-accent text-accent-fg shadow-depth hover:bg-accent-hi')}>
+    <button type="button" aria-pressed={isLocal} onClick={() => { setIsTouched(true); showChannel(login); toggleFollow(login) }} className={cn(ACTION, !isLocal && !isPlain && 'bg-accent text-accent-fg shadow-depth hover:bg-accent-hi')}>
       {isLocal ? t('following') : t('follow')}
     </button>
   )

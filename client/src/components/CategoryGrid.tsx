@@ -4,7 +4,9 @@ import { t, ui } from '../i18n'
 import { cardEntrance } from '../lib/cardEntrance'
 import { viewersLabel, viewersShort } from '../lib/format'
 import type { Pages } from '../lib/usePages'
+import { useVisibleCategories } from '../lists'
 import { PATHS } from '../router'
+import { HideCategoryButton } from './CardButtons'
 import { LoadMore } from './LoadMore'
 import { SkeletonReveal } from './SkeletonReveal'
 
@@ -37,6 +39,7 @@ function CategorySkeleton() {
 }
 
 function CategoryContent({ categories }: { categories: Pages<Category> }) {
+  const visible = useVisibleCategories(categories.items)
   if (categories.first.status === 'error') {
     return <p className="text-pretty text-sm text-muted">{ui('loadFailed')}</p>
   }
@@ -50,8 +53,8 @@ function CategoryContent({ categories }: { categories: Pages<Category> }) {
   }
   return (
     <>
-      <ul ref={cardEntrance} className={GRID}>
-        {categories.items.map((c) => <CategoryCard key={c.id} category={c} />)}
+      <ul ref={cardEntrance} data-moves className={GRID}>
+        {visible.map((c) => <CategoryCard key={c.id} category={c} />)}
       </ul>
       <LoadMore pages={categories} />
     </>
@@ -60,7 +63,7 @@ function CategoryContent({ categories }: { categories: Pages<Category> }) {
 
 function CategoryCard({ category: c }: { category: Category }) {
   return (
-    <li>
+    <li className="group/item relative">
       <a href={PATHS.category(c.slug)} className="group block focus-visible:outline-none">
         <span className="block overflow-hidden rounded-xl bg-surface ring-2 ring-transparent transition-[box-shadow] duration-150 group-hover:ring-accent group-focus-visible:ring-accent">
           <Cover src={c.box} />
@@ -74,6 +77,7 @@ function CategoryCard({ category: c }: { category: Category }) {
           </span>
         )}
       </a>
+      <HideCategoryButton category={c} className="-bottom-2 -right-1.5" />
     </li>
   )
 }

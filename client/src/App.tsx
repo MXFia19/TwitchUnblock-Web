@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { DownloadDialog } from './components/DownloadDialog'
 import { FeedbackDialog } from './components/FeedbackDialog'
+import { HiddenDialog } from './components/HiddenDialog'
 import { Home } from './components/Home'
 import { NotificationsDialog } from './components/NotificationsDialog'
 import { Sidebar } from './components/Sidebar'
@@ -78,6 +79,7 @@ export default function App() {
       <DownloadDialog />
       <NotificationsDialog channels={channels} />
       <FeedbackDialog />
+      <HiddenDialog />
     </div>
   )
 }
@@ -102,6 +104,6 @@ function Page({ route, channels }: { route: Route; channels: Async<Channel[]> })
   if (route.page === 'multi') return <MultiLive videos={route.videos} followed={channels} />
   if (route.page === 'following') return <Following channels={channels} />
   if (route.page === 'explore') return <Explore />
-  if (route.page === 'category') return <CategoryPage slug={route.slug} />
+  if (route.page === 'category') return <CategoryPage slug={route.slug} followed={channels} />
   return <Home channels={channels} />
 }

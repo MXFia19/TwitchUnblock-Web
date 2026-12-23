@@ -3,6 +3,7 @@ import { getTopStreams, type Channel, type Stream } from '../engine'
 import { t, ui, useLang } from '../i18n'
 import { useAsync, type Async } from '../lib/useAsync'
 import { useTopCategories } from '../lib/useTopCategories'
+import { useHiddenCategories, useVisibleStreams } from '../lists'
 import { PATHS } from '../router'
 import { CategoryGrid } from './CategoryGrid'
 import { ContinueWatching } from './ContinueWatching'
@@ -42,16 +43,18 @@ function LiveSection({ channels }: { channels: Async<Channel[]> }) {
 /** your live channels, or the most watched in your language */
 function LiveContent({ channels }: { channels: Async<Channel[]> }) {
   const live = channels.status === 'ready' ? channels.data.flatMap((c): Stream[] => (c.stream ? [c.stream] : [])) : []
-  if (!live.length) return <TopLive />
+  if (!live.length) return <TopLive followed={channels} />
   return <HeroCarousel label={t('home_followed')} streams={live.slice(0, MAX_LIVE_SLIDES)} />
 }
 
-function TopLive() {
+function TopLive({ followed }: { followed: Async<Channel[]> }) {
   const language = useLang()
   const load = useCallback(() => getTopStreams(language.split('-')[0]), [language])
   const top = useAsync(load)
+  const hidden = useHiddenCategories()
+  const streams = useVisibleStreams(top.status === 'ready' ? top.data : [], followed).filter((s) => !hidden.some((c) => c.id === s.gameId))
   if (top.status === 'loading') return <HeroSkeleton />
-  if (top.status === 'error' || !top.data.length) {
+  if (top.status === 'error' || !streams.length) {
     return (
       <div className="mx-4 rounded-2xl bg-panel px-6 py-12 text-center md:mx-14">
         <h2 className="text-balance font-medium">{top.status === 'error' ? ui('loadFailed') : t('no_live')}</h2>
@@ -62,7 +65,7 @@ function TopLive() {
   return (
     <>
       <h2 className="mb-4 px-4 text-balance text-lg font-medium md:px-14">{t('top')}</h2>
-      <HeroCarousel label={t('top')} streams={top.data.slice(0, MAX_LIVE_SLIDES)} />
+      <HeroCarousel label={t('top')} streams={streams.slice(0, MAX_LIVE_SLIDES)} />
     </>
   )
 }

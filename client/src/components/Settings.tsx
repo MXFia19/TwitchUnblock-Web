@@ -3,6 +3,7 @@ import { applyChatPrefs } from '../chat/engine-chat'
 import { playerPrefs, subscribePrefs } from '../engine'
 import { openFeedback, useUnread } from '../feedback'
 import { t, ui } from '../i18n'
+import { openHidden } from '../lists'
 import { openNotifications } from '../push'
 import { useSession } from '../session'
 import { syncSettings } from '../settings-sync'
@@ -54,6 +55,7 @@ export function Settings() {
         <div key={g.title} className="pointer-events-none my-1 h-px bg-line" />,
       ])}
       {!isTv && <div key="notifications"><WindowRow icon="bell" label={t('push_title')} onOpen={openNotifications} /></div>}
+      <div key="hidden"><WindowRow icon="eye-off" label={t('hidden_title')} onOpen={openHidden} /></div>
       <div key="language"><LanguageMenu /></div>
       {isSignedIn && <div key="sync"><PrefSwitch row={SYNC} onChange={(isOn) => { if (isOn) syncSettings({ isPull: true }) }} /></div>}
       <div key="usage"><PrefSwitch row={USAGE} onChange={onShareUsage} /></div>
@@ -67,7 +69,7 @@ const HAS_HINT: PrefKey[] = ['lowLatency', 'bgDataSaver', 'chatSync', 'shareUsag
 const LEAVES_DEVICE: PrefKey[] = ['syncSettings', 'shareUsage']
 
 function hintOf({ key, label }: Row) {
-  // the engine's text also promises pinned and hidden channels, and there are none here
+  // the engine's text also promises pinned and hidden channels, and those stay in this browser
   if (key === 'syncSettings') return ui('syncSettingsSub')
   // the engine's text is too long for a tooltip
   if (key === 'adBackup') return ui('adBackupSub')
