@@ -519,11 +519,11 @@
   animation-timing-function: var(--text-soft-ease);
 }
 
-/* ── page slide (08) between a channel's pages (router.ts) ── */
-/* the photo and name travel to their new place, the bars stay still */
+/* ── page slide (08) from one channel to another and between a channel's pages (router.ts) ── */
+/* within a channel the photo and name travel to their new place. the bars stay still */
 [data-channel-move] main { view-transition-name: channel-page; }
-[data-channel-move] .channel-photo { view-transition-name: channel-photo; }
-[data-channel-move] .channel-name { view-transition-name: channel-name; }
+[data-channel-move='within'] .channel-photo { view-transition-name: channel-photo; }
+[data-channel-move='within'] .channel-name { view-transition-name: channel-name; }
 ::view-transition-group(channel-photo),
 ::view-transition-group(channel-name) {
   animation-duration: var(--page-slide-dur);
@@ -699,6 +699,22 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .watch-loading, .watch-message, .download-status { transition: none; }
+}
+
+/* the video with its first frame (lib/blurIn.ts), the multi-live with its page. the blur is
+   larger than the cards' because so are they */
+.watch-frame video, .mtile video, .multi-page {
+  transition:
+    opacity var(--reveal-dur) var(--ease-out-strong),
+    filter  var(--reveal-dur) var(--ease-out-strong);
+}
+.is-arriving { opacity: 0; filter: blur(12px); }
+@starting-style {
+  .multi-page { opacity: 0; filter: blur(var(--reveal-blur)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .watch-frame video, .mtile video, .multi-page { transition: none; }
+  .is-arriving { filter: none; }
 }
 
 /* cards play it one by one as they come into view (lib/cardEntrance.ts) */

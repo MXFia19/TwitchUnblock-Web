@@ -96,15 +96,17 @@ const LAYOUTS: Partial<Record<Route['page'], string>> = { channel: 'watch', vide
 const here = () => LAYOUTS[routeOf(new URL(location.href))?.page ?? 'home'] ?? ''
 let shown = here()
 
-/** between a channel's pages, its photo and name travel to their new place (transitions.css) */
+/** between a channel's pages, its photo and name travel to their new place. from one stream to
+ *  another, the page slides (transitions.css) */
 function notify() {
   const from = shown
   shown = here()
   const isWithinChannel = from !== shown && Boolean(from && shown)
+  const isNextStream = from === 'watch' && shown === 'watch'
   const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches
-  if (!isWithinChannel || isStill || document.hidden || !document.startViewTransition) return draw()
+  if (!(isWithinChannel || isNextStream) || isStill || document.hidden || !document.startViewTransition) return draw()
   const root = document.documentElement
-  root.setAttribute('data-channel-move', '')
+  root.setAttribute('data-channel-move', isNextStream ? 'next' : 'within')
   const move = document.startViewTransition(() => flushSync(draw))
   // rejects when another one interrupts it
   move.ready.catch(() => {})

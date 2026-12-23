@@ -1,6 +1,7 @@
 // the engine's player (player.js), minimally typed
 import { applyStatic as rawApplyStatic } from '../../../public/assets/js/i18n.js'
 import { Player as RawPlayer } from '../../../public/assets/js/player.js'
+import { blurIn } from '../lib/blurIn'
 import { iconSwap } from '../lib/iconSwap'
 import { followHidden } from '../lib/surface'
 import { playerPrefs } from '../engine'
@@ -148,6 +149,7 @@ export function mountPlayer(host: HTMLElement, hooks: Hooks): { player: EnginePl
   const { root, player } = shared
   active = hooks
   host.appendChild(root)
+  blurIn(player.video)
   player.setHeading({})
   const release = () => {
     player.destroy()

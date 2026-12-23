@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react'
 import * as multi from '../../../public/assets/js/multi.js'
 import { rememberVideo, savedProgress, saveProgress } from '../engine'
 import { subscribeLang, t } from '../i18n'
+import { blurIn } from '../lib/blurIn'
 import { iconSwap } from '../lib/iconSwap'
 import { navigate, PATHS, replaceUrl } from '../router'
 import { countPlay } from '../usage'
@@ -145,6 +146,8 @@ function dress() {
     tile.dataset.dressed = ''
     const sound = tile.querySelector<HTMLElement>('.mt-sound')
     if (sound) iconSwap(sound)
+    const video = tile.querySelector('video')
+    if (video) blurIn(video)
   }
 }
 

@@ -55,7 +55,7 @@ export function MultiLive({ videos, followed }: Props) {
   const isChatOpen = isChatOn && !isEmpty
 
   return (
-    <div className={cn('relative flex h-full flex-col overflow-hidden lg:flex-row lg:p-3 lg:pt-0', isTheatre && 'lg:p-0')}>
+    <div className={cn('multi-page relative flex h-full flex-col overflow-hidden lg:flex-row lg:p-3 lg:pt-0', isTheatre && 'lg:p-0')}>
       <div className={cn('flex min-w-0 flex-col lg:flex-1', isChatOpen ? 'max-lg:shrink-0' : 'min-h-0 flex-1')}>
         <MultiBar followed={followed} isChatOn={isChatOn} onChat={() => setChat(!isChatOn)} isTheatre={isTheatre} onTheatre={toggleTheatre} />
         <div ref={host} data-chat={isChatOpen} className={cn('multi-host', isEmpty ? 'hidden' : 'min-h-0', !isEmpty && !isChatOpen && 'max-lg:flex-1 max-lg:overflow-y-auto')} />
