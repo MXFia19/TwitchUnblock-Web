@@ -1,8 +1,9 @@
 import { useCallback, useState } from 'react'
 import { mountChat } from '../chat/engine-chat'
-import { getChannelInfo, getLive, knownChannel, linksAvoiding, type Channel, type LiveInfo, type LiveLinks } from '../engine'
+import { getChannelInfo, getLive, getSchedule, knownChannel, linksAvoiding, type Channel, type LiveInfo, type LiveLinks } from '../engine'
 import { t, ui } from '../i18n'
-import type { Async } from '../lib/useAsync'
+import { nextStreamLabel } from '../lib/schedule'
+import { useAsync, type Async } from '../lib/useAsync'
 import { mountPlayer, type EnginePlayer } from '../player/engine-player'
 import { navigate, PATHS } from '../router'
 import { getSession, subscribeSession } from '../session'
@@ -148,11 +149,17 @@ function Overlay({ phase, login, onRetry }: { phase: Phase; login: string; onRet
   switch (phase.kind) {
     case 'loading':
     case 'playing': return null
-    case 'offline': return <WatchMessage title={ui('offlineTitle', { c: phase.info.name })} body={t('chat_offline_hint')} link={vods} />
+    case 'offline': return <Offline info={phase.info} link={vods} />
     case 'ended': return <WatchMessage title={t('live_ended')} body={t('chat_offline_hint')} link={vods} />
     case 'missing': return <WatchMessage title={t('not_found')} body={login} link={{ href: PATHS.home, label: ui('backHome') }} />
     case 'error': return <WatchMessage title={t('err_live')} body={t('err_live_sources')} onRetry={onRetry} />
   }
+}
+
+function Offline({ info, link }: { info: LiveInfo; link: { href: string; label: string } }) {
+  const schedule = useAsync(useCallback(() => getSchedule(info.login, info.id), [info.login, info.id]))
+  const next = schedule.status === 'ready' ? nextStreamLabel(schedule.data) : ''
+  return <WatchMessage title={ui('offlineTitle', { c: info.name })} body={next || t('chat_offline_hint')} link={link} />
 }
 
 function LiveHeader({ info, followed }: { info: LiveInfo; followed: Async<Channel[]> }) {
