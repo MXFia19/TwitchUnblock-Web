@@ -234,6 +234,47 @@ export async function getPastStreams(login: string): Promise<Video[]> {
   }))
 }
 
+export type Collection = {
+  id: string
+  title: string
+  description: string
+  /** can be more than `videos` has: that stops at 100 */
+  total: number
+  /** in the channel's order */
+  videos: Video[]
+}
+
+type RawCollection = {
+  id: string; title: string; description: string | null
+  items: { totalCount: number; edges: { node: (RawVideo & { owner: { login: string } | null }) | null }[] } | null
+}
+
+/** deleted videos count too, so asking for fewer can bring none. 100 is Twitch's limit without an
+ *  account */
+const COLLECTION = `id title description items(first: 100) { totalCount edges { node { ... on Video {
+  id title publishedAt lengthSeconds viewCount previewThumbnailURL(width: 320, height: 180) owner { login }
+} } } }`
+
+function toCollection(c: RawCollection): Collection {
+  // deleted videos come empty. a repeated one would play in a loop, so it stays once
+  const videos = new Map((c.items?.edges ?? []).flatMap(({ node: v }) => (v?.id ? [[v.id, toVideo(v.owner?.login ?? '')(v)] as const] : [])))
+  return { id: c.id, title: c.title, description: c.description ?? '', total: c.items?.totalCount ?? 0, videos: [...videos.values()] }
+}
+
+/** a channel's collections, without the empty ones */
+export async function getCollections(login: string): Promise<Collection[]> {
+  type Raw = { user: { collections: { edges: { node: RawCollection }[] } | null } | null } | null
+  const data = (await api.gql(`query($l: String!) { user(login: $l) { collections(first: 100) { edges { node { ${COLLECTION} } } } } }`, { l: login })) as Raw
+  if (!data) throw new Error('refused')
+  return (data.user?.collections?.edges ?? []).map((e) => toCollection(e.node)).filter((c) => c.videos.length)
+}
+
+/** null when it is gone */
+export async function getCollection(id: string): Promise<Collection | null> {
+  const data = (await api.gql(`query($i: ID!) { collection(id: $i) { ${COLLECTION} } }`, { i: id })) as { collection: RawCollection | null } | null
+  return data?.collection ? toCollection(data.collection) : null
+}
+
 export type VideoInfo = Video & { channel: { id: string; login: string; name: string; avatar: string } }
 
 /** null when Twitch no longer has it */
