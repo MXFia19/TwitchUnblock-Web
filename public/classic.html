@@ -4,10 +4,10 @@
   <meta charset="UTF-8">
   <!-- Scripts permis : ceux du site, hls.js, et, par empreinte, les scripts
        en ligne et gestionnaires en attribut (tools/csp-check.mjs --fix). -->
-  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-OBj2JrU1XnMJMRJN92FizY6UC4N9DINnyWWLT8WdbeQ=' 'sha256-Hv0vQcp8TrRUpi/ecJHAKvoFMsFksRISRV5owPXr1sE=' 'sha256-QhNeftrEfjpf7s1+bMxndbDUZ1RMAiCFpZtzIFWDqo8=' 'unsafe-hashes' 'sha256-QmnStxqso8h8q+Lzomn4sgX3wbb3qV2kCVbXCao+LKo=' 'sha256-9f8ZK5epjuMsYtXFjPqrgJI0L4QOAUYmJdHtT+RSH/c=' 'sha256-HEtgAEnR39SNMgVKr/R3ondtleYyoCfgCR4MmOCP4KU=' https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.20/hls.min.js; worker-src 'self' blob:; object-src 'none'; base-uri 'none'">
+  <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-m7pIOqkYUszQJdxT1VTQj6msRPt9D7+ddT1fKSARNTw=' 'sha256-Hv0vQcp8TrRUpi/ecJHAKvoFMsFksRISRV5owPXr1sE=' 'sha256-QhNeftrEfjpf7s1+bMxndbDUZ1RMAiCFpZtzIFWDqo8=' 'unsafe-hashes' 'sha256-QmnStxqso8h8q+Lzomn4sgX3wbb3qV2kCVbXCao+LKo=' 'sha256-9f8ZK5epjuMsYtXFjPqrgJI0L4QOAUYmJdHtT+RSH/c=' 'sha256-HEtgAEnR39SNMgVKr/R3ondtleYyoCfgCR4MmOCP4KU=' https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.20/hls.min.js; worker-src 'self' blob:; object-src 'none'; base-uri 'none'">
   <script>
-    // Page de secours : la nouvelle interface (index.html) y envoie ce
-    // qu'elle n'a pas encore (VODs, clips, multi, TV…), avec l'adresse voulue.
+    // fallback page: the new interface (index.html) sends old browsers here, and
+    // what it doesn't have yet, with the address they asked for
     (function () {
       var path = null
       try { path = sessionStorage.getItem('tu_classic'); sessionStorage.removeItem('tu_classic') } catch (e) {}

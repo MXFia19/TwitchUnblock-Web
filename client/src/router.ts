@@ -1,4 +1,4 @@
-// the site's own urls, same as Twitch's. index.html sends the rest (tv, app updates…)
+// the site's own urls, same as Twitch's. index.html sends the rest (app updates…)
 // to classic.html, and its script must match routeOf
 import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
@@ -58,7 +58,7 @@ export function routeOf(url: URL): Route | null {
   if (channel && /^[a-z0-9_]{1,25}$/i.test(channel)) return { page: 'channel', login: channel.toLowerCase() }
   const clip = url.searchParams.get('clip')
   if (clip !== null) return clipRoute(clip)
-  if (['update', 'install', 'tv'].some((k) => url.searchParams.has(k))) return null
+  if (['update', 'install'].some((k) => url.searchParams.has(k))) return null
   const at = twitchTime(url.searchParams.get('t'))
   const list = url.searchParams.get('collection') ?? ''
   const collection = COLLECTION_ID.test(list) ? list : ''
