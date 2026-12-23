@@ -5,6 +5,7 @@ import { startChannelPreview, stopChannelPreview } from '../../public/assets/js/
 import { logError } from '../../public/assets/js/errlog.js'
 import { initLang } from '../../public/assets/js/i18n.js'
 import { store as rawStore } from '../../public/assets/js/store.js'
+import { saveFile } from './lib/saveFile'
 export { formatClock, formatDuration, toast, twitchTime } from '../../public/assets/js/util.js'
 
 export type Stream = {
@@ -68,7 +69,18 @@ export function subscribeFollows(fn: () => void) {
 /** follows without an account, on this device */
 export function toggleFollow(login: string) {
   const list = followedLogins()
-  store.prefs.localFollows = list.includes(login) ? list.filter((l) => l !== login) : [login, ...list].slice(0, 300)
+  setFollows(list.includes(login) ? list.filter((l) => l !== login) : [login, ...list])
+}
+
+/** after the ones already here. returns how many fit */
+export function addFollows(logins: string[]) {
+  const before = followedLogins().length
+  setFollows([...new Set([...followedLogins(), ...logins])])
+  return followedLogins().length - before
+}
+
+function setFollows(list: string[]) {
+  store.prefs.localFollows = list.slice(0, 300)
   store.savePrefs()
   for (const fn of followListeners) fn()
 }
@@ -376,6 +388,7 @@ export function unfinishedVideos(): UnfinishedVideo[] {
 
 /** in seconds */
 export const savedProgress = (id: string) => store.getProgress(progressKey(id))
+export const savedLength = (id: string) => store.getLength(progressKey(id))
 
 const watchListeners = new Set<() => void>()
 const notifyWatched = () => { for (const fn of watchListeners) fn() }
@@ -482,11 +495,8 @@ export async function saveClipFile({ links, title }: ClipInfo) {
   if (!best) return
   const res = await fetch(best[1])
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([await res.blob()], { type: 'video/mp4' }))
-  a.download = `${title.replace(/[\\/:*?"<>|\r\n]+/g, ' ').trim().slice(0, 80) || 'clip'}.mp4`
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(a.href), 60_000)
+  const name = title.replace(/[\\/:*?"<>|\r\n]+/g, ' ').trim().slice(0, 80) || 'clip'
+  saveFile(new Blob([await res.blob()], { type: 'video/mp4' }), `${name}.mp4`)
 }
 
 // ── twitch account ──

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { BackupDialog } from './components/BackupDialog'
 import { DownloadDialog } from './components/DownloadDialog'
 import { FeedbackDialog } from './components/FeedbackDialog'
 import { HiddenDialog } from './components/HiddenDialog'
@@ -80,6 +81,7 @@ export default function App() {
       <NotificationsDialog channels={channels} />
       <FeedbackDialog />
       <HiddenDialog />
+      <BackupDialog />
     </div>
   )
 }

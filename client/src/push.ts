@@ -82,12 +82,14 @@ function isListReady() {
   return status === 'out' || (status === 'in' && account?.userId === userId)
 }
 
-/** the ones of this device first, so the limit never drops them */
-function followed() {
+/** followed on Twitch, as last read */
+export function accountFollows(): string[] {
   const { status, userId } = getSession()
-  const mine = status === 'in' && account?.userId === userId ? account?.logins ?? [] : []
-  return [...new Set([...followedLogins(), ...mine])]
+  return status === 'in' && account?.userId === userId ? account?.logins ?? [] : []
 }
+
+/** the ones of this device first, so the limit never drops them */
+const followed = () => [...new Set([...followedLogins(), ...accountFollows()])]
 
 const wanted = () => followed().filter((l) => !current.muted.has(l)).slice(0, MAX_CHANNELS)
 

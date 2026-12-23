@@ -1,0 +1,155 @@
+// follows, hidden and pinned lists, videos left halfway and settings in a file, in the format the
+// apps read and write too. never the twitch token
+import { useSyncExternalStore } from 'react'
+import { LANGS } from '../../public/assets/js/i18n.js'
+import { validQualityPref } from '../../public/assets/js/player.js'
+import { SITE_VERSION } from '../../public/assets/js/usage.js'
+import { applyChatPrefs } from './chat/engine-chat'
+import { addFollows, followedLogins, playerPrefs } from './engine'
+import { changeLang } from './i18n'
+import { mergeHidden, mergePins } from './lib/mergeLists'
+import { saveFile } from './lib/saveFile'
+import { MAX_CATEGORIES, MAX_CHANNELS, MAX_PINNED, type HiddenCategory, type HiddenChannel } from './lists'
+import { addLeftVideos, leftVideos, type LeftVideo } from './progress-sync'
+import { accountFollows } from './push'
+import { bool, hidden, list, login, pins, SHARED } from './settings-sync'
+
+const FORMAT = 'twitchunblock-backup'
+const MAX_BYTES = 2_000_000
+const MAX_LEFT = 50
+const MAX_SECONDS = 7 * 24 * 3600
+
+/** only what can be changed on this site: nothing gets stuck, and a file cannot point the site to
+ *  another server. undefined: not valid here */
+const SETTINGS: typeof SHARED = {
+  ...SHARED,
+  lang: (v) => (v === null || LANGS.some((l) => l.id === v) ? v : undefined),
+  qualityPref: (v) => (validQualityPref(v) ? v : undefined),
+  lowLatency: bool,
+  clickPause: bool,
+  bgDataSaver: bool,
+  adBackup: bool,
+  chatSync: bool,
+  multiChat: bool,
+  audioCompressor: bool,
+}
+
+type Fields = Record<string, unknown>
+const fields = (v: unknown): Fields => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Fields) : {})
+const rows = (v: unknown) => (Array.isArray(v) ? v.map(fields) : [])
+const text = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '')
+
+// ── export ──
+
+export function exportBackup() {
+  const { prefs } = playerPrefs()
+  const now = new Date().toISOString()
+  const backup = {
+    format: FORMAT,
+    version: 1,
+    platform: 'web',
+    exportedAt: now,
+    follows: followedLogins(),
+    accountFollows: accountFollows(),
+    followedCategories: prefs.followedCategories ?? [],
+    hidden: { channels: prefs.hiddenChannels ?? [], categories: prefs.hiddenCategories ?? [] },
+    settings: Object.fromEntries(['pinned', ...Object.keys(SETTINGS)].map((k) => [k, prefs[k]])),
+    continueWatching: leftVideos(),
+  }
+  const file = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' })
+  saveFile(file, `twitchunblock-web-${SITE_VERSION}-${now.slice(0, 10)}.json`)
+}
+
+// ── import ──
+
+export type Added = { channels: number; videos: number }
+
+/** null when it is not a backup */
+export async function importBackup(file: File): Promise<Added | null> {
+  const backup = await readBackup(file)
+  if (!backup) return null
+  const settings = fields(backup.settings)
+  const { prefs, savePrefs } = playerPrefs()
+  const langBefore = prefs.lang
+
+  const mine = new Set(accountFollows())
+  const follows = [backup.follows, backup.accountFollows].flatMap((v) => list(Infinity, login)(v) ?? [])
+  const channels = addFollows(follows.filter((l) => !mine.has(l)))
+
+  for (const [key, valid] of Object.entries(SETTINGS)) {
+    const value = Object.hasOwn(settings, key) ? valid(settings[key]) : undefined
+    if (value !== undefined) prefs[key] = value
+  }
+  addLists(prefs as Lists, backup, settings)
+  savePrefs()
+  applyChatPrefs()
+  if (prefs.lang !== langBefore) changeLang((prefs.lang as string | null) ?? '')
+  return { channels, videos: addLeftVideos(videosIn(backup)) }
+}
+
+async function readBackup(file: File): Promise<Fields | null> {
+  if (file.size > MAX_BYTES) return null
+  try {
+    const backup = fields(JSON.parse(await file.text()))
+    return backup.format === FORMAT ? backup : null
+  } catch {
+    return null
+  }
+}
+
+type Lists = {
+  pinned?: string[]
+  followedCategories?: { id: string; name: string; box: string }[]
+  hiddenChannels?: HiddenChannel[]
+  hiddenCategories?: HiddenCategory[]
+}
+
+/** nothing that is here is lost, and what is followed does not stay hidden */
+function addLists(prefs: Lists, backup: Fields, settings: Fields) {
+  prefs.pinned = mergePins(prefs.pinned ?? [], pins(settings.pinned) ?? [], null, MAX_PINNED)
+
+  const categories = rows(backup.followedCategories).flatMap(({ id, name, box }) =>
+    (typeof id === 'string' && typeof name === 'string' ? [{ id, name: name.slice(0, 100), box: text(box, 500) }] : []))
+  const byId = new Map([...categories, ...(prefs.followedCategories ?? [])].map((c) => [c.id, c]))
+  prefs.followedCategories = [...byId.values()].slice(0, MAX_CATEGORIES)
+
+  const theirs = hidden(fields(backup.hidden))
+  const followed = new Set([...followedLogins(), ...accountFollows()])
+  prefs.hiddenChannels = mergeHidden(prefs.hiddenChannels ?? [], theirs.channels, null, (c) => c.login, MAX_CHANNELS)
+    .filter((c) => !followed.has(c.login))
+  prefs.hiddenCategories = mergeHidden(prefs.hiddenCategories ?? [], theirs.categories, null, (c) => c.id, MAX_CATEGORIES)
+    .filter((c) => !byId.has(c.id))
+}
+
+function videosIn(backup: Fields): LeftVideo[] {
+  return rows(backup.continueWatching).slice(0, MAX_LEFT).flatMap((v) => {
+    const id = text(v.id, 41)
+    const position = Number(v.position)
+    if (!/^\d{1,20}(-\d{1,20})?$/.test(id) || !(position > 30 && position < MAX_SECONDS)) return []
+    const thumb = text(v.thumb, 500)
+    const addedAt = Number(v.addedAt)
+    return [{
+      id, position,
+      title: text(v.title, 300) || `VOD ${id}`,
+      // a date to come would keep it first forever
+      addedAt: addedAt > 0 ? Math.min(addedAt, Date.now()) : 0,
+      length: Number(v.length) || 0,
+      thumb: thumb.startsWith('https://') ? thumb : undefined,
+      streamer: text(v.streamer, 60) || undefined,
+    }]
+  })
+}
+
+// ── its window ──
+
+let isOpen = false
+const listeners = new Set<() => void>()
+function setOpen(next: boolean) {
+  isOpen = next
+  for (const fn of listeners) fn()
+}
+const subscribe = (fn: () => void) => { listeners.add(fn); return () => { listeners.delete(fn) } }
+
+export const useBackupOpen = () => useSyncExternalStore(subscribe, () => isOpen)
+export const openBackup = () => setOpen(true)
+export const closeBackup = () => setOpen(false)

@@ -20,17 +20,17 @@ const SEND_AFTER_MS = 4000
 
 // ── what is shared. undefined: a value this site does not know ──
 
-const bool = (v: unknown) => (typeof v === 'boolean' ? v : undefined)
+export const bool = (v: unknown) => (typeof v === 'boolean' ? v : undefined)
 
 /** `clean` returns null for what it rejects */
-const list = (max: number, clean: (s: string) => string | null, keep: 'first' | 'last' = 'first') => (v: unknown) => {
+export const list = (max: number, clean: (s: string) => string | null, keep: 'first' | 'last' = 'first') => (v: unknown) => {
   if (!Array.isArray(v)) return undefined
   const all = [...new Set(v.flatMap((x) => (typeof x === 'string' ? clean(x) ?? [] : [])))]
   return keep === 'first' ? all.slice(0, max) : all.slice(-max)
 }
 
 const word = (s: string) => s.trim().toLowerCase().slice(0, 100) || null
-const login = (s: string) => (/^\w{1,25}$/.test(s) ? s.toLowerCase() : null)
+export const login = (s: string) => (/^\w{1,25}$/.test(s) ? s.toLowerCase() : null)
 const emote = (s: string) => (validEmoteCode(s) ? s : null)
 const tag = (s: string) => {
   const name = s.trim().replace(/^#+/, '').toLowerCase()
@@ -38,7 +38,7 @@ const tag = (s: string) => {
 }
 
 /** the order matters: the fingerprint is taken from it, and the saved ones already use it */
-const SHARED: Record<string, (v: unknown) => unknown> = {
+export const SHARED: Record<string, (v: unknown) => unknown> = {
   topLang: (v) => (v === null || (typeof v === 'string' && /^[a-z]{2}(_[a-z]{2})?$/.test(v)) ? v : undefined),
   showRecent: bool,
   timestamps: bool,
@@ -75,7 +75,7 @@ function sumOf(value: unknown) {
 
 // ── sections ──
 
-const pins = list(MAX_PINNED, login)
+export const pins = list(MAX_PINNED, login)
 
 type Hidden = { channels: HiddenChannel[]; categories: HiddenCategory[] }
 
@@ -83,7 +83,7 @@ const name = (v: unknown, or: string) => (typeof v === 'string' ? v.trim().slice
 const entries = <T>(v: unknown, clean: (x: Record<string, unknown>) => T | null) =>
   (Array.isArray(v) ? v : []).flatMap((x) => (x && Number.isFinite(x.at) ? clean(x) ?? [] : []))
 
-function hidden(v: unknown): Hidden {
+export function hidden(v: unknown): Hidden {
   const { channels, categories } = (v ?? {}) as Record<string, unknown>
   return {
     channels: entries(channels, (x) => {

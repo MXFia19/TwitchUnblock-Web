@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import * as api from '../../public/assets/js/api.js'
 import { store } from '../../public/assets/js/store.js'
-import { storedToken, subscribeWatched } from './engine'
+import { savedLength, savedProgress, saveProgress, storedToken, subscribeWatched } from './engine'
 import { forget, read, write } from './lib/storage'
 import { getSession, subscribeSession } from './session'
 
@@ -230,6 +230,30 @@ export function removeWatched(id: string) {
   write(PENDING_KEY, { userId, ids: [...new Set([...pendingOf(userId), id])].slice(-REMOVALS_PER_SEND) })
   isDirty = true
   void flushProgress()
+}
+
+/** as the apps keep them in a backup. `length` is ours, for the bar under the picture */
+export type LeftVideo = { id: string; title: string; position: number; addedAt: number; length?: number; thumb?: string; streamer?: string }
+
+type WatchedVideo = Watched & { display: string; thumb?: string; streamer?: string }
+
+export function leftVideos(): LeftVideo[] {
+  return (store.history as WatchedVideo[]).flatMap(({ term: id, type, display: title, thumb, streamer, addedAt = 0 }) => {
+    const position = type === 'vod' ? Math.round(savedProgress(id)) : 0
+    return position > 30 ? [{ id, title, position, addedAt, length: savedLength(id), thumb, streamer }] : []
+  })
+}
+
+/** from a backup. the furthest point stays. returns how many moved forward */
+export function addLeftVideos(videos: LeftVideo[]) {
+  if (store.hiddenTypes().has('vod')) return 0
+  const ahead = videos.filter((v) => v.position > savedProgress(v.id))
+  const items = videos.map(({ id, title, thumb, streamer, addedAt }) => ({ term: id, type: 'vod', display: title, thumb, streamer, addedAt }))
+  store.history = merged(items, store.history)
+  store.saveHistory()
+  for (const { id, position, length = 0 } of ahead) saveProgress(id, position, length)
+  redraw()
+  return ahead.length
 }
 
 /** a pause is a good moment: the video may go on in another device */

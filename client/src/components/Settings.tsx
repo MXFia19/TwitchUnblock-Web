@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { openBackup } from '../backup'
 import { applyChatPrefs } from '../chat/engine-chat'
 import { playerPrefs, subscribePrefs } from '../engine'
 import { openFeedback, useUnread } from '../feedback'
@@ -58,6 +59,7 @@ export function Settings() {
       <div key="hidden"><WindowRow icon="eye-off" label={t('hidden_title')} onOpen={openHidden} /></div>
       <div key="language"><LanguageMenu /></div>
       {isSignedIn && <div key="sync"><PrefSwitch row={SYNC} onChange={(isOn) => { if (isOn) syncSettings({ isPull: true }) }} /></div>}
+      {!isTv && <div key="backup"><WindowRow icon="archive" label={t('backup')} onOpen={openBackup} /></div>}
       <div key="usage"><PrefSwitch row={USAGE} onChange={onShareUsage} /></div>
       <div key="feedback"><WindowRow icon="bug" label={t('feedback_short')} count={unread} onOpen={() => openFeedback()} /></div>
     </SharedLayoutBg>
