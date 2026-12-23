@@ -1,51 +1,18 @@
-import { useEffect, useRef } from 'react'
 import { closeDownload, control, formatBytes, openDownload, useDownload, useDownloadWindow, type Download } from '../download'
 import { formatClock } from '../engine'
 import { t } from '../i18n'
 import { cn } from '../lib/cn'
-import { resizeToContent } from '../lib/surface'
+import { Dialog } from './Dialog'
 import { Button, DownloadSetup } from './DownloadSetup'
-import { Icon } from './Icon'
-
-const TITLE_ID = 'download-title'
 
 /** picks a part of a video, then follows its download. closing it does not stop anything */
 export function DownloadDialog() {
   const { isOpen, source, id } = useDownloadWindow()
   const job = useDownload()
-  const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    if (isOpen) dialog.current?.showModal()
-    else dialog.current?.close()
-  }, [isOpen])
   return (
-    <dialog
-      ref={dialog}
-      aria-labelledby={TITLE_ID}
-      onClose={closeDownload}
-      // the backdrop belongs to the dialog itself
-      onPointerDown={(e) => { if (e.target === e.currentTarget) closeDownload() }}
-      className="t-dialog m-auto w-[min(480px,calc(100vw-24px))] overflow-hidden rounded-2xl bg-panel text-fg shadow-float ring-1 ring-line"
-    >
-      <div className="relative">
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-4 bg-panel [-webkit-mask-image:linear-gradient(to_bottom,black,transparent)]" />
-        <div className="max-h-[calc(100dvh-24px)] overflow-y-auto overscroll-contain">
-          <div ref={resizeToContent} className="t-resize overflow-hidden">
-            <div className="p-5">
-              <div className="flex items-start gap-3">
-                <div className="min-w-0 flex-1">
-                  <h2 id={TITLE_ID} className="text-balance text-lg font-medium">{t('dl_title')}</h2>
-                  <p title={job?.name ?? source?.title} className="truncate text-sm text-muted">{job?.name ?? source?.title}</p>
-                </div>
-                <button type="button" onClick={closeDownload} aria-label={t('close')} className="press -mr-1.5 -mt-1 grid size-9 shrink-0 place-items-center rounded-lg text-muted hover:text-fg"><Icon name="x" /></button>
-              </div>
-              {job ? <Progress job={job} /> : source && <DownloadSetup key={id} source={source} />}
-            </div>
-          </div>
-        </div>
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-4 bg-panel [-webkit-mask-image:linear-gradient(to_top,black,transparent)]" />
-      </div>
-    </dialog>
+    <Dialog isOpen={isOpen} onClose={closeDownload} title={t('dl_title')} subtitle={job?.name ?? source?.title}>
+      {job ? <Progress job={job} /> : source && <DownloadSetup key={id} source={source} />}
+    </Dialog>
   )
 }
 
