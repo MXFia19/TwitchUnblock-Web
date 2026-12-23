@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react'
 import { Avatar } from '../components/Avatar'
 import { ChannelAbout } from '../components/ChannelAbout'
 import { ClipList } from '../components/ClipList'
+import { CollectionList } from '../components/CollectionList'
 import { EmptyState } from '../components/EmptyState'
 import { LoadMore } from '../components/LoadMore'
 import { Tabs } from '../components/Tabs'
@@ -29,8 +30,7 @@ export function ChannelPage({ login, filter, range = '7d', followed }: Props) {
     { href: PATHS.videos(login), label: 'VODs', isCurrent: filter === 'archives' },
     { href: PATHS.videos(login, 'highlights'), label: t('highlights'), isCurrent: filter === 'highlights' },
     { href: PATHS.clips(login), label: t('clips'), isCurrent: filter === 'clips' },
-    // still opens in the previous interface
-    { href: `/${login}/videos?filter=collections`, label: t('playlists') },
+    { href: PATHS.videos(login, 'collections'), label: t('playlists'), isCurrent: filter === 'collections' },
   ]
   return (
     <div className="mx-auto max-w-[1600px] px-4 pb-10 pt-4 md:px-14 md:pt-6">
@@ -39,7 +39,9 @@ export function ChannelPage({ login, filter, range = '7d', followed }: Props) {
         <Tabs tabs={tabs} label={t('vods')} />
         {filter === 'clips' && <Tabs tabs={RANGE_LABELS.map(([r, key]) => ({ href: PATHS.clips(login, r), label: t(key), isCurrent: r === range }))} label={ui('clipRange')} />}
       </div>
-      {filter === 'clips' ? <ClipList key={range} login={login} range={range} /> : (
+      {filter === 'clips' && <ClipList key={range} login={login} range={range} />}
+      {filter === 'collections' && <CollectionList login={login} />}
+      {(filter === 'archives' || filter === 'highlights') && (
         <VideoList
           key={filter}
           login={login}
@@ -80,7 +82,7 @@ function Header({ login, info, followed }: { login: string; info: LiveInfo | nul
 const videoId = (v: Video) => v.id
 const NONE: Video[] = []
 
-type ListProps = { login: string; filter: VideoFilter; isChannelLoading: boolean; liveSince: number }
+type ListProps = { login: string; filter: 'archives' | 'highlights'; isChannelLoading: boolean; liveSince: number }
 
 function VideoList({ login, filter, isChannelLoading, liveSince }: ListProps) {
   const isArchive = filter === 'archives'

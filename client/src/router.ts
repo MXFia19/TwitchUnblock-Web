@@ -1,4 +1,4 @@
-// the site's own urls, same as Twitch's. index.html sends the rest (collections, schedule, multi…)
+// the site's own urls, same as Twitch's. index.html sends the rest (schedule, multi…)
 // to classic.html, and its script must match routeOf
 import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
@@ -14,10 +14,12 @@ export type Route =
   | { page: 'clips'; login: string; range: ClipRange }
   /** `login` is '' in short links */
   | { page: 'clip'; slug: string; login: string }
-  /** `at`: seconds, from ?t=1h2m3s. `login` is only known for unlisted videos */
-  | { page: 'video'; id: string; login: string; at: number | null }
+  /** `at`: seconds, from ?t=1h2m3s. `login` is only known for unlisted videos.
+   *  `collection`: the one it plays from, or '' */
+  | { page: 'video'; id: string; login: string; at: number | null; collection: string }
 
-export type VideoFilter = 'archives' | 'highlights'
+const VIDEO_FILTERS = ['archives', 'highlights', 'collections'] as const
+export type VideoFilter = (typeof VIDEO_FILTERS)[number]
 
 export const PATHS = {
   home: '/',
@@ -25,8 +27,10 @@ export const PATHS = {
   explore: '/directory',
   category: (slug: string) => `/directory/category/${encodeURIComponent(slug)}`,
   channel: (login: string) => `/${login}`,
-  videos: (login: string, filter: VideoFilter = 'archives') => `/${login}/videos${filter === 'highlights' ? '?filter=highlights' : ''}`,
+  videos: (login: string, filter: VideoFilter = 'archives') => `/${login}/videos${filter === 'archives' ? '' : `?filter=${filter}`}`,
   video: (id: string, login: string, at = 0) => (isUnlisted(id) ? `/${login}/videos/${id}` : `/videos/${id}`) + (at ? `?t=${Math.floor(at)}s` : ''),
+  /** ?collection= is Twitch's own */
+  inCollection: (id: string, collection: string) => `/videos/${id}?collection=${collection}`,
   clips: (login: string, range: ClipRange = '7d') => `/${login}/clips${range === '7d' ? '' : `?range=${range}`}`,
   clip: (slug: string, login = '') => `${login && `/${login}`}/clip/${slug}`,
 }
@@ -36,6 +40,7 @@ const OTHER_PAGES = ['apps', 'stats', 'dashboard', 'move', 'classic', 'videos', 
 
 const VIDEO_ID = /^\d{6,}$/
 const UNLISTED_ID = /^\d+-\d+$/
+const COLLECTION_ID = /^[\w-]{6,40}$/
 const CLIP_SLUG = /^[\w-]{3,100}$/
 
 const clipRoute = (slug: string, login = ''): Route | null => (CLIP_SLUG.test(slug) ? { page: 'clip', slug, login } : null)
@@ -48,11 +53,13 @@ export function routeOf(url: URL): Route | null {
   if (clip !== null) return clipRoute(clip)
   if (['multi', 'update', 'install', 'tv'].some((k) => url.searchParams.has(k))) return null
   const at = twitchTime(url.searchParams.get('t'))
+  const list = url.searchParams.get('collection') ?? ''
+  const collection = COLLECTION_ID.test(list) ? list : ''
   const query = url.searchParams.get('id') ?? url.searchParams.get('vod')
-  if (query !== null) return VIDEO_ID.test(query) ? { page: 'video', id: query, login: '', at } : null
+  if (query !== null) return VIDEO_ID.test(query) ? { page: 'video', id: query, login: '', at, collection } : null
   const [a = '', b = '', c = ''] = url.pathname.split('/').filter(Boolean)
   const first = a.toLowerCase()
-  if (first === 'videos') return VIDEO_ID.test(b) ? { page: 'video', id: b, login: '', at } : null
+  if (first === 'videos') return VIDEO_ID.test(b) ? { page: 'video', id: b, login: '', at, collection } : null
   if (first === 'clip') return clipRoute(b)
   if (!first || first === 'discover' || first === 'discovery') return { page: 'home' }
   if (first === 'following') return { page: 'following' }
@@ -62,9 +69,10 @@ export function routeOf(url: URL): Route | null {
   }
   if (OTHER_PAGES.includes(first) || !/^[a-z0-9_]{1,25}$/.test(first)) return null
   if (b.toLowerCase() === 'videos') {
-    if (c) return VIDEO_ID.test(c) || UNLISTED_ID.test(c) ? { page: 'video', id: c, login: first, at } : null
-    const filter = url.searchParams.get('filter') ?? 'archives'
-    return filter === 'archives' || filter === 'highlights' ? { page: 'videos', login: first, filter } : null
+    if (c) return VIDEO_ID.test(c) || UNLISTED_ID.test(c) ? { page: 'video', id: c, login: first, at, collection } : null
+    const asked = url.searchParams.get('filter') ?? 'archives'
+    const filter = VIDEO_FILTERS.find((f) => f === asked)
+    return filter ? { page: 'videos', login: first, filter } : null
   }
   if (b.toLowerCase() === 'clip') return clipRoute(c, first)
   if (b.toLowerCase() === 'clips' && !c) {

@@ -22,7 +22,7 @@ export function VideoGrid({ isLoading, videos, empty, footer }: Props) {
   )
 }
 
-const PILL = 'absolute rounded-md bg-black/70 px-1.5 py-0.5 text-xs tabular-nums text-white'
+export const PILL = 'absolute rounded-md bg-black/70 px-1.5 py-0.5 text-xs tabular-nums text-white'
 
 type CardProps = {
   href: string
@@ -31,15 +31,18 @@ type CardProps = {
   length: string
   views: number | null
   meta: string[]
+  /** more videos behind it */
+  isStack?: boolean
   /** over the picture, or in its place */
   children?: ReactNode
 }
 
-/** a recorded video or a clip */
-export function VideoCard({ href, title, thumb, length, views, meta, children }: CardProps) {
+/** a recorded video, a clip or a collection */
+export function VideoCard({ href, title, thumb, length, views, meta, isStack, children }: CardProps) {
   return (
     <li>
-      <a href={href} className="group block focus-visible:outline-none">
+      <a href={href} className="group relative isolate block focus-visible:outline-none">
+        {isStack && <span aria-hidden="true" className="absolute inset-x-3 -top-1.5 -z-10 h-6 rounded-xl bg-raised" />}
         <span className="relative block aspect-video overflow-hidden rounded-xl bg-surface ring-2 ring-transparent transition-[box-shadow] duration-150 group-hover:ring-accent group-focus-visible:ring-accent">
           {thumb && <img src={thumb} alt="" loading="lazy" className="img-edge size-full rounded-xl object-cover" />}
           {length && <span className={`${PILL} bottom-2 left-2`}>{length}</span>}
