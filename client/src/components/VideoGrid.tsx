@@ -45,9 +45,13 @@ type CardProps = {
 }
 
 /** a recorded video, a clip or a collection */
-export function VideoCard({ href, title, thumb, length, views, meta, isStack, children, action }: CardProps) {
+export const VideoCard = (props: CardProps) => <li className={CARD}><CardContent {...props} /></li>
+
+export const CARD = 'group/card relative'
+
+export function CardContent({ href, title, thumb, length, views, meta, isStack, children, action }: CardProps) {
   return (
-    <li className="group/card relative">
+    <>
       <a href={href} className="group relative isolate block focus-visible:outline-none">
         {isStack && <span aria-hidden="true" className="absolute inset-x-3 -top-1.5 -z-10 h-6 rounded-xl bg-raised" />}
         <span className="relative block aspect-video overflow-hidden rounded-xl bg-surface ring-2 ring-transparent transition-[box-shadow] duration-150 group-hover/card:ring-accent group-focus-visible:ring-accent">
@@ -60,7 +64,7 @@ export function VideoCard({ href, title, thumb, length, views, meta, isStack, ch
         <span className="block truncate text-xs text-muted">{meta.filter(Boolean).join(' · ')}</span>
       </a>
       {action}
-    </li>
+    </>
   )
 }
 
@@ -82,11 +86,17 @@ function RecordedCard({ video: v }: { video: Video }) {
           <span title={t('unlisted_hint')} className={`${PILL} left-2 top-2`}>{t('unlisted_vod')}</span>
         </span>
       )}
-      {watched > 0.01 && (
-        <span className="absolute inset-x-0 bottom-0 h-1 bg-white/25">
-          <span className="block h-full bg-accent-hi" style={{ width: `${watched * 100}%` }} />
-        </span>
-      )}
+      <WatchedBar ratio={watched} />
     </VideoCard>
+  )
+}
+
+/** 0 to 1, along the bottom of the picture */
+export function WatchedBar({ ratio }: { ratio: number }) {
+  if (ratio <= 0.01) return null
+  return (
+    <span className="absolute inset-x-0 bottom-0 h-1 bg-white/25">
+      <span className="block h-full bg-accent-hi" style={{ width: `${ratio * 100}%` }} />
+    </span>
   )
 }
