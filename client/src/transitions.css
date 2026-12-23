@@ -343,7 +343,7 @@
 }
 .t-chat-tab[data-leaving] { flex-grow: 0; padding-inline: 0; opacity: 0; }
 @starting-style {
-  [data-ready] > .t-chat-tab { flex-grow: 0; padding-inline: 0; opacity: 0; }
+  [data-ready] > .t-chat-tab:not([data-grown]) { flex-grow: 0; padding-inline: 0; opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .emote-tabs::before, .t-tabs-pill, .t-chat-tabs, .t-chat-tab, .t-chat-tab > :first-child { transition: none !important; }

@@ -15,9 +15,9 @@ type Internals = EngineChat & {
 
 const CARDS = '.chat-raid, .chat-hype, .chat-pred, .chat-tpoll'
 
-const cssMs = (name: string) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || 250
-const cssEase = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || 'ease-out'
-const isStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+export const cssMs = (name: string) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || 250
+export const cssEase = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || 'ease-out'
+export const isStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 export function chatMotion(root: HTMLElement, view: EngineChat) {
   const chat = view as Internals

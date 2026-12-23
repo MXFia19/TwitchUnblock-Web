@@ -1,5 +1,6 @@
 import { AnimatePresence, usePresence } from 'motion/react'
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
+import { cssEase, cssMs, isStill } from '../chat/chat-motion'
 import { Avatar } from '../components/Avatar'
 import { t } from '../i18n'
 import { cn } from '../lib/cn'
@@ -28,8 +29,8 @@ export function ChatTabs({ tiles, shownKey, audible, onPick }: Props) {
             style={{ width: `calc((100% - 0.5rem) / ${tiles.length})`, transform: `translateX(${shown * 100}%)` }}
           />
           <AnimatePresence>
-            {tiles.map((x) => (
-              <ChatTab key={x.key} tile={x} isShown={x.key === shownKey} isHeard={x.key === audible} isTight={tiles.length > 3} onPick={() => onPick(x.key)} />
+            {tiles.map((x, i) => (
+              <ChatTab key={x.key} tile={x} index={i} count={tiles.length} isShown={x.key === shownKey} isHeard={x.key === audible} isTight={tiles.length > 3} onPick={() => onPick(x.key)} />
             ))}
           </AnimatePresence>
         </nav>
@@ -44,18 +45,34 @@ const markReady = (nav: HTMLElement | null) => {
   return () => cancelAnimationFrame(frame)
 }
 
-type TabProps = { tile: Tile; isShown: boolean; isHeard: boolean; isTight: boolean; onPick: () => void }
+/** grown in, so it does not grow again when it changes places */
+const markGrown = (tab: HTMLElement | null) => {
+  void tab?.offsetWidth
+  tab?.setAttribute('data-grown', '')
+}
 
-function ChatTab({ tile, isShown, isHeard, isTight, onPick }: TabProps) {
+type TabProps = { tile: Tile; index: number; count: number; isShown: boolean; isHeard: boolean; isTight: boolean; onPick: () => void }
+
+function ChatTab({ tile, index, count, isShown, isHeard, isTight, onPick }: TabProps) {
   const [isPresent, remove] = usePresence()
   useEffect(() => {
     if (isPresent) return
-    // --tabs-dur
-    const timer = setTimeout(remove, 250)
+    const timer = setTimeout(remove, cssMs('--tabs-dur'))
     return () => clearTimeout(timer)
   }, [isPresent, remove])
+  const tab = useRef<HTMLButtonElement>(null)
+  const last = useRef({ index, count })
+  useEffect(() => markGrown(tab.current), [])
+  // in another order they travel with the pill. all are as wide
+  useLayoutEffect(() => {
+    const from = last.current
+    last.current = { index, count }
+    if (from.count !== count || from.index === index || isStill()) return
+    tab.current?.animate([{ transform: `translateX(${(from.index - index) * 100}%)` }, {}], { duration: cssMs('--tabs-dur'), easing: cssEase('--tabs-ease') })
+  }, [index, count])
   return (
     <button
+      ref={tab}
       type="button"
       onClick={onPick}
       title={tile.name}
