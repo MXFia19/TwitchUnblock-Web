@@ -58,7 +58,8 @@ function enforceText(dev) {
   return 'Bloquer : le proxy (/api/proxy du Worker et des relais) refusera (403) toute requête sans jeton valable :\n'
     + '• les versions des apps et du site d’avant le jeton ;\n'
     + '• VLC, les lecteurs externes et les liens copiés ;\n'
-    + '• un lecteur resté plus de 24 h sur le même direct (jeton expiré) : il repart en rouvrant le direct.\n\n'
+    + '• un lecteur resté plus de 24 h sur le même direct (jeton expiré) : il repart en rouvrant le direct.\n'
+    + 'Hors site et apps à jour, une playlist refusée devient une vidéo qui explique le refus et renvoie vers Discord.\n\n'
     + (shares ? `Sans jeton valable sur la période affichée : ${shares}.\n\n` : 'Aucune requête comptée sur la période affichée.\n\n')
     + 'Le Worker de secours (sans clé) et un relais qui vient de démarrer ne bloquent rien. Continuer ?'
 }

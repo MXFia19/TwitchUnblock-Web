@@ -719,6 +719,12 @@ const server = http.createServer(async (req, res) => {
     if (req.headers.range) headers.set('Range', req.headers.range)
     const talkIp = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim()
     if (talkFor({ ip: talkIp, ua: req.headers['user-agent'], origin: req.headers.origin, tu: url.searchParams.get('tu') || '' })) headers.set('x-tu-talk', '1')
+    // Qui demande, pour worker.js en mode « enforce » (proxyClientKind) : le
+    // site (origine acceptée plus haut, app des TV LG comprise) ou une de nos
+    // apps (agent connu) gardent le refus, qui leur fait reprendre un jeton ;
+    // les autres reçoivent la vidéo qui explique le refus.
+    const ours = req.headers.origin ? 'site' : knownAgent(req.headers['user-agent']) ? 'app' : ''
+    if (ours) headers.set('x-tu-ours', ours)
     const asked = performance.now()
     const r = await worker.fetch(new Request(url, { headers }), proxyEnv(), { waitUntil() {}, passThroughOnException() {} })
     const wait = performance.now() - asked

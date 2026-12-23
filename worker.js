@@ -1362,7 +1362,10 @@ function proxyResponseHeaders(res, type, sameBody) {
 //   off      rien n'est délivré ni vérifié ;
 //   count    délivré, vérifié et compté ; tout est servi comme avant (défaut) ;
 //   enforce  /api/proxy sans jeton valable : 403 « Token required », en-tête
-//            X-TU-Token: none | bad | expired.
+//            X-TU-Token: none | bad | expired ; ou, pour une playlist demandée
+//            par un client qui n'est pas le site ni une app à jour, une vidéo
+//            qui explique le refus (blockedShowsVideo, « Message à un
+//            programme extérieur »).
 // Sans clé (Worker de secours sans base ni PROXY_TOKEN_KEY, relais pas encore
 // relevé, auto-hébergé sans Worker) : coupé, rien ne change.
 // Clé et mode gardés 60 s en mémoire de l'instance : ni lecture D1 par
@@ -1461,6 +1464,45 @@ async function checkProxyToken(st, value, now = Date.now()) {
     return exp + PROXY_TOKEN_SKEW < now ? 'expired' : 'ok';
 }
 
+/** Qui demande à /api/proxy : 'site' (une page du site, par son origine, ou
+ *  l'app des TV LG), 'app' (nos apps et les lecteurs natifs, sans Origin) ou
+ *  '' (autre chose). Sur un relais, c'est lui qui le dit (en-tête interne
+ *  x-tu-ours, docker/relay.mjs : il voit l'origine et l'agent du spectateur,
+ *  et la liste des agents connus). Ici, sans cette liste, une requête sans
+ *  Origin compte comme une app : un jeton faux ou expiré y reste un refus. */
+const SITE_PREVIEW_ORIGIN = /^https:\/\/[a-z0-9-]+\.twitchunblock-web\.pages\.dev$/;
+function proxyClientKind(request, url, env) {
+    if (env?.PROXY_TOKEN) {
+        const v = request.headers.get('x-tu-ours');
+        return v === 'site' || v === 'app' ? v : '';
+    }
+    const o = request.headers.get('origin');
+    if (!o) return 'app';
+    if (o === url.origin || USAGE_ORIGINS.includes(o) || SITE_PREVIEW_ORIGIN.test(o) || o === 'file://com.mxfia19.twitchunblock-webos') return 'site';
+    return (o === 'null' || o === 'file://') && /\bWeb0S\b/i.test(request.headers.get('user-agent') || '') ? 'site' : '';
+}
+
+/** Adresse d'une playlist (liste maîtresse d'usher ou fichier .m3u8) ? */
+function isPlaylistTarget(target) {
+    try {
+        const u = new URL(target);
+        return u.hostname.startsWith('usher.') || /\.m3u8$/i.test(u.pathname);
+    } catch (e) { return false; }
+}
+
+/** Mode « enforce », sans jeton valable : la vidéo qui explique le refus
+ *  (public/assets/msg/blocked.ts) au lieu du 403, pour une playlist
+ *  seulement (un lecteur la demande toujours avant les segments) :
+ *  - jamais au site : il reprend un jeton ou passe à une autre source ;
+ *  - sans jeton du tout : une vieille version d'app ou un programme
+ *    extérieur (le site et les apps à jour en envoient toujours un) ;
+ *  - jeton faux ou expiré : pas à nos apps, qui en reprennent un neuf sur le
+ *    refus (X-TU-Token), mais aux autres. */
+function blockedShowsVideo(token, kind, target) {
+    if (kind === 'site' || !isPlaylistTarget(target)) return false;
+    return token === 'none' || kind !== 'app';
+}
+
 /** /api/proxy en mode « enforce », sans jeton valable. */
 function proxyTokenRefusal(status) {
     return new Response('Token required', {
@@ -1520,7 +1562,10 @@ async function handleProxyTokenGet(request, env) {
 // (public/assets/msg/talk.ts ; liste maîtresse à une seule qualité quand il
 // demande celle d'usher). Toute adresse sous public/assets/msg/ passée au
 // proxy reçoit aussi le message, quel que soit l'agent : un lecteur à qui le
-// programme confie la playlist n'a pas forcément le même. Les relais reçoivent la liste avec les
+// programme confie la playlist n'a pas forcément le même. La même boucle sert
+// aussi la vidéo du mode « enforce » (msg/blocked.ts : « ça ne marche qu'avec
+// le site et les apps ; mets-la à jour, ou viens sur Discord si c'est une
+// erreur ») ; les adresses msg/blocked.* mènent à celle-là. Les relais reçoivent la liste avec les
 // compteurs (collectMinutes, `ta`) et décident eux-mêmes, avec en plus
 // l'adresse retenue 24 h (docker/relay.mjs) : leur requête arrive ici sans
 // l'agent du spectateur, avec l'en-tête interne x-tu-talk.
@@ -1528,8 +1573,11 @@ const TALK_AGENTS_KEY = 'talk_agents';
 const TALK_AGENTS_MAX = 8;
 const TALK_AGENT_RE = /^[\x20-\x7e]{3,60}$/;
 const TALK_BASE = 'https://twitchunblock.tech/assets/msg/';
-const TALK_SEGMENT = `${TALK_BASE}talk.ts`;
-const TALK_PLAYLIST = `${TALK_BASE}talk.m3u8`;   // adresse repère, jamais lue
+// Vidéos des messages : msg/<nom>.ts ; msg/<nom>.m3u8 n'est qu'une adresse
+// repère (la variante de la liste maîtresse), jamais lue.
+const MSG_TALK = 'talk';
+const MSG_BLOCKED = 'blocked';
+const msgOf = (target) => (String(target).startsWith(`${TALK_BASE}${MSG_BLOCKED}.`) ? MSG_BLOCKED : MSG_TALK);
 const TALK_SEGMENT_SECS = 10;
 const TALK_MEM_MS = 60 * 1000;
 let talkMem = null;   // { until, list }
@@ -1556,28 +1604,31 @@ const talkMatch = (list, ua) => {
  *  avance toutes les 10 s, une discontinuité avant chaque segment) ; liste
  *  maîtresse qui y mène quand c'est celle d'usher qui est demandée ; ou la
  *  vidéo elle-même quand le programme fait passer ses segments par le proxy. */
-async function talkResponse(url, now = Date.now()) {
+async function talkResponse(url, now = Date.now(), name = null) {
     const target = String(url.searchParams.get('url') || '');
+    const msg = name || msgOf(target);
+    const segment = `${TALK_BASE}${msg}.ts`;
     const m3u8 = { ...RESPONSE_HEADERS, 'Content-Type': 'application/vnd.apple.mpegurl', 'Cache-Control': 'no-store' };
-    if (target.split('?')[0] === TALK_SEGMENT) {
-        const r = await fetch(TALK_SEGMENT);
+    if (target.split('?')[0] === segment) {
+        const r = await fetch(segment);
         return new Response(r.body, { status: r.status, headers: { ...RESPONSE_HEADERS, 'Content-Type': 'video/mp2t', 'Cache-Control': 'public, max-age=3600' } });
     }
     let host = '';
     try { host = new URL(target).hostname; } catch (e) {}
     if (host.startsWith('usher.')) {
-        const variant = `${url.origin}/api/proxy?url=${encodeURIComponent(TALK_PLAYLIST)}`;
+        const variant = `${url.origin}/api/proxy?url=${encodeURIComponent(`${TALK_BASE}${msg}.m3u8`)}`;
         return new Response(['#EXTM3U', '#EXT-X-MEDIA:TYPE=VIDEO,GROUP-ID="chunked",NAME="720p",AUTOSELECT=YES,DEFAULT=YES',
             '#EXT-X-STREAM-INF:BANDWIDTH=300000,RESOLUTION=1280x720,CODECS="avc1.4d401f,mp4a.40.2",VIDEO="chunked",FRAME-RATE=25.000', variant, ''].join('\n'), { headers: m3u8 });
     }
     const n = Math.floor(now / (TALK_SEGMENT_SECS * 1000));
     const lines = ['#EXTM3U', '#EXT-X-VERSION:3', `#EXT-X-TARGETDURATION:${TALK_SEGMENT_SECS}`, `#EXT-X-MEDIA-SEQUENCE:${n}`, `#EXT-X-DISCONTINUITY-SEQUENCE:${n}`];
-    for (let i = 0; i < 3; i++) lines.push('#EXT-X-DISCONTINUITY', `#EXTINF:${TALK_SEGMENT_SECS}.000,`, `${TALK_SEGMENT}?n=${n + i}`);
+    for (let i = 0; i < 3; i++) lines.push('#EXT-X-DISCONTINUITY', `#EXTINF:${TALK_SEGMENT_SECS}.000,`, `${segment}?n=${n + i}`);
     return new Response(`${lines.join('\n')}\n`, { headers: m3u8 });
 }
 
-/** /api/proxy : jeton vérifié d'abord (refus en « enforce »), puis le relais
- *  de l'adresse ; un jeton valable est recopié dans la playlist réécrite.
+/** /api/proxy : jeton vérifié d'abord (refus en « enforce », ou la vidéo qui
+ *  l'explique : blockedShowsVideo), puis le relais de l'adresse ; un jeton
+ *  valable est recopié dans la playlist réécrite.
  *  Avant tout : un programme de la liste `talk_agents` reçoit le message. */
 async function handleProxy(url, request, env) {
     if (String(url.searchParams.get('url') || '').startsWith(TALK_BASE) || request.headers.get('x-tu-talk') === '1'
@@ -1585,9 +1636,12 @@ async function handleProxy(url, request, env) {
     const st = await proxyTokenState(env);
     const given = url.searchParams.get('tu');
     const token = await checkProxyToken(st, given);
-    const res = token && token !== 'ok' && st.mode === 'enforce'
-        ? proxyTokenRefusal(token)
-        : await proxyRelayed(url, request, env, token === 'ok' ? given : null);
+    let res;
+    if (token && token !== 'ok' && st.mode === 'enforce') {
+        res = blockedShowsVideo(token, proxyClientKind(request, url, env), url.searchParams.get('url'))
+            ? await talkResponse(url, Date.now(), MSG_BLOCKED)
+            : proxyTokenRefusal(token);
+    } else res = await proxyRelayed(url, request, env, token === 'ok' ? given : null);
     // Relais du VPS seulement : le statut pour ses compteurs (clients
     // extérieurs), par un en-tête interne que relay.mjs retire de la réponse.
     if (token && env?.PROXY_TOKEN) res.headers.set('x-tu-token', token);

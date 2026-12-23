@@ -16,7 +16,10 @@
 //  - le message à un programme extérieur (talk_agents) : Worker (agent,
 //    liste maîtresse, en-tête des relais, adresses du message) et relais
 //    (liste reçue par /minutes, adresse retenue, jamais le site, nos apps ni
-//    un jeton, liste vidée).
+//    un jeton, liste vidée) ;
+//  - la vidéo du refus en mode enforce (msg/blocked.ts) : playlists
+//    seulement, jamais au site, pas aux apps dont le jeton est faux ou
+//    expiré, Worker et relais (en-tête interne x-tu-ours).
 // Lancer : node tools/proxy-token-server-check.mjs (Node 22.13 ou plus).
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
@@ -182,7 +185,8 @@ test('enforce : 403 « Token required » sans jeton valable, et seulement là', 
   const key = expectedKey(), now = Date.now()
   const cases = [['', 'none'], ['abc', 'bad'], [TOKEN.slice(0, -2) + 'xx', 'bad'], [craft(key, now - 10 * 60_000), 'expired'], [craft(key, now + 48 * 3600_000), 'bad']]
   for (const [tu, why] of cases) {
-    const res = await ask(`${PLAYLIST}${tu ? `&tu=${encodeURIComponent(tu)}` : ''}`)
+    // Depuis le site : toujours le refus (les autres : test « vidéo du refus »).
+    const res = await ask(`${PLAYLIST}${tu ? `&tu=${encodeURIComponent(tu)}` : ''}`, { headers: { Origin: 'https://twitchunblock.tech' } })
     assert.equal(res.status, 403, why)
     assert.equal(await res.text(), 'Token required')
     assert.equal(res.headers.get('X-TU-Token'), why)
@@ -378,6 +382,85 @@ test('message (relais) : liste du Worker ; agent puis même adresse sous un autr
   assert.equal(await (await onRelay(FOREIGN, TALK_UA)).text(), 'Hôte non autorisé')
   assert.equal(await (await onRelay(FOREIGN, UNKNOWN_UA)).text(), 'Hôte non autorisé')
   assert.ok(!relay.log.includes('127.0.0.1'), 'jamais d’adresse au journal')
+})
+
+// ── Vidéo du refus en mode enforce (msg/blocked.ts) ──────────────────────
+const isBlocked = (text) => /https:\/\/twitchunblock\.tech\/assets\/msg\/blocked\.ts\?n=\d+/.test(text)
+const withTu = (path, tu) => `${path}${tu ? `&tu=${encodeURIComponent(tu)}` : ''}`
+const TWITCH_SEGMENT = viaProxy('https://video-edge-c1.fra02.abs.hls.ttvnw.net/v1/segment/A.ts')
+
+test('vidéo du refus (Worker) : playlist sans jeton, jamais au site, pas à une app au jeton faux ou expiré', async () => {
+  await setMode('enforce')
+  const key = expectedKey(), now = Date.now()
+  const stale = craft(key, now - 10 * 60_000)
+  // Sans jeton ni Origin (vieille version d'app, programme) : maîtresse
+  // d'usher vers la variante repère, qui donne la boucle.
+  const master = await ask(PLAYLIST)
+  assert.equal(master.status, 200)
+  assert.match(master.headers.get('content-type'), /mpegurl/)
+  const mt = await master.text()
+  assert.match(mt, /#EXT-X-STREAM-INF:[^\n]*RESOLUTION=1280x720/)
+  const variant = mt.split('\n').find((l) => l.startsWith('https://w.test/api/proxy?url='))
+  assert.ok(variant && decodeURIComponent(variant).endsWith('/assets/msg/blocked.m3u8'), mt)
+  const loop = await (await ask(variant.slice('https://w.test'.length))).text()
+  assert.ok(isBlocked(loop) && !isTalk(loop), loop)
+  assert.equal(loop.match(/#EXTINF:10\.000,\n/g)?.length, 3)
+  assert.ok(!/#EXT-X-ENDLIST/.test(loop), 'en boucle, sans fin')
+  assert.ok(isBlocked(await (await ask(VARIANT)).text()), 'variante demandée directement')
+  // Segment de la vidéo passé par le proxy : la vidéo, en MPEG-TS.
+  const seg = await ask(viaProxy('https://twitchunblock.tech/assets/msg/blocked.ts?n=3'))
+  assert.equal(seg.headers.get('content-type'), 'video/mp2t')
+  assert.equal(new Uint8Array(await seg.arrayBuffer())[0], 0x47)
+  // Le site (et ses aperçus, l'app des TV LG) : toujours le refus.
+  for (const origin of ['https://twitchunblock.tech', 'https://test-17d298.twitchunblock-web.pages.dev', 'https://w.test', 'file://com.mxfia19.twitchunblock-webos']) {
+    for (const tu of ['', 'abc', stale]) assert.equal((await ask(withTu(VARIANT, tu), { headers: { Origin: origin } })).status, 403, `${origin} ${tu}`)
+  }
+  assert.equal((await ask(VARIANT, { headers: { Origin: 'null', 'User-Agent': 'Mozilla/5.0 (Web0S; Linux/SmartTV)' } })).status, 403, 'TV LG')
+  // Sans Origin (une app, pour le Worker) : jeton faux ou expiré → le refus,
+  // qui lui fait reprendre un jeton.
+  for (const tu of ['abc', stale]) {
+    const res = await ask(withTu(VARIANT, tu))
+    assert.equal(res.status, 403, tu)
+    assert.ok(['bad', 'expired'].includes(res.headers.get('X-TU-Token')))
+  }
+  // Un autre site : la vidéo, avec ou sans jeton.
+  for (const tu of ['', 'abc', stale]) assert.ok(isBlocked(await (await ask(withTu(VARIANT, tu), { headers: { Origin: 'https://other.example' } })).text()), tu)
+  assert.ok(isBlocked(await (await ask(VARIANT, { headers: { Origin: 'null' } })).text()), '« null » hors TV LG')
+  // Pas une playlist (segment de Twitch, autre hôte) : le refus.
+  assert.equal((await ask(TWITCH_SEGMENT)).status, 403)
+  assert.equal(await (await ask(FOREIGN)).text(), 'Token required')
+  // Jeton valable : la vraie liste.
+  const real = await (await ask(withTu(PLAYLIST, TOKEN))).text()
+  assert.ok(real.includes('video-weaver') && !isBlocked(real), real)
+  // count : jamais la vidéo.
+  await setMode('count')
+  assert.ok(!isBlocked(await (await ask(PLAYLIST)).text()))
+})
+
+test('vidéo du refus (relais) : selon l’origine et l’agent du spectateur (x-tu-ours)', async () => {
+  env.STATS_RELAYS = `r1=${RELAY}`
+  await setMode('enforce')
+  const stale = craft(expectedKey(), Date.now() - 10 * 60_000)
+  const onRelayWith = (path, headers) => realFetch(`${RELAY}${path}`, { headers })
+  // Programme extérieur (agent inconnu) : la vidéo, avec ou sans jeton.
+  for (const tu of ['', 'abc', stale]) assert.ok(isBlocked(await (await onRelay(withTu(VARIANT, tu), UNKNOWN_UA)).text()), tu)
+  // Vieille version d'app (agent connu, sans jeton) : la vidéo.
+  assert.ok(isBlocked(await (await onRelay(VARIANT, ANDROID_UA)).text()))
+  // App à jour au jeton faux ou expiré : le refus, montré.
+  for (const tu of ['abc', stale]) {
+    const res = await onRelay(withTu(VARIANT, tu), ANDROID_UA)
+    assert.equal(res.status, 403, tu)
+    assert.ok(['bad', 'expired'].includes(res.headers.get('x-tu-token')))
+  }
+  // Le site : toujours le refus.
+  for (const tu of ['', 'abc']) assert.equal((await onRelayWith(withTu(VARIANT, tu), { 'User-Agent': UNKNOWN_UA, Origin: 'https://twitchunblock.tech' })).status, 403)
+  // En-tête interne envoyé par le spectateur : ignoré (le relais refait les siens).
+  assert.ok(isBlocked(await (await onRelayWith(VARIANT, { 'User-Agent': UNKNOWN_UA, 'x-tu-ours': 'site' })).text()))
+  // Pas une playlist : le refus ; et l'en-tête interne du statut n'est pas
+  // montré sur la vidéo.
+  assert.equal((await onRelay(TWITCH_SEGMENT, UNKNOWN_UA)).status, 403)
+  assert.equal((await onRelay(VARIANT, UNKNOWN_UA)).headers.get('x-tu-token'), null)
+  await setMode('count')
 })
 
 // ── Clients extérieurs (clients.mjs) ──────────────────────────────────────
