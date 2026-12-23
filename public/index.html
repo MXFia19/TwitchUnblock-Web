@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <!-- Scripts permis : voir tools/csp-check.mjs (--fix pour la réécrire). -->
-    <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-Rtnbhx5VfPkuyDvp+/4Dq1lUI3ntGlcGDAzyhPAlzx8=' 'sha256-ip0NzaIMy8SS2U8+y3rLMXnsTqUGiaVvDMs0PPl/eBI=' 'unsafe-hashes' 'sha256-QmnStxqso8h8q+Lzomn4sgX3wbb3qV2kCVbXCao+LKo=' 'sha256-9f8ZK5epjuMsYtXFjPqrgJI0L4QOAUYmJdHtT+RSH/c=' 'sha256-HEtgAEnR39SNMgVKr/R3ondtleYyoCfgCR4MmOCP4KU=' https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.20/hls.min.js; worker-src 'self' blob:; object-src 'none'; base-uri 'none'">
+    <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-Rtnbhx5VfPkuyDvp+/4Dq1lUI3ntGlcGDAzyhPAlzx8=' 'sha256-Zya/5JJSnLzyxxr2lahuQKg6ScAEDynJlOr1TG0hVRY=' 'unsafe-hashes' 'sha256-QmnStxqso8h8q+Lzomn4sgX3wbb3qV2kCVbXCao+LKo=' 'sha256-9f8ZK5epjuMsYtXFjPqrgJI0L4QOAUYmJdHtT+RSH/c=' 'sha256-HEtgAEnR39SNMgVKr/R3ondtleYyoCfgCR4MmOCP4KU=' https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.20/hls.min.js; worker-src 'self' blob:; object-src 'none'; base-uri 'none'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0f0c16" />
     <meta name="description" content="Regarder les lives et VODs Twitch sans abonnement, avec le chat." />
@@ -76,14 +76,12 @@
       })()
     </script>
     <script>
-      // Ce que cette interface n'a pas encore s'ouvre dans l'ancienne page :
-      // notifications, et la TV. Mêmes
-      // adresses que routeOf (client/src/router.ts).
+      // the old page opens what this interface doesn't have yet, and the whole site on
+      // browsers without popovers (Chrome 113, Safari 16, LG TVs before 2025).
+      // must match routeOf (client/src/router.ts)
       (function () {
         var q = new URLSearchParams(location.search)
-        var tv = q.get('tv')
-        try { if (tv === null) tv = sessionStorage.getItem('tu_tv') } catch (e) {}
-        var isTv = tv !== null ? tv !== '0' && tv !== 'off' : /web0s|webos/i.test(navigator.userAgent)
+        var isOld = !('popover' in HTMLElement.prototype)
         var path = location.pathname
         var filter = q.get('filter')
         var isVideo = /^\/videos\/\d{6,}\/?$/i.test(path)
@@ -96,7 +94,7 @@
         var isOther = ['update', 'install'].some(function (k) { return q.has(k) })
           || (id !== null && !/^\d{6,}$/.test(id))
           || (!isVideo && !isClip && !isSchedule && /^\/(?!directory\/)[^/]+\/[^/]+/i.test(path))
-        if (isTv || isOther) {
+        if (isOld || isOther) {
           try { sessionStorage.setItem('tu_classic', location.pathname + location.search + location.hash) } catch (e) {}
           location.replace('/classic.html')
         } else if (q.has('notif')) {
