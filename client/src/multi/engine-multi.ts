@@ -120,23 +120,8 @@ export function showMulti(videos: string[]) {
   else multi.open()
 }
 
-/** adds it, or takes it out. `at`: where to start a recorded video, in seconds */
-export function toggleTile({ key, vod, login, name }: Tile, { title = '', at = 0 } = {}) {
-  if (vod && state.tiles.some((x) => x.key === key)) return multi.toggleVod(vod)
-  if (vod) return multi.toggleVod(vod, { name, title, channel: login, at })
-  multi.toggle(login, name)
-}
-
-/** goes to the multi-live once it is in. with four already, the engine says so and nothing moves */
-export function addTile(tile: Tile, from: { title?: string; at?: number }) {
-  toggleTile(tile, from)
-  const keys = state.tiles.map((x) => x.key)
-  if (keys.includes(tile.key)) navigate(PATHS.multi(keys))
-}
-
-export const liveTile = (login: string, name: string): Tile => ({ key: login, vod: '', login, name })
-export const videoTile = (id: string, login: string, name: string): Tile => ({ key: `v:${id}`, vod: id, login, name })
-
+/** adds a live channel, or takes it out */
+export const toggleChannel = multi.toggle as (login: string, name: string) => void
 /** a channel, or a video's link or number. false when it is neither */
 export const addToMulti = multi.addInput as (text: string) => boolean
 /** gives a tile the sound */

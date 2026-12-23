@@ -4,7 +4,7 @@ import { t } from '../i18n'
 import { cn } from '../lib/cn'
 import { popoverDropdown, resizeToContent } from '../lib/surface'
 import type { Async } from '../lib/useAsync'
-import { addToMulti, liveTile, toggleTile, useMulti } from '../multi/engine-multi'
+import { addToMulti, toggleChannel, useMulti } from '../multi/engine-multi'
 import { Avatar } from './Avatar'
 import { Icon } from './Icon'
 import { SharedLayoutBg } from './SharedLayoutBg'
@@ -54,7 +54,7 @@ export function AddVideos({ followed, hasButton }: Props) {
     if (!query) return
     const first = isName && found.q === query ? found.channels[0] : undefined
     if (first ? !isIn(first.login) : true) {
-      if (first) toggleTile(liveTile(first.login, first.name))
+      if (first) toggleChannel(first.login, first.name)
       else if (!addToMulti(query)) return
     }
     setQ('')
@@ -108,7 +108,7 @@ export function AddVideos({ followed, hasButton }: Props) {
                         <button
                           type="button"
                           aria-pressed={isIn(c.login)}
-                          onClick={() => toggleTile(liveTile(c.login, c.name))}
+                          onClick={() => toggleChannel(c.login, c.name)}
                           className="flex w-full items-center gap-3 rounded-lg px-2.5 py-1.5 text-left text-sm focus-visible:outline-none"
                         >
                           <Avatar src={c.avatar} name={c.name} className="size-8 text-sm" />

@@ -1,13 +1,11 @@
 import type { ReactNode } from 'react'
-import { formatDuration, isUnlisted, knownChannel, watchedRatio, type Video } from '../engine'
+import { formatDuration, isUnlisted, watchedRatio, type Video } from '../engine'
 import { t, ui } from '../i18n'
 import { cardEntrance } from '../lib/cardEntrance'
 import { dateLabel, viewersShort } from '../lib/format'
-import { videoTile } from '../multi/engine-multi'
 import { useAccountProgress } from '../progress-sync'
 import { PATHS } from '../router'
 import { Icon } from './Icon'
-import { CardMultiToggle } from './MultiToggle'
 import { SkeletonReveal } from './SkeletonReveal'
 import { GRID, StreamSkeleton } from './StreamGrid'
 
@@ -78,7 +76,6 @@ function RecordedCard({ video: v }: { video: Video }) {
       length={v.length > 0 ? formatDuration(v.length) : ''}
       views={v.views}
       meta={[dateLabel(v.date), v.game]}
-      action={!isUnlisted(v.id) && <CardMultiToggle tile={videoTile(v.id, v.login, knownChannel(v.login)?.name ?? v.login)} title={v.title} />}
     >
       {isUnlisted(v.id) && (
         <span className="grid size-full place-items-center text-subtle">

@@ -9,7 +9,6 @@ import { t, ui } from '../i18n'
 import { logError, logPlaybackStop } from '../journal'
 import { dateLabel } from '../lib/format'
 import { useAsync, type Async } from '../lib/useAsync'
-import { videoTile } from '../multi/engine-multi'
 import { mountPlayer, type EnginePlayer } from '../player/engine-player'
 import { flushOnPause, flushProgress, progressReady } from '../progress-sync'
 import { navigate, PATHS } from '../router'
@@ -17,9 +16,8 @@ import { isTv } from '../tv/remote'
 import { countPlay } from '../usage'
 import { ChannelAbout } from './ChannelAbout'
 import { CollectionQueue } from './CollectionQueue'
-import { MultiToggle } from './MultiToggle'
 import { WatchFrame, type FrameControls, type Hosts } from './WatchFrame'
-import { ACTION, ACTION_ICON, FollowButton, WatchHeader, WatchMessage } from './WatchParts'
+import { ACTION, FollowButton, WatchHeader, WatchMessage } from './WatchParts'
 
 type Status = 'loading' | 'playing' | 'missing' | 'error'
 
@@ -226,9 +224,6 @@ function VideoHeader({ info, followed, playback, canDownload }: HeaderProps) {
       actions={(
         <>
           {canDownload && !isTv && <button type="button" onClick={() => openDownload(downloadSource(info, playback.current))} className={ACTION}>{t('dl_download')}</button>}
-          {canDownload && !isUnlisted(info.id) && (
-            <MultiToggle tile={videoTile(info.id, login, info.channel.name)} title={info.title} position={() => playback.current.seconds} className={ACTION_ICON} />
-          )}
           <FollowButton key={login} login={login} followed={followed} />
         </>
       )}

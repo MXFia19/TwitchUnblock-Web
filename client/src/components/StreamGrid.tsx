@@ -3,10 +3,8 @@ import type { Stream } from '../engine'
 import { t, ui } from '../i18n'
 import { cardEntrance } from '../lib/cardEntrance'
 import { viewersLabel, viewersShort } from '../lib/format'
-import { liveTile } from '../multi/engine-multi'
 import { PATHS } from '../router'
 import { Avatar } from './Avatar'
-import { CardMultiToggle } from './MultiToggle'
 import { SkeletonReveal } from './SkeletonReveal'
 
 export const GRID = 'card-grid grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4'
@@ -54,9 +52,9 @@ export function StreamSkeleton({ hasPhoto = true }: { hasPhoto?: boolean }) {
 
 function StreamCard({ stream: s }: { stream: Stream }) {
   return (
-    <li className="group/card relative">
+    <li>
       <a href={PATHS.channel(s.login)} className="group block focus-visible:outline-none">
-        <span className="relative block aspect-video overflow-hidden rounded-xl bg-surface ring-2 ring-transparent transition-[box-shadow] duration-150 group-hover/card:ring-accent group-focus-visible:ring-accent">
+        <span className="relative block aspect-video overflow-hidden rounded-xl bg-surface ring-2 ring-transparent transition-[box-shadow] duration-150 group-hover:ring-accent group-focus-visible:ring-accent">
           {s.thumb && <img src={s.thumb} alt="" loading="lazy" className="img-edge size-full rounded-xl object-cover" />}
           <span className="absolute left-2 top-2 rounded-md bg-live px-1.5 py-0.5 text-xs font-medium text-white">{t('live_now')}</span>
           <span className="absolute bottom-2 left-2 rounded-md bg-black/70 px-1.5 py-0.5 text-xs tabular-nums text-white">
@@ -73,8 +71,6 @@ function StreamCard({ stream: s }: { stream: Stream }) {
           </span>
         </span>
       </a>
-      {/* over the picture, which keeps this shape */}
-      <span className="pointer-events-none absolute inset-x-0 top-0 aspect-video *:pointer-events-auto"><CardMultiToggle tile={liveTile(s.login, s.name)} /></span>
     </li>
   )
 }
