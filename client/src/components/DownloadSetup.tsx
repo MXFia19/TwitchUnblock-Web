@@ -6,6 +6,7 @@ import { t } from '../i18n'
 import { cn } from '../lib/cn'
 import { clampRange, isInside, moveEnd, moveStart, parseClock, pickChapter, toChapters, type Chapter, type Range } from '../lib/downloadRange'
 import { useAsync } from '../lib/useAsync'
+import { RadioChips } from './RadioChips'
 import './download.css'
 
 const TEN_MIN = 600
@@ -44,17 +45,7 @@ export function DownloadSetup({ source: s }: { source: DownloadSource }) {
 
   return (
     <div className="mt-5 grid gap-5">
-      <fieldset>
-        <Label as="legend">{t('quality')}</Label>
-        <div className="flex flex-wrap gap-1.5">
-          {qualities.map((q) => (
-            <label key={q} className="press cursor-pointer rounded-lg bg-surface px-3 py-1.5 text-sm font-medium text-muted shadow-field hover:text-fg has-checked:bg-accent has-checked:text-accent-fg has-checked:shadow-depth has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-fg">
-              <input type="radio" name="download-quality" value={q} checked={q === quality} onChange={() => setQuality(q)} className="sr-only" />
-              {qualityText(q)}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      <RadioChips name="download-quality" label={t('quality')} options={qualities.map((q) => ({ id: q, label: qualityText(q) }))} value={quality} onChange={setQuality} />
 
       {duration > 0 && (
         <>
@@ -114,9 +105,7 @@ function usePlan(links: Record<string, string>, quality: string): Plan | null | 
   return url ? plans[quality] : null
 }
 
-const Label = ({ as: Tag = 'span', children }: { as?: 'span' | 'legend'; children: ReactNode }) => (
-  <Tag className="mb-2 block text-sm text-muted">{children}</Tag>
-)
+const Label = ({ children }: { children: ReactNode }) => <span className="mb-2 block text-sm text-muted">{children}</span>
 
 type ChaptersProps = { chapters: Chapter[]; range: Range; onPick: (i: number) => void }
 
