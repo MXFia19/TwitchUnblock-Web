@@ -203,9 +203,9 @@ async function boot() {
   applyLayout()
   applyHomeTab()
   setupCategories()
-  loadAnnouncement(true)
+  // Annonce et sondage : la réponse gardée si elle a moins de 30 min.
+  loadNotices()
   api.refreshSources()
-  loadPoll(true)
   renderIcons()
   bindGlobal()
   initTv()   // mode TV (télécommande), voir tv.js
@@ -533,9 +533,13 @@ async function adoptToken(token, { silent = false } = {}) {
     api.getAvatars([session.login]).then((a) => { session.avatar = a[session.login] ?? null; renderAccount() })
   }
   if (session.userId) {
-    await pullSync()
+    // Relus il y a moins de 10 min dans ce navigateur (page rechargée,
+    // rouverte) : ce qui est ici est à jour, pas de relecture à l'ouverture
+    // (voir recentlyPulled). Un envoi relit toujours d'abord (flushSync).
+    if (!recentlyPulled(SYNC_PULLED_KEY, session.userId)) await pullSync()
     // Réglages du compte : relus au même moment, sans retenir l'ouverture.
-    syncPrefs({ pull: true })
+    // Ceux changés ici et pas encore partis partent quand même.
+    syncPrefs({ pull: !recentlyPulled(PREFS_PULLED_KEY, session.userId) })
     // Retours signés avec ce compte (autre appareil, navigateur vidé).
     recoverFeedback()
   }
@@ -688,6 +692,29 @@ function renderAccount() {
 const HISTORY_OWNER_KEY = 'tu_history_owner'
 const historyStashKey = (id) => `tu_history_acct_${id}`
 
+// Dernière relecture réussie de la sauvegarde et des réglages du compte, par
+// navigateur : { userId, at }. Chaque ouverture de page connectée relisait
+// les deux (deux GET, chacun précédé d'un préflight OPTIONS à cause du
+// jeton) : ~6 000 requêtes par jour sur le Worker en décembre 2026, souvent
+// pour une page rechargée quelques minutes après. Rien ne part sans une
+// relecture faite dans la page même (pulledFor, prefsExchange).
+const SYNC_PULLED_KEY = 'tu_sync_pulled'
+const PREFS_PULLED_KEY = 'tu_prefs_pulled'
+const PULL_FRESH = 10 * 60_000
+function notePulled(key, userId) {
+  try { localStorage.setItem(key, JSON.stringify({ userId: String(userId), at: Date.now() })) } catch {}
+}
+/** Relu pour ce compte il y a moins de 10 min (et pas dans le futur) ? La
+ *  sauvegarde, seulement si l'historique d'ici est bien le sien. */
+function recentlyPulled(key, userId) {
+  try {
+    const v = JSON.parse(localStorage.getItem(key) || 'null')
+    const age = Date.now() - Number(v?.at)
+    if (!v || v.userId !== String(userId) || !(age >= 0 && age < PULL_FRESH)) return false
+    return key !== SYNC_PULLED_KEY || localStorage.getItem(HISTORY_OWNER_KEY) === String(userId)
+  } catch { return false }
+}
+
 /** Renvoie le dernier envoi en cours, s'il y en a un (voir logout). */
 function stashAccountHistory() {
   const id = session.userId
@@ -702,6 +729,7 @@ function stashAccountHistory() {
   syncDirty = false
   lastSyncBody = ''
   pulledFor = null
+  try { localStorage.removeItem(SYNC_PULLED_KEY); localStorage.removeItem(PREFS_PULLED_KEY) } catch {}
   renderContinue()
   renderRecentChannels()
   return sent
@@ -761,6 +789,7 @@ async function pullSync() {
   if (data) {
     // Relecture réussie : les envois peuvent partir (voir flushSync).
     pulledFor = userId
+    notePulled(SYNC_PULLED_KEY, userId)
     // Effacée sur un autre appareil (génération plus haute que celle connue
     // ici) : la position d'ici date d'avant, celle du compte la remplace —
     // même plus basse, ou aucune. Sauf un effacement d'ici pas encore parti.
@@ -917,8 +946,11 @@ function flushSync({ force = false } = {}) {
 setInterval(() => flushSync(), 60_000)
 // Fermeture d'onglet, changement d'appli sur mobile : dernier envoi.
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { flushSync({ force: true }); flushPrefs() }
-  else { loadAnnouncement(); api.refreshSources(); loadPoll(); checkRecapReady(); refreshFeedbackInbox(); revalidateSession({ spaced: true }) }
+  // Onglet masqué : l'envoi part, sauf s'il en est parti un il y a moins de
+  // 2 min (allers-retours entre onglets). La fermeture (pagehide) envoie
+  // toujours.
+  if (document.hidden) { flushSync({ force: Date.now() - lastSyncAt >= 2 * 60_000 }); flushPrefs() }
+  else { loadNotices(); api.refreshSources(); checkRecapReady(); refreshFeedbackInbox(); revalidateSession({ spaced: true }) }
 })
 // Réponses aux retours envoyés d'ici : pastille sur les boutons de retour.
 // Après l'évaluation du module : ces fonctions lisent des constantes
@@ -1282,6 +1314,7 @@ async function prefsExchange({ pull = false, retry = false } = {}) {
   // Rien ne part sans une relecture réussie juste avant.
   const doc = await api.prefsPull(userId)
   if (!doc || session.userId !== userId || !prefsOn()) return
+  notePulled(PREFS_PULLED_KEY, userId)
   const remote = doc.sections && typeof doc.sections === 'object' ? doc.sections : {}
   // Relu : changé ici (ou dans un autre onglet) pendant la relecture.
   st = prefsState()
@@ -9238,14 +9271,77 @@ async function reactToAnnouncement(a, emoji) {
   annReactQueue = annReactQueue.then(send, send)
   return annReactQueue
 }
+// ── Annonce et sondage : un seul appel, au plus toutes les 30 min ─────────
+// GET /api/notices (Worker, handleNotices) rend les deux d'un coup. Requête
+// simple, sans en-tête particulier : pas de préflight OPTIONS. Avant, chaque
+// ouverture de page et chaque retour sur l'onglet faisaient deux appels
+// (dont un POST JSON précédé de son préflight) : plus d'un tiers des
+// requêtes du jour du Worker en décembre 2026. La dernière réponse est
+// gardée ici : une page rechargée ou rouverte dans les 30 min la montre sans
+// rien demander. Un vote ou la fin d'un sondage relisent aussitôt (force).
+// Worker d'avant cette route (404) : les deux anciens appels.
+const NOTICES_KEY = 'tu_notices'
+const NOTICES_EVERY = 30 * 60_000
 let annFetchedAt = 0
 let annCurrent = null
-async function loadAnnouncement(force = false) {
-  if (!force && Date.now() - annFetchedAt < 5 * 60_000) return renderAnnouncement()
-  // Réserve du quota du Worker (api.js) : l'annonce déjà là reste, sans relecture.
-  if (api.quotaPaused()) return renderAnnouncement()
+let noticesRun = null
+/** Dernière réponse gardée (du même Worker), ou null. */
+function storedNotices() {
+  try {
+    const v = JSON.parse(localStorage.getItem(NOTICES_KEY) || 'null')
+    return v && typeof v === 'object' && Number(v.at) > 0 && v.api === api.API_URL ? v : null
+  } catch { return null }
+}
+function saveNotices(at) {
+  try { localStorage.setItem(NOTICES_KEY, JSON.stringify({ at, api: api.API_URL, announcement: annCurrent, poll: pollData })) } catch {}
+}
+/** Annonce et sondage relus si la dernière lecture (ici ou dans un autre
+ *  onglet) date de plus de 30 min, ou tout de suite avec `force`. */
+function loadNotices(force = false) {
+  if (!noticesRun) noticesRun = fetchNotices(force).finally(() => { noticesRun = null })
+  return noticesRun
+}
+async function fetchNotices(force) {
+  const kept = storedNotices()
+  if (kept && (annFetchedAt < kept.at || pollFetchedAt < kept.at)) {
+    // Lu par un autre onglet, ou avant le rechargement de la page.
+    annCurrent = kept.announcement ?? null
+    pollData = kept.poll && typeof kept.poll === 'object' ? kept.poll : null
+    annFetchedAt = pollFetchedAt = kept.at
+  }
+  const last = Math.min(annFetchedAt, pollFetchedAt)
+  const age = Date.now() - last
+  // Réserve du quota du Worker (api.js) : ce qui est déjà là reste, sans relecture.
+  // Une date dans le futur (horloge reculée) ne bloque pas la relecture.
+  if ((!force && age >= 0 && age < NOTICES_EVERY) || api.quotaPaused()) {
+    renderAnnouncement()
+    renderPoll()
+    return
+  }
   try {
     // `p=web` : une annonce réservée au site ou à l'app (Worker, announcementFor).
+    const res = await fetch(`${api.API_URL}/api/notices?p=web&device=${encodeURIComponent(usage.installId())}`, { cache: 'no-store' })
+    api.noteQuotaHint(res)
+    if (res.status === 404) {
+      await Promise.all([loadAnnouncement(true), loadPoll(true, { old: true })])
+      if (annFetchedAt && pollFetchedAt) saveNotices(Math.min(annFetchedAt, pollFetchedAt))
+      return
+    }
+    if (!res.ok) return
+    const data = await res.json()
+    annCurrent = data.announcement ?? null
+    pollData = data.poll && typeof data.poll === 'object' ? data.poll : null
+    annFetchedAt = pollFetchedAt = Date.now()
+    saveNotices(annFetchedAt)
+  } catch { return }
+  renderAnnouncement()
+  renderPoll()
+}
+/** Ancien appel de l'annonce seule (Worker sans /api/notices). */
+async function loadAnnouncement(force = false) {
+  if (!force && Date.now() - annFetchedAt < NOTICES_EVERY) return renderAnnouncement()
+  if (api.quotaPaused()) return renderAnnouncement()
+  try {
     const res = await fetch(`${api.API_URL}/api/announcement?p=web`, { cache: 'no-store' })
     api.noteQuotaHint(res)
     if (!res.ok) return
@@ -9303,8 +9399,11 @@ let pollPicks = null      // plusieurs choix : cochés, pas encore envoyés
 let pollEditing = false   // « Changer mon vote » : choix rouverts
 let pollSending = false
 let pollEndTimer = 0
-async function loadPoll(force = false) {
-  if (!force && Date.now() - pollFetchedAt < 5 * 60_000) return renderPoll()
+/** Sondage relu : avec l'annonce (loadNotices), sauf `old` (Worker sans
+ *  /api/notices), l'ancien appel seul. */
+async function loadPoll(force = false, { old = false } = {}) {
+  if (!old) return loadNotices(force)
+  if (!force && Date.now() - pollFetchedAt < NOTICES_EVERY) return renderPoll()
   // Réserve du quota du Worker (api.js) : le sondage déjà là reste, sans relecture.
   if (api.quotaPaused()) return renderPoll()
   try {
@@ -9338,6 +9437,9 @@ async function votePoll(choices) {
     const data = res.ok ? await res.json().catch(() => null) : null
     if (!data?.poll) throw new Error(String(res.status))
     pollData = { poll: data.poll, mine: data.mine, results: data.results }
+    // Gardé avec l'annonce : une page rouverte montre ce vote (date de
+    // lecture inchangée, l'annonce n'a pas été relue).
+    if (storedNotices()) saveNotices(Math.min(annFetchedAt, pollFetchedAt))
     pollPicks = null
     pollEditing = false
   } catch { toast(t('poll_failed')) }

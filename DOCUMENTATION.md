@@ -740,7 +740,7 @@ The Twitch accounts in `ADMIN_TWITCH_IDS` (the site owner's) get developer tools
 **The owner's dashboard** (`/dashboard`, linked from the developer tools on `/stats`; in French): opens only with the owner's Twitch account, checked by the Worker on each request (`GET /api/admin/dashboard`). Anyone else gets a page without any number.
 
 <a id="live-source-list"></a>
-**Live source list** (`/dashboard#sources`): adds, names, moves or turns off a relay for everyone, without an app update. The website, the LG TV app and the iPhone, Apple TV and Android apps read `GET /api/sources` when they open (10 minutes apart at least), and again after a relay didn't answer, then keep the last list on the device.
+**Live source list** (`/dashboard#sources`): adds, names, moves or turns off a relay for everyone, without an app update. The website, the LG TV app and the iPhone, Apple TV and Android apps read `GET /api/sources` when they open (10 minutes apart at least; an hour on the website and the phone apps 🧪), and again after a relay didn't answer, then keep the last list on the device.
 
 - **Answer:** `{ v: 1, sources: [{ id, url?, country?, name? }] }`, the active ones only, in the automatic order; `country` (`RO`) is named in each viewer's language. Cached for a minute. 503 when the database can't be read: everyone keeps their list.
 - **Changes:** `GET`/`POST /api/admin/sources`, the owner's Twitch account only, written to the admin log. Each relay's `/health` is checked first: one that doesn't answer, or doesn't share its live openings, is refused (409) unless confirmed. `{ "reset": true }` brings the original list back (Moldova, then official Twitch).
@@ -878,6 +878,27 @@ knew how to.
 - CORS preflight answers (`OPTIONS`) carry `Access-Control-Max-Age`: browsers
   keep them (Chrome 2 hours, Firefox a day, Safari 10 minutes) instead of
   asking again before each count, backup or poll, which each cost a request.
+- **Fewer requests in the first place** 🧪 (December 2026: the site's audience
+  doubled and the Worker reached ~72,000 requests a day, two thirds of them
+  from the website). The website asks for the announcement and the poll in
+  one plain `GET /api/notices?p=web&device=…` (`{ announcement, poll }`, the
+  same answers as `/api/announcement` and `/api/poll`, which stay for the
+  apps and older pages), at most every 30 minutes, opening a page and coming
+  back to the tab included: the last answer is kept in the browser
+  (`tu_notices`) and shown in between; a vote, or a poll that has just ended,
+  reads again at once. Its usage count goes as plain text with the Twitch
+  token in the body (`auth`) rather than an `Authorization` header: like
+  `/api/notices`, a request without custom headers needs no preflight. The
+  live source list is read at most once an hour (sooner after a relay
+  failure). A page opened again within 10 minutes of the last read of the
+  backup and the synced settings, in that browser and for that account
+  (`tu_sync_pulled`, `tu_prefs_pulled`), skips those two reads: nothing is
+  sent without a read made in the page itself first. Hiding the tab sends
+  the backup unless one left less than 2 minutes earlier (closing it always
+  sends). The iPhone, Apple TV and Android apps read the announcement and the
+  poll every 30 minutes at most, the source list every hour, the backup and
+  settings when coming back every 30 minutes, and send channel points
+  minutes through the fallback Worker first.
 
 ### Database backup (daily)
 

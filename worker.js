@@ -63,7 +63,7 @@ const QUOTA_KEY = 'ops_quota';
 const QUOTA_FRESH_MS = 30 * 60 * 1000;
 // Relu dans D1 au plus une fois par minute et par instance.
 const QUOTA_MEM_MS = 60 * 1000;
-const QUOTA_HINT_ROUTES = new Set(['/api/ping', '/api/stats', '/api/announcement', '/api/poll', '/api/bot-commands/moobot']);
+const QUOTA_HINT_ROUTES = new Set(['/api/ping', '/api/stats', '/api/announcement', '/api/poll', '/api/notices', '/api/bot-commands/moobot']);
 const QUOTA_PLAYBACK_ROUTES = new Set(['/api/get-live', '/api/get-channel-videos', '/api/get-m3u8', '/api/proxy', '/api/vod-master', '/api/recover-list', '/api/recover-resolve', '/api/token']);
 let quotaMem = null;   // { until, value: { day, requests, at } | null }
 
@@ -222,6 +222,8 @@ export default {
                 case '/api/announcement/react': return await handleAnnouncementReact(request, env);
                 // Sondages (lecture et vote publics, création admin ou bot)
                 case '/api/poll': return quotaHint(await handlePollState(request, env), level);
+                // Annonce et sondage en un seul appel simple (site)
+                case '/api/notices': return quotaHint(await handleNotices(request, env), level);
                 case '/api/poll/vote': return await handlePollVote(request, env);
                 case '/api/admin/poll': return await audited(request, env, ctx, (r) => handleAdminPoll(r, env));
                 // Retours (bug, idée) du site et de l'app
@@ -288,8 +290,15 @@ async function tokenUserId(request) {
 
 /** Compte Twitch du jeton présenté (`Authorization: Bearer …`), ou null. */
 async function tokenIdentity(request) {
-    const auth = request.headers.get('Authorization') || '';
-    const token = auth.replace(/^(Bearer|OAuth)\s+/i, '').trim();
+    return tokenIdentityOf(request.headers.get('Authorization') || '');
+}
+
+/** Compte Twitch d'un jeton (« Bearer … », « OAuth … » ou nu), ou null. Le
+ *  ping du site le met dans son corps : sans en-tête Authorization, la
+ *  requête reste « simple » et le navigateur n'envoie pas de préflight
+ *  OPTIONS, qui compte aussi dans le quota du jour. */
+async function tokenIdentityOf(auth) {
+    const token = String(auth || '').replace(/^(Bearer|OAuth)\s+/i, '').trim();
     if (!token || token.length > 200) return null;
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
     const key = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -2271,7 +2280,11 @@ async function handlePing(request, env) {
     // Connecté à Twitch : on compte le COMPTE (un seul, quel que soit le
     // nombre d'appareils ou de navigateurs), clé `usage_a_<id Twitch>`.
     // Sinon l'identifiant aléatoire de l'appareil, clé `usage_<uuid>`.
-    const who = request.headers.get('Authorization') ? await tokenIdentity(request) : null;
+    // Le site met le jeton dans le corps (`auth`, voir tokenIdentityOf) ; les
+    // apps, dans l'en-tête.
+    const bodyAuth = typeof body.auth === 'string' ? body.auth.slice(0, 220) : '';
+    const who = request.headers.get('Authorization') ? await tokenIdentity(request)
+        : bodyAuth ? await tokenIdentityOf(bodyAuth) : null;
     const anonKey = USAGE_PREFIX + id;
     const key = who ? USAGE_ACCOUNT_PREFIX + who.userId : anonKey;
 
@@ -6233,6 +6246,24 @@ async function handlePollState(request, env) {
         if (POLL_DEVICE_RE.test(String(body.device || ''))) device = String(body.device).toLowerCase();
     } else if (request.method !== 'GET') return jsonError('Method Not Allowed', 405);
     return new Response(JSON.stringify(await pollState(env, await readPoll(env), device)), {
+        headers: { ...RESPONSE_HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+    });
+}
+
+// GET /api/notices?p=web&device=<id> → { announcement, poll: { poll, mine, results } }
+// L'annonce (handleAnnouncementGet) et le sondage (handlePollState) d'un coup.
+// Le site en faisait deux appels à chaque ouverture et à chaque retour sur
+// l'onglet, dont un POST JSON précédé d'un préflight OPTIONS : plus d'un
+// tiers des requêtes du jour en décembre 2026. Une requête GET simple, sans
+// en-tête particulier, n'a pas de préflight ; le site la relit au plus
+// toutes les 30 min (main.js, loadNotices).
+async function handleNotices(request, env) {
+    if (request.method !== 'GET') return jsonError('Method Not Allowed', 405);
+    if (!env.DB) return jsonResponse({ announcement: null, poll: { poll: null, mine: null, results: null } });
+    const raw = new URL(request.url).searchParams.get('device') || '';
+    const device = POLL_DEVICE_RE.test(raw) ? raw.toLowerCase() : null;
+    const [announcement, poll] = await Promise.all([readAnnouncement(env), readPoll(env)]);
+    return new Response(JSON.stringify({ announcement: announcementFor(announcement, request), poll: await pollState(env, poll, device) }), {
         headers: { ...RESPONSE_HEADERS, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
     });
 }

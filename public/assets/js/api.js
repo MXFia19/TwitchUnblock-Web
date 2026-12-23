@@ -1256,11 +1256,15 @@ export const extProxyIds = () => [...extProxies]
 export let LIVE_SOURCES = sourceList.map((s) => s.id)
 setSourceNames(sourceList)
 
-const SOURCES_EVERY = 10 * 60_000
+// Une heure : la liste change rarement (réglée à la main dans /dashboard), et
+// la relire à chaque retour sur l'onglet pesait ~5 000 requêtes par jour sur
+// le Worker (décembre 2026). Un relais en panne la fait relire plus tôt.
+const SOURCES_EVERY = 60 * 60_000
 let sourcesAsked = 0
-/** Relit la liste des sources du Worker : au démarrage (10 min au moins entre
- *  deux), et après l'échec d'un relais (`force`, 2 min). Pour les prochains
- *  directs ; celui qui joue n'est pas touché. */
+/** Relit la liste des sources du Worker : au démarrage et au retour sur la
+ *  page (une heure au moins entre deux), et après l'échec d'un relais
+ *  (`force`, 2 min). Pour les prochains directs ; celui qui joue n'est pas
+ *  touché. */
 export async function refreshSources({ force = false } = {}) {
   const now = Date.now()
   if (quotaPaused() || now - sourcesAsked < 2 * 60_000 || (!force && now - storedSources().at < SOURCES_EVERY)) return
