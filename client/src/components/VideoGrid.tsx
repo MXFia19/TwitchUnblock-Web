@@ -5,6 +5,7 @@ import { cardEntrance } from '../lib/cardEntrance'
 import { dateLabel, viewersShort } from '../lib/format'
 import { useAccountProgress } from '../progress-sync'
 import { PATHS } from '../router'
+import { VideoPreview } from './CardPreview'
 import { Icon } from './Icon'
 import { SkeletonReveal } from './SkeletonReveal'
 import { GRID, StreamSkeleton } from './StreamGrid'
@@ -36,6 +37,8 @@ type CardProps = {
   meta: string[]
   /** more videos behind it */
   isStack?: boolean
+  /** right over the picture, under the labels */
+  preview?: ReactNode
   /** over the picture, or in its place */
   children?: ReactNode
   /** a button of its own, not part of the link */
@@ -47,13 +50,14 @@ export const VideoCard = (props: CardProps) => <li className={CARD}><CardContent
 
 export const CARD = 'group/card relative'
 
-export function CardContent({ href, title, thumb, length, views, meta, isStack, children, action }: CardProps) {
+export function CardContent({ href, title, thumb, length, views, meta, isStack, preview, children, action }: CardProps) {
   return (
     <>
       <a href={href} className="group relative isolate block focus-visible:outline-none">
         {isStack && <span aria-hidden="true" className="absolute inset-x-3 -top-1.5 -z-10 h-6 rounded-xl bg-raised" />}
         <span className="relative block aspect-video overflow-hidden rounded-xl bg-surface ring-2 ring-transparent transition-[box-shadow] duration-150 group-hover/card:ring-accent group-focus-visible:ring-accent">
           {thumb && <img src={thumb} alt="" loading="lazy" className="img-edge size-full rounded-xl object-cover" />}
+          {preview}
           {length && <span className={`${PILL} bottom-2 left-2`}>{length}</span>}
           {views != null && <span className={`${PILL} bottom-2 right-2`}>{ui('views', { n: viewersShort(views) })}</span>}
           {children}
@@ -76,6 +80,7 @@ function RecordedCard({ video: v }: { video: Video }) {
       length={v.length > 0 ? formatDuration(v.length) : ''}
       views={v.views}
       meta={[dateLabel(v.date), v.game]}
+      preview={<VideoPreview id={v.id} length={v.length} />}
     >
       {isUnlisted(v.id) && (
         <span className="grid size-full place-items-center text-subtle">

@@ -340,8 +340,12 @@ export const hasOtherWorker = (base: string) => Boolean(api.hasOtherWorker(base)
 
 export type VideoMarkers = { chapters: { title: string; start: number }[]; muted: unknown[]; broadcastStart: number | null }
 export const getVideoMarkers = (id: string) => api.getVodMarkers(id) as Promise<VideoMarkers>
-/** thumbnails for the progress bar */
-export const getVideoStoryboard = (id: string) => api.getVodStoryboard(id) as Promise<unknown>
+/** pictures of the whole video, in sheets */
+export type Storyboard = { sheets: string[]; count: number; interval: number }
+export const getVideoStoryboard = (id: string) => api.getVodStoryboard(id) as Promise<Storyboard | null>
+type EngineStoryboard = Parameters<typeof api.paintStoryboard>[1]
+export const storyboardSheet = (sb: Storyboard, at: number) => api.storyboardFrame(sb as EngineStoryboard, at, 1).url as string
+export const paintStoryboard = (el: HTMLElement, sb: Storyboard, at: number, width: number) => { api.paintStoryboard(el, sb as EngineStoryboard, at, width) }
 
 /** same keys as the engine, so both pages share the progress */
 const progressKey = (id: string) => (isUnlisted(id) ? `recovered-${id.split('-')[0]}` : id)

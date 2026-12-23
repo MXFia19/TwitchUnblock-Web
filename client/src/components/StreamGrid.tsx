@@ -6,6 +6,7 @@ import { cn } from '../lib/cn'
 import { viewersLabel, viewersShort } from '../lib/format'
 import { PATHS } from '../router'
 import { Avatar } from './Avatar'
+import { LivePreview } from './CardPreview'
 import { SkeletonReveal } from './SkeletonReveal'
 
 export const GRID = 'card-grid grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4'
@@ -60,6 +61,7 @@ function StreamCard({ stream: s, button }: { stream: Stream; button?: ReactNode 
       <a href={PATHS.channel(s.login)} className="group block focus-visible:outline-none">
         <span className="relative block aspect-video overflow-hidden rounded-xl bg-surface ring-2 ring-transparent transition-[box-shadow] duration-150 group-hover:ring-accent group-focus-visible:ring-accent">
           {s.thumb && <img src={s.thumb} alt="" loading="lazy" className="img-edge size-full rounded-xl object-cover" />}
+          {s.thumb && <LivePreview thumb={s.thumb} />}
           <span className="absolute left-2 top-2 rounded-md bg-live px-1.5 py-0.5 text-xs font-medium text-white">{t('live_now')}</span>
           <span className="absolute bottom-2 left-2 rounded-md bg-black/70 px-1.5 py-0.5 text-xs tabular-nums text-white">
             <span aria-hidden="true">{viewersShort(s.viewers)}</span>

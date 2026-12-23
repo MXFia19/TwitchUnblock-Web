@@ -5,6 +5,7 @@ import { t, ui } from '../i18n'
 import { cn } from '../lib/cn'
 import { removeWatched, useAccountProgress } from '../progress-sync'
 import { PATHS } from '../router'
+import { VideoPreview } from './CardPreview'
 import { Icon } from './Icon'
 import { CARD, CardContent, WatchedBar } from './VideoGrid'
 
@@ -87,6 +88,7 @@ function Card({ video: v }: { video: UnfinishedVideo }) {
       length={v.length ? `${formatClock(v.at)} / ${formatClock(v.length)}` : formatClock(v.at)}
       views={null}
       meta={[v.streamer]}
+      preview={<VideoPreview id={v.id} length={v.length} />}
       action={<RemoveButton video={v} />}
     >
       <WatchedBar ratio={v.length ? v.at / v.length : 0} />
