@@ -124,7 +124,7 @@ Discord bot and self-hosting, in detail. The short version is the
 - **Share** (under the player): copies the Twitch link of what's playing — a VOD at the current moment (`/videos/<id>?t=1h2m3s`), a live (`/<channel>`), a clip — or the site's own link to the same thing, which the site's router opens at that moment too; a message confirms the copy. On phones, the system share sheet opens instead (`navigator.share`). Not offered for rebuilt (deleted) VODs, which have no address
 
 ### Multi-live
-- Up to **four videos side by side, lives and VODs mixed**: the “+” on a live or VOD card (or “Multi-live” on a channel page and under the player) adds one, and a bar at the bottom shows your picks
+- Up to **four videos side by side, lives and VODs mixed**: the “+” of the multi-live, on a live or VOD card or under a VOD adds one, and the bar over the mosaic shows your picks
 - A live tile picks its quality from its size; a VOD tile plays 1080p alone, 720p with two tiles, 480p beyond — never above your preferred quality. Click a tile to hear it (or 1–4 on the keyboard, M to mute), again to pause it, double-click for fullscreen; the arrow on a tile moves it one place earlier (with three, the first one is the big one)
 - Each tile shows **whose it is**: the channel's photo and name, and the title of the stream or VOD. A violet ring marks the one you hear. The bar above has a place per video: click a photo to hear that one, or the “+” to add another
 - **Every tile has the player's controls**: play/pause, volume (one level for all the tiles), quality, picture in picture and fullscreen, plus ±10 s, a seek bar and speed on a VOD. They show while the pointer moves over the tile, or with a tap. The keyboard acts on the tile you hear: Space or K, and ← → on a VOD
