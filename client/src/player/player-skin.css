@@ -95,30 +95,31 @@
 }
 
 /* ── volume ── */
-/* the slider comes out of the speaker. its room is always there, covered by what follows,
-   so opening it only moves things and never the layout */
+/* rises from the speaker. a normal range on its side: vertical ones need newer browsers, so
+   here right is up */
 .player .p-vol { display: none; }
 @media (hover: hover) and (pointer: fine) {
-  .player .p-bar > * { --vol: none; --vol-room: 0px; }
-  @container player-bar (min-width: 600px) { .player .p-bar > * { --vol: block; --vol-room: 82px; } }
-  @container player-bar (min-width: 460px) {
-    .player[data-kind='live'] .p-bar > * { --vol: block; --vol-room: 82px; }
-  }
-  /* only the speaker opens it: the covered room does not react */
-  .player .p-volume { pointer-events: none; }
-  .player .p-mute, .player .p-volume:is(:hover, :active) { pointer-events: auto; }
+  .player .p-volume { position: relative; }
+  /* lets the pointer cross the gap */
+  .player .p-volume:hover::before { content: ''; position: absolute; inset: auto 0 100%; height: 8px; }
   .player .p-vol, .player .p-volume:hover .p-vol {
-    display: var(--vol); width: 72px; margin: 0 8px 0 2px;
-    opacity: 0; translate: -8px 0;
-    transition: opacity 150ms ease-out, translate 200ms var(--ease-out-strong);
+    appearance: none; display: block; position: absolute; z-index: 1;
+    left: calc(50% - 56px); bottom: calc(100% + 46px); width: 112px; height: 36px;
+    margin: 0; padding: 0 14px; border-radius: 999px; rotate: -90deg;
+    background: linear-gradient(to right, var(--color-bg), var(--color-raised));
+    box-shadow: inset -0.5px 0 0 rgb(255 255 255 / 0.45), inset 0 0 0 1px rgb(255 255 255 / 0.06), -6px 0 8px rgb(0 0 0 / 0.5);
+    opacity: 0; visibility: hidden; translate: 0 8px;
+    transition: opacity 150ms ease-out, translate 200ms var(--ease-out-strong), visibility 150ms;
   }
-  .player .p-volume ~ :is(.p-time, .p-live, .p-latency, .p-chapters) {
-    translate: calc(-1 * var(--vol-room)) 0;
-    transition: translate 200ms var(--ease-out-strong), transform 160ms var(--ease-out-strong),
-      filter 150ms ease, color 150ms ease, background-color 150ms ease;
+  .player .p-volume:is(:hover, :active, :has(:focus-visible)) .p-vol { opacity: 1; visibility: visible; translate: none; }
+  .player .p-vol::-webkit-slider-runnable-track {
+    height: 4px; border-radius: 2px;
+    background: linear-gradient(to right, #fff var(--fill, 0%), rgb(255 255 255 / 0.25) var(--fill, 0%));
   }
-  .player .p-volume:is(:hover, :active, :has(:focus-visible)) .p-vol { opacity: 1; translate: none; }
-  .player .p-volume:is(:hover, :active, :has(:focus-visible)) ~ :is(.p-time, .p-live, .p-latency, .p-chapters) { translate: none; }
+  .player .p-vol::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: #fff; }
+  .player .p-vol::-moz-range-track { height: 4px; border-radius: 2px; background: rgb(255 255 255 / 0.25); }
+  .player .p-vol::-moz-range-progress { height: 4px; border-radius: 2px; background: #fff; }
+  .player .p-vol::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #fff; }
 }
 
 /* icon swap: both icons share the spot */
@@ -174,7 +175,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .player .p-bar :is(.p-vol, .p-time, .p-live, .p-latency, .p-chapters) { transition: none; }
+  .player .p-vol, .player .p-volume:hover .p-vol { transition: opacity 150ms ease-out, visibility 150ms; }
   .player :is(.p-btn, .p-live):active { transform: none; }
   .player .p-progress:hover .p-track { transform: none; }
   .player .p-big, .player:not(.paused) .p-big { transition: opacity 200ms ease-out, visibility 200ms; transform: translate(-50%, -50%); }

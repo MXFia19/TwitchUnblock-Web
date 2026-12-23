@@ -99,6 +99,7 @@ function createShared() {
   followHidden(menu, 'dropdown', 'bottom-right')
   addShortcuts(root, player, areKeysActive)
   spinnerPatience(root, player.video)
+  volumeSlider(root)
   for (const el of root.querySelectorAll<HTMLElement>('.p-play, .p-big, .p-mute')) iconSwap(el)
   return { root, player }
 }
@@ -115,6 +116,14 @@ function translateControls(player: EnginePlayer) {
 function spinnerPatience(root: HTMLElement, video: HTMLVideoElement) {
   video.addEventListener('playing', () => root.classList.add('has-played'))
   video.addEventListener('emptied', () => root.classList.remove('has-played'))
+}
+
+/** it opens over the speaker, where the tooltip would be. letting go gives the keys back */
+function volumeSlider(root: HTMLElement) {
+  const slider = root.querySelector<HTMLInputElement>('.p-vol')
+  if (!slider?.parentElement) return
+  slider.parentElement.dataset.tipSide = 'none'
+  slider.addEventListener('pointerup', () => slider.blur())
 }
 
 /** moves the player into host and returns its cleanup */

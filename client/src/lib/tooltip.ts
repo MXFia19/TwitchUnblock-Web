@@ -42,7 +42,8 @@ export function startTooltips() {
     trigger!.removeAttribute('title')
     watcher.takeRecords()
     if (isMuted) return
-    if (label && !isReadable(trigger!, label)) show()
+    const isOff = trigger!.closest<HTMLElement>('[data-tip-side]')?.dataset.tipSide === 'none'
+    if (label && !isOff && !isReadable(trigger!, label)) show()
     else hide()
   }
   // the engine rewrites some titles in place, like the live delay
@@ -93,7 +94,8 @@ function isReadable(trigger: HTMLElement, label: string) {
   return !isCut && own.getBoundingClientRect().right <= trigger.getBoundingClientRect().right + 1
 }
 
-/** above the trigger, or below without room. data-tip-side moves it beside, off the other rows */
+/** above the trigger, or below without room. data-tip-side moves it beside, off the other rows, or
+ *  drops it with none */
 function place(tip: HTMLElement, text: HTMLElement, trigger: HTMLElement) {
   const r = trigger.getBoundingClientRect()
   const css = getComputedStyle(tip)
