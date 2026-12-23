@@ -86,8 +86,8 @@ export function AddVideos({ followed, hasButton }: Props) {
             ref={input}
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            aria-label={t('multi_add_ph')}
-            placeholder={t('multi_add_ph')}
+            aria-label={t('watch_search_ph')}
+            placeholder={t('watch_search_ph')}
             maxLength={120}
             enterKeyHint="go"
             autoComplete="off"
