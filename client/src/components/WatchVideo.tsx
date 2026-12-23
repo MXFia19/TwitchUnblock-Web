@@ -11,6 +11,7 @@ import { useAsync, type Async } from '../lib/useAsync'
 import { videoTile } from '../multi/engine-multi'
 import { mountPlayer, type EnginePlayer } from '../player/engine-player'
 import { navigate, PATHS } from '../router'
+import { isTv } from '../tv/remote'
 import { ChannelAbout } from './ChannelAbout'
 import { CollectionQueue } from './CollectionQueue'
 import { MultiToggle } from './MultiToggle'
@@ -209,7 +210,7 @@ function VideoHeader({ info, followed, playback, canDownload }: HeaderProps) {
       )}
       actions={(
         <>
-          {canDownload && <button type="button" onClick={() => openDownload(downloadSource(info, playback.current))} className={ACTION}>{t('dl_download')}</button>}
+          {canDownload && !isTv && <button type="button" onClick={() => openDownload(downloadSource(info, playback.current))} className={ACTION}>{t('dl_download')}</button>}
           {canDownload && !isUnlisted(info.id) && (
             <MultiToggle tile={videoTile(info.id, login, info.channel.name)} title={info.title} position={() => playback.current.seconds} className={ACTION_ICON} />
           )}

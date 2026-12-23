@@ -11,12 +11,14 @@ import { adoptEngineToast } from './lib/surface'
 import { startTooltips } from './lib/tooltip'
 import { navigate, startRouter } from './router'
 import { startSession } from './session'
+import { startRemote } from './tv/remote'
 
 adoptEngineToast()
 startTooltips()
 startRouter()
 startMulti()
 startSession()
+startRemote()
 
 // installable. a stream notification opens its channel here (sw.js)
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
