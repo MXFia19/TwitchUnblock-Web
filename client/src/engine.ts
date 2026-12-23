@@ -330,12 +330,16 @@ export function resumePoint(id: string, length: number) {
   return at < 10 || (total && at > total - 30) ? 0 : at
 }
 
+/** in seconds */
+export const savedProgress = (id: string) => store.getProgress(progressKey(id))
+
 export function saveProgress(id: string, seconds: number, length: number) {
   store.setProgress(progressKey(id), seconds)
   if (Number.isFinite(length) && length > 0) store.setLength(progressKey(id), length)
 }
 
-export const rememberVideo = (v: VideoInfo) => store.addHistory(v.id, 'vod', v.title, { thumb: v.thumb, streamer: v.channel.name })
+/** for the history */
+export const rememberVideo = (v: Pick<VideoInfo, 'id' | 'title' | 'thumb'> & { channel: { name: string } }) => store.addHistory(v.id, 'vod', v.title, { thumb: v.thumb, streamer: v.channel.name })
 
 // ── schedule ──
 

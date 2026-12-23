@@ -11,9 +11,10 @@ import { CategoryPage } from './pages/CategoryPage'
 import { ChannelPage } from './pages/ChannelPage'
 import { Explore } from './pages/Explore'
 import { Following } from './pages/Following'
+import { MultiLive } from './pages/MultiLive'
 import { followedLogins, getAccountFollows, getChannels, subscribeFollows, type Channel } from './engine'
 import { sortFollowed } from './lib/sortFollowed'
-import { useLang } from './i18n'
+import { t, useLang } from './i18n'
 import { useAsync, type Async } from './lib/useAsync'
 import { PATHS, routeOf, useHref, type Route } from './router'
 import { useSession } from './session'
@@ -26,7 +27,7 @@ const SIDEBAR_KEY = 'unblock.sidebarCollapsed'
 const NAV_OF: Partial<Record<Route['page'], string>> = { home: PATHS.home, following: PATHS.following, explore: PATHS.explore }
 
 /** the player and chat take the whole height */
-const WATCH_PAGES: Route['page'][] = ['channel', 'video', 'clip']
+const WATCH_PAGES: Route['page'][] = ['channel', 'video', 'clip', 'multi']
 
 /** channels followed on Twitch first, then the ones followed on this device */
 async function loadFollowed(userId: string | null, local: string[]) {
@@ -46,7 +47,7 @@ export default function App() {
   const load = useCallback(() => loadFollowed(userId, local), [userId, local])
   const channels = useAsync(session.status === 'checking' ? null : load, CHANNELS_EVERY_MS)
   const route = routeOf(new URL(href, location.origin)) ?? { page: 'home' }
-  const title = route.page === 'channel' || route.page === 'videos' || route.page === 'clips' || route.page === 'schedule' ? `${route.login} - TwitchUnblock` : 'TwitchUnblock'
+  const title = route.page === 'channel' || route.page === 'videos' || route.page === 'clips' || route.page === 'schedule' ? `${route.login} - TwitchUnblock` : route.page === 'multi' ? `${t('multi_title')} - TwitchUnblock` : 'TwitchUnblock'
   useEffect(() => { document.title = title }, [title])
   const [isCollapsed, setIsCollapsed] = useState(() => localStorage.getItem(SIDEBAR_KEY) === '1')
 
@@ -77,6 +78,8 @@ export default function App() {
 function pageKey(route: Route, href: string) {
   if (route.page === 'clips' || route.page === 'schedule') return PATHS.videos(route.login)
   if (route.page === 'video' && route.collection) return route.collection
+  // on the home page's own path
+  if (route.page === 'multi') return 'multi'
   return href.split('?')[0]
 }
 
@@ -87,6 +90,7 @@ function Page({ route, channels }: { route: Route; channels: Async<Channel[]> })
   if (route.page === 'schedule') return <ChannelPage login={route.login} filter="schedule" followed={channels} />
   if (route.page === 'clip') return <WatchClip slug={route.slug} login={route.login} followed={channels} />
   if (route.page === 'video') return <WatchVideo id={route.id} login={route.login} at={route.at} collection={route.collection} followed={channels} />
+  if (route.page === 'multi') return <MultiLive videos={route.videos} followed={channels} />
   if (route.page === 'following') return <Following channels={channels} />
   if (route.page === 'explore') return <Explore />
   if (route.page === 'category') return <CategoryPage slug={route.slug} />

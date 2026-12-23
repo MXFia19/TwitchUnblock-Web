@@ -1,4 +1,4 @@
-// the site's own urls, same as Twitch's. index.html sends the rest (multi…)
+// the site's own urls, same as Twitch's. index.html sends the rest (tv, app updates…)
 // to classic.html, and its script must match routeOf
 import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
@@ -8,6 +8,8 @@ export type Route =
   | { page: 'home' }
   | { page: 'following' }
   | { page: 'explore' }
+  /** logins and v:<video>~<seconds>. none: the ones saved on this device */
+  | { page: 'multi'; videos: string[] }
   | { page: 'category'; slug: string }
   | { page: 'channel'; login: string }
   | { page: 'videos'; login: string; filter: VideoFilter }
@@ -26,6 +28,7 @@ export const PATHS = {
   home: '/',
   following: '/directory/following',
   explore: '/directory',
+  multi: (videos: string[] = []) => `/?multi=${videos.join(',')}`,
   category: (slug: string) => `/directory/category/${encodeURIComponent(slug)}`,
   channel: (login: string) => `/${login}`,
   videos: (login: string, filter: VideoFilter = 'archives') => `/${login}/videos${filter === 'archives' ? '' : `?filter=${filter}`}`,
@@ -49,11 +52,13 @@ const clipRoute = (slug: string, login = ''): Route | null => (CLIP_SLUG.test(sl
 
 /** null: not ours, load it as a separate page */
 export function routeOf(url: URL): Route | null {
+  const multi = url.searchParams.get('multi')
+  if (multi !== null) return { page: 'multi', videos: multi.split(',').filter(Boolean) }
   const channel = url.searchParams.get('channel')
   if (channel && /^[a-z0-9_]{1,25}$/i.test(channel)) return { page: 'channel', login: channel.toLowerCase() }
   const clip = url.searchParams.get('clip')
   if (clip !== null) return clipRoute(clip)
-  if (['multi', 'update', 'install', 'tv'].some((k) => url.searchParams.has(k))) return null
+  if (['update', 'install', 'tv'].some((k) => url.searchParams.has(k))) return null
   const at = twitchTime(url.searchParams.get('t'))
   const list = url.searchParams.get('collection') ?? ''
   const collection = COLLECTION_ID.test(list) ? list : ''
@@ -121,6 +126,12 @@ export function navigate(href: string) {
   if (url.origin !== location.origin || !routeOf(url)) return location.assign(url)
   if (url.pathname + url.search === location.pathname + location.search) return
   history.pushState(null, '', url.pathname + url.search)
+  notify()
+}
+
+/** the same page under another address */
+export function replaceUrl(href: string) {
+  history.replaceState(history.state, '', href)
   notify()
 }
 

@@ -32,6 +32,9 @@ const UI = {
   clipRange: ['Time range', 'Période', 'Periodo', 'Periodo', 'Период', '時間範圍', 'الفترة'],
   watchLive: ['Watch live', 'Voir le live', 'Ver en directo', 'Guarda in diretta', 'Смотреть эфир', '觀看直播', 'شاهد البث المباشر'],
   extensionSample: ['Sample image. The live panel opens on Twitch.', 'Image d’exemple. Le panneau en direct s’ouvre sur Twitch.', 'Imagen de ejemplo. El panel en vivo se abre en Twitch.', 'Immagine di esempio. Il pannello dal vivo si apre su Twitch.', 'Пример изображения. Живая панель открывается на Twitch.', '範例圖片。即時面板會在 Twitch 開啟。', 'صورة توضيحية. تُفتح اللوحة المباشرة على Twitch.'],
+  add: ['Add', 'Ajouter', 'Añadir', 'Aggiungi', 'Добавить', '新增', 'إضافة'],
+  multiEmpty: ['Watch up to {n} videos at once', 'Regarde jusqu’à {n} vidéos à la fois', 'Mira hasta {n} vídeos a la vez', 'Guarda fino a {n} video insieme', 'Смотрите до {n} видео сразу', '同時觀看最多 {n} 部影片', 'شاهد حتى {n} فيديوهات معًا'],
+  multiEmptySub: ['Mix streams and VODs. You hear one at a time.', 'Mélange lives et VODs. Le son vient d’une seule à la fois.', 'Combina directos y VODs. Se oye uno a la vez.', 'Combina dirette e VOD. Ne senti uno alla volta.', 'Совмещайте эфиры и записи. Звук идёт только от одного.', '可混合直播與 VOD，一次只播放一個聲音。', 'اجمع بين البث المباشر والتسجيلات. تسمع واحدًا في كل مرة.'],
 } satisfies Record<string, string[]>
 
 type UiKey = keyof typeof UI

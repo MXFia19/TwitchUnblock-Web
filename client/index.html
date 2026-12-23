@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <!-- Scripts permis : voir tools/csp-check.mjs (--fix pour la réécrire). -->
-    <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-Rtnbhx5VfPkuyDvp+/4Dq1lUI3ntGlcGDAzyhPAlzx8=' 'sha256-gxYsYYEJgr82yKKxhhTq9J12yvqz6olAkY+ZKBKybpo=' 'unsafe-hashes' 'sha256-QmnStxqso8h8q+Lzomn4sgX3wbb3qV2kCVbXCao+LKo=' 'sha256-9f8ZK5epjuMsYtXFjPqrgJI0L4QOAUYmJdHtT+RSH/c=' 'sha256-HEtgAEnR39SNMgVKr/R3ondtleYyoCfgCR4MmOCP4KU=' https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.20/hls.min.js; worker-src 'self' blob:; object-src 'none'; base-uri 'none'">
+    <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-Rtnbhx5VfPkuyDvp+/4Dq1lUI3ntGlcGDAzyhPAlzx8=' 'sha256-ip0NzaIMy8SS2U8+y3rLMXnsTqUGiaVvDMs0PPl/eBI=' 'unsafe-hashes' 'sha256-QmnStxqso8h8q+Lzomn4sgX3wbb3qV2kCVbXCao+LKo=' 'sha256-9f8ZK5epjuMsYtXFjPqrgJI0L4QOAUYmJdHtT+RSH/c=' 'sha256-HEtgAEnR39SNMgVKr/R3ondtleYyoCfgCR4MmOCP4KU=' https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.20/hls.min.js; worker-src 'self' blob:; object-src 'none'; base-uri 'none'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0f0c16" />
     <meta name="description" content="Regarder les lives et VODs Twitch sans abonnement, avec le chat." />
@@ -77,7 +77,7 @@
     </script>
     <script>
       // Ce que cette interface n'a pas encore s'ouvre dans l'ancienne page :
-      // multi, notifications, et la TV. Mêmes
+      // notifications, et la TV. Mêmes
       // adresses que routeOf (client/src/router.ts).
       (function () {
         var q = new URLSearchParams(location.search)
@@ -93,7 +93,7 @@
           || /^\/(?!videos\/|directory\/)[^/]+\/clips\/?$/i.test(path)
         var isSchedule = /^\/(?!videos\/|clip\/|directory\/)[^/]+\/schedule\/?$/i.test(path)
         var id = q.has('id') ? q.get('id') : q.get('vod')
-        var isOther = ['multi', 'update', 'install'].some(function (k) { return q.has(k) })
+        var isOther = ['update', 'install'].some(function (k) { return q.has(k) })
           || (id !== null && !/^\d{6,}$/.test(id))
           || (!isVideo && !isClip && !isSchedule && /^\/(?!directory\/)[^/]+\/[^/]+/i.test(path))
         if (isTv || isOther) {

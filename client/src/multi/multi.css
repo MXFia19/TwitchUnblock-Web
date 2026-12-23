@@ -1,0 +1,129 @@
+/* our look for the engine's mosaic. its tiles are drawn by multi.js */
+
+/* ── mosaic ── */
+/* the grid takes the shape its 16:9 tiles need, as large as it fits */
+#multi { display: grid; place-content: center; height: 100%; }
+#multi[hidden] { display: none; }
+.multi-grid { --shape: 16 / 9; display: grid; gap: 8px; aspect-ratio: var(--shape); grid-auto-rows: minmax(0, 1fr); }
+.multi-grid.n3, .multi-grid.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* one column of two, or a large one over two */
+.multi-grid.n2 { --shape: 8 / 9; }
+.multi-grid.n3 { --shape: 32 / 27; grid-template-rows: minmax(0, 2fr) minmax(0, 1fr); }
+.multi-grid.n3 .mtile:first-child { grid-column: span 2; }
+
+@media (max-width: 63.98rem) {
+  .multi-grid { width: min(100vw, 70dvh * var(--shape)); max-width: 100%; gap: 4px; }
+  /* without the chat there is room for one under the other */
+  .multi-host[data-chat='false'] #multi { grid-template-columns: 100%; height: auto; }
+  .multi-host[data-chat='false'] .multi-grid { width: 100%; aspect-ratio: auto; grid-template: none; }
+  .multi-host[data-chat='false'] .mtile:nth-child(n) { grid-column: auto; aspect-ratio: 16 / 9; }
+}
+@media (min-width: 64rem) {
+  .multi-host { flex: 1; container-type: size; }
+  .multi-grid { width: min(100cqw, 100cqh * var(--shape)); }
+  /* wide: side by side, or a large one beside two */
+  @container (min-aspect-ratio: 16 / 9) {
+    .multi-grid.n2 { --shape: 32 / 9; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .multi-grid.n3 { --shape: 8 / 3; grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 2fr) minmax(0, 1fr); }
+    .multi-grid.n3 .mtile:first-child { grid-column: auto; grid-row: span 2; }
+  }
+}
+
+/* ── tile ── */
+.mtile {
+  position: relative; min-width: 0; min-height: 0; overflow: hidden; container-type: inline-size;
+  border-radius: 12px; background: #000; color: #fff; cursor: pointer;
+  transition: opacity var(--reveal-dur) var(--reveal-ease);
+}
+@starting-style { .mtile { opacity: 0; } }
+.mtile:fullscreen { border-radius: 0; }
+.mtile video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.mtile .ic { stroke-width: 1.75; }
+
+.mt-top {
+  position: absolute; inset: 0 0 auto; z-index: 2;
+  display: flex; align-items: center; gap: 8px; padding: 8px 8px 24px;
+  background: linear-gradient(rgb(0 0 0 / 0.7), transparent);
+  font-size: 14px; font-weight: 500;
+}
+/* the violet one is the one you hear */
+.mt-sound {
+  display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 8px;
+  background: rgb(0 0 0 / 0.5); transition: background-color 150ms ease;
+}
+.mtile.audible .mt-sound { background: var(--color-accent); }
+.mt-sound > svg, .mtile [data-mt='play'] > svg { grid-area: 1 / 1; }
+.mt-top .pill { flex: none; padding: 2px 6px; border-radius: 6px; background: rgb(0 0 0 / 0.5); font-size: 12px; }
+.mt-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 2px rgb(0 0 0 / 0.6); }
+.mt-gap { flex: 1; }
+.mt-btns { display: flex; }
+.mtile .icon-btn {
+  display: grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 8px; color: rgb(255 255 255 / 0.86);
+  transition: background-color 150ms ease, color 150ms ease, transform 160ms var(--ease-out-strong);
+}
+.mtile .icon-btn:active { transform: scale(0.96); }
+/* the first one is already in front */
+.mtile:first-child [data-mt='earlier'] { display: none; }
+
+.mt-state {
+  position: absolute; inset: 0; z-index: 1; display: grid; place-content: center; justify-items: center; gap: 12px;
+  padding: 40px 16px 16px; text-align: center; font-size: 14px; color: var(--color-muted); text-wrap: pretty;
+}
+.mt-state[hidden] { display: none; }
+.mt-state:has(p) { background: var(--color-panel); }
+.mt-state .btn {
+  display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 8px;
+  background: var(--color-surface); box-shadow: var(--shadow-field); color: var(--color-fg); font-weight: 500;
+}
+.mt-state .spinner {
+  width: 32px; height: 32px; border-radius: 50%; border: 2px solid rgb(255 255 255 / 0.15); border-top-color: var(--color-accent);
+  animation: var(--animate-spin);
+}
+
+/* ── recorded videos ── */
+/* a line with the progress, and the controls on the one that sounds */
+.mt-progress { position: absolute; inset: auto 0 0; z-index: 2; height: 3px; background: rgb(255 255 255 / 0.25); pointer-events: none; }
+.mt-progress span { display: block; width: 0; height: 100%; background: #fff; }
+.mt-paused {
+  position: absolute; top: 50%; left: 50%; z-index: 1; display: grid; place-items: center; width: 48px; height: 48px;
+  border-radius: 50%; background: rgb(0 0 0 / 0.6); translate: -50% -50%; opacity: 0; pointer-events: none; transition: opacity 150ms ease;
+}
+.mtile.paused:not(.audible) .mt-paused { opacity: 1; }
+.mt-bottom {
+  position: absolute; inset: auto 0 0; z-index: 2; display: none; align-items: center; padding: 24px 12px 6px 6px;
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.75)); font-size: 12px; font-weight: 500; cursor: default;
+}
+.mtile.vod.audible .mt-bottom { display: flex; }
+.mt-time { flex: none; margin: 0 10px 0 4px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mt-total { color: rgb(255 255 255 / 0.6); }
+.mt-seek { position: relative; flex: 1; min-width: 40px; height: 24px; cursor: pointer; touch-action: none; }
+.mt-seek::before, .mt-seek span { content: ''; position: absolute; top: 10px; left: 0; height: 4px; border-radius: 2px; }
+.mt-seek::before { right: 0; background: rgb(255 255 255 / 0.3); }
+.mt-seek span { width: 0; background: #fff; }
+.mt-seek:focus-visible { border-radius: 4px; }
+
+/* narrow tiles: the length goes first, then the time */
+@container (max-width: 380px) { .mt-total { display: none; } }
+@container (max-width: 240px) { .mt-time { display: none; } }
+
+/* ── on hover ── */
+@media (hover: hover) and (pointer: fine) {
+  .mtile .icon-btn:hover { background: rgb(255 255 255 / 0.14); color: #fff; }
+  .mt-btns, .mt-bottom, .mt-progress { transition: opacity 150ms ease; }
+  /* out of the way, so the name has the whole line */
+  .mtile:not(:hover, :focus-within) .mt-btns { position: absolute; right: 8px; opacity: 0; }
+  .mtile:not(:hover, :focus-within, .paused) .mt-bottom { opacity: 0; }
+  .mtile.vod.audible:is(:hover, :focus-within, .paused) .mt-progress { opacity: 0; }
+}
+/* touch: a tap gives the sound and the buttons */
+@media (hover: none) {
+  .mtile:not(.audible) .mt-btns { display: none; }
+  .mtile.vod.audible .mt-progress { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mtile, .mt-paused, .mt-btns, .mt-bottom, .mt-progress { transition: none; }
+  .mtile .icon-btn:active { transform: none; }
+  .mt-state .spinner { animation: none; }
+}
