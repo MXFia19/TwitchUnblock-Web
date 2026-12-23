@@ -157,7 +157,7 @@ function StreamInfo({ stream: s }: { stream: Stream }) {
       </span>
       <span className="line-clamp-2 text-pretty text-sm [overflow-wrap:anywhere] @min-[40rem]:line-clamp-3">{s.title}</span>
       <span className="flex max-h-6 flex-wrap gap-1.5 overflow-hidden @max-[40rem]:hidden">
-        {s.tags.slice(0, MAX_TAGS).map((tag) => (
+        {[...new Set(s.tags)].slice(0, MAX_TAGS).map((tag) => (
           <span key={tag} className="max-w-full truncate rounded-full bg-white/15 px-2 py-1 text-xs leading-4">{tag}</span>
         ))}
       </span>
