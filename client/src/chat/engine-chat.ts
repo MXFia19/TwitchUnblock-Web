@@ -1,7 +1,7 @@
 // the engine's chat (chat/view.js), minimally typed
 import { ChatView } from '../../../public/assets/js/chat/view.js'
 import { applyStatic as rawApplyStatic } from '../../../public/assets/js/i18n.js'
-import { playerPrefs } from '../engine'
+import { playerPrefs, subscribePrefs } from '../engine'
 import { followHidden } from '../lib/surface'
 import { navigate, PATHS } from '../router'
 import { subscribeLang } from '../i18n'
@@ -56,6 +56,7 @@ function createShared() {
   followHidden(q('.user-card'), 'modal')
   followHidden(q('.chat-resume'), 'toast')
   chatMotion(root, chat)
+  subscribePrefs((isMine) => { if (!isMine) chat.applyPrefs() })
   subscribeLang(() => { applyStatic(root); translateOpen(chat, q('.chat-status')) })
   return { root, chat, startLoading: chatLoading(root) }
 }

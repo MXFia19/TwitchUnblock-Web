@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { toast } from '../../public/assets/js/util.js'
 import App from './App'
+import { followOtherTabs } from './engine'
 import './index.css'
 // after App, so it wins over the engine's css
 import './transitions.css'
@@ -18,6 +19,7 @@ import { startUsage } from './usage'
 adoptEngineToast()
 startTooltips()
 startRouter()
+followOtherTabs()
 startMulti()
 startSession()
 startUsage()

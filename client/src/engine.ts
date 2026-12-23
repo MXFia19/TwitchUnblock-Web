@@ -38,6 +38,9 @@ export type Category = {
 type Store = {
   prefs: { localFollows?: string[] } & Record<string, unknown>
   savePrefs: () => void
+  onPrefsSaved: (() => void) | null
+  /** rereads that localStorage key. false when it is not one of its own */
+  reloadFrom: (key: string | null) => boolean
   /** saved in localStorage, used by the engine's Helix calls */
   token: string | null
   getProgress: (id: string) => number
@@ -66,6 +69,28 @@ export function toggleFollow(login: string) {
   store.prefs.localFollows = list.includes(login) ? list.filter((l) => l !== login) : [login, ...list].slice(0, 300)
   store.savePrefs()
   for (const fn of followListeners) fn()
+}
+
+const prefListeners = new Set<(isMine: boolean) => void>()
+const notifyPrefs = (isMine: boolean) => { for (const fn of prefListeners) fn(isMine) }
+store.onPrefsSaved = () => notifyPrefs(true)
+
+/** after every change. `isMine`: made in this tab */
+export function subscribePrefs(fn: (isMine: boolean) => void) {
+  prefListeners.add(fn)
+  return () => { prefListeners.delete(fn) }
+}
+
+/** each save writes every setting, so an old copy here would undo the changes of another tab */
+export function followOtherTabs() {
+  window.addEventListener('storage', (e) => {
+    const before = followedLogins()
+    if (e.storageArea !== localStorage || !store.reloadFrom(e.key) || e.key !== 'tu_prefs') return
+    // same list, same array: a new one would ask Twitch again
+    if (String(before) === String(followedLogins())) store.prefs.localFollows = before
+    else for (const fn of followListeners) fn()
+    notifyPrefs(false)
+  })
 }
 
 /** channels with their stream, photo and last stream end */

@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useSyncExternalStore } from 'react'
 import { applyChatPrefs } from '../chat/engine-chat'
-import { playerPrefs } from '../engine'
+import { playerPrefs, subscribePrefs } from '../engine'
 import { t } from '../i18n'
 import { openNotifications } from '../push'
 import { isTv } from '../tv/remote'
@@ -57,13 +57,12 @@ const HAS_HINT: PrefKey[] = ['lowLatency', 'bgDataSaver', 'chatSync', 'shareUsag
 
 function PrefSwitch({ row, onChange }: { row: Row; onChange?: (isOn: boolean) => void }) {
   const { prefs, savePrefs } = playerPrefs()
-  const [isOn, setIsOn] = useState(Boolean(prefs[row.key]))
+  const isOn = useSyncExternalStore(subscribePrefs, () => Boolean(prefs[row.key]))
 
   const toggle = () => {
     prefs[row.key] = !isOn
     savePrefs()
     applyChatPrefs()
-    setIsOn(!isOn)
     onChange?.(!isOn)
   }
 
