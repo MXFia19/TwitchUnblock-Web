@@ -10,6 +10,7 @@ import { dateLabel } from '../lib/format'
 import { useAsync, type Async } from '../lib/useAsync'
 import { videoTile } from '../multi/engine-multi'
 import { mountPlayer, type EnginePlayer } from '../player/engine-player'
+import { flushOnPause, flushProgress, progressReady } from '../progress-sync'
 import { navigate, PATHS } from '../router'
 import { isTv } from '../tv/remote'
 import { countPlay } from '../usage'
@@ -138,6 +139,7 @@ function mountVideo(hosts: Hosts, source: Source, cb: Callbacks): () => void {
     onOpenChannel: (l) => { navigate(PATHS.channel(l)) },
   })
   player.video.addEventListener('ended', cb.onEnded)
+  player.video.addEventListener('pause', flushOnPause)
   // Twitch keeps no chat for these
   if (isUnlisted(source.id)) cb.setChat(false)
 
@@ -145,6 +147,8 @@ function mountVideo(hosts: Hosts, source: Source, cb: Callbacks): () => void {
   return () => {
     isCurrent = false
     player.video.removeEventListener('ended', cb.onEnded)
+    player.video.removeEventListener('pause', flushOnPause)
+    void flushProgress()
     releasePlayer()
     releaseChat()
   }
@@ -158,6 +162,7 @@ async function startVideo({ id, login, at }: Source, { player, chat, current, cb
   const [links, info] = await Promise.all([
     getVideoLinks(id, login).catch((e: { status?: number }): Status => (e.status ? 'missing' : 'error')),
     getVideoInfo(id, login).catch(() => null),
+    at === null && progressReady(),
   ])
   if (!isCurrent()) return
   cb.setInfo(info)

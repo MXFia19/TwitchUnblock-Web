@@ -359,13 +359,26 @@ export function resumePoint(id: string, length: number) {
 /** in seconds */
 export const savedProgress = (id: string) => store.getProgress(progressKey(id))
 
+const watchListeners = new Set<() => void>()
+const notifyWatched = () => { for (const fn of watchListeners) fn() }
+
+/** after each point saved and each video added to the history */
+export function subscribeWatched(fn: () => void) {
+  watchListeners.add(fn)
+  return () => { watchListeners.delete(fn) }
+}
+
 export function saveProgress(id: string, seconds: number, length: number) {
   store.setProgress(progressKey(id), seconds)
   if (Number.isFinite(length) && length > 0) store.setLength(progressKey(id), length)
+  notifyWatched()
 }
 
 /** for the history */
-export const rememberVideo = (v: Pick<VideoInfo, 'id' | 'title' | 'thumb'> & { channel: { name: string } }) => store.addHistory(v.id, 'vod', v.title, { thumb: v.thumb, streamer: v.channel.name })
+export function rememberVideo(v: Pick<VideoInfo, 'id' | 'title' | 'thumb'> & { channel: { name: string } }) {
+  store.addHistory(v.id, 'vod', v.title, { thumb: v.thumb, streamer: v.channel.name })
+  notifyWatched()
+}
 
 // ── schedule ──
 

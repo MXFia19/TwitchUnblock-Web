@@ -4,6 +4,7 @@ import { t, ui } from '../i18n'
 import { cardEntrance } from '../lib/cardEntrance'
 import { dateLabel, viewersShort } from '../lib/format'
 import { videoTile } from '../multi/engine-multi'
+import { useAccountProgress } from '../progress-sync'
 import { PATHS } from '../router'
 import { Icon } from './Icon'
 import { CardMultiToggle } from './MultiToggle'
@@ -13,6 +14,7 @@ import { GRID, StreamSkeleton } from './StreamGrid'
 type Props = { isLoading: boolean; videos: Video[]; empty: ReactNode; footer?: ReactNode }
 
 export function VideoGrid({ isLoading, videos, empty, footer }: Props) {
+  useAccountProgress()
   return (
     <SkeletonReveal isLoading={isLoading} skeleton={<StreamSkeleton hasPhoto={false} />}>
       {videos.length ? (

@@ -6,6 +6,7 @@ import {
   getAvatar, loginUrl, markSignedOut, rememberModTools, revokeToken, setStoredToken, storedToken, validateToken,
   type LoginOptions,
 } from './engine'
+import { flushProgress } from './progress-sync'
 import { flushSettings } from './settings-sync'
 import { pingSignedIn } from './usage'
 
@@ -92,7 +93,7 @@ export function signOut() {
   // read before clearing: if Twitch never answered, it is only in storage
   const token = current.token ?? storedToken()
   // needs the token, so it goes before clearing it and Twitch waits for it
-  const sent = Promise.race([flushSettings(), new Promise((done) => setTimeout(done, LAST_SEND_MS))])
+  const sent = Promise.race([Promise.allSettled([flushSettings(), flushProgress()]), new Promise((done) => setTimeout(done, LAST_SEND_MS))])
   attempt++
   clearTimeout(retryTimer)
   markSignedOut()

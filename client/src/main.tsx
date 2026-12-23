@@ -10,6 +10,7 @@ import { t } from './i18n'
 import { startMulti } from './multi/engine-multi'
 import { adoptEngineToast } from './lib/surface'
 import { startTooltips } from './lib/tooltip'
+import { startProgressSync } from './progress-sync'
 import { openNotification, startPush } from './push'
 import { startRouter } from './router'
 import { startSession } from './session'
@@ -23,6 +24,7 @@ startRouter()
 followOtherTabs()
 startMulti()
 startSettingsSync()
+startProgressSync()
 startSession()
 startUsage()
 startPush()
