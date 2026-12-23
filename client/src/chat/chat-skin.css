@@ -227,7 +227,8 @@
 
 /* ── composer ── */
 .chat .chat-composer { padding: 6px 12px calc(12px + var(--safe-b)); border-top: 0; }
-.chat .chat-modes { gap: 6px; padding: 0 0 8px; }
+/* cut at the field's edge, so they come out from behind it (chat-motion.ts) */
+.chat .chat-modes { position: relative; gap: 6px; padding: 0 0 8px; clip-path: inset(-12px -12px 0); }
 /* raised like the live badge, in grey: violet is the only accent here */
 .chat .chat-mode {
   height: 26px; padding: 0 10px; border-radius: 999px;

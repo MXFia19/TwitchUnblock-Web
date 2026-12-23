@@ -9,6 +9,7 @@ type Internals = EngineChat & {
   hidePicker: () => void
   submit: () => void
   renderDrops: (card: unknown, fromCx?: boolean) => void
+  renderModes: (modes: unknown) => void
   renderSync: (known: boolean, on: boolean, delay: number) => void
 }
 
@@ -27,6 +28,7 @@ export function chatMotion(root: HTMLElement, view: EngineChat) {
   pinnedMessage(q('.chat-pinned'))
   notices(q('.chat-events'), q('.chat-drops'), chat)
   syncChip(q('.chat-sync'), chat)
+  modeBadges(q('.chat-modes'), chat)
   smoothResume(q('.chat-list'), q('.chat-resume'), chat)
   refreshSpin(q('.chat-users'), chat)
   cleanCommands(q('.bot-cmds'))
@@ -186,6 +188,46 @@ function syncChip(chip: HTMLElement, chat: Internals) {
       value.animate([{ opacity: 0, filter: 'blur(2px)' }, { opacity: 1, filter: 'blur(0)' }], { duration: 250, easing: 'ease-in-out' })
     }
     wasOn = on
+  }
+}
+
+/** who can write: they come up from behind the field and go back there. the rest make room */
+function modeBadges(row: HTMLElement, chat: Internals) {
+  const render = chat.renderModes.bind(chat)
+  const badges = () => [...row.querySelectorAll<HTMLElement>('.chat-mode:not([inert])')]
+  // each mode has its icon. the text can change
+  const modeOf = (badge: HTMLElement) => badge.firstElementChild!.innerHTML
+  const size = () => (row.hidden ? { height: '0px', paddingBottom: '0px' } : { height: `${row.offsetHeight}px`, paddingBottom: getComputedStyle(row).paddingBottom })
+  const below = { transform: 'translateY(100%)', opacity: 0 }
+  let resize: Animation | null = null
+
+  chat.renderModes = (modes) => {
+    const leaving = new Map(badges().map((badge) => [modeOf(badge), { badge, left: badge.offsetLeft, top: badge.offsetTop }]))
+    const from = size()
+    render(modes)
+    resize?.cancel()
+    if (isStill() || !row.parentElement?.offsetHeight) return
+    const to = size()
+    const timing = { duration: cssMs('--resize-dur'), easing: cssEase('--resize-ease') }
+    let entered = 0
+    for (const badge of badges()) {
+      const old = leaving.get(modeOf(badge))
+      leaving.delete(modeOf(badge))
+      if (!old) badge.animate([below, {}], { ...timing, delay: entered++ * 40, fill: 'backwards' })
+      else if (old.left !== badge.offsetLeft || old.top !== badge.offsetTop) {
+        badge.animate([{ transform: `translate(${old.left - badge.offsetLeft}px, ${old.top - badge.offsetTop}px)` }, {}], timing)
+      }
+    }
+    for (const { badge, left, top } of leaving.values()) {
+      badge.inert = true
+      Object.assign(badge.style, { position: 'absolute', left: `${left}px`, top: `${top}px` })
+      row.append(badge)
+      badge.animate([{}, below], { ...timing, fill: 'forwards' }).onfinish = () => badge.remove()
+    }
+    if (from.height === to.height) return
+    row.hidden = false
+    resize = row.animate([from, to], timing)
+    resize.onfinish = () => { row.hidden = !badges().length }
   }
 }
 
