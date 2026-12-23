@@ -331,9 +331,9 @@ function userNavigates(e) {
 document.addEventListener('click', userNavigates, true)
 document.addEventListener('submit', userNavigates, true)
 
-/** pages that live in the new interface (client/src/router.ts). tv mode and playlists stay here */
-const MOVED = /^\/$|^\/directory(\/|$)|^\/(?!clip$|videos$)[^/?]+$|^\/[^/]+\/(clips|videos(\?filter=highlights)?)$|^(\/[^/]+)?\/clip\/[\w-]{3,100}$|^\/videos\/\d{6,}$/i
-const isMoved = (path) => !tvMode && !state.playlist && MOVED.test(path)
+/** pages that live in the new interface (client/src/router.ts). tv mode stays here */
+const MOVED = /^\/$|^\/directory(\/|$)|^\/(?!clip$|videos$)[^/?]+$|^\/[^/]+\/(clips|videos(\?filter=(highlights|collections))?)$|^(\/[^/]+)?\/clip\/[\w-]{3,100}$|^\/videos\/\d{6,}$/i
+const isMoved = (path) => !tvMode && MOVED.test(path)
 
 /** `watch` marque l'entrée d'un lecteur : « /xqc » est la page de la chaîne,
  *  ou son direct quand on l'a lancé (précédent / suivant le rouvrent). */
