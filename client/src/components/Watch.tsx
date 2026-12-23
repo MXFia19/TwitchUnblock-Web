@@ -6,10 +6,12 @@ import { nextStreamLabel } from '../lib/schedule'
 import { useAsync, type Async } from '../lib/useAsync'
 import { mountPlayer, type EnginePlayer } from '../player/engine-player'
 import { navigate, PATHS } from '../router'
+import { liveTile } from '../multi/engine-multi'
 import { ChannelAbout } from './ChannelAbout'
+import { MultiToggle } from './MultiToggle'
 import { Viewers } from './Viewers'
 import { WatchFrame, type FrameControls, type Hosts } from './WatchFrame'
-import { FollowButton, WatchHeader, WatchMessage } from './WatchParts'
+import { ACTION_ICON, FollowButton, WatchHeader, WatchMessage } from './WatchParts'
 
 type Phase =
   | { kind: 'loading' }
@@ -165,7 +167,12 @@ function LiveHeader({ info, followed }: { info: LiveInfo; followed: Async<Channe
           <Viewers value={s.viewers} className="text-muted" />
         </>
       )}
-      actions={<FollowButton key={info.login} login={info.login} followed={followed} />}
+      actions={(
+        <>
+          {s && <MultiToggle tile={liveTile(info.login, info.name)} className={ACTION_ICON} />}
+          <FollowButton key={info.login} login={info.login} followed={followed} />
+        </>
+      )}
     />
   )
 }

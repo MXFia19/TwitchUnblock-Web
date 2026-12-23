@@ -1,9 +1,11 @@
 import type { ReactNode } from 'react'
-import { formatDuration, isUnlisted, watchedRatio, type Video } from '../engine'
+import { formatDuration, isUnlisted, knownChannel, watchedRatio, type Video } from '../engine'
 import { t, ui } from '../i18n'
 import { dateLabel, viewersShort } from '../lib/format'
+import { videoTile } from '../multi/engine-multi'
 import { PATHS } from '../router'
 import { Icon } from './Icon'
+import { CardMultiToggle } from './MultiToggle'
 import { SkeletonReveal } from './SkeletonReveal'
 import { GRID, StreamSkeleton } from './StreamGrid'
 
@@ -35,15 +37,17 @@ type CardProps = {
   isStack?: boolean
   /** over the picture, or in its place */
   children?: ReactNode
+  /** a button of its own, not part of the link */
+  action?: ReactNode
 }
 
 /** a recorded video, a clip or a collection */
-export function VideoCard({ href, title, thumb, length, views, meta, isStack, children }: CardProps) {
+export function VideoCard({ href, title, thumb, length, views, meta, isStack, children, action }: CardProps) {
   return (
-    <li>
+    <li className="group/card relative">
       <a href={href} className="group relative isolate block focus-visible:outline-none">
         {isStack && <span aria-hidden="true" className="absolute inset-x-3 -top-1.5 -z-10 h-6 rounded-xl bg-raised" />}
-        <span className="relative block aspect-video overflow-hidden rounded-xl bg-surface ring-2 ring-transparent transition-[box-shadow] duration-150 group-hover:ring-accent group-focus-visible:ring-accent">
+        <span className="relative block aspect-video overflow-hidden rounded-xl bg-surface ring-2 ring-transparent transition-[box-shadow] duration-150 group-hover/card:ring-accent group-focus-visible:ring-accent">
           {thumb && <img src={thumb} alt="" loading="lazy" className="img-edge size-full rounded-xl object-cover" />}
           {length && <span className={`${PILL} bottom-2 left-2`}>{length}</span>}
           {views != null && <span className={`${PILL} bottom-2 right-2`}>{ui('views', { n: viewersShort(views) })}</span>}
@@ -52,6 +56,7 @@ export function VideoCard({ href, title, thumb, length, views, meta, isStack, ch
         <span title={title} className="mt-3 block truncate text-sm font-medium">{title}</span>
         <span className="block truncate text-xs text-muted">{meta.filter(Boolean).join(' · ')}</span>
       </a>
+      {action}
     </li>
   )
 }
@@ -66,6 +71,7 @@ function RecordedCard({ video: v }: { video: Video }) {
       length={v.length > 0 ? formatDuration(v.length) : ''}
       views={v.views}
       meta={[dateLabel(v.date), v.game]}
+      action={!isUnlisted(v.id) && <CardMultiToggle tile={videoTile(v.id, v.login, knownChannel(v.login)?.name ?? v.login)} title={v.title} />}
     >
       {isUnlisted(v.id) && (
         <span className="grid size-full place-items-center text-subtle">

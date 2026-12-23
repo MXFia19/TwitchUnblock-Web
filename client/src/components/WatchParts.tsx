@@ -8,6 +8,7 @@ import { Avatar } from './Avatar'
 import { Spinner } from './Spinner'
 
 export const ACTION = 'press inline-flex h-9 items-center rounded-lg bg-surface px-3 text-sm font-medium shadow-field hover:bg-raised'
+export const ACTION_ICON = 'size-9 rounded-lg bg-surface shadow-field hover:bg-raised aria-pressed:text-accent-hi'
 
 /** always there, so it can fade out over the first frame */
 export function WatchLoading({ isLoading }: { isLoading: boolean }) {
