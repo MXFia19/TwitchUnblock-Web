@@ -2,8 +2,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import '../chat/chat-base.css'
 import '../chat/chat-skin.css'
 import { cn } from '../lib/cn'
+import { useTheatre } from '../lib/useTheatre'
 import '../player/player-base.css'
 import '../player/player-skin.css'
+import { ChatPanel } from './ChatPanel'
 import { SkeletonReveal } from './SkeletonReveal'
 import { HeaderSkeleton, WatchLoading } from './WatchParts'
 
@@ -25,22 +27,14 @@ type Props = {
   about: ReactNode
 }
 
-/** what Esc closes before leaving theatre mode */
-const OPEN_LAYER = ['.p-menu', '.emote-picker', '.user-card', '.bot-cmds', '.chat-suggest', '.chat-users', '.chat-info', '.chat-rewards']
-  .map((s) => `${s}:not([hidden])`).concat('dialog[open]').join(', ')
-
-const THEATRE_KEY = 'tu_theatre'
-const storedTheatre = () => { try { return localStorage.getItem(THEATRE_KEY) === '1' } catch { return false } }
-
 /** the engine's player and chat in our layout, for streams and videos */
 export function WatchFrame({ mount, overlay, isLoading, header, about }: Props) {
   const frame = useRef<HTMLDivElement>(null)
   const playerHost = useRef<HTMLDivElement>(null)
   const chatHost = useRef<HTMLElement>(null)
-  const chatSlide = useRef<HTMLDivElement>(null)
   const isChatOpenRef = useRef(true)
   const [isChatOpen, setIsChatOpen] = useState(true)
-  const [isTheatre, setIsTheatre] = useState(storedTheatre)
+  const [isTheatre, toggleTheatre] = useTheatre()
 
   useEffect(() => {
     if (!frame.current || !playerHost.current || !chatHost.current) return
@@ -51,34 +45,13 @@ export function WatchFrame({ mount, overlay, isLoading, header, about }: Props) 
       {
         isChatOpen: () => isChatOpenRef.current,
         setChat: (open) => {
-          // on phones it leaves the flow to slide down, so it keeps its height
-          const slide = chatSlide.current
-          if (slide && isChatOpenRef.current) slide.style.setProperty('--chat-h', `${slide.offsetHeight}px`)
           isChatOpenRef.current = typeof open === 'function' ? open(isChatOpenRef.current) : open
           setIsChatOpen(isChatOpenRef.current)
         },
-        toggleTheatre: () => setIsTheatre((v) => !v),
+        toggleTheatre,
       },
     )
-  }, [mount])
-
-  // theatre mode lives on <html>, so css can hide both bars
-  useEffect(() => {
-    try { localStorage.setItem(THEATRE_KEY, isTheatre ? '1' : '0') } catch { /* no storage */ }
-    if (!isTheatre) return
-    document.documentElement.setAttribute('data-theatre', '')
-    // capture: Esc closes any open menu first
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || document.fullscreenElement || document.querySelector(OPEN_LAYER)) return
-      if (e.target instanceof Element && e.target.closest('input, textarea')) return
-      setIsTheatre(false)
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => {
-      document.documentElement.removeAttribute('data-theatre')
-      window.removeEventListener('keydown', onKey, true)
-    }
-  }, [isTheatre])
+  }, [mount, toggleTheatre])
 
   // 12 px to the edges and between panels, like the sidebar
   return (
@@ -101,16 +74,7 @@ export function WatchFrame({ mount, overlay, isLoading, header, about }: Props) 
           <div className={cn(isChatOpen && 'max-lg:hidden')}>{about}</div>
         </div>
       </div>
-      <div ref={chatSlide} inert={!isChatOpen} data-open={isChatOpen} className="chat-slide flex min-h-0 lg:shrink-0">
-        <aside
-          ref={chatHost}
-          aria-label="Chat"
-          className={cn(
-            'flex min-h-0 flex-col overflow-hidden border-t border-line bg-panel max-lg:w-full lg:ml-3 lg:w-[340px] lg:shrink-0 lg:rounded-2xl lg:border-t-0 lg:shadow-float lg:ring-1 lg:ring-line',
-            isTheatre && 'lg:ml-0 lg:w-[352px] lg:rounded-none lg:border-l lg:shadow-none lg:ring-0',
-          )}
-        />
-      </div>
+      <ChatPanel host={chatHost} isOpen={isChatOpen} isTheatre={isTheatre} />
     </div>
   )
 }
