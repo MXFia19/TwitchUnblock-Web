@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { mountChat } from '../chat/engine-chat'
 import { formatClock, getClip, saveClipFile, toast, type Channel, type ClipInfo } from '../engine'
 import { t, ui } from '../i18n'
+import { logError, logPlaybackStop } from '../journal'
 import { dateLabel, viewersShort } from '../lib/format'
 import type { Async } from '../lib/useAsync'
 import { mountPlayer } from '../player/engine-player'
@@ -60,7 +61,10 @@ function mountClip(hosts: Hosts, slug: string, cb: Callbacks): () => void {
 
   const { player, release: releasePlayer } = mountPlayer(hosts.player, {
     fullscreenTarget: hosts.frame,
-    onError: () => cb.setStatus('error'),
+    onError: () => {
+      logPlaybackStop()
+      cb.setStatus('error')
+    },
     onWorkerDown: () => false,
     onTime: (seconds) => {
       cb.onTime(seconds)
@@ -90,7 +94,11 @@ function mountClip(hosts: Hosts, slug: string, cb: Callbacks): () => void {
     if (!video) return
     offset = video.offset
     chat.openVod({ videoId: video.id, channelId: channel.id, channelLogin: channel.login, startAt: offset })
-  }, () => { if (isCurrent) cb.setStatus('error') })
+  }, (e: unknown) => {
+    if (!isCurrent) return
+    logError('clip', e)
+    cb.setStatus('error')
+  })
 
   return () => {
     isCurrent = false
@@ -139,7 +147,10 @@ function DownloadButton({ clip }: { clip: ClipInfo }) {
   const save = () => {
     setIsBusy(true)
     toast(t('clip_dl_started'))
-    saveClipFile(clip).catch(() => toast(t('clip_dl_failed'), 'error')).finally(() => setIsBusy(false))
+    saveClipFile(clip).catch((e: unknown) => {
+      logError('clip', e)
+      toast(t('clip_dl_failed'), 'error')
+    }).finally(() => setIsBusy(false))
   }
   return <button type="button" onClick={save} disabled={isBusy} className={`${ACTION} disabled:opacity-60`}>{t('dl_download')}</button>
 }

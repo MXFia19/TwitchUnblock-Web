@@ -2,6 +2,7 @@
 import * as api from '../../public/assets/js/api.js'
 import { timeLabel as rawTimeLabel } from '../../public/assets/js/chat/view.js'
 import { startChannelPreview, stopChannelPreview } from '../../public/assets/js/chanpreview.js'
+import { logError } from '../../public/assets/js/errlog.js'
 import { initLang } from '../../public/assets/js/i18n.js'
 import { store as rawStore } from '../../public/assets/js/store.js'
 export { formatClock, formatDuration, toast, twitchTime } from '../../public/assets/js/util.js'
@@ -210,9 +211,10 @@ export const playerPrefs = () => ({ prefs: store.prefs, savePrefs: () => store.s
 
 /** marks a dead relay and returns links that avoid it, or null */
 export function linksAvoiding(base: string, links: Record<string, string>): Record<string, string> | null {
-  if (base === api.RELAY_BASE && api.markWorkerDown(base)) return api.withoutRelay(links) as Record<string, string>
-  if (base === api.SOFIA_BASE && api.markWorkerDown(base)) return api.withoutSofia(links) as Record<string, string>
-  return null
+  const without = base === api.RELAY_BASE ? api.withoutRelay : base === api.SOFIA_BASE ? api.withoutSofia : null
+  if (!without || !api.markWorkerDown(base)) return null
+  logError('lecteur', `relais injoignable (${new URL(base).host}) : lecture par un autre`)
+  return without(links) as Record<string, string>
 }
 
 // ── recorded videos ──

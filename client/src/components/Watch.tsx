@@ -2,10 +2,11 @@ import { useCallback, useState } from 'react'
 import { followSession, mountChat } from '../chat/engine-chat'
 import { getChannelInfo, getLive, getSchedule, knownChannel, linksAvoiding, type Channel, type LiveInfo, type LiveLinks } from '../engine'
 import { t, ui } from '../i18n'
+import { logError, logPlaybackStop } from '../journal'
 import { nextStreamLabel } from '../lib/schedule'
 import { useAsync, type Async } from '../lib/useAsync'
 import { dodgeAds } from '../player/ad-backup'
-import { mountPlayer, type EnginePlayer } from '../player/engine-player'
+import { mountPlayer, playerReport, type EnginePlayer } from '../player/engine-player'
 import { navigate, PATHS } from '../router'
 import { liveTile } from '../multi/engine-multi'
 import { countLive, countPlay } from '../usage'
@@ -94,11 +95,13 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
   }
   // playback stops on a failure or when the stream ends: only Twitch knows which
   const onPlaybackError = async () => {
+    const state = playerReport()
     const info = await getChannelInfo(login).catch(() => null)
     if (!isCurrent) return
     if (info && !info.stream) return endLive(info)
     clearInterval(infoTimer)
     countPlay('live_play_fail')
+    logPlaybackStop(state)
     cb.setPhase({ kind: 'error' })
   }
   // two misses in a row: a single one can be a short drop
@@ -138,6 +141,7 @@ async function startLive(login: string, player: EnginePlayer, current: LiveLinks
     if (!isCurrent()) return null
     if (!live?.links || !Object.keys(live.links).length) {
       countPlay('live_fail')
+      logError('direct', `${login} : ${live?.error || 'aucun lien'}`)
       return { kind: 'error' }
     }
     countLive(live.source)
@@ -146,7 +150,8 @@ async function startLive(login: string, player: EnginePlayer, current: LiveLinks
     player.load({ links: live.links, variants: live.variants, kind: 'live' })
     player.setLiveSource(live.source)
     return { kind: 'playing', info }
-  } catch {
+  } catch (e) {
+    logError('direct', e)
     return { kind: 'error' }
   }
 }

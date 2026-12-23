@@ -7,6 +7,7 @@ import './index.css'
 // after App, so it wins over the engine's css
 import './transitions.css'
 import { t } from './i18n'
+import { startJournal } from './journal'
 import { startMulti } from './multi/engine-multi'
 import { adoptEngineToast } from './lib/surface'
 import { startTooltips } from './lib/tooltip'
@@ -18,6 +19,7 @@ import { startSettingsSync } from './settings-sync'
 import { startRemote } from './tv/remote'
 import { startUsage } from './usage'
 
+startJournal()
 adoptEngineToast()
 startTooltips()
 startRouter()

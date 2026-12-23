@@ -29,6 +29,10 @@ export type EnginePlayer = {
   /** saves it and applies it */
   setCompressor: (on: boolean) => void
   closeMenu: () => void
+  /** engine, quality, source and how playback is going, in one line */
+  debugInfo: () => string
+  /** writes how playback is going to the error log */
+  flushHealth: () => void
   /** short message over the video */
   flash: (text: string) => void
   showUI: () => void
@@ -131,6 +135,10 @@ function volumeSlider(root: HTMLElement) {
   slider.parentElement.dataset.tipSide = 'none'
   slider.addEventListener('pointerup', () => slider.blur())
 }
+
+/** for the reports. null with no player on screen */
+export const playerReport = () => (active && shared ? shared.player.debugInfo() : null)
+export const noteHealth = () => { if (active) shared?.player.flushHealth() }
 
 /** moves the player into host and returns its cleanup */
 export function mountPlayer(host: HTMLElement, hooks: Hooks): { player: EnginePlayer; release: () => void } {

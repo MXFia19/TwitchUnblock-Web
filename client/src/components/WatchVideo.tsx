@@ -6,6 +6,7 @@ import {
   rememberVideo, resumePoint, saveProgress, type Channel, type LiveLinks, type VideoInfo, type VideoMarkers,
 } from '../engine'
 import { t, ui } from '../i18n'
+import { logError, logPlaybackStop } from '../journal'
 import { dateLabel } from '../lib/format'
 import { useAsync, type Async } from '../lib/useAsync'
 import { videoTile } from '../multi/engine-multi'
@@ -110,6 +111,7 @@ function mountVideo(hosts: Hosts, source: Source, cb: Callbacks): () => void {
     fullscreenTarget: hosts.frame,
     onError: () => {
       countPlay('vod_play_fail')
+      logPlaybackStop()
       cb.setStatus('error')
     },
     onWorkerDown: (base) => {
@@ -168,8 +170,10 @@ async function startVideo({ id, login, at }: Source, { player, chat, current, cb
   cb.setInfo(info)
   // the stats leave out the unlisted ones
   if (!isUnlisted(id)) countPlay(typeof links !== 'string' && hasLinks(links) ? 'vod' : 'vod_fail')
-  if (typeof links === 'string') return cb.setStatus(links)
-  if (!hasLinks(links)) return cb.setStatus('missing')
+  if (typeof links === 'string' || !hasLinks(links)) {
+    logError('vod', `${id} : ${typeof links === 'string' ? links : links.error || 'aucun lien'}`)
+    return cb.setStatus(typeof links === 'string' ? links : 'missing')
+  }
   Object.assign(current, links)
 
   const length = info?.length ?? 0
