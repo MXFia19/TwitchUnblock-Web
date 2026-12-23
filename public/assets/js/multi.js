@@ -109,29 +109,22 @@ function parseInput(raw) {
  * @param {(ok: boolean) => void} o.onVodCount  premier résultat d'une tuile VOD (statistiques)
  * @param {(entry: object, t: number, d: number, o: { final: boolean, save: boolean }) => void} o.onVodTime
  *        position d'une tuile VOD ; `save` une fois la lecture partie, `final` à la pause, à la fin et au retrait
+ * @param {() => void} [o.onChange]  the selection changed
+ * @param {boolean} [o.isPage]  a page of its own: Escape does not close it
  */
 export function init(o) {
   hooks = o
-  $('#multi-bar').addEventListener('click', (e) => {
+  $('#multi-bar')?.addEventListener('click', (e) => {
     const rm = e.target.closest('[data-mb-remove]')
     if (rm) remove(rm.dataset.mbRemove)
   })
   // Ajouter une chaîne, ou une VOD par son lien ou son ID, depuis la mosaïque.
-  $('#multi-add-form').addEventListener('submit', async (e) => {
+  $('#multi-add-form')?.addEventListener('submit', (e) => {
     e.preventDefault()
     const input = $('#multi-add-input')
-    const what = parseInput(input.value)
-    if (!what) return toast(t('not_found'), 'error')
+    if (!addInput(input.value)) return
     input.value = ''
     input.blur()
-    // Nombre seul sans VOD de ce numéro : la chaîne de ce nom (tout en
-    // chiffres), prise pour une VOD introuvable. Réseau en panne : la VOD.
-    if (what.vod && what.bare && api.cleanLogin(what.vod)) {
-      const meta = await api.getVodMeta(what.vod).catch(() => undefined)
-      if (meta === null) return add(api.cleanLogin(what.vod))
-    }
-    if (what.vod) addVod(what.vod, { at: what.at })
-    else add(what.login)
   })
   const grid = $('#multi-grid')
   grid.addEventListener('click', (e) => {
@@ -208,6 +201,7 @@ export function init(o) {
   document.addEventListener('keydown', (e) => {
     if (!isOpen() || e.ctrlKey || e.metaKey || e.altKey) return
     if (e.target.closest?.('input, textarea, [contenteditable]')) return
+    if (e.key === 'Escape' && hooks.isPage) return
     // Une fiche ouverte dans le chat (emote, utilisateur, sélecteur) se ferme
     // d'abord, par l'Échap du chat (posé après celui-ci) : la mosaïque reste.
     if (e.key === 'Escape' && $('#multi-chat').querySelector('.chat-info:not([hidden]), .user-card:not([hidden]), .emote-picker:not([hidden])')) return
@@ -283,6 +277,28 @@ export function toggleVod(rawId, { name, title, channel, at } = {}) {
 export function addVod(id, o = {}) {
   if (hasVod(id)) return toast(t('multi_already'))
   toggleVod(id, o)
+}
+
+/** Ajoute ce qu'on a saisi ou collé. `false` : ni une chaîne, ni une VOD. */
+export function addInput(raw) {
+  const what = parseInput(raw)
+  if (!what) {
+    toast(t('not_found'), 'error')
+    return false
+  }
+  addParsed(what)
+  return true
+}
+
+async function addParsed(what) {
+  // Nombre seul sans VOD de ce numéro : la chaîne de ce nom (tout en
+  // chiffres), prise pour une VOD introuvable. Réseau en panne : la VOD.
+  if (what.vod && what.bare && api.cleanLogin(what.vod)) {
+    const meta = await api.getVodMeta(what.vod).catch(() => undefined)
+    if (meta === null) return add(api.cleanLogin(what.vod))
+  }
+  if (what.vod) addVod(what.vod, { at: what.at })
+  else add(what.login)
 }
 
 /** Une entrée retirée, par sa clé (login ou « v:<id> »). */
@@ -396,7 +412,8 @@ function sync() {
     else mountTile(entry)
   }
   grid.className = `multi-grid n${list.length}`
-  $('#multi-add-form').hidden = list.length >= MULTI_MAX
+  const form = $('#multi-add-form')
+  if (form) form.hidden = list.length >= MULTI_MAX
   setAudible(find(audible) ? audible : list[0] ? keyOf(list[0]) : null)
   if (tiles.size !== before) refitVodQualities()
   hooks.onList?.()
@@ -937,6 +954,7 @@ function destroyTile(tile) {
 // ── Barre de sélection ───────────────────────────────────────────────────
 /** Barre du bas (ce qui est choisi) et état des boutons « + » des cartes. */
 export function renderBar() {
+  hooks.onChange?.()
   const bar = $('#multi-bar')
   if (!bar) return
   bar.hidden = !list.length || isOpen()
