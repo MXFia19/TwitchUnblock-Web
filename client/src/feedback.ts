@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from 'react'
 import * as api from '../../public/assets/js/api.js'
 import { errorCount, errorLines } from '../../public/assets/js/errlog.js'
-import { isDetailed, journalForReport, traceCount } from '../../public/assets/js/journal.js'
+import { isDetailed, journalForReport, scrub, traceCount } from '../../public/assets/js/journal.js'
 import { SITE_VERSION } from '../../public/assets/js/usage.js'
 import { toast } from './engine'
 import { lang, t, ui } from './i18n'
@@ -105,7 +105,7 @@ function attach(): Attached {
     player: playerReport(),
     account: getSession().status === 'in',
   }
-  return { info, errors: errorLines(MAX_ERRORS), journal: journalForReport(MAX_JOURNAL), journalCount: isDetailed() ? Math.min(MAX_JOURNAL, traceCount() + errorCount()) : 0 }
+  return { info, errors: errorLines(MAX_ERRORS).map(scrub), journal: journalForReport(MAX_JOURNAL), journalCount: isDetailed() ? Math.min(MAX_JOURNAL, traceCount() + errorCount()) : 0 }
 }
 
 /** the attached details, in one line */

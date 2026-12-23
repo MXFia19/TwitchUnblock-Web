@@ -1,7 +1,7 @@
 import { AnimatePresence, motion, MotionConfig } from 'motion/react'
 import { useEffect, useState, type ClipboardEvent, type ReactNode } from 'react'
 import { clearErrors, errorLines } from '../../../public/assets/js/errlog.js'
-import { clearTrace, journalLines, setDetailed, traceCount } from '../../../public/assets/js/journal.js'
+import { clearTrace, journalLines, scrub, setDetailed, traceCount } from '../../../public/assets/js/journal.js'
 import { feedbackPhotoUrl } from '../../../public/assets/js/api.js'
 import { playerPrefs } from '../engine'
 import {
@@ -289,7 +289,7 @@ function Bubble({ message: m, report: r }: { message: Message; report: Report })
 
 // ── error log ──
 
-const readLog = () => ((traceCount() ? journalLines().reverse() : errorLines()) as string[])
+const readLog = () => ((traceCount() ? journalLines().reverse() : errorLines().map(scrub)) as string[])
 
 function Log() {
   const { prefs, savePrefs } = playerPrefs()
