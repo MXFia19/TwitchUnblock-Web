@@ -63,8 +63,9 @@ export function MultiLive({ videos, followed }: Props) {
       </div>
       <ChatPanel isOpen={isChatOpen} isTheatre={isTheatre}>
         {tiles.length > 1 && (
-          <div className="shrink-0 p-2 pb-0">
+          <div className="shrink-0 px-3 pt-2">
             <Tabs
+              isWide
               label={t('multi_chat')}
               tabs={tiles.map((x) => ({
                 id: x.key,
