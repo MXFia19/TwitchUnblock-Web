@@ -7,6 +7,7 @@ import type { EngineChat } from './engine-chat'
 
 type Internals = EngineChat & {
   hidePicker: () => void
+  submit: () => void
   renderDrops: (card: unknown, fromCx?: boolean) => void
   renderSync: (known: boolean, on: boolean, delay: number) => void
 }
@@ -22,7 +23,7 @@ export function chatMotion(root: HTMLElement, view: EngineChat) {
   const q = (sel: string) => root.querySelector<HTMLElement>(sel)!
   followHidden(q('.chat-rules'), 'toast')
   followHidden(q('.chat-info'), 'dropdown', 'bottom-center')
-  emotePicker(q('.emote-picker'), q('.emote-tabs'), q('.emote-grid'), chat)
+  emotePicker(q('.emote-picker'), q('.emote-tabs'), q('.emote-grid'), root.querySelector<HTMLInputElement>('.chat-input')!, chat)
   pinnedMessage(q('.chat-pinned'))
   notices(q('.chat-events'), q('.chat-drops'), chat)
   syncChip(q('.chat-sync'), chat)
@@ -35,7 +36,7 @@ export function chatMotion(root: HTMLElement, view: EngineChat) {
 }
 
 /** menu dropdown (05) and sliding tabs (16) */
-function emotePicker(picker: HTMLElement, tabs: HTMLElement, grid: HTMLElement, chat: Internals) {
+function emotePicker(picker: HTMLElement, tabs: HTMLElement, grid: HTMLElement, input: HTMLInputElement, chat: Internals) {
   followHidden(picker, 'dropdown', 'bottom-right')
 
   // the engine rebuilds the tabs, so the pill is a ::before that only gets a position
@@ -59,6 +60,13 @@ function emotePicker(picker: HTMLElement, tabs: HTMLElement, grid: HTMLElement, 
     picker.hidden = true
     isFresh = true
     setTimeout(() => { if (picker.hidden) grid.replaceChildren() }, cssMs('--dropdown-close-dur'))
+  }
+  // a sent message closes it. one that could not be sent stays in the input
+  const { submit } = chat
+  chat.submit = () => {
+    const hadText = Boolean(input.value.trim())
+    submit.call(chat)
+    if (hadText && !input.value && !picker.hidden) chat.hidePicker()
   }
   // click outside to close, typing keeps it open
   document.addEventListener('pointerdown', (e) => {
