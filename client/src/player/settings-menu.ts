@@ -34,21 +34,26 @@ const button = (role: string, html: string) => {
 
 export function settingsMenu(menu: HTMLElement, player: EnginePlayer) {
   menu.dataset.i18nLabel = 'settings'
+  pagedMenu(menu, player)
+  document.addEventListener('pointerdown', (e) => {
+    if (!menu.hidden && e.target instanceof Element && !e.target.closest('.player')) player.closeMenu()
+  }, true)
+}
+
+/** splits the panel every time it is filled. without a player it has no compressor */
+export function pagedMenu(menu: HTMLElement, player?: EnginePlayer) {
   const observer = new MutationObserver(() => {
     // chapters share the panel but are a single list
     if (menu.dataset.kind !== 'chapters') build(menu, player)
     observer.takeRecords()
   })
   observer.observe(menu, { childList: true })
-  document.addEventListener('pointerdown', (e) => {
-    if (!menu.hidden && e.target instanceof Element && !e.target.closest('.player')) player.closeMenu()
-  }, true)
 }
 
-function build(menu: HTMLElement, player: EnginePlayer) {
+function build(menu: HTMLElement, player?: EnginePlayer) {
   // rows that open a list first, the switch last
   const sections = readSections(menu).sort((a, b) => Number(a.kind === 'comp') - Number(b.kind === 'comp'))
-  const report = reportRow(menu)
+  const report = menu.querySelector('[data-report]')
   const pages = document.createElement('div')
   pages.className = 'p-pages t-page-slide t-resize'
   const [root, detail] = ['1', '2'].map((id) => {
@@ -69,7 +74,7 @@ function build(menu: HTMLElement, player: EnginePlayer) {
   }
 
   const rows = sections.map((s) => {
-    if (s.kind === 'comp') return compressorRow(s, player)
+    if (s.kind === 'comp' && player) return compressorRow(s, player)
     const row = button('menuitem', svg(SECTION_ICONS[s.kind] ?? 'sliders-horizontal', 'size-[18px] text-muted'))
     row.setAttribute('aria-haspopup', 'menu')
     row.append(span('flex-1 truncate', s.label), span('truncate text-muted tabular-nums', s.value))
@@ -83,7 +88,7 @@ function build(menu: HTMLElement, player: EnginePlayer) {
     return row
   })
   const hasSwitch = sections.at(-1)?.kind === 'comp'
-  rows.splice(hasSwitch ? -1 : rows.length, 0, report)
+  if (report) rows.splice(hasSwitch ? -1 : rows.length, 0, reportRow(report.textContent ?? ''))
   root.append(listOf(rows))
   menu.replaceChildren(pages)
   show(root)
@@ -107,11 +112,11 @@ function backRow(label: string, onBack: (byKeyboard: boolean) => void) {
 }
 
 /** the engine listens to its data-report */
-function reportRow(menu: HTMLElement) {
+function reportRow(label: string) {
   const row = button('menuitem', svg('bug', 'size-[18px] text-muted'))
   row.dataset.report = '1'
   row.setAttribute('aria-haspopup', 'dialog')
-  row.append(span('flex-1 truncate', menu.querySelector('[data-report]')?.textContent ?? ''))
+  row.append(span('flex-1 truncate', label))
   return row
 }
 
