@@ -69,7 +69,7 @@ export function MultiLive({ videos, followed }: Props) {
               tabs={tiles.map((x) => ({
                 id: x.key,
                 label: x.name,
-                icon: x.key === audible ? 'volume' : undefined,
+                photo: { src: x.avatar ?? '', isHeard: x.key === audible },
                 isCurrent: x.key === shownKey,
                 onPick: () => setPicked({ key: x.key, audible }),
               }))}
