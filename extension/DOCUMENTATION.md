@@ -132,7 +132,9 @@ published one.
 - Spending points (bets, votes, rewards): dedicated setting + real click
   (`navigator.userActivation`) + confirmation shown by the site. Before a redemption, the
   reward is read again from Twitch (enabled, not paused, in stock, not on cooldown, same
-  cost, same title, enough balance).
+  cost, same title, enough balance). Since 0.7.4, the same for Twitch's “Highlight My
+  Message” and “Send a Message in Sub-Only Mode” (the message: one line of 1 to 500
+  characters; the second one refused to a subscriber of the channel).
 - Drops: the playlist's signed address (the account's playback token) and the segments
   already seen stay in `storage.session`; the page only gets “active or not” and the
   names of the claimed drops.
@@ -260,6 +262,10 @@ variables, same headers.
 | rewards | `communityPointsSettings { isEnabled customRewards … }` | iOS `fetchRewards` |
 | end of cooldown | `customRewards { id cooldownExpiresAt }` | raw request, **not in the iOS app** |
 | redemption | `redeemCommunityPointsCustomReward` (mutation written out in plain text) | iOS `redeem` |
+| automatic rewards (0.7.4) | `automaticRewards { id type cost defaultCost … }` in the rewards request | iOS too |
+| highlighted message (0.7.4) | `sendHighlightedChatMessage` (in plain text) | iOS too |
+| message in sub-only mode (0.7.4) | `sendChatMessageThroughSubscriberMode` (in plain text) | iOS too |
+| subscribed to the channel (0.7.4) | `user(login) { self { subscriptionBenefit { id } } }` | raw request |
 | higher qualities | `streamPlaybackAccessToken` on behalf of the account, usher with `supported_codecs`, then each variant's playlist | iOS `accountPlaybackToken`, `HigherQualities`, `usherLiveLinks` |
 | follow | `user(login) { id self { follower { followedAt } } }`, `FollowButton_FollowUser`, `FollowButton_UnfollowUser` | iOS `FollowButton` |
 | clip | `user(login) { id stream { id createdAt } }`, then `CreateClip` (plain text; without `broadcastID` and `error` if Twitch's schema refuses them) | iOS `ClipCreator` |

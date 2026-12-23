@@ -13,7 +13,7 @@
 //  événements du compte (main.js, accountEvent) mettent solde, coffre, gains
 //  et drops à jour en direct, et les relectures s'espacent.
 // ═══════════════════════════════════════════════════════════════════════════
-import { MAX_BET, MAX_REWARD_INPUT, canAccount } from '../connect.js'
+import { MAX_BET, MAX_REWARD_INPUT, MAX_REWARD_MESSAGE, canAccount, rewardMessage } from '../connect.js'
 import { lang, t } from '../i18n.js'
 import { $, esc, formatClock, icon, toast } from '../util.js'
 
@@ -172,7 +172,7 @@ export class ConnectLive {
       if (!e.target.matches('[data-cx-input]')) return
       this.rw.input = e.target.value
       const n = $('.cx-rw-count', rw)
-      if (n) n.textContent = `${e.target.value.length}/${MAX_REWARD_INPUT}`
+      if (n) n.textContent = `${e.target.value.length}/${n.dataset.max}`
       if (this.rw.error) { this.rw.error = ''; $('.cx-err', rw)?.remove() }
     })
   }
@@ -186,6 +186,8 @@ export class ConnectLive {
     this.raidJoined = null   // raid rejoint : « Bonus de raid » dans son bandeau
     this.drops = null        // drops.get : { channelHasDrops, campaigns }
     this.rewards = null      // rewards.get : récompenses de la chaîne
+    this.automatic = null    // rewards.get (0.7.4) : récompenses automatiques de Twitch
+    this.subscriber = null   // rewards.get (0.7.4) : abonné à la chaîne, si connu
     this.rw = freshRw()
     this.bet = freshBet()
     this.seenPred = null     // dernier événement lu par l'extension
@@ -483,6 +485,8 @@ export class ConnectLive {
       const d = await this.connect.request('rewards.get', { channel: this.channel })
       if (gen !== this.gen || this.rw !== rw) return
       this.rewards = d.rewards
+      this.automatic = d.automatic
+      this.subscriber = d.subscriber
       if (d.balance != null) this.setBalance(d.balance)
       rw.error = ''
     } catch (e) {
@@ -494,7 +498,37 @@ export class ConnectLive {
   }
 
   rewardPick() {
-    return (this.rewards ?? []).find((r) => r.id === this.rw.pick) ?? null
+    return [...this.autoRewards(), ...(this.rewards ?? [])].find((r) => r.id === this.rw.pick) ?? null
+  }
+
+  /** Récompenses automatiques de Twitch montrées (extension 0.7.4), en tête
+   *  comme sur Twitch : « Mettre mon message en évidence », et « Envoyer un
+   *  message en mode abonnés » seulement quand il sert (subModeOpen). Même
+   *  forme que les récompenses de la chaîne, `auto` en plus. */
+  autoRewards() {
+    return (this.automatic ?? []).filter((r) => r.kind !== 'subMode' || this.subModeOpen()).map((r) => {
+      const key = r.kind === 'highlight' ? 'reward_auto_highlight' : 'reward_auto_submode'
+      return {
+        id: r.id, auto: r.kind, cost: r.cost, color: r.color, imageUrl: r.imageUrl,
+        title: t(key), prompt: t(`${key}_sub`),
+        requiresInput: true, enabled: true, paused: false, inStock: true, cooldownEndsAt: null,
+      }
+    })
+  }
+
+  /** Message en mode abonnés utile : chat réservé aux abonnés (ROOMSTATE ou
+   *  réglages du chat), et le compte n'y écrit pas déjà — ni abonné (dit par
+   *  l'extension ou par ses badges), ni fondateur, modo, VIP ou la chaîne. */
+  subModeOpen() {
+    if (!this.view.modes?.subs || this.subscriber === true) return false
+    const badges = String(this.view.client?.me?.badges ?? '')
+    return !/(^|,)(subscriber|founder|broadcaster|moderator|vip)\//.test(badges)
+  }
+
+  /** Modes du salon changés (view.js) : la liste ouverte suit (message en
+   *  mode abonnés qui apparaît ou disparaît). */
+  modesChanged() {
+    if (!this.view.el.rewards.hidden && this.rw.step === 'list' && this.automatic?.length) this.renderRewards()
   }
 
   /** Pourquoi une récompense est grisée (en pause, épuisée, en recharge avec
@@ -523,14 +557,17 @@ export class ConnectLive {
     let body
     if (r) {
       // Confirmation : récompense, coût, consigne, texte demandé, puis envoi.
+      // Récompense automatique : un message du chat, 500 caractères au plus.
       const sending = rw.step === 'sending'
+      const max = r.auto ? MAX_REWARD_MESSAGE : MAX_REWARD_INPUT
+      const ph = t(r.auto ? 'reward_msg_ph' : 'reward_input_ph')
       body = `<div class="cx-rw-confirm">
         <div class="cx-reward static">${this.rewardIcon(r)}<span class="cx-reward-text"><b>${esc(r.title)}</b></span>
           <span class="cx-reward-cost">${icon('points', 12)}${esc(fmt(r.cost))}</span></div>
         ${r.prompt ? `<p class="cx-line">${esc(r.prompt)}</p>` : ''}
-        ${r.requiresInput ? `<textarea class="text-input cx-rw-input" data-cx-input rows="3" maxlength="${MAX_REWARD_INPUT}"
-          placeholder="${esc(t('reward_input_ph'))}" aria-label="${esc(t('reward_input_ph'))}"${sending ? ' disabled' : ''}>${esc(rw.input)}</textarea>
-          <small class="muted cx-rw-count">${rw.input.length}/${MAX_REWARD_INPUT}</small>` : ''}
+        ${r.requiresInput ? `<textarea class="text-input cx-rw-input" data-cx-input rows="3" maxlength="${max}"
+          placeholder="${esc(ph)}" aria-label="${esc(ph)}"${sending ? ' disabled' : ''}>${esc(rw.input)}</textarea>
+          <small class="muted cx-rw-count" data-max="${max}">${rw.input.length}/${max}</small>` : ''}
         <div class="cx-confirm">
           <span>${esc(t('reward_confirm', { r: r.title, n: fmt(r.cost) }))}</span>
           <button class="btn ghost sm" type="button" data-cx-cancel${sending ? ' disabled' : ''}>${esc(t('cancel'))}</button>
@@ -541,7 +578,7 @@ export class ConnectLive {
     } else if (!this.rewards) {
       body = rw.error ? `<p class="cx-err" role="alert">${esc(rw.error)}</p>` : `<p class="muted small">${esc(t('loading'))}</p>`
     } else {
-      const list = this.rewards.filter((x) => x.enabled).sort((a, b) => a.cost - b.cost)
+      const list = [...this.autoRewards(), ...this.rewards.filter((x) => x.enabled).sort((a, b) => a.cost - b.cost)]
       const spendOff = !this.canSpend()
       const now = Date.now()
       body = (spendOff ? `<p class="cx-line muted">${esc(t('connect_err_spend_disabled'))}</p>` : '')
@@ -611,10 +648,11 @@ export class ConnectLive {
     if (!r || rw.step !== 'confirm' || !this.ready()) return
     let input = null
     if (r.requiresInput) {
-      // Une ligne, comme sur Twitch : 1 à 200 caractères.
-      // Coupé par caractères, pas par unités UTF-16 : un emoji n'est
-      // jamais coupé en deux (moitié seule que Twitch refuserait).
-      input = Array.from(rw.input.replace(/\s+/g, ' ').trim()).slice(0, MAX_REWARD_INPUT).join('')
+      // Une ligne, comme sur Twitch : 1 à 200 caractères (500 pour le
+      // message d'une récompense automatique). Coupé par caractères, pas
+      // par unités UTF-16 : un emoji n'est jamais coupé en deux (moitié
+      // seule que Twitch refuserait).
+      input = r.auto ? rewardMessage(rw.input) : Array.from(rw.input.replace(/\s+/g, ' ').trim()).slice(0, MAX_REWARD_INPUT).join('')
       if (!input) {
         rw.error = t('reward_input_needed')
         this.renderRewards()
@@ -623,9 +661,12 @@ export class ConnectLive {
       }
     }
     const gen = this.gen
-    const req = this.connect.request('rewards.redeem', {
-      channel: this.channel, rewardId: r.id, cost: r.cost, title: r.title, prompt: r.prompt, input,
-    })
+    // Récompense automatique (0.7.4) : le message part par rewards.message.
+    const req = r.auto
+      ? this.connect.request('rewards.message', { channel: this.channel, rewardId: r.id, cost: r.cost, message: input })
+      : this.connect.request('rewards.redeem', {
+        channel: this.channel, rewardId: r.id, cost: r.cost, title: r.title, prompt: r.prompt, input,
+      })
     Object.assign(rw, { step: 'sending', error: '' })
     this.renderRewards()
     // Panneau fermé pendant l'envoi (croix, Échap, solde touché : jusqu'à

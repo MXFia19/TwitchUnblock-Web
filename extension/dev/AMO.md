@@ -163,6 +163,14 @@ version's release notes and the notes for reviewers.
 One per version, under a `### <version>` heading, as a quote. The CI sends the one that
 matches `manifest.json` (paragraphs joined, in English).
 
+### 0.7.4
+
+> Channel points: from the TwitchUnblock website you can now use two of Twitch's own
+> rewards, "Highlight My Message" and "Send a Message in Sub-Only Mode", when the channel
+> has them on — the message you write is sent to the channel's chat by Twitch, with the
+> channel's price. Like the other rewards, only after a real click and with the "Bets,
+> votes and rewards" setting on. No new permission.
+
 ### 0.7.3
 
 > Live channels for you: the TwitchUnblock website can show, under your followed channels,

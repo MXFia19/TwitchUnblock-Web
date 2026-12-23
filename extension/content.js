@@ -69,6 +69,7 @@
     "drops.pulse": { channel: "channel" },
     "rewards.get": { channel: "channel" },
     "rewards.redeem": { channel: "channel", rewardId: "id", cost: "cost", title: "title", prompt: "prompt", input: "input" },
+    "rewards.message": { channel: "channel", rewardId: "id", cost: "cost", message: "message" },
     "hq.master": { channel: "channel", codecs: "codecs" },
     "hq.playlist": { id: "hqId" },
     "follow.get": { channel: "channel" },
@@ -85,7 +86,7 @@
     "recap.get": { year: "recapYear" },
     "recs.get": {}
   };
-  const SPEND_OPS = ["predictions.bet", "polls.vote", "rewards.redeem"];
+  const SPEND_OPS = ["predictions.bet", "polls.vote", "rewards.redeem", "rewards.message"];
   // Action du compte sans dépense, ou fenêtre de l'extension ouverte dans
   // un onglet (proxy.settings) : un vrai clic aussi.
   const CLICK_OPS = ["follow.set", "clips.create", "identity.setGlobal", "identity.setChannel", "proxy.settings"];
@@ -109,6 +110,11 @@
     let n = 0;
     for (const _ of s) n++;
     return n;
+  }
+  // Message du chat (rewards.message) : une ligne de 1 à 500 caractères.
+  function messageOk(v) {
+    const n = charCount(v);
+    return n >= 1 && n <= 500 && v === v.trim() && !/[\u0000-\u001f\u007f]/.test(v);
   }
 
   // Codecs annoncés : 1 à 3 de la liste fermée, sans doublon, H.264 compris.
@@ -142,6 +148,7 @@
         kind === "title" ? typeof v === "string" && v.length >= 1 && v.length <= 200 :
         kind === "prompt" ? v === null || (typeof v === "string" && v.length <= 1000) :
         kind === "input" ? v === null || (typeof v === "string" && v.length <= 800 && charCount(v) >= 1 && charCount(v) <= 200) :
+        kind === "message" ? typeof v === "string" && v.length <= 2000 && messageOk(v) :
         kind === "bool" ? typeof v === "boolean" :
         kind === "codecs" ? codecsOk(v) :
         kind === "hqId" ? typeof v === "string" && HQ_ID_RE.test(v) :

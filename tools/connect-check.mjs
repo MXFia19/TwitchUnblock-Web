@@ -5,7 +5,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  ABSENT_AFTER, ConnectError, HELLO_AT, MAX_BET, MAX_REWARD_INPUT, OPS, accountMismatch, canAccount, canIdentity, canProxy, canRecap, canRecs, cleanArgs, cleanProxyList,
+  ABSENT_AFTER, ConnectError, HELLO_AT, MAX_BET, MAX_REWARD_INPUT, MAX_REWARD_MESSAGE, OPS, rewardMessage, accountMismatch, canAccount, canIdentity, canProxy, canRecap, canRecs, cleanArgs, cleanProxyList,
   connect, createConnect, normAccountEvent, normalize, proxySlots, timeoutFor,
 } from '../public/assets/js/connect.js'
 import { DEVICE_KEY, RECS_QUERY, RETRY_AFTER, RECS_TTL, SIMILAR_QUERY, acceptLanguage, createRecs, sectionStreams } from '../public/assets/js/recs.js'
@@ -282,7 +282,7 @@ test('identifiants de demande uniques', () => {
 })
 
 test('délais d’attente : 15 s, et 45 s pour ce qui peut demander un jeton d’intégrité', async () => {
-  const slow = ['points.claim', 'watch.beat', 'predictions.bet', 'polls.vote', 'raid.join', 'drops.claim', 'drops.pulse', 'rewards.redeem', 'hq.master', 'follow.set', 'clips.create',
+  const slow = ['points.claim', 'watch.beat', 'predictions.bet', 'polls.vote', 'raid.join', 'drops.claim', 'drops.pulse', 'rewards.redeem', 'rewards.message', 'hq.master', 'follow.set', 'clips.create',
     'identity.setGlobal', 'identity.setChannel', 'proxy.master', 'recap.get']
   for (const op of OPS) assert.equal(timeoutFor(op), slow.includes(op) ? 45_000 : 15_000, op)
   // Pulsation : le jeton de lecture du compte peut demander un jeton
@@ -297,6 +297,7 @@ test('délais d’attente : 15 s, et 45 s pour ce qui peut demander un jeton d�
     'raid.join': { channel: 'a', raidId: 'abc-123' },
     'drops.get': { channel: 'a' }, 'drops.pulse': { channel: 'a' }, 'drops.claim': { dropInstanceId: '1#2#3' },
     'rewards.get': { channel: 'a' }, 'rewards.redeem': { channel: 'a', rewardId: 'r', cost: 10, title: 'T', prompt: null, input: null },
+    'rewards.message': { channel: 'a', rewardId: '1:SEND_HIGHLIGHTED_MESSAGE', cost: 10, message: 'hi' },
     'hq.master': { channel: 'a', codecs: ['h264'] }, 'hq.playlist': { id: 'A'.repeat(22) },
     'follow.get': { channel: 'a' }, 'follow.set': { channel: 'a', follow: true },
     'clips.create': { channel: 'a', at: 1_800_000_000_000 }, 'drops.inventory': {}, 'events.keep': {},
@@ -380,6 +381,36 @@ test('drops et récompenses : demandes et réponses relues', async () => {
   assert.equal(rewards.value.rewards[0].color, '#00C7AC')
   assert.deepEqual(redeem.value, { balance: 800 })
   client.destroy()
+})
+
+test('récompenses automatiques (0.7.4) : relues, message replié, demandes bornées', () => {
+  // Avant 0.7.4 : pas d'automatic, donc aucune tuile.
+  const old = normalize('rewards.get', { balance: 5, rewards: [] })
+  assert.equal(old.automatic, null)
+  assert.equal(old.subscriber, null)
+  const auto = (list, subscriber) => normalize('rewards.get', { balance: 5, rewards: [], automatic: list, subscriber })
+  const hl = { id: '1:SEND_HIGHLIGHTED_MESSAGE', kind: 'highlight', cost: 170, enabled: true, hiddenForSubs: false, color: '#FF6905', imageUrl: 'https://static-cdn.jtvnw.net/automatic-reward-images/highlight-2.png' }
+  const sm = { id: '1:SINGLE_MESSAGE_BYPASS_SUB_MODE', kind: 'subMode', cost: 300, enabled: true, hiddenForSubs: true, color: 'url(x)', imageUrl: 'http://x/y.png' }
+  const got = auto([hl, sm, { ...hl, id: '1:dup' }, { ...hl, kind: 'gigantify' }, { ...hl, cost: 0 }, { ...hl, enabled: false }], false)
+  assert.deepEqual(got.automatic, [
+    { id: hl.id, kind: 'highlight', cost: 170, hiddenForSubs: false, color: '#FF6905', imageUrl: hl.imageUrl },
+    { id: sm.id, kind: 'subMode', cost: 300, hiddenForSubs: true, color: null, imageUrl: null },
+  ], 'deux sortes connues, une fois chacune, prix > 0, allumées ; couleur et image propres')
+  assert.equal(got.subscriber, false)
+  assert.equal(auto([], 'oui').subscriber, null)
+  // Message : une ligne, 500 caractères, emoji jamais coupé.
+  assert.equal(rewardMessage('  salut\n\tle   chat  '), 'salut le chat')
+  assert.equal(rewardMessage('\u0007'), '')
+  assert.equal(Array.from(rewardMessage('\u{1F600}'.repeat(600))).length, MAX_REWARD_MESSAGE)
+  assert.equal(rewardMessage('a'.repeat(499) + ' b'), 'a'.repeat(499))
+  const base = { channel: 'A', rewardId: hl.id, cost: 170 }
+  assert.deepEqual(cleanArgs('rewards.message', { ...base, message: 'hello there', extra: 1 }), { channel: 'a', rewardId: hl.id, cost: 170, message: 'hello there' })
+  for (const message of ['', ' hi', 'hi\nthere', 'x'.repeat(MAX_REWARD_MESSAGE + 1), 5]) {
+    assert.equal(cleanArgs('rewards.message', { ...base, message }), null, JSON.stringify(message))
+  }
+  assert.equal(cleanArgs('rewards.message', { ...base, cost: 0, message: 'hi' }), null)
+  assert.equal(cleanArgs('rewards.message', { ...base, rewardId: '', message: 'hi' }), null)
+  assert.deepEqual(normalize('rewards.message', { balance: 12 }), { balance: 12 })
 })
 
 test('drops et récompenses : valeurs douteuses écartées, formes invalides refusées', () => {

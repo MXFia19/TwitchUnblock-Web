@@ -20,6 +20,9 @@ usable proxies in `hello` and in the announcement (`proxies`), and the error cod
 Extension 0.7.0 adds `recap.get` (the yearly Twitch Recap) and 0.7.3 `recs.get` (the
 account's “Live channels” recommendations); the site only asks for each from that
 version on, and falls back to its own anonymous list when `recs.get` is missing or fails.
+Extension 0.7.4 adds Twitch's automatic rewards “Highlight My Message” and “Send a Message
+in Sub-Only Mode” (`automatic` and `subscriber` in `rewards.get`, and `rewards.message`);
+the site only shows them when `rewards.get` gives `automatic`.
 
 ## Security principles
 
@@ -72,7 +75,8 @@ version on, and falls back to its own anonymous list when `recs.get` is missing 
 - The background checks everything again: `sender.id === runtime.id`, origin of
   `sender.url` in the list above, `sender.frameId === 0`, types and bounds of every
   argument.
-- Operations that spend points (`predictions.bet`, `polls.vote`, `rewards.redeem`):
+- Operations that spend points (`predictions.bet`, `polls.vote`, `rewards.redeem`,
+  `rewards.message`):
   refused if the “Bets, votes and rewards from the site” setting is off, or without a
   real click. Since 0.3.0, ONE real click per request: the content script listens to
   `click` events in the capture phase and keeps only trusted ones (`isTrusted`, which a
@@ -115,7 +119,7 @@ Detection on the site's side: listen for announcements, and send `hello` at 0 s,
 1.5 s and 3 s as long as no answer has arrived. Timeout per request: 15 s (45 s for an
 operation that may have to get an integrity token: `points.claim`, `watch.beat`,
 `predictions.bet`, `polls.vote`, `raid.join`, `drops.claim`, `drops.pulse`,
-`rewards.redeem`, `hq.master`, `follow.set`, `clips.create`, `identity.setGlobal`,
+`rewards.redeem`, `rewards.message`, `hq.master`, `follow.set`, `clips.create`, `identity.setGlobal`,
 `identity.setChannel`), and for `recap.get` (0.7.0: a few requests the first time).
 
 After an install or an update of the extension, the content script is injected again
@@ -184,6 +188,15 @@ longer answers.
 14. `rewards.get` `{ channel }` →
    `{ balance, rewards: [ { id, title, cost, prompt: string | null, requiresInput: bool, enabled: bool, paused: bool, inStock: bool, cooldownEndsAt: string | null, color: string | null, imageUrl: string | null } ] }`
    The channel's custom rewards (iOS: `ChannelPointsService.fetchRewards`).
+   0.7.4 adds `automatic: [ { id, kind: "highlight" | "subMode", cost, enabled: true, hiddenForSubs: bool, color: string | null, imageUrl: string | null } ]`
+   and `subscriber: bool | null`: Twitch's automatic rewards read in the same public
+   request (`automaticRewards`), only `SEND_HIGHLIGHTED_MESSAGE` (`highlight`) and
+   `SINGLE_MESSAGE_BYPASS_SUB_MODE` (`subMode`), only when the channel turned them on;
+   `cost` is the channel's price, or Twitch's default one (`defaultCost`) when the channel
+   kept it; `color` the channel's, or Twitch's default. `subscriber` (is the account
+   subscribed to the channel, `user(login).self.subscriptionBenefit`, read with the
+   session, kept 10 min) is only read when `subMode` is in the list; `null` otherwise or
+   when Twitch doesn't answer.
 15. `rewards.redeem` `{ channel, rewardId, cost, title, prompt: string | null, input: string | null }`
    (SPEND: real click + “Bets, votes and rewards” setting) → `{ balance }`
    Same mutation and same fields as iOS (`ChannelPointsService.redeem`), with the
@@ -191,6 +204,18 @@ longer answers.
    stock, not on cooldown, cost identical to the one read again, ≤ balance; `input`
    required if `requiresInput` (1 to 200 characters) and forbidden otherwise. Twitch
    error → `twitch` with its code.
+15b. `rewards.message` `{ channel, rewardId, cost, message }` (0.7.4)
+   (SPEND: real click + “Bets, votes and rewards” setting) → `{ balance }`
+   Sends a chat message through one of the automatic rewards of `rewards.get`:
+   `sendHighlightedChatMessage` (`highlight`) or `sendChatMessageThroughSubscriberMode`
+   (`subMode`), written in clear like `rewards.redeem` (`channelID`, `cost`, `message`,
+   `transactionID`; values escaped), with the integrity token. `message`: one line of 1 to
+   500 characters (code points), no control character, no space at either end (the site
+   folds it). Checks: reward read again and existing among the automatic ones, enabled,
+   cost identical to the one read again, ≤ balance; `subMode` refused to a subscriber
+   (the mode doesn't stop them: the points would be lost). Twitch error (`error { code }`)
+   → `twitch` with its code. The message then arrives in the chat by itself (IRC
+   `msg-id=highlighted-message` or `skip-subs-mode-message`).
 16. `hq.master` `{ channel, codecs }` (0.2.0) →
    `{ variants: [ { id, name, source: bool, width, height, fps, bandwidth, codecs } ], account: { adFree: bool, subscriber: bool } }`
    (`account` since 0.3.0: what Twitch wrote in the account's playback token — `adFree`
@@ -405,7 +430,9 @@ click), `spend_disabled`, `bad_args`, `unknown_op`, `rate_limited`, `integrity`
   (unknown reward), `not_enabled`, `paused`, `out_of_stock`, `cooldown`, `cost`
   (cost different from the one read again), `title` (different title), `points` (cost
   greater than the balance), `input` (input missing, empty, or given without being
-  asked for).
+  asked for);
+- `rewards.message` (0.7.4): `points_disabled`, `rewardId` (not one of the two automatic
+  rewards), `not_enabled` (turned off, or `subMode` for a subscriber), `cost`, `points`.
 
 `message` of `twitch`: Twitch's code (`NOT_ENOUGH_POINTS`…, `UNKNOWN` if it can't be
 read), otherwise `channel_not_found`, `BADGE_NOT_AVAILABLE` (`identity.set*`), `network`, `bad_response`, `http_<status>`,
@@ -441,10 +468,11 @@ oldest, which could be the ones the player is reading). On `expired`, the site a
   password }`). The one secret in local storage: the proxy's password, which only goes to
   that proxy. Under Firefox, adding the first one asks for the optional `proxy` permission.
 
-Spends subject to the real click: `predictions.bet`, `polls.vote`, `rewards.redeem`.
+Spends subject to the real click: `predictions.bet`, `polls.vote`, `rewards.redeem`,
+`rewards.message` (0.7.4).
 Timeouts on the site's side (see Transport): 45 s also for `raid.join`, `drops.claim`,
 `drops.pulse` and `hq.master` (which may get an integrity token for the account's
-playback token) and `rewards.redeem`. Yet the site only waits a few seconds for
+playback token), `rewards.redeem` and `rewards.message`. Yet the site only waits a few seconds for
 `hq.master` when a live starts: beyond that, it plays the usual source, and the
 integrity token obtained in the meantime serves the next live.
 

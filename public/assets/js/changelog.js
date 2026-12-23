@@ -6,6 +6,18 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.23d',
+    items: {
+      it: ['Punti canale: “Evidenzia il mio messaggio” e “Invia un messaggio in modalità solo abbonati”, le ricompense di Twitch, ora sono tra le ricompense del canale, al prezzo scelto dal canale (la seconda solo quando la chat è riservata agli abbonati e tu non lo sei). Serve TwitchUnblock Connect 0.7.4.'],
+      fr: ['Points de chaîne : « Mettre mon message en évidence » et « Envoyer un message en mode abonnés », les récompenses de Twitch, sont maintenant dans les récompenses de la chaîne, au prix choisi par la chaîne (la seconde seulement quand le chat est réservé aux abonnés et que tu ne l’es pas). Il faut TwitchUnblock Connect 0.7.4.'],
+      en: ['Channel Points: Twitch’s “Highlight My Message” and “Send a Message in Sub-Only Mode” are now in the channel rewards, at the channel’s price (the second one only when the chat is subscriber-only and you aren’t a subscriber). It needs TwitchUnblock Connect 0.7.4.'],
+      es: ['Puntos de canal: “Destacar mi mensaje” y “Enviar un mensaje en el modo solo para suscriptores”, las recompensas de Twitch, ya están en las recompensas del canal, al precio elegido por el canal (la segunda solo cuando el chat es solo para suscriptores y tú no lo eres). Hace falta TwitchUnblock Connect 0.7.4.'],
+      ru: ['Баллы канала: награды Twitch «Выделить моё сообщение» и «Отправить сообщение в режиме только для подписчиков» теперь есть среди наград канала, по цене, выбранной каналом (вторая — только когда чат только для подписчиков, а вы не подписаны). Нужно TwitchUnblock Connect 0.7.4.'],
+      'zh-Hant': ['忠誠點數：Twitch 的「醒目提示我的訊息」和「在僅限訂閱者模式中傳送訊息」現在會出現在頻道的獎勵中，價格由頻道決定（第二項只在聊天室僅限訂閱者、而你不是訂閱者時出現）。需要 TwitchUnblock Connect 0.7.4。'],
+      ar: ['نقاط القناة: مكافأتا Twitch «إبراز رسالتي» و«إرسال رسالة في وضع المشتركين فقط» أصبحتا ضمن مكافآت القناة، بالسعر الذي اختارته القناة (الثانية فقط عندما تكون الدردشة للمشتركين فقط ولست مشتركًا). يلزم TwitchUnblock Connect 0.7.4.'],
+    },
+  },
+  {
     version: '2026.12.23c',
     items: {
       it: ['Canali che trasmettono in 1440p senza altre qualità: senza account Twitch dà solo l’audio, e l’immagine restava nera. L’immagine ora arriva dal VOD in registrazione, con 20-30 s di ritardo sul live.', 'Canali in 1440p senza l’estensione: il menu delle qualità propone di guardare il 1440p dal VOD in registrazione, con 20-30 s di ritardo. Su Safari, iPhone e iPad, dove l’estensione non esiste, il menu ora lo dice invece di rimandare all’estensione.', 'Cambiare qualità o sorgente durante un live non fa più rivedere l’ultimo istante appena visto.'],

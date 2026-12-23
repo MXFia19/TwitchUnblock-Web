@@ -230,6 +230,21 @@ function makeTwitch() {
     cooldowns: {},
     redeemError: null,
     lastRedeem: null,
+    // Récompenses automatiques de Twitch (0.7.4)
+    automatic: [
+      { id: CHANNEL_ID + ":SEND_HIGHLIGHTED_MESSAGE", type: "SEND_HIGHLIGHTED_MESSAGE", cost: null, defaultCost: 170, isEnabled: true,
+        isHiddenForSubs: false, backgroundColor: null, defaultBackgroundColor: "#FF6905", image: null,
+        defaultImage: { url2x: "https://static-cdn.jtvnw.net/automatic-reward-images/highlight-2.png" } },
+      { id: CHANNEL_ID + ":SINGLE_MESSAGE_BYPASS_SUB_MODE", type: "SINGLE_MESSAGE_BYPASS_SUB_MODE", cost: 300, defaultCost: 450, isEnabled: true,
+        isHiddenForSubs: true, backgroundColor: "#123ABC", defaultBackgroundColor: "#9146FF", image: null,
+        defaultImage: { url2x: "https://static-cdn.jtvnw.net/automatic-reward-images/subsonly-2.png" } },
+      { id: CHANNEL_ID + ":RANDOM_SUB_EMOTE_UNLOCK", type: "RANDOM_SUB_EMOTE_UNLOCK", cost: null, defaultCost: 380, isEnabled: true,
+        isHiddenForSubs: true, backgroundColor: null, defaultBackgroundColor: "#8205B4", image: null, defaultImage: null }
+    ],
+    subscribed: false,
+    subscribedReads: 0,
+    lastMessage: null,
+    messageError: null,
     // Suivi de la chaîne
     following: false,
     followError: null,      // code d'erreur rendu par followUser / unfollowUser
@@ -582,6 +597,21 @@ function rawQuery(tw, body, headers) {
     tw.balance -= cost;
     return { data: { redeemCommunityPointsCustomReward: { redemption: { id: "rd-1" }, error: null } } };
   }
+  // Message mis en évidence / en mode abonnés (0.7.4) : écrit en clair aussi.
+  if (q.startsWith("mutation { sendHighlightedChatMessage(") || q.startsWith("mutation { sendChatMessageThroughSubscriberMode(")) {
+    const bad = needIntegrity(tw, headers);
+    if (bad) return bad[0];
+    tw.lastMessage = q;
+    const field = /^mutation \{ (\w+)\(/.exec(q)[1];
+    if (tw.messageError) return { data: { [field]: { error: { code: tw.messageError } } } };
+    tw.balance -= Number(/cost: (\d+),/.exec(q)[1]);
+    return { data: { [field]: { error: null } } };
+  }
+  if (q.includes("subscriptionBenefit")) {
+    assert.ok(headers.Authorization, "abonnement lu avec la session");
+    tw.subscribedReads++;
+    return { data: { user: { self: { subscriptionBenefit: tw.subscribed ? { id: "sub-1" } : null } } } };
+  }
   // Badge du chat : document anonyme écrit en clair, comme le rachat.
   if (q.startsWith("mutation { selectGlobalBadge(") || q.startsWith("mutation { selectChannelBadge(")) {
     const bad = needIntegrity(tw, headers);
@@ -638,7 +668,8 @@ function rawQuery(tw, body, headers) {
   }
   if (q.includes("customRewards { id title cost")) {
     assert.equal(headers.Authorization, undefined, "récompenses : lecture publique, comme l'app");
-    return { data: { channel: { communityPointsSettings: { isEnabled: true, customRewards: tw.rewards } } } };
+    assert.ok(q.includes("automaticRewards { id type cost defaultCost"), "récompenses automatiques dans la même lecture");
+    return { data: { channel: { communityPointsSettings: { isEnabled: true, customRewards: tw.rewards, automaticRewards: tw.automatic } } } };
   }
   if (q.includes("communityPoints { balance")) {
     assert.ok(headers.Authorization, "solde lu avec la session");
@@ -1935,6 +1966,80 @@ test("rewards.get : récompenses, recharge, couleur, image, ordre par coût", as
   assert.equal(byId["rw-paused"].color, null);
 });
 
+test("rewards.get : récompenses automatiques gardées (0.7.4), prix par défaut, abonnement", async () => {
+  const h = loadBackground();
+  const res = await h.op("rewards.get", { channel: CHANNEL });
+  assert.deepEqual(res.data.automatic, [
+    { id: CHANNEL_ID + ":SEND_HIGHLIGHTED_MESSAGE", kind: "highlight", cost: 170, enabled: true, hiddenForSubs: false,
+      color: "#FF6905", imageUrl: "https://static-cdn.jtvnw.net/automatic-reward-images/highlight-2.png" },
+    { id: CHANNEL_ID + ":SINGLE_MESSAGE_BYPASS_SUB_MODE", kind: "subMode", cost: 300, enabled: true, hiddenForSubs: true,
+      color: "#123ABC", imageUrl: "https://static-cdn.jtvnw.net/automatic-reward-images/subsonly-2.png" }
+  ], "seuls ces deux types ; prix null = prix par défaut ; couleur de la chaîne avant celle de Twitch");
+  assert.equal(res.data.subscriber, false);
+  assert.equal(h.tw.subscribedReads, 1);
+  // Mode abonnés coupé par la chaîne : abonnement pas lu.
+  const h2 = loadBackground();
+  h2.tw.automatic = h2.tw.automatic.map((r) => (r.type === "SINGLE_MESSAGE_BYPASS_SUB_MODE" ? { ...r, isEnabled: false } : r));
+  const res2 = await h2.op("rewards.get", { channel: CHANNEL });
+  assert.deepEqual(res2.data.automatic.map((r) => r.kind), ["highlight"]);
+  assert.equal(res2.data.subscriber, null);
+  assert.equal(h2.tw.subscribedReads, 0);
+});
+
+const MESSAGE = { channel: CHANNEL, rewardId: CHANNEL_ID + ":SEND_HIGHLIGHTED_MESSAGE", cost: 170, message: "Hello \"chat\" \u{1F600}" };
+
+test("rewards.message est une dépense : vrai clic, réglage, message d'une ligne", async () => {
+  const h = loadBackground();
+  assert.equal(code(await h.op("rewards.message", MESSAGE)), "needs_activation");
+  const off = loadBackground({ local: { settings: { siteEnabled: true, autoClaim: true, allowSpend: false } } });
+  assert.equal(code(await off.spend("rewards.message", MESSAGE)), "spend_disabled");
+  assert.equal(h.tw.log.length + off.tw.log.length, 0);
+  const bad = async (message) => code(await h.spend("rewards.message", { ...MESSAGE, message }));
+  assert.equal(await bad(""), "bad_args");
+  assert.equal(await bad(" hi"), "bad_args");
+  assert.equal(await bad("hi\nthere"), "bad_args");
+  assert.equal(await bad("x".repeat(501)), "bad_args");
+  assert.equal(await bad("\u{1F600}".repeat(501)), "bad_args");
+  const page = loadContent({ sendMessage: async () => ({ ok: true, data: { balance: 1 } }) });
+  await ticks(5);
+  const before = page.sent.length;
+  assert.equal((await page.reply(page.request("rewards.message", MESSAGE))).error.code, "needs_activation");
+  assert.equal((await page.reply(page.request("rewards.message", { ...MESSAGE, message: "a\tb" }))).error.code, "bad_args");
+  assert.equal(page.sent.length, before, "rien transmis sans clic ni avec un message refusé");
+});
+
+test("rewards.message : vérifications, mutations de Twitch, solde", async () => {
+  const h = loadBackground({ tabs: [liveTab()] });
+  const send = (over) => {
+    h.clock.now += 3001;
+    return h.spend("rewards.message", { ...MESSAGE, ...over });
+  };
+  const why = (res) => res.error && res.error.code === "bad_args" ? res.error.message : code(res);
+  assert.equal(why(await send({ rewardId: CHANNEL_ID + ":RANDOM_SUB_EMOTE_UNLOCK", cost: 380 })), "rewardId");
+  assert.equal(why(await send({ rewardId: "rw-hydrate", cost: 500 })), "rewardId", "pas une récompense de la chaîne");
+  assert.equal(why(await send({ cost: 171 })), "cost");
+  h.tw.balance = 100;
+  assert.equal(why(await send({})), "points");
+  h.tw.balance = 1000;
+  h.tw.subscribed = true;
+  const sub = { rewardId: CHANNEL_ID + ":SINGLE_MESSAGE_BYPASS_SUB_MODE", cost: 300, message: "let me in" };
+  assert.equal(why(await send(sub)), "not_enabled", "abonné : ses points ne servent à rien");
+  h.tw.subscribed = false;
+  assert.equal(h.tw.lastMessage, null, "rien envoyé à Twitch avant ces vérifications");
+
+  assert.deepEqual(await send({}), { ok: true, data: { balance: 830 } });
+  assert.equal(h.tw.lastMessage.replace(/transactionID: "[0-9a-f-]{36}"/, "transactionID: \"TX\""),
+    "mutation { sendHighlightedChatMessage(input: { channelID: \"123456\", cost: 170, message: " + JSON.stringify(MESSAGE.message) +
+    ", transactionID: \"TX\" }) { error { code } } }");
+  h.tw.balance = 1000;
+  h.clock.now += 600001;   // statut d'abonné relu
+  assert.deepEqual(await send(sub), { ok: true, data: { balance: 700 } });
+  assert.ok(h.tw.lastMessage.startsWith("mutation { sendChatMessageThroughSubscriberMode(input: { channelID: \"123456\", cost: 300, message: \"let me in\""));
+  h.tw.messageError = "MESSAGE_REJECTED";
+  assert.deepEqual((await send({})).error, { code: "twitch", message: "MESSAGE_REJECTED" });
+  assertNoLeaks(h, "messages");
+});
+
 test("rewards.redeem est une dépense : vrai clic et réglage", async () => {
   const h = loadBackground();
   assert.equal(code(await h.op("rewards.redeem", REDEEM)), "needs_activation");
@@ -2664,7 +2769,8 @@ test("manifeste : origines, permissions et arrière-plan attendus", () => {
   // plus, rien d'autre.
   // 0.7.2 (traduction en arabe de la fenêtre) : rien de plus.
   // 0.7.3 (chaînes live pour toi, recs.get) : rien de plus.
-  assert.equal(MANIFEST.version, "0.7.3");
+  // 0.7.4 (message mis en évidence et message en mode abonnés) : rien de plus.
+  assert.equal(MANIFEST.version, "0.7.4");
   // 0.3.0 : plus de « tabs » — les accès d'hôte suffisent pour chercher les
   // onglets du site et de twitch.tv par leur adresse.
   // 0.6.0 (Mon proxy) : « proxy », et webRequest + webRequestAuthProvider pour

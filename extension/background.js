@@ -111,7 +111,13 @@ const Q = {
   // ChannelPointsService.fetchRewards.
   rewards: "query($l: String!) { channel(name: $l) { communityPointsSettings { isEnabled customRewards { " +
     "id title cost isEnabled isPaused isInStock isUserInputRequired prompt backgroundColor " +
+    "image { url2x } defaultImage { url2x } } " +
+    // Récompenses automatiques de Twitch (0.7.4) : seules « message mis en
+    // évidence » et « message en mode abonnés » sont gardées.
+    "automaticRewards { id type cost defaultCost isEnabled isHiddenForSubs backgroundColor defaultBackgroundColor " +
     "image { url2x } defaultImage { url2x } } } } }",
+  // Abonné à la chaîne (0.7.4) : le message en mode abonnés ne sert qu'aux autres.
+  subscribed: "query($l: String!) { user(login: $l) { self { subscriptionBenefit { id } } } }",
   rewardCooldowns: "query($l: String!) { channel(name: $l) { communityPointsSettings { customRewards { id cooldownExpiresAt } } } }",
   // FollowButton_User de l'app (TwitchGQL.swift), en clair : `self.follower`
   // non nul si le compte suit la chaîne.
@@ -256,6 +262,7 @@ const OP_ARGS = {
   "drops.pulse": { channel: "channel" },
   "rewards.get": { channel: "channel" },
   "rewards.redeem": { channel: "channel", rewardId: "id", cost: "cost", title: "title", prompt: "prompt", input: "input" },
+  "rewards.message": { channel: "channel", rewardId: "id", cost: "cost", message: "message" },
   "hq.master": { channel: "channel", codecs: "codecs" },
   "hq.playlist": { id: "hqId" },
   "follow.get": { channel: "channel" },
@@ -272,7 +279,7 @@ const OP_ARGS = {
   "recap.get": { year: "recapYear" },
   "recs.get": {}
 };
-const SPEND_OPS = ["predictions.bet", "polls.vote", "rewards.redeem"];
+const SPEND_OPS = ["predictions.bet", "polls.vote", "rewards.redeem", "rewards.message"];
 // Action du compte sans dépense : un vrai clic aussi, pas le réglage des dépenses.
 // proxy.settings (ouvre la fenêtre de l'extension dans un onglet) aussi.
 const CLICK_OPS = ["follow.set", "clips.create", "identity.setGlobal", "identity.setChannel", "proxy.settings"];
@@ -284,6 +291,13 @@ function charCount(s) {
   let n = 0;
   for (const _ of s) n++;
   return n;
+}
+
+// Message du chat (rewards.message, 0.7.4) : 1 à 500 caractères, sans retour à
+// la ligne ni caractère de contrôle, sans espace au bord (le site l'a replié).
+function messageOk(v) {
+  const n = charCount(v);
+  return n >= 1 && n <= 500 && v === v.trim() && !/[\u0000-\u001f\u007f]/.test(v);
 }
 
 // Codecs annoncés : 1 à 3 de la liste fermée, sans doublon, H.264 compris.
@@ -317,6 +331,8 @@ function checkArgs(op, raw) {
       kind === "title" ? typeof v === "string" && v.length >= 1 && v.length <= 200 :
       kind === "prompt" ? v === null || (typeof v === "string" && v.length <= 1000) :
       kind === "input" ? v === null || (typeof v === "string" && v.length <= 800 && charCount(v) >= 1 && charCount(v) <= 200) :
+      // Message du chat (rewards.message) : une ligne de 1 à 500 caractères.
+      kind === "message" ? typeof v === "string" && v.length <= 2000 && messageOk(v) :
       kind === "bool" ? typeof v === "boolean" :
       kind === "codecs" ? codecsOk(v) :
       kind === "hqId" ? typeof v === "string" && HQ_ID_RE.test(v) :
@@ -2891,6 +2907,29 @@ function normalizeReward(r) {
   };
 }
 
+// Récompenses automatiques de Twitch gardées (0.7.4), par type : leur sorte.
+const AUTO_KINDS = { SEND_HIGHLIGHTED_MESSAGE: "highlight", SINGLE_MESSAGE_BYPASS_SUB_MODE: "subMode" };
+// Mutation de chacune : chaîne, prix, message, transaction ; erreur { code }.
+const AUTO_MUTATIONS = { highlight: "sendHighlightedChatMessage", subMode: "sendChatMessageThroughSubscriberMode" };
+
+// Prix null : celui de Twitch par défaut (la chaîne ne l'a pas changé).
+function normalizeAutomatic(r) {
+  if (!r || typeof r.id !== "string" || !TWITCH_ID_RE.test(r.id) || !has(AUTO_KINDS, r.type)) return null;
+  const cost = typeof r.cost === "number" ? r.cost : r.defaultCost;
+  if (typeof cost !== "number" || !Number.isInteger(cost) || cost < 1) return null;
+  const raw = typeof r.backgroundColor === "string" && r.backgroundColor ? r.backgroundColor : r.defaultBackgroundColor;
+  const bg = typeof raw === "string" ? raw.replace(/^#/, "") : "";
+  return {
+    id: r.id,
+    kind: AUTO_KINDS[r.type],
+    cost,
+    enabled: r.isEnabled === true,
+    hiddenForSubs: r.isHiddenForSubs === true,
+    color: /^[0-9A-Fa-f]{3,8}$/.test(bg) ? "#" + bg.toUpperCase() : null,
+    imageUrl: httpsUrl(r.image && r.image.url2x) || httpsUrl(r.defaultImage && r.defaultImage.url2x)
+  };
+}
+
 // Récompenses personnalisées (fetchRewards de l'app), lecture publique.
 function readRewards(session, channel, fresh) {
   return cachedRead("rewards:" + channel, LIMIT.readMs, async () => {
@@ -2902,8 +2941,12 @@ function readRewards(session, channel, fresh) {
       throw new TuError("twitch", "bad_response");
     }
     const s = data.channel.communityPointsSettings;
-    if (!s || s.isEnabled !== true) return { enabled: false, rewards: [] };
-    return { enabled: true, rewards: arr(s.customRewards).slice(0, 100).map(normalizeReward).filter(Boolean) };
+    if (!s || s.isEnabled !== true) return { enabled: false, rewards: [], automatic: [] };
+    return {
+      enabled: true,
+      rewards: arr(s.customRewards).slice(0, 100).map(normalizeReward).filter(Boolean),
+      automatic: arr(s.automaticRewards).slice(0, 40).map(normalizeAutomatic).filter(Boolean)
+    };
   }, fresh);
 }
 
@@ -2926,6 +2969,21 @@ function readRewardCooldowns(session, channel, fresh) {
   }, fresh);
 }
 
+// Abonné à la chaîne (0.7.4) : true, false, ou null si Twitch ne répond pas.
+function readSubscribed(session, channel, fresh) {
+  return cachedRead(session.fp + ":subscribed:" + channel, LIMIT.lookMs, async () => {
+    try {
+      const json = await gql({ query: Q.subscribed, variables: { l: channel } }, session);
+      const user = json.data && json.data.user;
+      if (!user || typeof user !== "object") return null;
+      const self = user.self;
+      return !!(self && typeof self === "object" && self.subscriptionBenefit && typeof self.subscriptionBenefit === "object");
+    } catch (e) {
+      return null;
+    }
+  }, fresh);
+}
+
 async function opRewardsGet(args, session) {
   const [pts, rw, cooldowns] = await Promise.all([
     readPoints(session, args.channel),
@@ -2935,7 +2993,11 @@ async function opRewardsGet(args, session) {
   const rewards = rw.rewards
     .map((r) => Object.assign({}, r, { cooldownEndsAt: cooldowns && has(cooldowns, r.id) ? cooldowns[r.id] : null }))
     .sort((a, b) => a.cost - b.cost);
-  return { balance: pts.balance, rewards };
+  // 0.7.4 : récompenses automatiques allumées, et le statut d'abonné quand le
+  // message en mode abonnés en fait partie (lu seulement dans ce cas).
+  const automatic = rw.automatic.filter((r) => r.enabled);
+  const subscriber = automatic.some((r) => r.kind === "subMode") ? await readSubscribed(session, args.channel) : null;
+  return { balance: pts.balance, rewards, automatic, subscriber };
 }
 
 function gqlString(s) {
@@ -2986,6 +3048,42 @@ async function opRewardsRedeem(args, session) {
   invalidate(session, channel, ["points"]);
   readCache.delete("rewards:" + channel);
   readCache.delete("cooldowns:" + channel);
+  return { balance: Math.max(0, pts.balance - r.cost) };
+}
+
+// Message mis en évidence ou message en mode abonnés (0.7.4) : récompense
+// automatique relue, même prix, points suffisants, puis sa mutation écrite en
+// clair (valeurs échappées), comme le rachat ci-dessus.
+async function opRewardsMessage(args, session) {
+  const channel = args.channel;
+  const sendBy = Date.now() + LIMIT.spendSendMs;
+  const [pts, rw] = await Promise.all([
+    readPoints(session, channel, true),
+    readRewards(session, channel, true)
+  ]);
+  if (!rw.enabled) throw new TuError("bad_args", "points_disabled");
+  const r = rw.automatic.find((x) => x.id === args.rewardId);
+  if (!r) throw new TuError("bad_args", "rewardId");
+  if (!r.enabled) throw new TuError("bad_args", "not_enabled");
+  if (args.cost !== r.cost) throw new TuError("bad_args", "cost");
+  if (r.cost > pts.balance) throw new TuError("bad_args", "points");
+  // Abonné : le mode abonnés ne le bloque pas, ces points seraient perdus.
+  if (r.kind === "subMode" && r.hiddenForSubs && await readSubscribed(session, channel) === true) {
+    throw new TuError("bad_args", "not_enabled");
+  }
+  const field = AUTO_MUTATIONS[r.kind];
+  const text = "mutation { " + field + "(input: { " +
+    "channelID: " + gqlString(pts.channelId) + ", cost: " + r.cost + ", message: " + gqlString(args.message) + ", " +
+    "transactionID: " + gqlString(crypto.randomUUID()) + " }) { error { code } } }";
+  const res = await mutation({ query: text }, session, { sendBy });
+  const result = res.data && res.data[field];
+  if (!result || typeof result !== "object") {
+    throwGqlErrors(res);
+    throw new TuError("twitch", "bad_response");
+  }
+  if (result.error && result.error.code) throw new TuError("twitch", safeCode(result.error.code));
+  invalidate(session, channel, ["points"]);
+  readCache.delete("rewards:" + channel);
   return { balance: Math.max(0, pts.balance - r.cost) };
 }
 
@@ -3883,6 +3981,7 @@ const OPS = {
   "drops.pulse": opDropsPulse,
   "rewards.get": opRewardsGet,
   "rewards.redeem": opRewardsRedeem,
+  "rewards.message": opRewardsMessage,
   "hq.master": opHqMaster,
   "hq.playlist": opHqPlaylist,
   "follow.get": opFollowGet,

@@ -15,7 +15,7 @@ Manifest V3 · Chrome, Edge, Brave and Firefox 140+ · [MIT](LICENSE)
 
 ## What it adds to the site
 
-- 🪙 **Channel points:** your watch time counts, bonus chests get claimed, and you can redeem channel rewards.
+- 🪙 **Channel points:** your watch time counts, bonus chests get claimed, and you can redeem channel rewards (Highlight My Message and messages in sub-only mode included).
 - 🎁 **Drops:** your progress, a claim button, and a page with all your campaigns.
 - 📊 **Predictions and polls:** bet and vote with your points.
 - 🚀 **Raids, follows and clips**, with your account, from the site.

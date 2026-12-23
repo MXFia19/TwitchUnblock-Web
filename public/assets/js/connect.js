@@ -26,7 +26,7 @@ export const AMO_URL = 'https://addons.mozilla.org/firefox/addon/twitchunblock-c
  *  (extension/dev/check-site-version.mjs le vérifie en CI). Installée à la
  *  main depuis GitHub (Chrome, Edge, Brave), l'extension ne se met jamais à
  *  jour seule : plus ancienne, le site le dit (connect-update.js). */
-export const CONNECT_LATEST = '0.7.3'
+export const CONNECT_LATEST = '0.7.4'
 /** Première version qui suit une chaîne (follow.*) et dit si le compte est
  *  sans pub (hq.master `account`). */
 export const ACCOUNT_MIN_VERSION = '0.3.0'
@@ -95,10 +95,11 @@ export function usageFields(st, ua = globalThis.navigator?.userAgent ?? '') {
  *  `clips.create`, `drops.inventory` et `events.keep` : 0.3.0 ;
  *  `identity.*` (badge du chat) : 0.5.0 ; `proxy.*` (Mon proxy) : 0.6.0 ;
  *  `recap.get` (rétrospective de Twitch) : 0.7.0 ; `recs.get` (chaînes live
- *  pour toi) : 0.7.3. */
+ *  pour toi) : 0.7.3 ; `rewards.message` (message mis en évidence, message
+ *  en mode abonnés) : 0.7.4. */
 export const OPS = Object.freeze(['hello', 'status', 'points.get', 'points.claim', 'watch.beat',
   'predictions.get', 'predictions.bet', 'polls.get', 'polls.vote', 'raid.join',
-  'drops.get', 'drops.claim', 'drops.pulse', 'rewards.get', 'rewards.redeem',
+  'drops.get', 'drops.claim', 'drops.pulse', 'rewards.get', 'rewards.redeem', 'rewards.message',
   'hq.master', 'hq.playlist', 'follow.get', 'follow.set', 'clips.create', 'drops.inventory', 'events.keep',
   'identity.get', 'identity.channel', 'identity.setGlobal', 'identity.setChannel', 'proxy.master', 'proxy.settings',
   'recap.get', 'recs.get'])
@@ -108,13 +109,13 @@ export const OPS = Object.freeze(['hello', 'status', 'points.get', 'points.claim
  *  plus chez l'extension) ; `recap.get` : plusieurs requêtes la première
  *  fois (0.7.0). */
 const SLOW_OPS = new Set(['points.claim', 'watch.beat', 'predictions.bet', 'polls.vote',
-  'raid.join', 'drops.claim', 'drops.pulse', 'rewards.redeem', 'hq.master', 'follow.set', 'clips.create',
+  'raid.join', 'drops.claim', 'drops.pulse', 'rewards.redeem', 'rewards.message', 'hq.master', 'follow.set', 'clips.create',
   'identity.setGlobal', 'identity.setChannel', 'proxy.master', 'recap.get'])
 /** Dépenses et actions du compte : refusées ici quand le compte twitch.tv de
  *  l'extension n'est pas celui du site (accountMismatch). Les points gagnés
  *  en regardant, les coffres et les drops vont au compte de l'extension :
  *  permis. */
-const GUARDED_OPS = new Set(['predictions.bet', 'polls.vote', 'rewards.redeem', 'follow.set', 'clips.create',
+const GUARDED_OPS = new Set(['predictions.bet', 'polls.vote', 'rewards.redeem', 'rewards.message', 'follow.set', 'clips.create',
   'identity.setGlobal', 'identity.setChannel'])
 
 /** Comptes différents : { ext, site } quand l'extension a une session à un
@@ -172,6 +173,11 @@ const HQ_ID_RE = /^[A-Za-z0-9]{22}$/
 export const HQ_CODECS = Object.freeze(['av1', 'h265', 'h264'])
 /** Texte d'une récompense qui en demande un : 1 à 200 caractères. */
 export const MAX_REWARD_INPUT = 200
+/** Message des récompenses automatiques de Twitch (rewards.message, 0.7.4) :
+ *  une ligne de 1 à 500 caractères, comme un message du chat. */
+export const MAX_REWARD_MESSAGE = 500
+/** Récompenses automatiques gardées par l'extension 0.7.4 (rewards.get). */
+const AUTO_KINDS = ['highlight', 'subMode']
 /** Clip créé : son identifiant dans clips.twitch.tv/<slug>. */
 const CLIP_SLUG_RE = /^[A-Za-z0-9_-]{3,120}$/
 /** Instant d'un clip (date de l'image affichée, en ms) : de 2017 à 2099. */
@@ -439,7 +445,34 @@ function normRewards(d) {
       imageUrl: httpsUrl(r.imageUrl),
     })
   }
-  return { balance, rewards }
+  // 0.7.4 : récompenses automatiques de Twitch (null avant : pas de tuile) et
+  // abonnement à la chaîne (null : pas lu ou inconnu).
+  let automatic = null
+  if (Array.isArray(d.automatic)) {
+    automatic = []
+    for (const r of d.automatic.slice(0, 10)) {
+      if (!isObj(r) || !ident(r.id) || !AUTO_KINDS.includes(r.kind) || !(count(r.cost) > 0) || r.enabled !== true) continue
+      if (automatic.some((x) => x.kind === r.kind)) continue
+      automatic.push({
+        id: r.id,
+        kind: r.kind,
+        cost: count(r.cost),
+        hiddenForSubs: r.hiddenForSubs === true,
+        color: color(r.color),
+        imageUrl: httpsUrl(r.imageUrl),
+      })
+    }
+  }
+  const subscriber = typeof d.subscriber === 'boolean' ? d.subscriber : null
+  return { balance, rewards, automatic, subscriber }
+}
+
+/** Message d'une récompense automatique : une ligne (blancs repliés, bords
+ *  coupés), 500 caractères au plus, coupée par caractères (un emoji n'est
+ *  jamais coupé en deux), sans caractère de contrôle. '' si rien ne reste. */
+export function rewardMessage(raw) {
+  const one = String(raw ?? '').replace(/[\u0000-\u001f\u007f\s]+/g, ' ').trim()
+  return Array.from(one).slice(0, MAX_REWARD_MESSAGE).join('').trim()
 }
 
 function normRedeem(d) {
@@ -639,6 +672,7 @@ const NORMALIZE = {
   'drops.pulse': normPulse,
   'rewards.get': normRewards,
   'rewards.redeem': normRedeem,
+  'rewards.message': normRedeem,
   'hq.master': normHqMaster,
   'hq.playlist': normHqPlaylist,
   'follow.get': normFollow,
@@ -721,6 +755,13 @@ export function cleanArgs(op, a) {
     // Texte demandé par la récompense : 1 à 200 caractères (rien sinon).
     if (input !== null && (!isStr(input) || !input.trim() || input.length > MAX_REWARD_INPUT)) return null
     return { channel, rewardId, cost, title, prompt, input }
+  }
+  if (op === 'rewards.message') {
+    const { rewardId, cost, message } = a
+    if (!ident(rewardId) || !Number.isInteger(cost) || cost < 1 || cost > 1e9) return null
+    // Déjà replié par rewardMessage : 1 à 500 caractères, une ligne.
+    if (!isStr(message) || !message || message !== rewardMessage(message)) return null
+    return { channel, rewardId, cost, message }
   }
   return { channel }
 }

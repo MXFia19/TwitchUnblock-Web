@@ -833,6 +833,8 @@ export class ChatView {
     if (m.verified) chips.push(['check', t('chat_mode_verified')])
     this.el.modes.innerHTML = chips.map(([ic, label]) => `<span class="chat-mode">${icon(ic, 12)}<span>${esc(label)}</span></span>`).join('')
     this.el.modes.hidden = !chips.length
+    // Récompenses ouvertes : « Envoyer un message en mode abonnés » suit.
+    this.cx?.modesChanged()
   }
 
   /** Règles de la chaîne, à accepter avant d'écrire (comme sur Twitch) :
@@ -1861,6 +1863,7 @@ export class ChatView {
       + (m.announce ? ' msg-announce' : '')
       + (m.isHighlight && !(m.isHighlightedMsg && this.o.prefs.plainHighlights) ? ' hl' : '')
       + (m.isHighlightedMsg ? ' hl-msg' : '')
+      + (m.isSubModeMsg ? ' submode-msg' : '')
       + (m.streak ? ' streak' : '')
       + (m.isFirstMessage ? ' first' : '')
       + (mentionsMe ? ' me' : '')
@@ -1876,6 +1879,8 @@ export class ChatView {
       const parent = m.replyParentId ? ` data-parent="${esc(m.replyParentId)}"` : ''
       html += `<button class="msg-reply" type="button"${parent} title="${esc(t('reply_show_conversation'))}">${icon('reply', 12)}<span>${esc(t('reply_to', { u: m.replyTo }))}${m.replyBody ? ` : ${esc(m.replyBody)}` : ''}</span></button>`
     }
+    // Écrit en mode abonnés avec des points de chaîne : dit au-dessus, comme Twitch.
+    if (m.isSubModeMsg) html += `<span class="msg-redeemed">${icon('points', 12)}<span>${esc(t('chat_submode_redeemed'))}</span></span>`
     const time = this.mode === 'vod' && m.offset !== null ? formatClock(m.offset) : timeLabel(m.timestamp, this.o.prefs.timeFormat)
     html += `<span class="msg-time">${esc(time)}</span>`
     m.badgeList ??= parseBadgeTag(m.badgeTag, this.badgeScope)

@@ -30,7 +30,8 @@ install the extension:
   open, or opening an inactive, muted one and closing it right after).
 - **Website activity.** The actions you take through the TwitchUnblock website — claiming
   bonus chests, betting on predictions, voting in polls, joining raids, redeeming channel
-  rewards, claiming drops, following or unfollowing a channel, creating a clip (anything
+  rewards (including a chat message you write for "Highlight My Message" or "Send a Message
+  in Sub-Only Mode", sent to that channel's chat), claiming drops, following or unfollowing a channel, creating a clip (anything
   that spends points, follows or clips needs a real click) — and, while you watch a live on
   the website, a watch-presence event about once a minute (the channel being watched), so
   that Twitch credits your channel points, watch streak and drops.

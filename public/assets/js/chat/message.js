@@ -109,6 +109,7 @@ function base(overrides) {
     // comme les autres (isHighlight), mais sans couleur si
     // prefs.plainHighlights le demande.
     isHighlightedMsg: false,
+    isSubModeMsg: false,
     // Série de visionnage partagée (USERNOTICE viewermilestone) : sa ligne
     // et le message qui l'accompagne, masquables (prefs.hideWatchStreaks).
     streak: false,
@@ -182,6 +183,8 @@ export function fromIRC(irc, historical = false, channelId) {
     isAction,
     isHighlight: irc.tags['msg-id'] === 'highlighted-message',
     isHighlightedMsg: irc.tags['msg-id'] === 'highlighted-message',
+    // « Envoyer un message en mode abonnés » (points de chaîne).
+    isSubModeMsg: irc.tags['msg-id'] === 'skip-subs-mode-message',
     isFirstMessage: irc.tags['first-msg'] === '1',
     replyTo: irc.tags['reply-parent-display-name'] ? unescapeTag(irc.tags['reply-parent-display-name']) : null,
     replyBody: replyBody ? unescapeTag(replyBody) : null,
