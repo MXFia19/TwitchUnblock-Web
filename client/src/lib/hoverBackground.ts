@@ -3,6 +3,13 @@ import { animate } from 'motion/react'
 /** beUI's spring for things that glide */
 export const SPRING_LAYOUT = { type: 'spring', stiffness: 360, damping: 32, mass: 0.6 } as const
 
+/** offsetTop alone stops at the first positioned or contained parent, which can be the row's own item */
+function topIn(list: HTMLElement, row: HTMLElement) {
+  let top = 0
+  for (let el: Element | null = row; el instanceof HTMLElement && el !== list; el = el.offsetParent) top += el.offsetTop
+  return top
+}
+
 /** SharedLayoutBg for lists React does not draw, or with hundreds of rows: a single pill.
  *  needs `relative isolate`, returns its cleanup */
 export function hoverBackground(list: HTMLElement, rows: string, className: string) {
@@ -26,7 +33,7 @@ export function hoverBackground(list: HTMLElement, rows: string, className: stri
     if (!row || !list.contains(row)) return
     // appears on its row, then glides
     const spring = isShown && !isStill.matches ? SPRING_LAYOUT : { duration: 0 }
-    animate(pill, { y: row.offsetTop, height: row.offsetHeight }, spring)
+    animate(pill, { y: topIn(list, row), height: row.offsetHeight }, spring)
     fade(true)
   }
   const focused = () => list.querySelector(':focus-visible')
