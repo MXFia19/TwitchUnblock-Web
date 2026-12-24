@@ -31,6 +31,15 @@ export function followHidden(el: HTMLElement | null, kind: Kind, origin?: string
   el.classList.add(`t-${kind}`)
   if (origin) el.dataset.origin = origin
   if (!el.hidden) el.classList.add('is-open')
+  // the closing starts before it hides: once hidden, chrome can skip it
+  const { get, set } = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'hidden')!
+  Object.defineProperty(el, 'hidden', {
+    get: () => get!.call(el),
+    set: (isHidden) => {
+      if (isHidden) closeSurface(el, kind)
+      set!.call(el, isHidden)
+    },
+  })
   const sync = () => (el.hidden ? closeSurface(el, kind) : openSurface(el))
   new MutationObserver(sync).observe(el, { attributes: true, attributeFilter: ['hidden'] })
 }

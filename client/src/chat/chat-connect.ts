@@ -2,7 +2,6 @@
 import { ui } from '../i18n'
 import { cssEase, isStill } from './chat-motion'
 import { cssMs } from '../lib/cssMs'
-import { closeSurface } from '../lib/surface'
 import type { EngineChat } from './engine-chat'
 
 type Internals = EngineChat & {
@@ -72,8 +71,6 @@ function rewardsPanel(box: HTMLElement, cx: Cards) {
   cx.closeRewards = () => {
     const content = box.hidden ? [] : [...box.childNodes]
     const wait = cssMs('--dropdown-close-dur')
-    // before it hides: chrome skips the transition when the focus was inside
-    closeSurface(box, 'dropdown')
     close()
     if (!content.length) return
     box.replaceChildren(...content)

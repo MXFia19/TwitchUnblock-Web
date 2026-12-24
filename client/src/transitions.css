@@ -4,10 +4,12 @@
 /* ── Menu dropdown (05-menu-dropdown.md) ── */
 :root {
   --dropdown-open-dur: 250ms;
-  --dropdown-close-dur: 150ms;
+  --dropdown-close-dur: 200ms;
   --dropdown-pre-scale: 0.97;
-  --dropdown-closing-scale: 0.99;
+  --dropdown-closing-scale: 0.97;
   --dropdown-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  /* the opening curve is over in two frames when it runs backwards */
+  --dropdown-close-ease: ease-out;
 }
 
 .t-dropdown {
@@ -36,8 +38,8 @@
   opacity: 0;
   pointer-events: none;
   transition:
-    transform var(--dropdown-close-dur) var(--dropdown-ease),
-    opacity   var(--dropdown-close-dur) var(--dropdown-ease);
+    transform var(--dropdown-close-dur) var(--dropdown-close-ease),
+    opacity   var(--dropdown-close-dur) var(--dropdown-close-ease);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -47,7 +49,8 @@
 /* ── Modal open / close (06-modal.md) ── */
 :root {
   --modal-open-dur: 250ms;
-  --modal-close-dur: 150ms;
+  --modal-close-dur: 200ms;
+  --modal-close-ease: ease-out;
   --modal-scale: 0.96;
   --modal-scale-close: 0.96;
   --modal-ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -56,7 +59,7 @@
 /* on a native dialog: it closes for real once data-closing has played (surface.ts) */
 .t-dialog, .t-dialog::backdrop { opacity: 1; transition: opacity var(--modal-open-dur) var(--modal-ease), transform var(--modal-open-dur) var(--modal-ease); }
 .t-dialog::backdrop { background: rgb(0 0 0 / 0.6); }
-.t-dialog[data-closing], .t-dialog[data-closing]::backdrop { opacity: 0; transition-duration: var(--modal-close-dur); }
+.t-dialog[data-closing], .t-dialog[data-closing]::backdrop { opacity: 0; transition-duration: var(--modal-close-dur); transition-timing-function: var(--modal-close-ease); }
 .t-dialog[data-closing] { transform: scale(var(--modal-scale-close)); }
 @starting-style {
   .t-dialog[open], .t-dialog[open]::backdrop { opacity: 0; }
@@ -64,7 +67,7 @@
 }
 
 /* panel reveal (07) for a drawer: it comes all the way from the edge, so it needs no fade or blur */
-.t-drawer { --modal-open-dur: 400ms; --modal-close-dur: 300ms; --modal-ease: cubic-bezier(0.32, 0.72, 0, 1); }
+.t-drawer { --modal-open-dur: 400ms; --modal-close-dur: 300ms; --modal-ease: cubic-bezier(0.32, 0.72, 0, 1); --modal-close-ease: var(--modal-ease); }
 .t-dialog.t-drawer[data-closing] { opacity: 1; transform: translateY(100%); }
 @starting-style { .t-dialog.t-drawer[open] { opacity: 1; transform: translateY(100%); } }
 
@@ -74,7 +77,7 @@
 .t-tour-veil { transition: clip-path var(--resize-dur) var(--resize-ease); }
 .t-tour-bubble { transition: transform var(--resize-dur) var(--resize-ease); }
 .t-tour-panel { transition: transform var(--modal-open-dur) var(--modal-ease); }
-.t-tour[data-closing] .t-tour-panel { transform: scale(var(--modal-scale-close)); transition-duration: var(--modal-close-dur); }
+.t-tour[data-closing] .t-tour-panel { transform: scale(var(--modal-scale-close)); transition-duration: var(--modal-close-dur); transition-timing-function: var(--modal-close-ease); }
 @starting-style { .t-tour[open] .t-tour-panel { transform: scale(var(--modal-scale)); } }
 
 @media (prefers-reduced-motion: reduce) {
