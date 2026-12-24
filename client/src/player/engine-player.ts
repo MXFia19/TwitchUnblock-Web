@@ -117,7 +117,8 @@ function createShared() {
     get fullscreenTarget() { return active?.fullscreenTarget },
     keysActive: areKeysActive,
     isChatOpen: () => active?.isChatOpen() ?? false,
-    onToggleChat: () => active?.onToggleChat(),
+    // full screen shows the video alone
+    onToggleChat: () => { if (!document.fullscreenElement) active?.onToggleChat() },
     onTheatre: () => active?.onTheatre(),
     hqText: (url: string) => active?.accountText?.(url) ?? Promise.reject(new Error('hq: none')),
     onFatal: () => active?.onAccountFatal?.() ?? false,
