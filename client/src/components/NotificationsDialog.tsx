@@ -74,7 +74,7 @@ function Notifications({ channels }: { channels: Async<Channel[]> }) {
       )}
       {isOn && !followed.length && (
         <div onClick={closeNotifications}>
-          <EmptyState icon="users" title={t('push_channels_none')} link={{ href: PATHS.explore, label: ui('exploreCategories') }} />
+          <EmptyState icon="users" title={ui('noFollowed')} link={{ href: PATHS.explore, label: ui('exploreCategories') }} />
         </div>
       )}
     </>

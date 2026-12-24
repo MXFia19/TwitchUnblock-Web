@@ -117,7 +117,7 @@ const SidebarBody = memo(function SidebarBody({ channels, login }: Pick<Props, '
   if (!channels.data.length) {
     return (
       <>
-        <li className={cn('px-3 py-2 text-pretty text-sm text-muted', WHEN_COLLAPSED_HIDE)}>{t('offline_none')}</li>
+        <li className={cn('px-3 py-2 text-pretty text-sm text-muted', WHEN_COLLAPSED_HIDE)}>{ui('noFollowed')}</li>
         <Recommended channels={channels} login={login} />
       </>
     )

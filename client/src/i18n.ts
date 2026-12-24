@@ -36,6 +36,7 @@ const UI = {
     '檔案已匯入。新頻道：{n}。可繼續觀看的影片：{v}。',
     'تم استيراد الملف. قنوات جديدة: {n}. فيديوهات للمتابعة: {v}.',
   ],
+  noFollowed: ['No followed channels', 'Aucune chaîne suivie', 'No sigues ningún canal', 'Nessun canale seguito', 'Нет отслеживаемых каналов', '沒有追隨的頻道', 'لا توجد قنوات متابَعة'],
   removeWatched: ['Remove from Continue watching', 'Retirer de Reprendre', 'Quitar de Seguir viendo', 'Rimuovi da Continua a guardare', 'Убрать из «Продолжить просмотр»', '從繼續觀看中移除', 'إزالة من متابعة المشاهدة'],
   previous: ['Previous', 'Précédent', 'Anterior', 'Precedente', 'Назад', '上一個', 'السابق'],
   retry: ['Try again', 'Réessayer', 'Reintentar', 'Riprova', 'Повторить', '重試', 'إعادة المحاولة'],
