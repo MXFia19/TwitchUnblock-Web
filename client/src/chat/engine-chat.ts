@@ -58,7 +58,7 @@ function createShared() {
   applyStatic(root)
   const q = (sel: string) => root.querySelector<HTMLElement>(sel)
   for (const el of root.querySelectorAll<HTMLElement>('.bot-cmds')) followHidden(el, 'dropdown', 'top-right')
-  followHidden(q('.user-card'), 'modal')
+  followHidden(q('.user-card'), 'dropdown', 'bottom-center')
   followHidden(q('.chat-resume'), 'toast')
   shortLogin(chat, q('.chat-login')!)
   chatMotion(root, chat)

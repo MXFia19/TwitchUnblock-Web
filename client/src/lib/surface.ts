@@ -1,11 +1,10 @@
 // transitions.dev for surfaces opened by the engine (hidden) or the browser (popover)
 import { cssMs } from './cssMs'
 
-type Kind = 'dropdown' | 'modal' | 'toast'
+type Kind = 'dropdown' | 'toast'
 
 const CLOSE_VAR: Record<Kind, string> = {
   dropdown: '--dropdown-close-dur',
-  modal: '--modal-close-dur',
   toast: '--toast-close',
 }
 const timers = new WeakMap<Element, number>()
