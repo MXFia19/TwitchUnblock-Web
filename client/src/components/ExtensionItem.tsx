@@ -1,6 +1,6 @@
-import { useCallback, useId, useState } from 'react'
+import { useCallback, useId, useRef, useState, type MouseEvent } from 'react'
 import { timeLabel, type ExtensionPanel } from '../engine'
-import { lang, t, ui } from '../i18n'
+import { lang, ui } from '../i18n'
 import { cn } from '../lib/cn'
 import { formatNumber, PERCENT, viewersShort } from '../lib/format'
 import { useAsync } from '../lib/useAsync'
@@ -139,14 +139,28 @@ function Emotes({ groups }: { groups: EmoteGroup[] }) {
 }
 
 // what only works on Twitch: a sample picture and a link
+// Twitch's own bar under the panel
+const POPUP_BAR = 30
+
 function Sample({ panel: p }: { panel: ExtensionPanel }) {
+  const card = useRef<HTMLDivElement>(null)
   const [failed, setFailed] = useState(0)
   const picture = p.screenshots[failed]
   const hasIcon = p.icon && failed <= p.screenshots.length
   const next = () => setFailed(failed + 1)
-  const link = { href: p.url, target: '_blank', rel: 'noopener noreferrer' }
+  // Twitch refuses to load in a frame: a small window over the card is the closest to it
+  const open = (e: MouseEvent) => {
+    const isTouch = matchMedia('(pointer: coarse)').matches
+    if (!card.current || isTouch || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    e.preventDefault()
+    const { left, top, width } = card.current.getBoundingClientRect()
+    const x = Math.round(window.screenX + left)
+    const y = Math.round(window.screenY + window.outerHeight - window.innerHeight + Math.max(0, top))
+    window.open(p.url, '_blank', `popup,noopener,noreferrer,width=${Math.round(width)},height=${p.height + POPUP_BAR},left=${x},top=${y}`)
+  }
+  const link = { href: p.url, target: '_blank', rel: 'noopener noreferrer', onClick: open }
   return (
-    <div className={CARD}>
+    <div ref={card} className={CARD}>
       {/* the button below is the same link, with a name */}
       <a {...link} aria-hidden="true" tabIndex={-1} className="block bg-surface">
         {picture
@@ -160,7 +174,7 @@ function Sample({ panel: p }: { panel: ExtensionPanel }) {
         {p.summary && <p className="mb-3 line-clamp-2 text-pretty text-sm">{p.summary}</p>}
         {picture && <p className="mb-3 text-pretty text-xs text-muted">{ui('extensionSample')}</p>}
         <a {...link} className="press flex h-9 items-center justify-center rounded-full bg-surface text-sm font-medium shadow-field hover:bg-raised">
-          {t('clip_open_twitch')}
+          {ui('openPanel')}
         </a>
       </div>
     </div>

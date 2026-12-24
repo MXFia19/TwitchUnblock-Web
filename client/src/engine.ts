@@ -185,7 +185,7 @@ export type TextPanel = {
 
 export type ExtensionPanel = {
   type: 'EXTENSION'; id: string; name: string; summary: string; icon: string; screenshots: string[]; url: string
-  clientID: string; login: string; channelId: string
+  clientID: string; login: string; channelId: string; height: number
 }
 
 export async function getChannelAbout(login: string): Promise<About | null> {
@@ -208,7 +208,7 @@ async function getExtensionPanels(login: string) {
     panels: { id: string; slotID?: string }[] | null
     channel: { selfInstalledExtensions: { installation: {
       activationConfig: { slot: string; anchor: string; state: string }
-      extension: { name: string; clientID: string; summary: string; iconURLs: { square100: string | null } | null; screenshotURLs: string[] | null }
+      extension: { name: string; clientID: string; summary: string; iconURLs: { square100: string | null } | null; screenshotURLs: string[] | null; views: { panel: { height: number } | null } | null }
     } }[] | null } | null
   }
   const data = (await api.gql(`query($l: String!) { user(login: $l) {
@@ -216,7 +216,7 @@ async function getExtensionPanels(login: string) {
     panels { id ... on ExtensionPanel { slotID } }
     channel { selfInstalledExtensions { installation {
       activationConfig { slot anchor state }
-      extension { name clientID summary iconURLs { square100 } screenshotURLs }
+      extension { name clientID summary iconURLs { square100 } screenshotURLs views { panel { height } } }
     } } }
   } }`, { l: login })) as { user: Raw | null } | null
   if (!data?.user?.panels) return null
@@ -229,7 +229,7 @@ async function getExtensionPanels(login: string) {
     if (e) panels.set(id, {
       type: 'EXTENSION', id, name: e.name, summary: e.summary, icon: e.iconURLs?.square100 ?? '', screenshots: e.screenshotURLs ?? [],
       url: `https://www.twitch.tv/popout/${login}/extensions/${e.clientID}/panel`,
-      clientID: e.clientID, login, channelId: data.user.id,
+      clientID: e.clientID, login, channelId: data.user.id, height: e.views?.panel?.height ?? 500,
     })
   }
   return { order: data.user.panels.map((p) => p.id), panels }
