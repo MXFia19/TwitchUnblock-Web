@@ -29,6 +29,8 @@
   --color-accent-fg: #ffffff;
   --color-accent-hover: color-mix(in oklab, var(--color-accent), white 12%);
   --color-live: #eb0400;
+  /* the same red, readable as text */
+  --color-live-hi: #ff8280;
 
   /* for floating surfaces. Tailwind's shadows vanish on dark */
   --shadow-float: 0 1px 2px rgb(0 0 0 / var(--shade-near)), 0 8px 24px rgb(0 0 0 / var(--shade-far));

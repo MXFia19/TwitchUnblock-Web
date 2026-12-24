@@ -15,8 +15,8 @@ export function LiveStats({ viewers, startedAt }: Props) {
   // const chatters = useChatters(login, viewers)
   return (
     <div className="flex h-5 items-center gap-3 text-sm tabular-nums text-muted">
-      <Stat label={t('viewers')} value={formatNumber(viewers)}>
-        <Icon name="user" className="size-4 text-live" />
+      <Stat label={t('viewers')} value={formatNumber(viewers)} className="text-live-hi">
+        <Icon name="user" className="size-4" />
         <LiveNumber value={viewers} isFull />
       </Stat>
       {/* {chatters !== null && (

@@ -31,7 +31,7 @@
   --color-bg: #f6f4fa; --color-panel: #ffffff; --color-surface: #efecf5; --color-raised: #e2ddec;
   --color-line: rgb(0 0 0 / 0.08); --color-line-strong: rgb(0 0 0 / 0.16);
   --color-fg: #1a1523; --color-muted: #5f586d; --color-subtle: #776f86;
-  --color-accent-hi: var(--accent-deep);
+  --color-accent-hi: var(--accent-deep); --color-live-hi: #971311;
   --shade-near: 0.06; --shade-far: 0.12; --shade-lift: 0.1; --field-edge: var(--color-line-strong);
 }
 
