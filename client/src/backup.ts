@@ -13,6 +13,7 @@ import { MAX_CATEGORIES, MAX_CHANNELS, MAX_PINNED, type HiddenCategory, type Hid
 import { addLeftVideos, leftVideos, type LeftVideo } from './progress-sync'
 import { accountFollows } from './push'
 import { bool, hidden, list, login, pins, SHARED } from './settings-sync'
+import { ACCENTS, BACKGROUNDS } from './theme'
 
 const FORMAT = 'twitchunblock-backup'
 const MAX_BYTES = 2_000_000
@@ -35,6 +36,8 @@ export const SETTINGS: typeof SHARED = {
   multiChat: bool,
   audioCompressor: bool,
   showRecommendations: bool,
+  themeAccent: (v) => ACCENTS.find((a) => a === v),
+  themeBg: (v) => BACKGROUNDS.find((b) => b === v),
 }
 
 type Fields = Record<string, unknown>
