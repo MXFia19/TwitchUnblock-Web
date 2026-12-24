@@ -62,7 +62,7 @@ const RecapCard = ({ year }: { year: number }) => (
 )
 
 /** the usual call for reports (worker.js) comes in english only, so the words are ours */
-const isHelpCall = (a: Announcement) => a.action === 'feedback' && /^Help (me|us) improve TwitchUnblock$/.test(a.title)
+const isHelpCall = (a: Announcement) => a.action === 'feedback' && /^Help (me|us) improve TwitchUnblock$/.test(a.title) && /every report counts/i.test(a.message)
 
 function AnnouncementCard({ announcement: a }: { announcement: Announcement }) {
   const kinds = reportKinds(a)
