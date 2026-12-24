@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { createRecs } from '../../public/assets/js/recs.js'
 import { thumb } from '../../public/assets/js/util.js'
+import { connect, wasHere } from './connect'
 import { getTopStreams, playerPrefs, subscribePrefs, type Channel, type Stream } from './engine'
 import { lang, useLang } from './i18n'
 import { moveItems } from './lib/moveItems'
@@ -11,13 +12,15 @@ import { useHiddenCategories, useHiddenChannels } from './lists'
 /** the engine keeps each list 5 or 10 minutes: this only asks if it got old */
 const CHECK_EVERY_MS = 60_000
 
-// the extension would bring the account's own list: until it is here, the one without an account
-const NO_EXTENSION = { state: () => ({ availability: 'absent' }), mismatch: () => false, onChange: () => {} }
+// the engine waits for the extension, which brings the account's own list. most people do not have
+// it: the wait is only for whoever had it last time
+const isWaiting = () => connect.state().availability === 'idle' || connect.state().availability === 'detecting'
+const accountList = { ...connect, state: () => (isWaiting() && !wasHere() ? { availability: 'absent' } : connect.state()) }
 
 const listeners = new Set<() => void>()
 const engine = createRecs({
   storage: localStorage,
-  connect: NO_EXTENSION,
+  connect: accountList,
   lang,
   onUpdate: () => { for (const fn of listeners) fn() },
 })

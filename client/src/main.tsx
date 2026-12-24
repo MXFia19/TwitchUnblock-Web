@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { toast } from '../../public/assets/js/util.js'
 import App from './App'
+import { startConnect } from './connect'
 import { followOtherTabs } from './engine'
 import { startFeedback } from './feedback'
 import './index.css'
@@ -31,6 +32,7 @@ startMulti()
 startSettingsSync()
 startProgressSync()
 startSession()
+startConnect()
 startUsage()
 startPush()
 startFeedback()

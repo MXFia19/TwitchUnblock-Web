@@ -19,6 +19,8 @@ export type EngineChat = {
   /** reconnects to the same channel with the new account */
   sessionChanged: () => void
   applyPrefs: () => void
+  /** what the extension adds */
+  cx: { accountEvent: (e: unknown) => void; dropsStale: () => void } | null
 }
 
 type Hooks = {
@@ -100,5 +102,10 @@ export function followSession(chat: EngineChat) {
     chat.sessionChanged()
   })
 }
+
+/** points, chests and drops of the channel on screen */
+export const chatAccountEvent = (e: unknown) => shared?.chat.cx?.accountEvent(e)
+
+export const chatDropsStale = () => shared?.chat.cx?.dropsStale()
 
 export const applyChatPrefs = () => shared?.chat.applyPrefs()

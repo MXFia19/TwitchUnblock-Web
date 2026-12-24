@@ -163,6 +163,8 @@ function mediaKeys(player: EnginePlayer) {
   video.addEventListener('loadedmetadata', show)
 }
 
+export const isLivePlaying = () => Boolean(active && shared?.player.kind === 'live' && !shared.player.video.paused)
+
 /** for the reports. null with no player on screen */
 export const playerReport = () => (active && shared ? shared.player.debugInfo() : null)
 export const noteHealth = () => { if (active) shared?.player.flushHealth() }
