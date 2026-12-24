@@ -80,7 +80,7 @@ function Header({ login, info, followed, next }: HeaderProps) {
       {info
         ? <span className="channel-photo rounded-full"><Avatar src={info.avatar} name={info.name} className="size-16 text-2xl md:size-20" /></span>
         : <span className="size-16 rounded-full bg-surface md:size-20" />}
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-1 basis-48">
         <h1 title={info?.name} className="flex text-2xl font-medium"><span className="channel-name truncate">{info?.name ?? login}</span></h1>
         {live && (
           <p className="mt-1 flex min-w-0 items-center gap-x-3 text-sm">
