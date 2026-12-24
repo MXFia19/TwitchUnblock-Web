@@ -8,6 +8,8 @@ import { smoothResume } from './chat-scroll'
 import type { EngineChat } from './engine-chat'
 
 type Internals = EngineChat & {
+  stick: boolean
+  scrollToBottom: () => void
   hidePicker: () => void
   submit: () => void
   renderDrops: (card: unknown, fromCx?: boolean) => void
@@ -229,6 +231,8 @@ function modeBadges(row: HTMLElement, chat: Internals) {
     if (from.height === to.height) return
     row.hidden = false
     resize = row.animate([from, to], timing)
+    // measuring gave the list its final height, and safari moved its scroll: not the reader's doing
+    if (chat.stick) chat.scrollToBottom()
     resize.onfinish = () => { row.hidden = !badges().length }
   }
 }

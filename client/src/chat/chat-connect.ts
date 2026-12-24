@@ -4,6 +4,8 @@ import { cssEase, isStill } from './chat-motion'
 import { cssMs } from '../lib/cssMs'
 import type { EngineChat } from './engine-chat'
 
+type Internals = EngineChat & { stick: boolean; scrollToBottom: () => void }
+
 type Cards = NonNullable<EngineChat['cx']> & {
   closeRewards: () => void
   renderRewards: () => void
@@ -14,7 +16,7 @@ export function connectMotion(view: EngineChat, rewards: HTMLElement, events: HT
   if (!view.cx) return
   const cx = view.cx as Cards
   rewardsPanel(rewards, cx)
-  resizeCards(events, drops)
+  resizeCards(events, drops, view as Internals)
 }
 
 /** the list and the reward to confirm are two pages side by side (08) */
@@ -46,7 +48,7 @@ function rewardsPanel(box: HTMLElement, cx: Cards) {
 }
 
 /** card resize (01): bets, polls and drops grow and shrink with what they show */
-function resizeCards(events: HTMLElement, drops: HTMLElement) {
+function resizeCards(events: HTMLElement, drops: HTMLElement, chat: Internals) {
   const heights = new WeakMap<HTMLElement, number>()
   const running = new WeakMap<HTMLElement, Animation>()
 
@@ -61,6 +63,8 @@ function resizeCards(events: HTMLElement, drops: HTMLElement) {
       [{ height: `${from}px`, overflow: 'clip' }, { height: `${to}px`, overflow: 'clip' }],
       { duration: cssMs('--resize-dur'), easing: cssEase('--resize-ease') },
     ))
+    // as with the modes (chat-motion.ts)
+    if (chat.stick) chat.scrollToBottom()
   }
 
   const observer = new MutationObserver(() => {
