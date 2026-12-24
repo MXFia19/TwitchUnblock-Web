@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
-import { cssEase, cssMs, isStill } from '../chat/chat-motion'
+import { cssEase, isStill } from '../chat/chat-motion'
+import { cssMs } from '../lib/cssMs'
 import type { IconName } from '../icons'
 import { ui } from '../i18n'
 import { cn } from '../lib/cn'

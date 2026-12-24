@@ -1,6 +1,7 @@
 import { AnimatePresence, usePresence } from 'motion/react'
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import { cssEase, cssMs, isStill } from '../chat/chat-motion'
+import { cssEase, isStill } from '../chat/chat-motion'
+import { cssMs } from '../lib/cssMs'
 import { Avatar } from '../components/Avatar'
 import { t } from '../i18n'
 import { cn } from '../lib/cn'

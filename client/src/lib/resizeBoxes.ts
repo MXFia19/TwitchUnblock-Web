@@ -1,5 +1,6 @@
 import { flushSync } from 'react-dom'
-import { cssEase, cssMs, isStill } from '../chat/chat-motion'
+import { cssEase, isStill } from '../chat/chat-motion'
+import { cssMs } from './cssMs'
 
 /** what is as wide as its text */
 const BOXES = 'button, a.press, header nav a, .hero-badge'

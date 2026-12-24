@@ -1,5 +1,6 @@
 import { flushSync } from 'react-dom'
-import { cssEase, cssMs, isStill } from '../chat/chat-motion'
+import { cssEase, isStill } from '../chat/chat-motion'
+import { cssMs } from './cssMs'
 
 /** runs a change that reorders the lists marked with data-moves, and slides each item to its new place.
  *  an item with a list inside stays still: its own items move */

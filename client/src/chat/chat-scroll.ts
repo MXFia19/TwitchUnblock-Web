@@ -1,5 +1,6 @@
 import { t } from '../i18n'
-import { cssEase, cssMs, isStill } from './chat-motion'
+import { cssEase, isStill } from './chat-motion'
+import { cssMs } from '../lib/cssMs'
 import { roll, sentence } from './chat-numbers'
 import type { EngineChat } from './engine-chat'
 

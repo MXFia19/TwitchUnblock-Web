@@ -1,5 +1,6 @@
 // transitions for the engine's chat panels, which it removes at once
 import { ICONS } from '../icons'
+import { cssMs } from '../lib/cssMs'
 import { followHidden } from '../lib/surface'
 import { flatten, rollNumbers } from './chat-numbers'
 import { cleanCommands, refreshSpin } from './chat-panels'
@@ -16,7 +17,6 @@ type Internals = EngineChat & {
 
 const CARDS = '.chat-raid, .chat-hype, .chat-pred, .chat-tpoll, .cx-note'
 
-export const cssMs = (name: string) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || 250
 export const cssEase = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || 'ease-out'
 export const isStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 

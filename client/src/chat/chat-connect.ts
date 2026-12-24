@@ -1,6 +1,7 @@
 // transitions for what the Connect extension draws in the chat
 import { ui } from '../i18n'
-import { cssEase, cssMs, isStill } from './chat-motion'
+import { cssEase, isStill } from './chat-motion'
+import { cssMs } from '../lib/cssMs'
 import type { EngineChat } from './engine-chat'
 
 type Cards = NonNullable<EngineChat['cx']> & {

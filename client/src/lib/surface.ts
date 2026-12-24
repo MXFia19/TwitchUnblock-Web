@@ -1,4 +1,5 @@
 // transitions.dev for surfaces opened by the engine (hidden) or the browser (popover)
+import { cssMs } from './cssMs'
 
 type Kind = 'dropdown' | 'modal' | 'toast'
 
@@ -8,9 +9,6 @@ const CLOSE_VAR: Record<Kind, string> = {
   toast: '--toast-close',
 }
 const timers = new WeakMap<Element, number>()
-
-const closeMs = (kind: Kind) =>
-  parseFloat(getComputedStyle(document.documentElement).getPropertyValue(CLOSE_VAR[kind])) || 150
 
 export function openSurface(el: HTMLElement) {
   clearTimeout(timers.get(el))
@@ -25,7 +23,7 @@ export function closeSurface(el: HTMLElement, kind: Kind) {
   el.classList.remove('is-open')
   el.classList.add('is-closing')
   clearTimeout(timers.get(el))
-  timers.set(el, window.setTimeout(() => el.classList.remove('is-closing'), closeMs(kind)))
+  timers.set(el, window.setTimeout(() => el.classList.remove('is-closing'), cssMs(CLOSE_VAR[kind])))
 }
 
 /** engine panels toggled with `hidden` */

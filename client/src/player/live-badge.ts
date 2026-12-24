@@ -1,4 +1,5 @@
-import { cssEase, cssMs, isStill } from '../chat/chat-motion'
+import { cssEase, isStill } from '../chat/chat-motion'
+import { cssMs } from '../lib/cssMs'
 import type { EnginePlayer } from './engine-player'
 
 /** as long as letting go of the button takes */
