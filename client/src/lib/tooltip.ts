@@ -6,6 +6,8 @@ const GAP = 8
 const EDGE = 8
 // keeps the bubble open while crossing between two buttons
 const GRACE_MS = 100
+// a finger never leaves
+const TOUCH_MS = 2500
 // further than this it opens again instead of flying over the page
 const TRAVEL_PX = 320
 
@@ -90,6 +92,13 @@ export function startTooltips() {
   })
   document.addEventListener('focusout', leave)
   document.addEventListener('pointerdown', () => { isMuted = true; hide() }, true)
+  // what cannot be used says why when pressed
+  document.addEventListener('click', (e) => {
+    const el = e.target instanceof Element ? e.target.closest<HTMLElement>('[aria-disabled="true"]') : null
+    if (!el || !(el === trigger || el.title)) return
+    enter(el)
+    if ((e as PointerEvent).pointerType === 'touch') timer = window.setTimeout(leave, TOUCH_MS)
+  }, true)
   document.addEventListener('scroll', (e) => {
     if (trigger && e.target instanceof Node && e.target.contains(trigger)) hide()
   }, true)

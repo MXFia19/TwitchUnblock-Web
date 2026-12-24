@@ -101,7 +101,7 @@ function listOf(rows: Element[]) {
   const list = document.createElement('div')
   list.className = 'relative isolate'
   list.append(...rows)
-  hoverBackground(list, 'inset-x-0 rounded-lg bg-raised', 'button:enabled')
+  hoverBackground(list, 'inset-x-0 rounded-lg bg-raised', 'button:enabled:not([aria-disabled="true"])')
   return list
 }
 
@@ -123,14 +123,13 @@ function reportRow(label: string) {
 }
 
 function liveBarRow(menu: HTMLElement) {
-  const row = switchRow('slider-horizontal', ui('progressBar'), isLiveBarOn(), setLiveBar)
-  if (menu.closest('.live-timeline')) return row
+  if (menu.closest('.live-timeline')) return switchRow('slider-horizontal', ui('progressBar'), isLiveBarOn(), setLiveBar)
   // Twitch keeps no video of this live to go back to
-  row.disabled = true
-  row.classList.replace('h-10', 'py-2')
-  const text = span('grid min-w-0 flex-1 gap-0.5', '')
-  text.append(span('truncate text-subtle', ui('progressBar')), span('text-xs text-muted', ui('notRecorded')))
-  row.replaceChildren(row.children[0], text)
+  const row = switchRow('slider-horizontal', ui('progressBar'), false, () => {}, ui('notRecorded'))
+  // not disabled, or it would get no tooltip
+  row.setAttribute('aria-disabled', 'true')
+  row.classList.add('cursor-default')
+  for (const part of row.children) part.classList.add('opacity-40')
   return row
 }
 
@@ -151,6 +150,7 @@ function switchRow(icon: IconName, label: string, wasOn: boolean, onChange: (isO
   paint()
   row.addEventListener('click', (e) => {
     e.stopPropagation()
+    if (row.getAttribute('aria-disabled') === 'true') return
     isOn = !isOn
     onChange(isOn)
     track.classList.add('is-init')
