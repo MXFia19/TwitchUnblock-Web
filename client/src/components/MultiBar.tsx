@@ -76,7 +76,7 @@ function BarButton({ icon, label, isOn, onClick, className }: { icon: IconName; 
       aria-label={label}
       aria-pressed={isOn}
       title={label}
-      className={cn('press grid place-items-center rounded-lg aria-pressed:text-accent-hi', BAR_BUTTON, className)}
+      className={cn('press grid place-items-center rounded-full aria-pressed:text-accent-hi', BAR_BUTTON, className)}
     >
       <Icon name={icon} />
     </button>

@@ -22,7 +22,7 @@ const steps = (): Step[] => [
   { at: 'account', title: t('tour_settings_title'), text: ui('tourAccount') },
 ]
 
-const BUTTON = 'press h-10 rounded-lg px-4 text-sm font-medium'
+const BUTTON = 'press h-10 rounded-full px-4 text-sm font-medium'
 
 /** a dark veil with a hole over the real thing, and a bubble next to it */
 export function Tour() {
@@ -103,7 +103,7 @@ export function Tour() {
                 {!isLast && <button type="button" onClick={closeTour} className={cn(BUTTON, '-ml-4 text-muted hover:text-fg')}>{t('tour_skip')}</button>}
                 <span className="flex-1" />
                 {step > 0 && (
-                  <button type="button" onClick={back} aria-label={t('back')} title={t('back')} className="press grid size-10 place-items-center rounded-lg bg-surface text-muted shadow-field hover:text-fg">
+                  <button type="button" onClick={back} aria-label={t('back')} title={t('back')} className="press grid size-10 place-items-center rounded-full bg-surface text-muted shadow-field hover:text-fg">
                     <Icon name="chevron-left" className="size-[18px] rtl:-scale-x-100" />
                   </button>
                 )}

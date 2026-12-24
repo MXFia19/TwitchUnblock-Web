@@ -15,7 +15,7 @@ export function EmptyState({ icon, art, title, link }: Props) {
         </span>
       )}
       <p className="mt-4 text-balance font-medium">{title}</p>
-      <a href={link.href} className="press mt-5 inline-flex rounded-lg bg-surface px-3 py-1.5 text-sm font-medium shadow-field hover:bg-raised">{link.label}</a>
+      <a href={link.href} className="press mt-5 inline-flex rounded-full bg-surface px-4 py-1.5 text-sm font-medium shadow-field hover:bg-raised">{link.label}</a>
     </div>
   )
 }

@@ -5,7 +5,7 @@ import { PATHS } from '../router'
 import { Avatar } from './Avatar'
 import { Spinner } from './Spinner'
 
-export const ACTION = 'press inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-lg bg-surface px-3 text-sm font-medium shadow-field hover:bg-raised'
+export const ACTION = 'press inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-full bg-surface px-4 text-sm font-medium shadow-field hover:bg-raised'
 
 /** always there, so it can fade out over the first frame */
 export function WatchLoading({ isLoading }: { isLoading: boolean }) {
@@ -24,8 +24,8 @@ export function WatchMessage({ title, body, link, onRetry }: { title: string; bo
       <div className="max-w-sm">
         <h2 className="text-balance font-medium">{title}</h2>
         {body && <p className="mt-2 text-pretty text-sm text-muted">{body}</p>}
-        {onRetry && <button type="button" onClick={onRetry} className="press mt-5 rounded-lg bg-accent px-3 py-1.5 text-sm font-medium shadow-depth text-accent-fg hover:bg-accent-hover">{ui('retry')}</button>}
-        {link && <a href={link.href} className="press mt-5 inline-flex rounded-lg bg-surface px-3 py-1.5 text-sm font-medium shadow-field hover:bg-raised">{link.label}</a>}
+        {onRetry && <button type="button" onClick={onRetry} className="press mt-5 rounded-full bg-accent px-4 py-1.5 text-sm font-medium shadow-depth text-accent-fg hover:bg-accent-hover">{ui('retry')}</button>}
+        {link && <a href={link.href} className="press mt-5 inline-flex rounded-full bg-surface px-4 py-1.5 text-sm font-medium shadow-field hover:bg-raised">{link.label}</a>}
       </div>
     </div>
   )
@@ -55,7 +55,7 @@ export function HeaderSkeleton() {
         <span className="h-3.5 w-4/5 rounded bg-surface" />
         <span className="h-3.5 w-40 rounded bg-surface" />
       </span>
-      <span className="h-9 w-32 shrink-0 rounded-lg bg-surface" />
+      <span className="h-9 w-32 shrink-0 rounded-full bg-surface" />
     </div>
   )
 }

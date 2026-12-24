@@ -16,7 +16,7 @@ const FOLD = { initial: { height: 0, opacity: 0 }, animate: { height: 'auto', op
 
 const MAIN = 'bg-accent text-accent-fg shadow-depth hover:bg-accent-hover'
 const OTHER = 'bg-surface shadow-field hover:bg-raised'
-const BUTTON = 'press inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium disabled:pointer-events-none disabled:opacity-50'
+const BUTTON = 'press inline-flex h-9 items-center gap-2 rounded-full px-4 text-sm font-medium disabled:pointer-events-none disabled:opacity-50'
 
 /** on top of home: your yearly recap, and what the author has to say */
 export function News() {
@@ -46,7 +46,7 @@ function Card({ icon, label, title, onClose, children }: CardProps) {
       <section aria-labelledby={id} className="grid grid-cols-[auto_1fr_auto] gap-x-3 rounded-2xl bg-panel p-4">
         <span className="grid h-9 w-6 place-items-center text-accent-hi"><Icon name={icon} /></span>
         <h2 id={id} dir={direction()} className="self-center py-1.5 text-pretty font-medium wrap-anywhere">{title || label}</h2>
-        <button type="button" title={t('close')} aria-label={`${t('close')}: ${title || label}`} onClick={onClose} className="press grid size-9 place-items-center rounded-lg text-muted hover:bg-surface hover:text-fg">
+        <button type="button" title={t('close')} aria-label={`${t('close')}: ${title || label}`} onClick={onClose} className="press grid size-9 place-items-center rounded-full text-muted hover:bg-surface hover:text-fg">
           <Icon name="x" className="size-4.5" />
         </button>
         <div className="col-span-full min-w-0 sm:col-span-1 sm:col-start-2">{children}</div>
@@ -140,7 +140,7 @@ function Option({ label, isPicked, isLocked, share, onPick }: OptionProps) {
       aria-disabled={isLocked}
       onClick={() => { if (!isLocked) onPick() }}
       className={cn(
-        'relative isolate flex min-h-10 w-full items-center gap-2 overflow-hidden rounded-lg bg-surface px-3 py-2 text-left text-sm shadow-field transition-colors duration-150',
+        'relative isolate flex min-h-10 w-full items-center gap-2 overflow-hidden rounded-3xl bg-surface px-4 py-2 text-left text-sm shadow-field transition-colors duration-150',
         isLocked ? 'cursor-default' : 'press hover:bg-raised',
       )}
     >

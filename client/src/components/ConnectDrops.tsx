@@ -77,7 +77,7 @@ function DropRow({ drop: d }: { drop: Drop }) {
           </span>
         </div>
         {!isClaimed && d.dropInstanceId && (
-          <button type="button" onClick={send} disabled={claim === 'busy'} aria-label={`${t('drops_claim')}: ${d.name}`} className="press h-9 shrink-0 rounded-lg bg-accent px-3 text-sm font-medium text-accent-fg shadow-depth hover:bg-accent-hover disabled:pointer-events-none disabled:opacity-50">{t('drops_claim')}</button>
+          <button type="button" onClick={send} disabled={claim === 'busy'} aria-label={`${t('drops_claim')}: ${d.name}`} className="press h-9 shrink-0 rounded-full bg-accent px-4 text-sm font-medium text-accent-fg shadow-depth hover:bg-accent-hover disabled:pointer-events-none disabled:opacity-50">{t('drops_claim')}</button>
         )}
       </div>
       {error && <div className="mt-2"><ErrorNote>{error}</ErrorNote></div>}

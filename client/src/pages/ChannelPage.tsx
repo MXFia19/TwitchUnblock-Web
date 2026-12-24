@@ -138,7 +138,7 @@ function Missing({ login }: { login: string }) {
     <div className="mx-4 mt-10 rounded-2xl bg-panel px-6 py-12 text-center md:mx-14">
       <h1 className="text-balance font-medium">{t('not_found')}</h1>
       <p className="mt-2 text-sm text-muted">{login}</p>
-      <a href={PATHS.home} className="press mt-5 inline-flex rounded-lg bg-surface px-3 py-1.5 text-sm font-medium shadow-field hover:bg-raised">{ui('backHome')}</a>
+      <a href={PATHS.home} className="press mt-5 inline-flex rounded-full bg-surface px-4 py-1.5 text-sm font-medium shadow-field hover:bg-raised">{ui('backHome')}</a>
     </div>
   )
 }

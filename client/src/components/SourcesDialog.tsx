@@ -43,7 +43,7 @@ function OwnWorker({ address }: { address: string }) {
       <h3 className="text-sm font-medium">{t('expert_worker')}</h3>
       <div className="mt-2 flex h-11 items-center gap-3 rounded-xl bg-surface pl-4 pr-1.5 text-sm shadow-field">
         <span title={address} className="min-w-0 flex-1 truncate">{address.replace(/^https?:\/\//, '')}</span>
-        <button type="button" onClick={removeOwnWorker} className="press h-8 shrink-0 rounded-lg px-2.5 text-muted hover:bg-raised hover:text-fg">{ui('remove')}</button>
+        <button type="button" onClick={removeOwnWorker} className="press h-8 shrink-0 rounded-full px-3 text-muted hover:bg-raised hover:text-fg">{ui('remove')}</button>
       </div>
     </section>
   )
@@ -54,7 +54,7 @@ function Address({ id }: { id: string }) {
   return text && <span title={text} className="block truncate text-xs text-muted">{text}</span>
 }
 
-const BUTTON = 'press grid size-10 place-items-center rounded-lg text-muted enabled:hover:bg-raised enabled:hover:text-fg disabled:opacity-30'
+const BUTTON = 'press grid size-10 place-items-center rounded-full text-muted enabled:hover:bg-raised enabled:hover:text-fg disabled:opacity-30'
 
 function RemoveButton({ id }: { id: string }) {
   return (
@@ -94,7 +94,7 @@ function AddSource() {
           spellCheck={false}
           aria-invalid={isBad}
           aria-describedby={isBad ? errorId : undefined}
-          className="h-10 min-w-0 flex-1 cursor-text rounded-lg bg-surface px-3 text-sm shadow-field outline-none transition-shadow duration-150 placeholder:text-subtle focus:shadow-field-focus pointer-coarse:text-base"
+          className="h-10 min-w-0 flex-1 cursor-text rounded-full bg-surface px-4 text-sm shadow-field outline-none transition-shadow duration-150 placeholder:text-subtle focus:shadow-field-focus pointer-coarse:text-base"
         />
         <button type="submit" className={cn(ACTION, 'h-10')}>{ui('add')}</button>
       </div>

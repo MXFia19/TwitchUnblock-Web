@@ -29,7 +29,7 @@ export function CopyButton({ text, label, done, icon = 'copy', onFail, className
   }
   return (
     <>
-      <button type="button" onClick={copy} aria-label={label} title={label} className={cn('t-copy press shrink-0 rounded-lg', copies > 0 && 'copied', className)}>
+      <button type="button" onClick={copy} aria-label={label} title={label} className={cn('t-copy press shrink-0 rounded-full', copies > 0 && 'copied', className)}>
         <Icon name={icon} />
         <Icon name="check" />
       </button>

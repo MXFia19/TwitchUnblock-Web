@@ -130,7 +130,7 @@ function ChannelPicker({ channels }: { channels: Async<Channel[]> }) {
       </div>
       <p className="mt-0.5 text-pretty text-sm tabular-nums text-muted">{t('push_channels_count', { n: notified, total: followed.length })}</p>
       {followed.length >= SEARCH_FROM && (
-        <label className="mt-3 flex h-10 cursor-text items-center gap-2 rounded-xl bg-surface px-3 text-sm text-subtle shadow-field focus-within:shadow-field-focus">
+        <label className="mt-3 flex h-10 cursor-text items-center gap-2 rounded-full bg-surface px-4 text-sm text-subtle shadow-field focus-within:shadow-field-focus">
           <Icon name="search" className="size-4" />
           <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('search')} aria-label={t('search')} autoComplete="off" className="min-w-0 flex-1 cursor-text bg-transparent text-fg outline-none placeholder:text-subtle" />
         </label>

@@ -60,7 +60,7 @@ export function DownloadSetup({ source: s }: { source: DownloadSource }) {
             <Slider range={range} duration={duration} onChange={choose} />
             <div className="mt-3 flex flex-wrap gap-1.5">
               {presets.map((p) => (
-                <button key={p.label} type="button" onClick={() => choose(p.range)} className="press rounded-lg bg-surface px-2.5 py-1 text-xs font-medium text-muted shadow-field hover:text-fg">{p.label}</button>
+                <button key={p.label} type="button" onClick={() => choose(p.range)} className="press rounded-full bg-surface px-3 py-1 text-xs font-medium text-muted shadow-field hover:text-fg">{p.label}</button>
               ))}
             </div>
           </div>
@@ -149,7 +149,7 @@ function TimeField({ label, value, onChange }: TimeFieldProps) {
   return (
     <div>
       <Label>{label}</Label>
-      <div className="flex items-center rounded-lg bg-surface shadow-field focus-within:shadow-field-focus">
+      <div className="flex items-center rounded-full bg-surface shadow-field focus-within:shadow-field-focus">
         <button type="button" onClick={() => onChange(value - 60)} className={STEP}>−1 min</button>
         <input
           aria-label={label}
@@ -185,7 +185,7 @@ function Slider({ range, duration, onChange }: SliderProps) {
 type ButtonProps = { onClick?: () => void; children: ReactNode; isMain?: boolean; isDisabled?: boolean; isSubmit?: boolean }
 
 /** a link that looks like the main button */
-export const MAIN_LINK = 'press flex h-10 w-full items-center justify-center rounded-lg bg-accent px-3 text-sm font-medium text-accent-fg shadow-depth hover:bg-accent-hover'
+export const MAIN_LINK = 'press flex h-10 w-full items-center justify-center rounded-full bg-accent px-4 text-sm font-medium text-accent-fg shadow-depth hover:bg-accent-hover'
 
 export function Button({ onClick, children, isMain, isDisabled, isSubmit }: ButtonProps) {
   return (
@@ -194,7 +194,7 @@ export function Button({ onClick, children, isMain, isDisabled, isSubmit }: Butt
       onClick={onClick}
       disabled={isDisabled}
       className={cn(
-        'press h-10 w-full rounded-lg px-3 text-sm font-medium disabled:pointer-events-none disabled:opacity-50',
+        'press h-10 w-full rounded-full px-4 text-sm font-medium disabled:pointer-events-none disabled:opacity-50',
         isMain ? 'bg-accent text-accent-fg shadow-depth hover:bg-accent-hover' : 'bg-surface shadow-field hover:bg-raised',
       )}
     >

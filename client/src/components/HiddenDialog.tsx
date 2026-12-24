@@ -48,7 +48,7 @@ function Group({ title, rows, onShow }: GroupProps) {
           {rows.map(({ id, name }) => (
             <li key={id} className="flex items-center gap-3 py-1 pl-2.5 pr-1 text-sm">
               <span title={name} className="min-w-0 flex-1 truncate">{name}</span>
-              <button type="button" onClick={() => onShow(id)} aria-label={`${t('unhide')}: ${name}`} className="press h-8 shrink-0 rounded-lg px-2.5 text-muted hover:bg-raised hover:text-fg">{t('unhide')}</button>
+              <button type="button" onClick={() => onShow(id)} aria-label={`${t('unhide')}: ${name}`} className="press h-8 shrink-0 rounded-full px-3 text-muted hover:bg-raised hover:text-fg">{t('unhide')}</button>
             </li>
           ))}
         </ul>

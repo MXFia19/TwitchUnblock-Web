@@ -110,7 +110,7 @@ function RemoveButton({ video: v }: { video: UnfinishedVideo }) {
       title={ui('removeWatched')}
       aria-label={`${ui('removeWatched')}: ${v.title}`}
       onClick={(e) => remove(e.currentTarget)}
-      className="press absolute right-2 top-2 grid size-8 place-items-center rounded-lg bg-black/70 text-white opacity-0 transition-[opacity,background-color,transform] tv:focus-visible:opacity-100 group-hover/card:opacity-100 hover:bg-accent hover:text-accent-fg [@media(hover:none)]:opacity-100"
+      className="press absolute right-2 top-2 grid size-8 place-items-center rounded-full bg-black/70 text-white opacity-0 transition-[opacity,background-color,transform] tv:focus-visible:opacity-100 group-hover/card:opacity-100 hover:bg-accent hover:text-accent-fg [@media(hover:none)]:opacity-100"
     >
       <Icon name="x" className="size-4.5" />
     </button>

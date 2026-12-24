@@ -75,7 +75,7 @@ function Empty() {
   return (
     <div className="grid flex-1 place-content-center justify-items-center px-6 text-center">
       <div data-glide><MosaicArt className="w-72 max-w-full md:w-88" /></div>
-      <button type="button" data-glide popoverTarget={ADD_ID} className="press mt-6 inline-flex h-10 items-center rounded-lg bg-accent px-4 text-sm font-medium text-accent-fg shadow-depth hover:bg-accent-hover">{ui('chooseChannels')}</button>
+      <button type="button" data-glide popoverTarget={ADD_ID} className="press mt-6 inline-flex h-10 items-center rounded-full bg-accent px-5 text-sm font-medium text-accent-fg shadow-depth hover:bg-accent-hover">{ui('chooseChannels')}</button>
     </div>
   )
 }

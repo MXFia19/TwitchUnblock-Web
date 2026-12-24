@@ -45,7 +45,7 @@ function Toggle({ login, isOn, isUnknown, isPlain, isBusy, onToggle }: TogglePro
           <Icon name="heart" className="size-[18px]" />
           <Icon name="heart-off" className="size-[18px]" />
         </span>
-        <span aria-hidden={isOn} className={cn('t-soft whitespace-pre pe-3', isOn && 'absolute start-9')}>{t('follow')}</span>
+        <span aria-hidden={isOn} className={cn('t-soft whitespace-pre pe-4', isOn && 'absolute start-9')}>{t('follow')}</span>
       </button>
       <NotifyBell login={login} isShown={isOn && !isUnknown} />
     </span>

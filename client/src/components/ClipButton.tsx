@@ -43,7 +43,7 @@ export function ClipButton({ login }: { login: string }) {
       <Dialog isOpen={isOpen} onClose={() => setIsOpen(false)} title={t('clip_made_title')}>
         {clip && (
           <div className="mt-5 grid gap-2">
-            <div className="flex items-center gap-1 rounded-lg bg-surface pl-3 pr-1 shadow-field">
+            <div className="flex items-center gap-1 rounded-full bg-surface pl-4 pr-1 shadow-field">
               <input readOnly value={clip.url} aria-label={t('clip_made_title')} onFocus={(e) => e.target.select()} className="h-10 min-w-0 flex-1 cursor-text bg-transparent text-sm text-muted outline-none pointer-coarse:text-base" />
               <CopyButton text={() => clip.url} label={t('clip_copy')} done={t('copied')} onFail={() => toast(t('errlog_copy_failed'), 'error')} className="size-8 text-muted hover:bg-raised hover:text-fg" />
             </div>

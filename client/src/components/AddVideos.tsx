@@ -93,7 +93,7 @@ export function AddVideos({ followed, hasButton }: Props) {
             autoComplete="off"
             autoCapitalize="off"
             spellCheck={false}
-            className="h-10 w-full rounded-lg bg-panel px-3 text-sm outline-none shadow-field transition-shadow duration-150 placeholder:text-subtle focus:shadow-field-focus max-sm:text-base"
+            className="h-10 w-full rounded-full bg-panel px-4 text-sm outline-none shadow-field transition-shadow duration-150 placeholder:text-subtle focus:shadow-field-focus max-sm:text-base"
           />
         </form>
         <div ref={resizeToContent} className="t-resize overflow-hidden">

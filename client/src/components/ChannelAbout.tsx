@@ -104,7 +104,7 @@ function ExtensionCard({ panel: p }: { panel: ExtensionPanel }) {
         <div className="p-4">
           {p.summary && <p className="mb-3 line-clamp-2 text-pretty text-sm">{p.summary}</p>}
           {picture && <p className="mb-3 text-pretty text-xs text-muted">{ui('extensionSample')}</p>}
-          <a {...link} className="press flex h-9 items-center justify-center rounded-lg bg-surface text-sm font-medium shadow-field hover:bg-raised">
+          <a {...link} className="press flex h-9 items-center justify-center rounded-full bg-surface text-sm font-medium shadow-field hover:bg-raised">
             {t('clip_open_twitch')}
           </a>
         </div>

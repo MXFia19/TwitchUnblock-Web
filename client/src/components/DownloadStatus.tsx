@@ -11,7 +11,7 @@ export function DownloadStatus() {
   if (!job || !PENDING.includes(job.state)) return null
   const label = `${t('dl_download')} · ${Math.round(job.ratio * 100)} %`
   return (
-    <button type="button" onClick={() => openDownload()} aria-label={label} title={label} className="press download-status grid size-9 place-items-center rounded-lg text-muted hover:text-fg">
+    <button type="button" onClick={() => openDownload()} aria-label={label} title={label} className="press download-status grid size-9 place-items-center rounded-full text-muted hover:text-fg">
       <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className="size-6">
         <circle cx="12" cy="12" r="9" className="stroke-line-strong" />
         <circle

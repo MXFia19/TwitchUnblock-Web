@@ -11,7 +11,7 @@ import { ProjectLinks } from './ProjectLinks'
 import { Settings } from './Settings'
 
 const MENU_ID = 'account-menu'
-const TEXT_BUTTON = 'press h-9 whitespace-nowrap rounded-lg bg-surface px-3 text-sm font-medium text-fg shadow-field hover:bg-raised'
+const TEXT_BUTTON = 'press h-9 whitespace-nowrap rounded-full bg-surface px-4 text-sm font-medium text-fg shadow-field hover:bg-raised'
 
 /** account and settings in one menu. signed out, it only holds the settings */
 export function AccountButton() {
@@ -28,7 +28,7 @@ export function AccountButton() {
         <button type="button" onClick={retrySession} title={t('session_unverified')} className={TEXT_BUTTON}>{ui('reconnect')}</button>
       )}
       {session.status !== 'offline' && !login && (
-        <button type="button" onClick={() => signIn()} title={ui('signIn')} className={cn(TEXT_BUTTON, 'flex items-center gap-2 pl-2.5')}>
+        <button type="button" onClick={() => signIn()} title={ui('signIn')} className={cn(TEXT_BUTTON, 'flex items-center gap-2 pl-3 max-sm:size-9 max-sm:justify-center max-sm:px-0')}>
           <Icon name="door-open" className="size-[18px] text-muted" />
           <span className="max-sm:sr-only">{ui('signIn')}</span>
         </button>

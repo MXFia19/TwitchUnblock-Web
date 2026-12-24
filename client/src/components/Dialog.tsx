@@ -34,12 +34,12 @@ export function Dialog({ isOpen, onClose, title, subtitle, onBack, isDrawer, chi
           <div ref={resizeToContent} className="t-resize overflow-hidden">
             <div className="p-5">
               <div className="flex items-start gap-3">
-                {onBack && <button type="button" onClick={onBack} aria-label={t('back')} className="press -ml-1.5 -mr-1 -mt-1 grid size-9 shrink-0 place-items-center rounded-lg text-muted hover:text-fg"><Icon name="chevron-left" className="rtl:-scale-x-100" /></button>}
+                {onBack && <button type="button" onClick={onBack} aria-label={t('back')} className="press -ml-1.5 -mr-1 -mt-1 grid size-9 shrink-0 place-items-center rounded-full text-muted hover:text-fg"><Icon name="chevron-left" className="rtl:-scale-x-100" /></button>}
                 <div className="min-w-0 flex-1">
                   <h2 id={titleId} className="text-balance text-lg font-medium">{title}</h2>
                   {subtitle && <p title={subtitle} className="truncate text-sm text-muted">{subtitle}</p>}
                 </div>
-                <button type="button" onClick={onClose} aria-label={t('close')} className="press -mr-1.5 -mt-1 grid size-9 shrink-0 place-items-center rounded-lg text-muted hover:text-fg"><Icon name="x" /></button>
+                <button type="button" onClick={onClose} aria-label={t('close')} className="press -mr-1.5 -mt-1 grid size-9 shrink-0 place-items-center rounded-full text-muted hover:text-fg"><Icon name="x" /></button>
               </div>
               {children}
             </div>
