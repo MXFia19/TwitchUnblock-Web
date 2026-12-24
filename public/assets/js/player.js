@@ -1374,6 +1374,7 @@ export class Player {
     const prog = this.el.progress
     prog.addEventListener('pointerdown', (e) => {
       e.stopPropagation()
+      if (e.button !== 0) return
       this.dragging = true
       this.root.classList.add('scrubbing')
       prog.setPointerCapture(e.pointerId)
@@ -1389,6 +1390,8 @@ export class Player {
       this.dragging = false
       this.root.classList.remove('scrubbing')
       this.hideTip()
+      this.showUI()
+      if (e.type === 'pointercancel') { this.onTime(); return }
       const target = this.positionFrom(e)
       if (target === null) return
       if (this.kind === 'live') this.rewindLiveTo(this.liveElapsed() - target)
