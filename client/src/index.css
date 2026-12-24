@@ -51,6 +51,9 @@
   --animate-spin: spin 0.8s linear infinite;
 }
 
+/* numbers that roll (roll-digits.ts, chat-numbers.ts) */
+.rolling { display: contents; font-variant-numeric: tabular-nums; }
+
 @custom-variant tv (html.tv &);
 
 @layer base {

@@ -2,6 +2,7 @@ import { applyStatic as rawApplyStatic } from '../../../public/assets/js/i18n.js
 import { Player as RawPlayer } from '../../../public/assets/js/player.js'
 import { blurIn } from '../lib/blurIn'
 import { iconSwap } from '../lib/iconSwap'
+import { rollWrites } from '../lib/roll-digits'
 import { followHidden } from '../lib/surface'
 import { openConnect } from '../connect'
 import { playerPrefs } from '../engine'
@@ -132,6 +133,7 @@ function createShared() {
   liveBadge(root, player)
   liveBar(root, player)
   mediaKeys(player)
+  for (const el of root.querySelectorAll<HTMLElement>('.p-time, .p-live-text, .p-adbreak-sub')) rollWrites(el)
   for (const el of root.querySelectorAll<HTMLElement>('.p-play, .p-big, .p-mute')) iconSwap(el)
   return { root, player }
 }

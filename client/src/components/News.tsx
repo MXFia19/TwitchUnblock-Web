@@ -1,6 +1,6 @@
 import NumberFlow from '@number-flow/react'
 import { AnimatePresence, motion, MotionConfig, type Transition } from 'motion/react'
-import { useId, type ReactNode } from 'react'
+import { useEffect, useId, useReducer, type ReactNode } from 'react'
 import { openConnect } from '../connect'
 import { openFeedback } from '../feedback'
 import type { IconName } from '../icons'
@@ -9,6 +9,7 @@ import { cn } from '../lib/cn'
 import { changeVote, closeNews, isOver, pick, reportKinds, useNews, vote, type Announcement, type Poll } from '../news'
 import { seeRecap, useRecapYear } from '../recap'
 import { Icon } from './Icon'
+import { RollingText } from './RollingText'
 
 // transitions.dev: smooth out
 const MOVE: Transition = { duration: 0.25, ease: [0.22, 1, 0.36, 1] }
@@ -109,7 +110,7 @@ function PollCard({ poll }: { poll: Poll }) {
         ))}
       </ul>
       <p className="mt-3 text-sm tabular-nums text-muted">
-        {hint} · {hasEnded ? t('poll_ended') : t('poll_until', { time: timeLeft(poll.until) })}
+        {hint} · {hasEnded ? t('poll_ended') : <TimeLeft until={poll.until} />}
         {shown && !hasEnded && (
           <> · <button type="button" onClick={changeVote} className="relative cursor-pointer text-accent-hi before:absolute before:-inset-x-1 before:-inset-y-3 hover:text-fg">{t('poll_change')}</button></>
         )}
@@ -167,6 +168,15 @@ function Note({ text }: { text: string }) {
       )}
     </AnimatePresence>
   )
+}
+
+function TimeLeft({ until }: { until: number }) {
+  const [, tick] = useReducer((n: number) => n + 1, 0)
+  useEffect(() => {
+    const timer = setInterval(tick, 10_000)
+    return () => clearInterval(timer)
+  }, [])
+  return <RollingText text={t('poll_until', { time: timeLeft(until) })} />
 }
 
 function timeLeft(until: number) {

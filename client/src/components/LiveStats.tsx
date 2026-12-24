@@ -6,6 +6,7 @@ import { formatNumber } from '../lib/format'
 // import { useChatters } from '../lib/useChatters'
 import { Icon } from './Icon'
 import { LiveNumber } from './LiveNumber'
+import { RollingText } from './RollingText'
 
 type Props = { viewers: number; startedAt: string }
 
@@ -44,5 +45,5 @@ function Uptime({ since }: { since: number }) {
     const timer = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(timer)
   }, [])
-  return <span title={ui('timeLive')} role="timer">{formatClock((now - since) / 1000)}</span>
+  return <span title={ui('timeLive')} role="timer"><RollingText text={formatClock((now - since) / 1000)} /></span>
 }

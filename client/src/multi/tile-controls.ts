@@ -5,6 +5,7 @@ import { esc, icon } from '../../../public/assets/js/util.js'
 import { formatClock, playerPrefs } from '../engine'
 import { lang, subscribeLang, t } from '../i18n'
 import { iconSwap } from '../lib/iconSwap'
+import { rollWrites } from '../lib/roll-digits'
 import { popoverDropdown } from '../lib/surface'
 import { pagedMenu } from '../player/settings-menu'
 import { isTv } from '../tv/remote'
@@ -193,6 +194,7 @@ function volume({ key, video, isAudible, $ }: Tile) {
 function progress({ key, video, root, length, $ }: Tile, showUI: () => void) {
   const bar = $('.p-progress')
   const tip = $('.p-tip')
+  rollWrites($('.p-time'))
   const draw = (at: number) => {
     const total = length()
     const percent = total > 0 ? `${Math.min(100, (at / total) * 100)}%` : '0%'

@@ -258,7 +258,6 @@
 .chat .resume-old { position: absolute; }
 /* inline-block so they can move, pre to keep their spaces */
 .chat .chat-resume .rolling > span { display: inline-block; white-space: pre; }
-.chat .rolling { display: contents; font-variant-numeric: tabular-nums; }
 
 /* members, bot commands and rewards */
 .chat .bot-cmds {

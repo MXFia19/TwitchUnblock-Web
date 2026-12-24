@@ -1,6 +1,7 @@
 import NumberFlow, { type Format } from 'number-flow'
 import { lang, t } from '../i18n'
 import { COMPACT, formatNumber, PERCENT } from '../lib/format'
+import { rollWrites } from '../lib/roll-digits'
 import type { EngineChat } from './engine-chat'
 
 type Num = { n: number; format?: Format; suffix?: string }
@@ -16,6 +17,8 @@ type Internals = EngineChat & {
   hype: { percent: number } | null
   showPrediction: (p: unknown) => void
   renderHype: () => void
+  showRaid: (raid: unknown, o: unknown) => void
+  paintPredHead: (box?: Element) => void
 }
 type Cards = NonNullable<EngineChat['cx']> & {
   points: { balance: number | null } | null
@@ -23,6 +26,7 @@ type Cards = NonNullable<EngineChat['cx']> & {
   tpoll: { totalVotes: number | null; choices: Choice[] } | null
   renderPoints: () => void
   renderPoll: () => void
+  renderRewards: () => void
 }
 
 const kept = new WeakMap<Element, Map<string, Kept>>()
@@ -93,10 +97,19 @@ export function sentence(key: string, num: Num): Part[] {
 export function rollNumbers(root: HTMLElement, view: EngineChat) {
   const chat = view as Internals
   const events = root.querySelector('.chat-events')!
+  // the engine makes these elements again, so each new one is told to roll
+  const rollTimers = (selector: string) => { for (const el of root.querySelectorAll<HTMLElement>(selector)) rollWrites(el) }
+
+  const showRaid = chat.showRaid.bind(chat)
+  chat.showRaid = (raid, o) => { showRaid(raid, o); rollTimers('.raid-count') }
+
+  const paintPredHead = chat.paintPredHead.bind(chat)
+  chat.paintPredHead = (box) => { paintPredHead(box); rollTimers('.chat-pred .pred-state') }
 
   const renderHype = chat.renderHype.bind(chat)
   chat.renderHype = () => {
     renderHype()
+    rollTimers('.hype-count')
     const box = events.querySelector('.chat-hype')
     const el = box?.querySelector('.hype-pct')
     if (box) roll(box, el && chat.hype ? [{ id: 'percent', el, parts: [percent(chat.hype.percent)] }] : [])
@@ -124,6 +137,7 @@ export function rollNumbers(root: HTMLElement, view: EngineChat) {
   const renderPoll = cx.renderPoll.bind(cx)
   cx.renderPoll = () => {
     renderPoll()
+    rollTimers('.chat-tpoll .pred-state')
     const box = events.querySelector('.chat-tpoll')
     if (!box || !cx.tpoll) return
     const { choices, totalVotes } = cx.tpoll
@@ -135,6 +149,9 @@ export function rollNumbers(root: HTMLElement, view: EngineChat) {
       return { id: c.id, el: cells[i], parts }
     }))
   }
+
+  const renderRewards = cx.renderRewards.bind(cx)
+  cx.renderRewards = () => { renderRewards(); rollTimers('[data-cx-cd]') }
 
   const renderPoints = cx.renderPoints.bind(cx)
   cx.renderPoints = () => {
