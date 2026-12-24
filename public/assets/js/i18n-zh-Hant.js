@@ -266,7 +266,7 @@ export const ZH_HANT = {
   emotes_global: '全域',
   emotes_mine: '我的表情符號',
   emote_search_ph: '搜尋表情符號',
-  user_messages: '他的訊息',
+  copy_message: '複製訊息', user_messages: '他的訊息',
   mention: '提及',
   reply: '回覆',
   deleted: '訊息已刪除',

@@ -269,7 +269,7 @@ export const IT = {
   emotes_global: 'Globali',
   emotes_mine: 'Le mie',
   emote_search_ph: 'Cerca emoticon',
-  user_messages: 'Messaggi dell’utente',
+  copy_message: 'Copia messaggio', user_messages: 'Messaggi dell’utente',
   mention: 'Menziona',
   reply: 'Rispondi',
   deleted: 'Messaggio eliminato',

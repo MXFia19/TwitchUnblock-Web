@@ -264,7 +264,7 @@ export const RU = {
   emotes_global: 'Глобальные',
   emotes_mine: 'Мои смайлики',
   emote_search_ph: 'Поиск смайликов',
-  user_messages: 'Сообщения пользователя',
+  copy_message: 'Копировать сообщение', user_messages: 'Сообщения пользователя',
   mention: 'Упомянуть',
   reply: 'Ответить',
   deleted: 'сообщение удалено',

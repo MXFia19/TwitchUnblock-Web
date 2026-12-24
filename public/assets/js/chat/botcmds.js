@@ -7,7 +7,7 @@
 
 import { workerJson } from '../api.js'
 import { t } from '../i18n.js'
-import { esc } from '../util.js'
+import { esc, toast } from '../util.js'
 import { linkifyHtml } from './message.js'
 
 const ICONS = {
@@ -161,5 +161,5 @@ export async function copyBotCommand(name, el) {
     el.classList.add('copied')
     clearTimeout(el.copyTimer)
     el.copyTimer = setTimeout(() => el.classList.remove('copied'), 1500)
-  } catch { /* presse-papiers refusé : le texte reste affiché */ }
+  } catch { toast(t('errlog_copy_failed'), 'error') }
 }

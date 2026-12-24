@@ -514,12 +514,19 @@ export class LiveChat {
    * brutes, qu'on fait passer par le même analyseur que le direct.
    */
   async loadRecent(gen) {
+    const older = await this.readRecent(80)
+    if (gen === this.generation && older.length) this.emit('prepend', older)
+  }
+
+  /** Les `limit` dernières lignes du chat (800 au plus) ; vide si le service
+   *  ne répond pas. */
+  async readRecent(limit) {
+    const older = []
     try {
-      const res = await fetch(`https://recent-messages.robotty.de/api/v2/recent-messages/${this.o.channel}?limit=80`)
-      if (!res.ok) return
+      const res = await fetch(`https://recent-messages.robotty.de/api/v2/recent-messages/${this.o.channel}?limit=${limit}`)
+      if (!res.ok) return older
       const json = await res.json()
-      if (gen !== this.generation || !Array.isArray(json?.messages)) return
-      const older = []
+      if (!Array.isArray(json?.messages)) return older
       for (const line of json.messages) {
         const irc = typeof line === 'string' ? parseIRC(line) : null
         if (!irc) continue
@@ -546,8 +553,8 @@ export class LiveChat {
           for (const m of older) if (m.id === id) m.isDeleted = true
         }
       }
-      if (older.length) this.emit('prepend', older)
     } catch { /* service tiers : le chat démarre simplement vide */ }
+    return older
   }
 
   /** Journal détaillé : débit du chat, une ligne par minute au plus (un chat

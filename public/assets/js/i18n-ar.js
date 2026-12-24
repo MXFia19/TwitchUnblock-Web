@@ -298,7 +298,7 @@ export const AR = {
   emotes_global: "عامة",
   emotes_mine: "رموزي",
   emote_search_ph: "البحث عن الإيموتات",
-  user_messages: "رسائل هذا المستخدم",
+  copy_message: "نسخ الرسالة", user_messages: "رسائل هذا المستخدم",
   mention: "إشارة",
   reply: "رد",
   deleted: "تم حذف الرسالة",

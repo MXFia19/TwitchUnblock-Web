@@ -268,8 +268,6 @@ const UI = {
   // inChat: ['In chat', 'Dans le chat', 'En el chat', 'In chat', 'В чате', '在聊天室', 'في الدردشة'],
   watchTime: ['watched', 'de visionnage', 'viendo este canal', 'di visione', 'просмотра', '觀看時間', 'من المشاهدة'],
   watchTimeNote: ['Counted in this browser', 'Compté dans ce navigateur', 'Se cuenta en este navegador', 'Contato in questo browser', 'Считается в этом браузере', '僅計算此瀏覽器', 'يُحسب في هذا المتصفح'],
-  copyMessage: ['Copy message', 'Copier le message', 'Copiar mensaje', 'Copia messaggio', 'Копировать сообщение', '複製訊息', 'نسخ الرسالة'],
-  messageCopied: ['Message copied', 'Message copié', 'Mensaje copiado', 'Messaggio copiato', 'Сообщение скопировано', '已複製訊息', 'تم نسخ الرسالة'],
   timeLive: ['Time live', 'Durée du direct', 'Tiempo en vivo', 'Tempo in diretta', 'Время в эфире', '直播時間', 'مدة البث'],
   subscribe: ['Subscribe', 'S’abonner', 'Suscribirse', 'Abbonati', 'Подписаться', '訂閱', 'اشترك'],
   notifyOn: ['Turn on notifications', 'Activer les notifications', 'Activar notificaciones', 'Attiva le notifiche', 'Включить уведомления', '開啟通知', 'تفعيل الإشعارات'],

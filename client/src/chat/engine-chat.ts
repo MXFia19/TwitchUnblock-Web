@@ -12,7 +12,6 @@ import { getSession, signIn, subscribeSession } from '../session'
 import { connectMotion } from './chat-connect'
 import { chatLoading } from './chat-loading'
 import { chatMotion } from './chat-motion'
-import { copyMessage } from './copy-message'
 import { soundOnMention } from './mention-sound'
 import { usedRow } from './used-row'
 
@@ -66,7 +65,6 @@ function createShared() {
   for (const el of root.querySelectorAll<HTMLElement>('.bot-cmds')) followHidden(el, 'dropdown', 'top-right')
   followHidden(q('.user-card'), 'dropdown', 'bottom-center')
   slideActions(q('.user-card')!)
-  copyMessage(q('.user-card')!, chat)
   followHidden(q('.chat-resume'), 'toast')
   shortLogin(chat, q('.chat-login')!)
   chatMotion(root, chat)

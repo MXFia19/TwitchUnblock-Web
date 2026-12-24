@@ -168,6 +168,11 @@ const MAX_GIFS = isIOS ? 6 : 20
 // gelait, ou Safari la fermait faute de mémoire. Au-delà, les plus anciens
 // partent : ils auraient quitté la liste aussitôt affichés.
 const QUEUE_MAX = MAX_NODES * 5
+// Messages sortis de la mémoire du chat, gardés pour la fiche de leur auteur
+// (texte seul, sans image) ; moins sur iPad et iPhone.
+const PAST_MAX = isIOS ? 3000 : 10_000
+// Tout ce que garde le service d'historique (live.js, readRecent).
+const RECENT_MAX = 800
 const DELAYED_MAX = MAX_NODES * 10
 /** Personnes retenues pour la liste des présents (celles qui ont écrit) :
  *  au-delà, les plus anciennes sortent. */
@@ -320,6 +325,8 @@ function watchText(tokens) {
     : tk.kind === 'mention' ? `@${tk.value}` : tk.kind === 'link' ? '' : tk.value)).join(' ').toLowerCase()
 }
 
+const copyButton = (m) => `<button class="icon-btn t-copy uc-copy" type="button" data-copy="${esc(plainText(m))}" aria-label="${esc(t('copy_message'))}" title="${esc(t('copy_message'))}">${icon('copy', 15)}${icon('check', 15)}</button>`
+
 export class ChatView {
   /**
    * @param {HTMLElement} root
@@ -338,6 +345,8 @@ export class ChatView {
     this.client = null
     this.mode = null
     this.messages = []         // gardés pour la fiche utilisateur et les mentions
+    this.past = []             // ceux d'avant, pour la fiche seulement (PAST_MAX)
+    this.pastOf = null         // connexion dont l'historique complet a été lu
     this.conv = null           // conversation ouverte dans la fiche (showConversation)
     this.queue = []
     this.frame = 0
@@ -1496,6 +1505,7 @@ export class ChatView {
     this.frame = 0
     this.queue = []
     this.messages = []
+    this.past = []
     this.el.list.replaceChildren()
     this.el.empty.hidden = true
     this.pending = 0
@@ -1579,7 +1589,7 @@ export class ChatView {
         // disparaît : tout est barré, messages retenus pour la synchro compris
         // — ils sortent tout de suite, la ligne (qui n'attend pas) après eux.
         if (this.o.prefs.keepDeleted) {
-          for (const m of [...this.messages, ...this.queue, ...this.delayed.map((d) => d.msg)]) m.isDeleted = true
+          for (const m of [...this.past, ...this.messages, ...this.queue, ...this.delayed.map((d) => d.msg)]) m.isDeleted = true
           for (const n of this.el.list.querySelectorAll('.msg:not(.sys)')) n.classList.add('deleted')
           for (const d of this.delayed.splice(0)) this.enqueue(d.msg)
           this.enqueue(systemMessage(t('chat_cleared')))
@@ -1649,6 +1659,7 @@ export class ChatView {
   clearList() {
     this.delayed = []
     this.messages = []
+    this.past = []
     this.queue = []
     this.el.list.replaceChildren()
     this.stick = true
@@ -1747,7 +1758,7 @@ export class ChatView {
    *  on les regroupe par image pour ne recalculer la mise en page qu'une fois. */
   enqueue(msg) {
     this.queue.push(msg)
-    if (this.queue.length > QUEUE_MAX) this.queue.splice(0, this.queue.length - QUEUE_MAX)
+    if (this.queue.length > QUEUE_MAX) this.shelve(this.queue.splice(0, this.queue.length - QUEUE_MAX))
     if (!this.frame) this.frame = requestAnimationFrame(() => this.flush())
   }
 
@@ -1758,6 +1769,7 @@ export class ChatView {
     // Collé en bas, seuls les MAX_NODES derniers restent : les autres ne sont
     // pas dessinés (retour sur une page restée masquée).
     const batch = this.stick && all.length > MAX_NODES ? all.slice(-MAX_NODES) : all
+    this.shelve(all.slice(0, all.length - batch.length))
     const frag = document.createDocumentFragment()
     // Une ligne sur deux marquée « alt » (fond alterné), à la suite des
     // précédentes : retirer les plus anciennes ne décale rien.
@@ -1771,7 +1783,8 @@ export class ChatView {
     // Conversation ouverte : une réponse de son fil arrive, elle s'y ajoute.
     const conv = this.conv
     if (conv && !this.el.card.hidden && batch.some((m) => m.replyThreadId === conv.rootId || m.replyParentId === conv.rootId)) this.renderConversation()
-    if (this.messages.length > MAX_NODES * 2) this.messages.splice(0, this.messages.length - MAX_NODES * 2)
+    if (this.messages.length > MAX_NODES * 2) this.shelve(this.messages.splice(0, this.messages.length - MAX_NODES * 2))
+    this.addToCard(batch)
     this.el.list.appendChild(frag)
 
     const extra = this.el.list.childElementCount - MAX_NODES
@@ -1790,6 +1803,11 @@ export class ChatView {
       this.pending += batch.filter((m) => !m.systemMsg).length
       this.showResume()
     }
+  }
+
+  shelve(out) {
+    this.past.push(...out)
+    if (this.past.length > PAST_MAX) this.past.splice(0, this.past.length - PAST_MAX)
   }
 
   /** Au-delà des MAX_GIFS derniers GIF de la liste, les plus anciens
@@ -1930,7 +1948,7 @@ export class ChatView {
       if (this.o.prefs.keepDeleted) n.classList.add('deleted')
       else n.remove()
     }
-    for (const m of this.messages) if (id ? m.id === id : m.userName === user) m.isDeleted = true
+    for (const m of [...this.past, ...this.messages]) if (id ? m.id === id : m.userName === user) m.isDeleted = true
   }
 
   // ── Défilement ─────────────────────────────────────────────────────────
@@ -2565,16 +2583,69 @@ export class ChatView {
       </div>
       <div class="user-card-msgs conv-msgs">${origin
         ? `<div class="uc-msg conv-gone"><span class="muted">${esc(t('conversation_origin_gone'))}</span><b>${esc(origin.name)}</b>${origin.body ? ` : ${esc(origin.body)}` : ''}</div>`
-        : ''}${thread.map((m) => `<div class="uc-msg conv-msg${m.id === refId ? ' on' : ''}${m.isDeleted ? ' deleted' : ''}" data-conv="${esc(m.id)}"><span class="msg-time">${esc(timeLabel(m.timestamp, this.o.prefs.timeFormat))}</span> <b style="color:${esc(m.color)}">${esc(m.displayName || m.userName)}</b> : ${this.renderTokens(m.tokens, null)}</div>`).join('')}</div>`
+        : ''}${thread.map((m) => `<div class="uc-msg conv-msg${m.id === refId ? ' on' : ''}${m.isDeleted ? ' deleted' : ''}" data-conv="${esc(m.id)}"><span class="msg-time">${esc(timeLabel(m.timestamp, this.o.prefs.timeFormat))}</span> <b style="color:${esc(m.color)}">${esc(m.displayName || m.userName)}</b> : ${this.renderTokens(m.tokens, null)}${copyButton(m)}</div>`).join('')}</div>`
     card.hidden = false
     const list = $('.conv-msgs', card)
-    const on = $('.conv-msg.on', list)
-    if (first && on) {
-      // Au milieu de la liste, d'un coup (la page ne bouge pas).
-      const lb = list.getBoundingClientRect()
-      const pb = on.getBoundingClientRect()
-      list.scrollTop += pb.top - lb.top - (list.clientHeight - pb.height) / 2
-    } else list.scrollTop = atBottom ? list.scrollHeight : keep
+    if (!first || !this.centerOn(list)) list.scrollTop = atBottom ? list.scrollHeight : keep
+  }
+
+  /** Le message touché au milieu de la liste de la fiche, d'un coup (la page
+   *  ne bouge pas). false : il n'y est pas. */
+  centerOn(list) {
+    const on = $('.uc-msg.on', list)
+    if (!on) return false
+    const lb = list.getBoundingClientRect()
+    const pb = on.getBoundingClientRect()
+    list.scrollTop += pb.top - lb.top - (list.clientHeight - pb.height) / 2
+    return true
+  }
+
+  /** Tous les messages gardés d'une personne, du plus ancien au plus récent. */
+  messagesOf(login) {
+    const all = [...this.past, ...this.messages].filter((m) => m.userName === login && m.tokens.length)
+    return [...new Map(all.map((m) => [m.id, m])).values()].sort((a, b) => a.timestamp - b.timestamp)
+  }
+
+  cardRows(messages, onId) {
+    return messages.map((m) => `<div class="uc-msg${m.id === onId ? ' on' : ''}${m.isDeleted ? ' deleted' : ''}"><span class="msg-time">${esc(this.mode === 'vod' && m.offset !== null ? formatClock(m.offset) : timeLabel(m.timestamp, this.o.prefs.timeFormat))}</span> ${this.renderTokens(m.tokens, null)}${copyButton(m)}</div>`).join('')
+  }
+
+  /** La liste de la fiche ouverte et sa personne ; null pour une conversation. */
+  cardList() {
+    const { card } = this.el
+    return card.hidden || !card.dataset.login ? null : { login: card.dataset.login, list: $('.user-card-msgs', card) }
+  }
+
+  /** Fiche ouverte : les nouveaux messages de la personne s'y ajoutent. */
+  addToCard(batch) {
+    const open = this.cardList()
+    const theirs = open ? batch.filter((m) => m.userName === open.login && m.tokens.length) : []
+    if (!theirs.length) return
+    const { list } = open
+    const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 24
+    list.insertAdjacentHTML('beforeend', this.cardRows(theirs))
+    if (atBottom) list.scrollTop = list.scrollHeight
+  }
+
+  /** Première fiche ouverte depuis la connexion : tout ce que garde le
+   *  service d'historique, au lieu des dernières lignes lues à l'ouverture.
+   *  La liste ne bouge pas : ils arrivent au-dessus. */
+  async loadPast() {
+    const { client } = this
+    if (this.mode !== 'live' || !client || this.pastOf === client || !this.o.prefs.loadHistory) return
+    this.pastOf = client
+    const recent = await client.readRecent(RECENT_MAX)
+    if (this.client !== client) return
+    if (!recent.length) { this.pastOf = null; return }
+    const known = new Set([...this.past, ...this.messages, ...this.queue, ...this.delayed.map((d) => d.msg)].map((m) => m.id))
+    const older = recent.filter((m) => !known.has(m.id) && (this.o.prefs.keepDeleted || !m.isDeleted) && !this.isFiltered(m))
+    this.past.unshift(...older)
+    const open = this.cardList()
+    if (!open) return
+    const { login, list } = open
+    const fromBottom = list.scrollHeight - list.scrollTop
+    list.insertAdjacentHTML('afterbegin', this.cardRows(older.filter((m) => m.userName === login && m.tokens.length)))
+    list.scrollTop = list.scrollHeight - fromBottom
   }
 
   /** Filtres du chat (réglages) : utilisateurs masqués, bots, commandes,
@@ -2614,6 +2685,7 @@ export class ChatView {
       this.delayed = this.delayed.filter((d) => !theirs(d.msg))
       this.queue = this.queue.filter((m) => !theirs(m))
       this.messages = this.messages.filter((m) => !theirs(m))
+      this.past = this.past.filter((m) => !theirs(m))
     }
     return hide
   }
@@ -2622,7 +2694,7 @@ export class ChatView {
   async showCard(login, msg, extra = {}) {
     if (!login) return
     this.conv = null
-    const theirs = this.messages.filter((m) => m.userName === login).slice(-25)
+    const theirs = this.messagesOf(login)
     const ref = msg ?? theirs[theirs.length - 1]
     const seen = this.chatters.get(login)
     const name = ref?.displayName ?? seen?.name ?? login
@@ -2649,12 +2721,11 @@ export class ChatView {
       </div>
       ${this.modActions(login, msg)}
       <div class="user-card-label">${esc(t('user_messages'))}</div>
-      <div class="user-card-msgs">${theirs.length
-        ? theirs.map((m) => `<div class="uc-msg${m.isDeleted ? ' deleted' : ''}"><span class="msg-time">${esc(this.mode === 'vod' && m.offset !== null ? formatClock(m.offset) : timeLabel(m.timestamp, this.o.prefs.timeFormat))}</span> ${this.renderTokens(m.tokens, null)}</div>`).join('')
-        : '<div class="muted">—</div>'}</div>`
+      <div class="user-card-msgs">${this.cardRows(theirs, msg?.id)}</div>`
     card.hidden = false
     const list = $('.user-card-msgs', card)
-    list.scrollTop = list.scrollHeight
+    if (!this.centerOn(list)) list.scrollTop = list.scrollHeight
+    this.loadPast()
 
     // L'avatar n'est qu'un plus : chargé à part, sans retarder la fiche.
     // L'identifiant vient avec (modération d'une personne citée).
@@ -2672,6 +2743,8 @@ export class ChatView {
     // d'un appui long, qui vient de l'ouvrir).
     const img = e.target.closest('img.emote, img.badge')
     if (img) return this.takePress(img) ? undefined : this.showInfo(img)
+    const copy = e.target.closest('[data-copy]')
+    if (copy) return copyBotCommand(copy.dataset.copy, copy)
     // Conversation : une mention ouvre la fiche de la personne citée, un
     // message celle de son auteur (les liens restent des liens).
     const conv = e.target.closest('[data-conv]')

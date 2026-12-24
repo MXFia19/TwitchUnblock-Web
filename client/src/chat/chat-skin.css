@@ -227,8 +227,19 @@
 .chat .btn.primary:hover { background: var(--color-accent-hover); }
 .chat .btn.ghost { border: 0; background: var(--card-hi); box-shadow: var(--shadow-field); }
 .chat .btn.ghost:hover { background: var(--surface); }
-.chat .user-card-copy { display: inline-grid; width: 34px; padding: 0; }
-.chat .user-card-copy svg { width: 16px; height: 16px; }
+
+/* the messages in someone's card */
+.chat .user-card-label { font-size: 12px; font-weight: 500; letter-spacing: normal; text-transform: none; color: var(--color-subtle); }
+.chat .user-card-msgs { gap: 2px; margin: 0 -8px; }
+.chat .user-card-msgs:empty::before { content: '—'; padding: 0 8px; color: var(--muted); }
+.chat .uc-msg { position: relative; flex: none; margin: 0; padding: 2px 36px 2px 8px; border-radius: 8px; }
+.chat .uc-msg.on { background: color-mix(in srgb, var(--color-accent) 18%, transparent); }
+.chat .uc-copy { position: absolute; top: 0; right: 4px; width: 26px; height: 26px; color: var(--muted); }
+@media (hover: hover) {
+  .chat .uc-msg:hover { background: var(--surface); }
+  .chat .uc-copy { opacity: 0; transition: opacity 150ms ease-out; }
+  .chat .uc-msg:hover .uc-copy, .chat .uc-copy.copied, .chat .uc-copy:focus-visible { opacity: 1; }
+}
 
 /* emote card */
 .chat .ci-head { display: grid; grid-template-columns: 32px auto 32px; align-items: center; max-width: 100%; }
