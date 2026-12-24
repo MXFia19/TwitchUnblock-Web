@@ -53,6 +53,22 @@ export function popoverDropdown(el: HTMLElement | null) {
   }
 }
 
+/** false when it was already open */
+export function openDialog(el: HTMLDialogElement) {
+  el.removeAttribute('data-closing')
+  if (el.open) return false
+  el.showModal()
+  return true
+}
+
+/** it leaves first and closes after: only chrome keeps a closed dialog on top while it fades */
+export async function closeDialog(el: HTMLDialogElement) {
+  if (!el.open || el.hasAttribute('data-closing')) return
+  el.setAttribute('data-closing', '')
+  await Promise.allSettled(el.getAnimations().map((a) => a.finished))
+  if (el.hasAttribute('data-closing')) el.close()
+}
+
 /** card resize (01): the box follows its child's height. use it as a ref */
 export function resizeToContent(el: HTMLElement | null) {
   const content = el?.firstElementChild

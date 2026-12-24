@@ -4,7 +4,7 @@ import { lang, t, ui } from '../i18n'
 import { cn } from '../lib/cn'
 import { fireworks } from '../lib/fireworks'
 import { SLIDE } from '../lib/slide'
-import { resizeToContent } from '../lib/surface'
+import { closeDialog, openDialog, resizeToContent } from '../lib/surface'
 import { MAX_TILES } from '../multi/engine-multi'
 import { closeTour, goTo, useTour } from '../tour'
 import { isTv } from '../tv/remote'
@@ -46,9 +46,8 @@ export function Tour() {
   // every render: a new step changes its size
   useLayoutEffect(() => {
     const el = dialog.current!
-    if (!isOpen) return el.close()
-    if (el.open) return place()
-    el.showModal()
+    if (!isOpen) return void closeDialog(el)
+    if (!openDialog(el)) return place()
     // it opens in its place instead of travelling there
     const moving = [veil.current!, bubble.current!]
     for (const m of moving) m.style.transition = 'none'
@@ -80,7 +79,7 @@ export function Tour() {
   }
 
   return (
-    <dialog ref={dialog} aria-labelledby={titleId} onClose={closeTour} onKeyDown={onKeyDown} className="t-dialog t-tour fixed inset-0 m-0 size-full max-h-none max-w-none overflow-hidden bg-transparent text-fg">
+    <dialog ref={dialog} aria-labelledby={titleId} onClose={closeTour} onCancel={(e) => { e.preventDefault(); closeTour() }} onKeyDown={onKeyDown} className="t-dialog t-tour fixed inset-0 m-0 size-full max-h-none max-w-none overflow-hidden bg-transparent text-fg">
       <div ref={veil} className="t-tour-veil absolute inset-0 bg-black/70" />
       <div ref={bubble} className="t-tour-bubble absolute left-0 top-0 w-[min(360px,calc(100vw-24px))]">
         <div className="t-tour-panel overflow-hidden rounded-2xl bg-panel shadow-float ring-1 ring-line">

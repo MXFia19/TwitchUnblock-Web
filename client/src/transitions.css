@@ -53,15 +53,11 @@
   --modal-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* on a native dialog: the browser keeps it on screen while it closes */
-.t-dialog, .t-dialog::backdrop {
-  opacity: 0;
-  transition: opacity var(--modal-close-dur) var(--modal-ease), transform var(--modal-close-dur) var(--modal-ease), display var(--modal-close-dur) allow-discrete, overlay var(--modal-close-dur) allow-discrete;
-}
-.t-dialog { transform: scale(var(--modal-scale-close)); }
+/* on a native dialog: it closes for real once data-closing has played (surface.ts) */
+.t-dialog, .t-dialog::backdrop { opacity: 1; transition: opacity var(--modal-open-dur) var(--modal-ease), transform var(--modal-open-dur) var(--modal-ease); }
 .t-dialog::backdrop { background: rgb(0 0 0 / 0.6); }
-.t-dialog[open], .t-dialog[open]::backdrop { opacity: 1; transition-duration: var(--modal-open-dur); }
-.t-dialog[open] { transform: none; }
+.t-dialog[data-closing], .t-dialog[data-closing]::backdrop { opacity: 0; transition-duration: var(--modal-close-dur); }
+.t-dialog[data-closing] { transform: scale(var(--modal-scale-close)); }
 @starting-style {
   .t-dialog[open], .t-dialog[open]::backdrop { opacity: 0; }
   .t-dialog[open] { transform: scale(var(--modal-scale)); }
@@ -69,17 +65,16 @@
 
 /* panel reveal (07) for a drawer: it comes all the way from the edge, so it needs no fade or blur */
 .t-drawer { --modal-open-dur: 400ms; --modal-close-dur: 300ms; --modal-ease: cubic-bezier(0.32, 0.72, 0, 1); }
-.t-dialog.t-drawer { opacity: 1; transform: translateY(100%); }
-.t-dialog.t-drawer[open] { transform: none; }
+.t-dialog.t-drawer[data-closing] { opacity: 1; transform: translateY(100%); }
 @starting-style { .t-dialog.t-drawer[open] { opacity: 1; transform: translateY(100%); } }
 
 /* the guided tour: the veil fades, the bubble grows, and from step to step both travel (01) */
-.t-dialog.t-tour, .t-dialog.t-tour[open] { transform: none; }
+.t-dialog.t-tour { transform: none; }
 .t-tour::backdrop { background: none; }
 .t-tour-veil { transition: clip-path var(--resize-dur) var(--resize-ease); }
 .t-tour-bubble { transition: transform var(--resize-dur) var(--resize-ease); }
-.t-tour-panel { transform: scale(var(--modal-scale-close)); transition: transform var(--modal-open-dur) var(--modal-ease); }
-.t-tour[open] .t-tour-panel { transform: none; }
+.t-tour-panel { transition: transform var(--modal-open-dur) var(--modal-ease); }
+.t-tour[data-closing] .t-tour-panel { transform: scale(var(--modal-scale-close)); transition-duration: var(--modal-close-dur); }
 @starting-style { .t-tour[open] .t-tour-panel { transform: scale(var(--modal-scale)); } }
 
 @media (prefers-reduced-motion: reduce) {

@@ -63,7 +63,7 @@ function back() {
   const open = popover()
   const layer = engineLayer()
   const root = player()
-  if (dialog) { dialog.close(); later() }
+  if (dialog) { dialog.dispatchEvent(new Event('cancel', { cancelable: true })); later() }
   else if (open) closePopover(open)
   else if (layer) closeEngineLayer(layer)
   else if (document.fullscreenElement) { void document.exitFullscreen().catch(() => {}); later() }

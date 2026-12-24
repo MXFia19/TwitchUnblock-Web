@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { t } from '../i18n'
 import { cn } from '../lib/cn'
-import { resizeToContent } from '../lib/surface'
+import { closeDialog, openDialog, resizeToContent } from '../lib/surface'
 import { Icon } from './Icon'
 
 type Props = { isOpen: boolean; onClose: () => void; title: string; subtitle?: string; onBack?: () => void; /** rises from the bottom edge and stays on it */ isDrawer?: boolean; children: ReactNode }
@@ -11,14 +11,15 @@ export function Dialog({ isOpen, onClose, title, subtitle, onBack, isDrawer, chi
   const titleId = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
-    if (isOpen) dialog.current?.showModal()
-    else dialog.current?.close()
+    if (isOpen) openDialog(dialog.current!)
+    else void closeDialog(dialog.current!)
   }, [isOpen])
   return (
     <dialog
       ref={dialog}
       aria-labelledby={titleId}
       onClose={onClose}
+      onCancel={(e) => { e.preventDefault(); onClose() }}
       // the backdrop belongs to the dialog itself
       onPointerDown={(e) => { if (e.target === e.currentTarget) onClose() }}
       className={cn(
