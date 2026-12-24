@@ -121,7 +121,7 @@ Discord bot and self-hosting, in detail. The short version is the
 - **Download options**: the quality starts on 720p; **Keep the sound of muted parts** (on by default) downloads Twitch's original sound for parts muted over music while Twitch still has it (off: the muted version). Leaving the page during a download asks you to confirm first
 - Mini player: playback keeps going while you browse
 - **Open in…** (player menu): **Copy stream link** and **Download .m3u** (a playlist file for any player), for the quality being played, plus VLC, Outplayer and Infuse on phones (Android, iPhone)
-- **Share** (under the player): copies the Twitch link of what's playing — a VOD at the current moment (`/videos/<id>?t=1h2m3s`), a live (`/<channel>`), a clip — or the site's own link to the same thing, which the site's router opens at that moment too; a message confirms the copy. On phones, the system share sheet opens instead (`navigator.share`). Not offered for rebuilt (deleted) VODs, which have no address
+- **Share** (the arrow under the player): copies the Twitch link of what's playing — a VOD at the current moment (`/videos/<id>?t=1h2m3s`), a live (`/<channel>`), a clip — or the site's own link to the same thing, which the site's router opens at that moment too; a check confirms the copy. On phones, the system share sheet opens instead (`navigator.share`). Not offered for rebuilt (deleted) VODs, which have no address
 
 ### Multi-live
 - Its own tab at the top, after Following and Browse
