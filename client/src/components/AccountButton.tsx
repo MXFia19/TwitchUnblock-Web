@@ -57,9 +57,9 @@ function AccountMenu({ login, avatar }: { login: string | null; avatar: string }
       role="dialog"
       aria-label={t('settings')}
       data-origin="top-right"
-      className="t-dropdown inset-auto right-[max(1rem,env(safe-area-inset-right))] top-16 m-0 w-88 max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-line bg-surface p-0 text-fg shadow-float"
+      className="t-dropdown inset-auto right-[max(1rem,env(safe-area-inset-right))] top-16 m-0 w-88 max-w-[calc(100vw-2rem)] rounded-2xl border border-line bg-surface p-0 text-fg shadow-float"
     >
-      <div className="flex max-h-[calc(100dvh-5rem)] flex-col">
+      <div className="flex max-h-[calc(100dvh-5rem)] flex-col overflow-hidden rounded-[inherit]">
         {login && (
           <p className="flex items-center gap-3 border-b border-line px-4 py-3">
             <Avatar src={avatar} name={login} className="size-9 text-sm" />

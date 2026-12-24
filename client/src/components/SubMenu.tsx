@@ -22,6 +22,19 @@ function place(menu: HTMLElement, trigger: HTMLElement, fullHeight: number) {
   })
 }
 
+/** as it closes it leaves the top layer, and the account menu becomes its frame: same spot, measured from there */
+function holdPlace(menu: HTMLElement) {
+  const frame = menu.parentElement?.closest('.t-dropdown')
+  if (!frame) return
+  const f = frame.getBoundingClientRect()
+  const m = menu.getBoundingClientRect()
+  Object.assign(menu.style, {
+    right: `${f.right - frame.clientLeft - m.right}px`,
+    top: `${m.top - f.top - frame.clientTop}px`,
+    bottom: 'auto',
+  })
+}
+
 type Props = {
   id: string
   icon: IconName
@@ -65,7 +78,10 @@ export function SubMenu({ id, icon, label, value, fullHeight, className, childre
         id={id}
         ref={(el) => { menu.current = el; return popoverDropdown(el) }}
         popover="auto"
-        onBeforeToggle={(e) => { if (e.newState === 'open' && trigger.current) place(e.currentTarget, trigger.current, fullHeight) }}
+        onBeforeToggle={(e) => {
+          if (e.newState === 'closed') holdPlace(e.currentTarget)
+          else if (trigger.current) place(e.currentTarget, trigger.current, fullHeight)
+        }}
         className={cn('t-dropdown fixed inset-auto m-0 overflow-hidden rounded-xl border border-line-strong bg-surface p-0 text-fg shadow-float', className)}
       >
         <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-2 bg-surface [-webkit-mask-image:linear-gradient(to_bottom,black,transparent)]" />

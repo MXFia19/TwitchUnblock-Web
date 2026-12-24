@@ -157,9 +157,10 @@
   opacity: 0;
   filter: blur(var(--reveal-blur));
 }
+/* none, not blur(0): a filter would hold the fixed menus inside, and they would jump as they close */
 .t-skel.is-revealed .t-skel-content {
   opacity: 1;
-  filter: blur(0);
+  filter: none;
 }
 /* Snap-back when replaying: kill transitions so the reverse
    (revealed → skeleton) is instant. Drop `.is-resetting`
