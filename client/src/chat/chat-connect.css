@@ -6,7 +6,7 @@
 @starting-style { .chat .cx-points { opacity: 0; transform: scale(0.9); } }
 /* only the icon: the balance is in the panel and in the tooltip */
 .chat .cx-bal {
-  display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px;
+  display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px;
   transition: background-color 200ms ease, transform 160ms var(--ease-out-strong);
 }
 .chat .cx-bal:hover { background: rgb(var(--tint) / 0.08); }
@@ -17,7 +17,7 @@
 /* no field: beside "log in", as tall as it */
 .chat .chat-foot { display: flex; align-items: center; gap: 8px; }
 .chat .chat-foot > :is(.chat-login, .chat-banned) { flex: 1; min-width: 0; }
-.chat .chat-foot .cx-bal { width: 44px; height: 44px; border-radius: 12px; background: var(--color-surface); box-shadow: var(--shadow-field); }
+.chat .chat-foot .cx-bal { width: 44px; height: 44px; border-radius: 999px; background: var(--color-surface); box-shadow: var(--shadow-field); }
 .chat .chat-foot .cx-bal:hover { background: var(--color-raised); }
 .chat .cx-streak { display: none; }
 .chat .cx-claim {
@@ -49,21 +49,22 @@
 .chat .tpoll-main { flex: 1; min-width: 0; }
 .chat .cx-amount { display: flex; flex-wrap: wrap; gap: 6px; }
 .chat .text-input {
-  min-width: 0; border: 0; border-radius: 10px; background: var(--color-panel); color: var(--text);
+  min-width: 0; border: 0; border-radius: 999px; background: var(--color-panel); color: var(--text);
   font: inherit; font-size: 13px; box-shadow: var(--shadow-field); transition: box-shadow 150ms ease;
 }
+.chat textarea.text-input { border-radius: 12px; }
 .chat .text-input:focus { outline: none; box-shadow: var(--shadow-field-focus); }
 .chat .text-input::placeholder { color: var(--color-subtle); }
-.chat .cx-amount .text-input { flex: 1 1 96px; height: 32px; padding: 0 10px; font-variant-numeric: tabular-nums; }
+.chat .cx-amount .text-input { flex: 1 1 96px; height: 32px; padding: 0 14px; font-variant-numeric: tabular-nums; }
 .chat .cx-chip {
-  flex: none; height: 32px; padding: 0 10px; border-radius: 10px; background: var(--surface); color: var(--text);
+  flex: none; height: 32px; padding: 0 12px; border-radius: 999px; background: var(--surface); color: var(--text);
   font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; box-shadow: var(--shadow-field);
   transition: background-color 150ms ease, transform 160ms var(--ease-out-strong);
 }
 .chat .cx-chip:hover:enabled { background: var(--color-line-strong); }
 .chat .cx-picks { display: flex; flex-wrap: wrap; gap: 6px; }
 .chat .cx-pick {
-  flex: 1 1 110px; min-width: 0; height: 36px; padding: 0 12px; border-radius: 10px; background: var(--pick); color: #fff;
+  flex: 1 1 110px; min-width: 0; height: 36px; padding: 0 14px; border-radius: 999px; background: var(--pick); color: #fff;
   font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-shadow: var(--shadow-depth);
   transition: filter 150ms ease, transform 160ms var(--ease-out-strong);
 }

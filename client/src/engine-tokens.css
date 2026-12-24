@@ -18,7 +18,7 @@
   --danger: #ff4f4d;
   --success: #00c878;
   --r-card: 12px;
-  --r-control: 8px;
+  --r-control: 999px;
   --r-chip: 8px;
   --chat-w: 340px;
   --safe-b: env(safe-area-inset-bottom, 0px);
