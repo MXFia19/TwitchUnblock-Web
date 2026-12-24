@@ -27,7 +27,7 @@ export function startTooltips() {
     clearTimeout(timer)
     const isShown = tip.dataset.show === 'true'
     if (!isShown) { tip.hidePopover(); tip.showPopover() }
-    text.textContent = label
+    fill(text, trigger!, label)
     const canTravel = isShown && group === trigger!.parentElement
     group = trigger!.parentElement
     if (!canTravel) tip.style.transition = 'none'
@@ -87,6 +87,22 @@ export function startTooltips() {
   }, true)
 }
 
+/** the collapsed sidebar adds who it is and how many watch, as on Twitch */
+function fill(text: HTMLElement, trigger: HTMLElement, label: string) {
+  text.textContent = label
+  const { tipHead, tipFoot } = trigger.dataset
+  if (!tipHead || !tipFoot || !trigger.closest('[data-collapsed="true"]')) return
+  text.prepend(line('t-tt-head', tipHead))
+  text.append(line('t-tt-foot', tipFoot))
+}
+
+function line(className: string, content: string) {
+  const el = document.createElement('span')
+  el.className = className
+  el.textContent = content
+  return el
+}
+
 /** the label is already on screen, uncut: repeating it adds nothing */
 function isReadable(trigger: HTMLElement, label: string) {
   const own = [trigger, ...trigger.querySelectorAll<HTMLElement>('*')].find((el) => !el.childElementCount && el.textContent === label)
@@ -103,7 +119,9 @@ function place(tip: HTMLElement, text: HTMLElement, trigger: HTMLElement) {
   const width = Math.ceil(text.offsetWidth + parseFloat(css.paddingLeft) + parseFloat(css.paddingRight))
   const height = text.offsetHeight + parseFloat(css.paddingTop) + parseFloat(css.paddingBottom)
   const side = trigger.closest<HTMLElement>('[data-tip-side]')?.dataset.tipSide
-  const isLeft = side === 'left' && r.left - GAP - width >= EDGE
+  // in arabic the sidebar is on the right
+  const isFlipped = side === 'right' && r.right + GAP + width > innerWidth - EDGE
+  const isLeft = (side === 'left' || isFlipped) && r.left - GAP - width >= EDGE
   const isBeside = isLeft || side === 'right'
   const isBelow = r.top - GAP - height < EDGE
   const x = isLeft ? r.left - GAP - width : isBeside ? r.right + GAP : r.left + r.width / 2 - width / 2
@@ -111,5 +129,5 @@ function place(tip: HTMLElement, text: HTMLElement, trigger: HTMLElement) {
   tip.style.width = `${width}px`
   tip.style.transformOrigin = isLeft ? '100% 50%' : isBeside ? '0 50%' : isBelow ? '50% 0' : '50% 100%'
   tip.style.setProperty('--tt-x', `${Math.max(EDGE, Math.min(x, innerWidth - width - EDGE))}px`)
-  tip.style.setProperty('--tt-y', `${y}px`)
+  tip.style.setProperty('--tt-y', `${Math.max(EDGE, Math.min(y, innerHeight - height - EDGE))}px`)
 }
