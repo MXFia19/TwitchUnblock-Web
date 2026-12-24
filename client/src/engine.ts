@@ -137,8 +137,10 @@ export type LiveInfo = {
   login: string
   name: string
   avatar: string
+  /** a partner or an affiliate */
+  hasSubs?: boolean
   /** recordingId: the video Twitch is saving it to, or '' */
-  stream: { title: string; viewers: number; startedAt: string; game: string; recordingId: string } | null
+  stream: { title: string; viewers: number; startedAt: string; game: string; gameSlug: string; tags: string[]; recordingId: string } | null
 }
 
 /** channels already seen, to draw their name and photo before the answer arrives */
@@ -153,8 +155,8 @@ export function subscribeKnown(fn: () => void) {
 /** null when the channel does not exist */
 export async function getChannelInfo(login: string): Promise<LiveInfo | null> {
   type Raw = {
-    id: string; login: string; displayName: string; profileImageURL: string
-    stream: { title: string; viewersCount: number; createdAt: string; game: { displayName: string } | null; archiveVideo: { id: string } | null } | null
+    id: string; login: string; displayName: string; profileImageURL: string; roles: { isPartner: boolean; isAffiliate: boolean } | null
+    stream: { title: string; viewersCount: number; createdAt: string; game: { displayName: string; slug: string } | null; freeformTags: { name: string }[] | null; archiveVideo: { id: string } | null } | null
   }
   const u = (await api.getChannelInfo(login)) as Raw | null
   if (!u) return null
@@ -164,7 +166,11 @@ export async function getChannelInfo(login: string): Promise<LiveInfo | null> {
     login: u.login,
     name: u.displayName || u.login,
     avatar: u.profileImageURL,
-    stream: s ? { title: s.title, viewers: s.viewersCount, startedAt: s.createdAt, game: s.game?.displayName ?? '', recordingId: s.archiveVideo?.id ?? '' } : null,
+    hasSubs: Boolean(u.roles?.isPartner || u.roles?.isAffiliate),
+    stream: s ? {
+      title: s.title, viewers: s.viewersCount, startedAt: s.createdAt, game: s.game?.displayName ?? '', gameSlug: s.game?.slug ?? '',
+      tags: [...new Set((s.freeformTags ?? []).map((tag) => tag.name))], recordingId: s.archiveVideo?.id ?? '',
+    } : null,
   }
   known.set(info.login, info)
   for (const fn of knownListeners) fn()

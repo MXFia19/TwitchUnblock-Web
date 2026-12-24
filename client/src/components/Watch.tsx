@@ -6,6 +6,7 @@ import { followMainRelay, getChannelInfo, getLive, getSchedule, hasOtherWorker, 
 import { t, ui } from '../i18n'
 import { logError, logPlaybackStop } from '../journal'
 import { nextStreamLabel } from '../lib/schedule'
+import { sideScroll } from '../lib/sideScroll'
 import { useAsync, type Async } from '../lib/useAsync'
 import { accountStream } from '../player/account-stream'
 import { dodgeAds } from '../player/ad-backup'
@@ -16,10 +17,10 @@ import { navigate, PATHS } from '../router'
 import { followSources, isProxyFirst } from '../sources'
 import { countLive, countPlay } from '../usage'
 import { ChannelAbout } from './ChannelAbout'
-import { Viewers } from './Viewers'
 import { WatchFrame, type FrameControls, type Hosts } from './WatchFrame'
 import { ClipButton } from './ClipButton'
 import { FollowButton } from './FollowButton'
+import { Viewers } from './Viewers'
 import { ShareButton } from './ShareButton'
 import { WatchHeader, WatchMessage } from './WatchParts'
 
@@ -317,19 +318,34 @@ function Offline({ info, link }: { info: LiveInfo; link: { href: string; label: 
   return <WatchMessage title={ui('offlineTitle', { c: info.name })} body={next || t('chat_offline_hint')} link={link} />
 }
 
+/** one row on phones, where the chat needs the space */
+const tagRow = (row: HTMLUListElement | null) => { if (row) sideScroll(row) }
+
 function LiveHeader({ info, followed }: { info: LiveInfo; followed: Async<Channel[]> }) {
   const s = info.stream
   return (
     <WatchHeader
       channel={info}
+      isLive={Boolean(s)}
       title={s?.title}
-      meta={s && (
+      meta={s && (s.game || s.tags.length > 0) && (
         <>
-          {s.game && <span className="text-accent-hi">{s.game}</span>}
-          <Viewers value={s.viewers} className="text-muted" />
+          {s.game && <a href={PATHS.category(s.gameSlug)} title={s.game} className="truncate text-accent-hi transition-colors duration-150 hover:text-fg max-sm:max-w-3/5 max-sm:shrink-0">{s.game}</a>}
+          {s.tags.length > 0 && (
+            <ul ref={tagRow} className="side-scroll -m-1 flex gap-1.5 p-1 max-sm:min-w-0 max-sm:overflow-x-auto sm:flex-wrap">
+              {s.tags.map((tag) => <li key={tag} className="whitespace-nowrap rounded-full bg-surface px-2 py-0.5 text-xs text-muted shadow-field">{tag}</li>)}
+            </ul>
+          )}
         </>
       )}
-      actions={<><FollowButton key={info.login} login={info.login} followed={followed} />{s && <ClipButton login={info.login} />}<ShareButton path={PATHS.channel(info.login)} /></>}
+      actions={(
+        <>
+          <FollowButton key={info.login} login={info.login} followed={followed} />
+          {s && <ClipButton login={info.login} />}
+          <ShareButton path={PATHS.channel(info.login)} />
+        </>
+      )}
+      stats={s && <Viewers value={s.viewers} className="text-sm text-muted" />}
     />
   )
 }

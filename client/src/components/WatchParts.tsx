@@ -33,43 +33,55 @@ export function WatchMessage({ title, body, link, onRetry }: { title: string; bo
 
 type HeaderProps = {
   channel: { login: string; name: string; avatar: string }
+  isLive?: boolean
   title?: string
-  /** under the title: category, viewers, date… */
+  /** under the title: category, tags, date… */
   meta?: ReactNode
   actions: ReactNode
+  /** under the buttons */
+  stats?: ReactNode
 }
 
-const HEADER = 'mx-auto flex max-w-[calc((100dvh-200px)*16/9)] flex-wrap gap-3 px-4 py-3 sm:flex-nowrap lg:px-0 lg:py-4'
+const HEADER = 'mx-auto max-w-[calc((100dvh-200px)*16/9)] px-4 py-3 lg:px-0 lg:py-4'
+const COLUMNS = 'flex flex-wrap gap-3 sm:flex-nowrap'
 
 /** same measures as WatchHeader with a one-line title */
 export function HeaderSkeleton() {
   return (
-    <div className={HEADER}>
-      <span className="size-12 shrink-0 rounded-full bg-surface" />
+    <div className={cn(HEADER, COLUMNS)}>
+      <span className="size-16 shrink-0 rounded-full bg-surface" />
       <span className="flex min-w-0 flex-1 flex-col gap-2 py-1">
         <span className="h-4 w-32 rounded bg-surface" />
         <span className="h-3.5 w-4/5 rounded bg-surface" />
         <span className="h-3.5 w-40 rounded bg-surface" />
       </span>
-      <span className="h-9 w-20 shrink-0 rounded-lg bg-surface" />
+      <span className="h-9 w-32 shrink-0 rounded-lg bg-surface" />
     </div>
   )
 }
 
 /** the name and photo open the channel's page */
-export function WatchHeader({ channel: c, title, meta, actions }: HeaderProps) {
+export function WatchHeader({ channel: c, isLive, title, meta, actions, stats }: HeaderProps) {
   const href = PATHS.videos(c.login)
   return (
-    <header className={HEADER}>
-      <a data-glide href={href} tabIndex={-1} aria-hidden="true" className="press channel-photo h-fit shrink-0 rounded-full"><Avatar src={c.avatar} name={c.name} className="size-12 text-lg" /></a>
-      <div data-glide className="min-w-0 flex-1">
-        <h1 title={c.name} className="flex font-medium">
-          <a href={href} className="channel-name truncate transition-colors duration-150 hover:text-accent-hi">{c.name}</a>
-        </h1>
-        {title && <p title={title} className="line-clamp-2 text-pretty text-sm text-muted [overflow-wrap:anywhere]">{title}</p>}
-        {meta && <p className="mt-1 flex flex-wrap items-center gap-x-3 text-sm">{meta}</p>}
-      </div>
-      <div data-glide className="flex shrink-0 items-start gap-2 max-sm:w-full max-sm:flex-wrap">{actions}</div>
-    </header>
+    <div className={cn(HEADER, '@container')}>
+      <header className={COLUMNS}>
+        <a data-glide href={href} tabIndex={-1} aria-hidden="true" className="press relative h-fit shrink-0">
+          <span className="channel-photo block rounded-full"><Avatar src={c.avatar} name={c.name} className="size-16 text-2xl" /></span>
+          {isLive && <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-live px-1.5 text-xs font-medium text-white ring-2 ring-bg">{t('live_now')}</span>}
+        </a>
+        <div data-glide className="min-w-0 flex-1">
+          <h1 title={c.name} className="flex font-medium">
+            <a href={href} className="channel-name truncate transition-colors duration-150 hover:text-accent-hi">{c.name}</a>
+          </h1>
+          {title && <p title={title} className="line-clamp-2 text-pretty text-sm [overflow-wrap:anywhere]">{title}</p>}
+          {meta && <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm max-sm:has-[ul]:flex-nowrap">{meta}</div>}
+        </div>
+        <div data-glide className="flex shrink-0 flex-col items-end gap-2 max-sm:w-full max-sm:flex-col-reverse max-sm:items-start">
+          <div className="flex items-start gap-2 max-sm:flex-wrap">{actions}</div>
+          {stats}
+        </div>
+      </header>
+    </div>
   )
 }

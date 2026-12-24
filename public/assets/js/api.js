@@ -608,8 +608,8 @@ const nextCursor = (conn) => (conn?.pageInfo?.hasNextPage && conn.edges?.at(-1)?
 export async function getChannelInfo(login) {
   const data = await gql(`query($l: String!) {
     user(login: $l) {
-      id login displayName profileImageURL(width: 150) lastBroadcast { startedAt }
-      stream { id title viewersCount createdAt game { id displayName name } previewImageURL(width: 640, height: 360) freeformTags { name } archiveVideo { id } }
+      id login displayName profileImageURL(width: 150) lastBroadcast { startedAt } roles { isPartner isAffiliate }
+      stream { id title viewersCount createdAt game { id displayName name slug } previewImageURL(width: 640, height: 360) freeformTags { name } archiveVideo { id } }
       broadcastSettings { title game { id displayName } }
     }
   }`, { l: login })
