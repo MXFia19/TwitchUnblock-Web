@@ -2,13 +2,13 @@ import { AnimatePresence, motion, MotionConfig } from 'motion/react'
 import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, type KeyboardEvent } from 'react'
 import { lang, t, ui } from '../i18n'
 import { cn } from '../lib/cn'
+import { fireworks } from '../lib/fireworks'
 import { SLIDE } from '../lib/slide'
 import { resizeToContent } from '../lib/surface'
 import { MAX_TILES } from '../multi/engine-multi'
 import { closeTour, goTo, useTour } from '../tour'
 import { isTv } from '../tv/remote'
 import { Icon } from './Icon'
-import { LanguageMenu } from './LanguageMenu'
 
 /** `at`: the data-tour it points to. without one it is a centered card */
 type Step = { at?: string; title: string; text: string }
@@ -31,6 +31,7 @@ export function Tour() {
   const veil = useRef<HTMLDivElement>(null)
   const bubble = useRef<HTMLDivElement>(null)
   const next = useRef<HTMLButtonElement>(null)
+  const sky = useRef<HTMLCanvasElement>(null)
 
   const all = steps()
   const { at, title, text } = all[step] ?? all[0]
@@ -42,7 +43,7 @@ export function Tour() {
     if (dialog.current?.open) placeTour(veil.current!, bubble.current!, near!, Boolean(at))
   })
 
-  // every render: a new language or step changes its size
+  // every render: a new step changes its size
   useLayoutEffect(() => {
     const el = dialog.current!
     if (!isOpen) return el.close()
@@ -66,10 +67,14 @@ export function Tour() {
   // what had the focus can leave with its step
   useEffect(() => { if (isOpen) next.current?.focus({ preventScroll: true }) }, [isOpen, step])
 
-  const forward = () => (isLast ? closeTour() : goTo(step + 1))
+  const forward = () => {
+    if (!step) fireworks(sky.current!)
+    if (isLast) closeTour()
+    else goTo(step + 1)
+  }
   const back = () => { if (step) goTo(step - 1) }
   const onKeyDown = (e: KeyboardEvent) => {
-    if (isTv || (e.target as Element).closest('[popover]')) return
+    if (isTv) return
     if (e.key === 'ArrowRight' && !isLast) forward()
     if (e.key === 'ArrowLeft') back()
   }
@@ -77,6 +82,7 @@ export function Tour() {
   return (
     <dialog ref={dialog} aria-labelledby={titleId} onClose={closeTour} onKeyDown={onKeyDown} className="t-dialog t-tour fixed inset-0 m-0 size-full max-h-none max-w-none overflow-hidden bg-transparent text-fg">
       <div ref={veil} className="t-tour-veil absolute inset-0 bg-black/70" />
+      <canvas ref={sky} aria-hidden="true" className="pointer-events-none absolute inset-0 size-full" />
       <div ref={bubble} className="t-tour-bubble absolute left-0 top-0 w-[min(360px,calc(100vw-24px))]">
         <div className="t-tour-panel overflow-hidden rounded-2xl bg-panel shadow-float ring-1 ring-line">
           <div ref={resizeToContent} className="t-resize overflow-hidden">
@@ -90,7 +96,6 @@ export function Tour() {
                         {at && <span className="text-xs tabular-nums text-subtle">{step}/{all.filter((s) => s.at).length}</span>}
                       </div>
                       <p className="mt-1.5 text-pretty text-sm text-muted">{text}</p>
-                      {!step && <div className="mt-4 rounded-lg bg-surface shadow-field"><LanguageMenu id="tour-language" /></div>}
                     </motion.div>
                   </AnimatePresence>
                 </MotionConfig>

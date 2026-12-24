@@ -27,8 +27,10 @@ function place(menu: HTMLElement, trigger: HTMLElement) {
   })
 }
 
-/** a popover inside the account menu, or the tour */
-export function LanguageMenu({ id = 'language-menu' }: { id?: string }) {
+const ID = 'language-menu'
+
+/** a popover inside the account menu */
+export function LanguageMenu() {
   const { prefs, savePrefs } = playerPrefs()
   const trigger = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
@@ -57,7 +59,7 @@ export function LanguageMenu({ id = 'language-menu' }: { id?: string }) {
       <button
         ref={trigger}
         type="button"
-        popoverTarget={id}
+        popoverTarget={ID}
         className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium"
       >
         <Icon name="globe" className="size-[18px] text-muted" />
@@ -66,7 +68,7 @@ export function LanguageMenu({ id = 'language-menu' }: { id?: string }) {
         <Icon name="chevron-down" className="size-4 text-muted" />
       </button>
       <div
-        id={id}
+        id={ID}
         ref={(el) => { menu.current = el; return popoverDropdown(el) }}
         popover="auto"
         onBeforeToggle={(e) => { if (e.newState === 'open' && trigger.current) place(e.currentTarget, trigger.current) }}
