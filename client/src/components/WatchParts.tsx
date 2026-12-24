@@ -5,7 +5,7 @@ import { PATHS } from '../router'
 import { Avatar } from './Avatar'
 import { Spinner } from './Spinner'
 
-export const ACTION = 'press inline-flex h-9 items-center rounded-lg bg-surface px-3 text-sm font-medium shadow-field hover:bg-raised'
+export const ACTION = 'press inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-lg bg-surface px-3 text-sm font-medium shadow-field hover:bg-raised'
 
 /** always there, so it can fade out over the first frame */
 export function WatchLoading({ isLoading }: { isLoading: boolean }) {
@@ -69,7 +69,7 @@ export function WatchHeader({ channel: c, title, meta, actions }: HeaderProps) {
         {title && <p title={title} className="line-clamp-2 text-pretty text-sm text-muted [overflow-wrap:anywhere]">{title}</p>}
         {meta && <p className="mt-1 flex flex-wrap items-center gap-x-3 text-sm">{meta}</p>}
       </div>
-      <div className="flex shrink-0 items-start gap-2 max-sm:w-full">{actions}</div>
+      <div className="flex shrink-0 items-start gap-2 max-sm:w-full max-sm:flex-wrap">{actions}</div>
     </header>
   )
 }
