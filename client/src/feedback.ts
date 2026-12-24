@@ -73,9 +73,17 @@ type Feedback = {
 
 const NO_TEXT: Text = { message: '', photos: [] }
 
+/** the previous page saved it without quotes */
+function savedName() {
+  try {
+    const raw = localStorage.getItem(NAME_KEY) ?? ''
+    return raw.startsWith('"') ? String(JSON.parse(raw)) : raw
+  } catch { return '' }
+}
+
 let current: Feedback = {
   isOpen: false, opened: 0, view: { name: 'form' }, attached: null, isBusy: false, note: '', isShort: false, reply: NO_TEXT, reports: savedReports(),
-  draft: { ...NO_TEXT, kind: 'bug', contact: '', name: String(read(NAME_KEY, '')), isSigned: read(SIGN_KEY, 1) === 1 },
+  draft: { ...NO_TEXT, kind: 'bug', contact: '', name: savedName(), isSigned: read(SIGN_KEY, 1) === 1 },
 }
 const listeners = new Set<() => void>()
 function set(next: Partial<Feedback>) {

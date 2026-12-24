@@ -25,6 +25,7 @@ import { followedLogins, getAccountFollows, getChannels, subscribeFollows, type 
 import { foldSidebar } from './lib/foldSidebar'
 import { sortFollowed } from './lib/sortFollowed'
 import { t, useLang } from './i18n'
+import { read, write } from './lib/storage'
 import { useAsync, type Async } from './lib/useAsync'
 import { pinnedFirst, usePinned } from './lists'
 import { followsRead } from './push'
@@ -68,10 +69,10 @@ export default function App() {
   const login = route.page === 'channel' || route.page === 'videos' || route.page === 'clips' || route.page === 'schedule' ? route.login : null
   const title = login ? `${login} - TwitchUnblock` : route.page === 'multi' ? `${t('multi_title')} - TwitchUnblock` : 'TwitchUnblock'
   useEffect(() => { document.title = title }, [title])
-  const [isCollapsed, setIsCollapsed] = useState(() => localStorage.getItem(SIDEBAR_KEY) === '1')
+  const [isCollapsed, setIsCollapsed] = useState(() => read<number>(SIDEBAR_KEY, 0) === 1)
 
   const toggleSidebar = () => {
-    localStorage.setItem(SIDEBAR_KEY, isCollapsed ? '0' : '1')
+    write(SIDEBAR_KEY, isCollapsed ? 0 : 1)
     foldSidebar(() => setIsCollapsed(!isCollapsed))
   }
 

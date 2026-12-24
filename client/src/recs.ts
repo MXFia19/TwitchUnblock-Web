@@ -17,9 +17,12 @@ const CHECK_EVERY_MS = 60_000
 const isWaiting = () => connect.state().availability === 'idle' || connect.state().availability === 'detecting'
 const accountList = { ...connect, state: () => (isWaiting() && !wasHere() ? { availability: 'absent' } : connect.state()) }
 
+/** reading it can throw when the browser blocks the site's data */
+const storage = (() => { try { return localStorage } catch { return null } })()
+
 const listeners = new Set<() => void>()
 const engine = createRecs({
-  storage: localStorage,
+  storage,
   connect: accountList,
   lang,
   onUpdate: () => { for (const fn of listeners) fn() },

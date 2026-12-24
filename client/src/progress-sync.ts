@@ -71,7 +71,8 @@ function takeBack(userId: string) {
   store.history = merged(store.history, read<Watched[]>(historyStash(userId), []))
   store.saveHistory()
   takeFurthest(read<Record<string, number>>(progressStash(userId), {}))
-  write(OWNER_KEY, userId)
+  // as the previous page wrote it, without quotes
+  try { localStorage.setItem(OWNER_KEY, userId) } catch { /* no storage */ }
   forget(historyStash(userId))
   forget(progressStash(userId))
 }
