@@ -21,11 +21,13 @@ import { startRouter } from './router'
 import { startSession } from './session'
 import { startSettingsSync } from './settings-sync'
 import { applySiteDefaults } from './site-defaults'
+import { startTheme } from './theme'
 import { startWelcome } from './tour'
 import { startRemote } from './tv/remote'
 import { startUsage } from './usage'
 
 applySiteDefaults()
+startTheme()
 startJournal()
 adoptEngineToast()
 startTooltips()
