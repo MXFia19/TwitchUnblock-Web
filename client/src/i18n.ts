@@ -8,6 +8,8 @@ const LANG_ORDER = ['en', 'fr', 'es', 'it', 'ru', 'zh-Hant', 'ar']
 /** one per language, in LANG_ORDER */
 const UI = {
   reconnect: ['Reconnect', 'Reconnecter', 'Reconectar', 'Riconnetti', 'Подключиться снова', '重新連線', 'إعادة الاتصال'],
+  raidFollowing: ['Raiding {u}', 'Raid vers {u}', 'Raid a {u}', 'Raid verso {u}', 'Рейд на {u}', '揪團前往 {u}', 'غارة إلى {u}'],
+  watchTarget: ['Watch {u}', 'Voir {u}', 'Ver a {u}', 'Guarda {u}', 'Смотреть {u}', '觀看 {u}', 'مشاهدة {u}'],
   signIn: ['Log in', 'Se connecter', 'Iniciar sesión', 'Accedi', 'Войти', '登入', 'تسجيل الدخول'],
   backupSub: [
     'Your channels, unfinished videos and settings in one file.',

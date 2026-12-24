@@ -21,6 +21,8 @@ export type EngineChat = {
   openVod: (o: { videoId: string; channelId: string; channelLogin: string; startAt: number }) => void
   tick: (seconds: number) => void
   close: () => void
+  /** the stream ended: the extension stops asking about it */
+  stopConnect: () => void
   /** reconnects to the same channel with the new account */
   sessionChanged: () => void
   applyPrefs: () => void
@@ -51,10 +53,10 @@ function createShared() {
     onPrefsChange: savePrefs,
     session: getSession,
     connect,
-    onLogin: signIn,
-    onOpenClip: (slug: string) => { navigate(PATHS.clip(slug)) },
     channelPoints: getChannelPoints,
     onConnect: canInstall ? () => openConnect() : undefined,
+    onLogin: signIn,
+    onOpenClip: (slug: string) => { navigate(PATHS.clip(slug)) },
     getDelay: () => active?.getDelay() ?? 0,
     isPlaying: () => active?.isPlaying() ?? false,
     onHide: () => active?.onHide(),
@@ -64,11 +66,11 @@ function createShared() {
   const q = (sel: string) => root.querySelector<HTMLElement>(sel)
   for (const el of root.querySelectorAll<HTMLElement>('.bot-cmds')) followHidden(el, 'dropdown', 'top-right')
   followHidden(q('.user-card'), 'dropdown', 'bottom-center')
+  slideActions(q('.user-card')!)
   followHidden(q('.chat-resume'), 'toast')
   shortLogin(chat, q('.chat-login')!)
   chatMotion(root, chat)
   connectMotion(chat, q('.cx-rewards')!, q('.chat-events')!, q('.chat-drops')!)
-  slideActions(q('.user-card')!)
   subscribePrefs((isMine) => { if (!isMine) chat.applyPrefs() })
   subscribeLang(() => { applyStatic(root); translateOpen(chat, q('.chat-status')) })
   return { root, chat, startLoading: chatLoading(root) }

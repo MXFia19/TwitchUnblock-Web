@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
 import { sourceName } from '../../../public/assets/js/i18n.js'
 import { followSession, mountChat } from '../chat/engine-chat'
+import { liveEvents, type RaidTarget } from '../chat/live-events'
 import { followMainRelay, getChannelInfo, getLive, getSchedule, hasOtherWorker, knownChannel, linksAvoiding, playerPrefs, toast, type Channel, type LiveInfo, type LiveLinks } from '../engine'
 import { t, ui } from '../i18n'
 import { logError, logPlaybackStop } from '../journal'
@@ -25,7 +26,7 @@ type Phase =
   | { kind: 'loading' }
   | { kind: 'playing'; info: LiveInfo }
   | { kind: 'offline'; info: LiveInfo }
-  | { kind: 'ended'; info: LiveInfo }
+  | { kind: 'ended'; info: LiveInfo; raid: RaidTarget | null }
   | { kind: 'missing' }
   | { kind: 'error' }
 
@@ -68,6 +69,8 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
   let isCurrent = true
   const current: LiveLinks = { links: {} }
   let infoTimer = 0
+  let raid: RaidTarget | null = null
+  let stopEvents = () => {}
   let stopWaiting = () => {}
   let isPlaying = false
   let lastSwitch = 0
@@ -154,12 +157,14 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
   const stopSources = followSources({ restart: () => void restart(), source: () => player.liveSource })
 
   const endLive = (info: LiveInfo) => {
+    if (!isPlaying) return
     clearInterval(infoTimer)
     isPlaying = false
     ads.stop()
     account.stop()
     player.stop()
-    cb.setPhase({ kind: 'ended', info })
+    chat.stopConnect()
+    cb.setPhase({ kind: 'ended', info: { ...info, stream: null }, raid })
   }
   // playback stops on a failure or when the stream ends: only Twitch knows which
   const onPlaybackError = async () => {
@@ -175,13 +180,27 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
   }
   // two misses in a row: a single one can be a short drop
   let misses = 0
+  const showInfo = (info: LiveInfo) => {
+    setHeading(player, info)
+    cb.setPhase({ kind: 'playing', info })
+  }
   const refreshInfo = async () => {
     if (document.hidden) return
     const info = await getChannelInfo(login).catch(() => null)
-    if (!isCurrent || !info) return
-    if (info.stream) { misses = 0; setHeading(player, info); return cb.setPhase({ kind: 'playing', info }) }
+    if (!isCurrent || !isPlaying || !info) return
+    if (info.stream) { misses = 0; return showInfo(info) }
     if (++misses >= 2) endLive(info)
   }
+
+  const startEvents = (info: LiveInfo) => liveEvents(chat, login, info.id, {
+    onViewers: (viewers) => {
+      const now = knownChannel(login) ?? info
+      if (isPlaying && now.stream) cb.setPhase({ kind: 'playing', info: { ...now, stream: { ...now.stream, viewers } } })
+    },
+    onEnd: () => endLive(info),
+    onRaid: (target) => { raid = target },
+    onFollow: (target) => { navigate(PATHS.channel(target)) },
+  })
 
   startLive(login, player, current, account, () => isCurrent).then((p) => {
     if (!isCurrent || !p) return
@@ -189,7 +208,10 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     isPlaying = p.kind === 'playing'
     if (isPlaying) void noteQuality()
     if (p.kind === 'playing') infoTimer = window.setInterval(refreshInfo, INFO_EVERY_MS)
-    if (p.kind === 'playing') chat.openLive({ channel: login, channelId: p.info.id })
+    if (p.kind === 'playing') {
+      chat.openLive({ channel: login, channelId: p.info.id })
+      stopEvents = startEvents(p.info)
+    }
     if (p.kind === 'offline') {
       chat.openOffline(login, p.info.id)
       stopWaiting = waitForLive(login, cb.retry)
@@ -199,6 +221,7 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
   return () => {
     isCurrent = false
     clearInterval(infoTimer)
+    stopEvents()
     stopWaiting()
     ads.stop()
     account.stop()
@@ -273,7 +296,10 @@ function Overlay({ phase, login, onRetry }: { phase: Phase; login: string; onRet
     case 'loading':
     case 'playing': return null
     case 'offline': return <Offline info={phase.info} link={vods} />
-    case 'ended': return <WatchMessage title={t('live_ended')} body={t('chat_offline_hint')} link={vods} />
+    case 'ended': {
+      const { raid } = phase
+      return <WatchMessage title={t('live_ended')} body={t('chat_offline_hint')} link={raid ? { href: PATHS.channel(raid.login), label: ui('watchTarget', { u: raid.name }) } : vods} />
+    }
     case 'missing': return <WatchMessage title={t('not_found')} body={login} link={{ href: PATHS.home, label: ui('backHome') }} />
     case 'error': return <WatchMessage title={t('err_live')} body={t('err_live_sources')} onRetry={onRetry} />
   }
