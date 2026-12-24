@@ -430,19 +430,19 @@
   --check-delay: 80ms;
   --check-ease: var(--ease-in-out-strong);
 }
-.t-check svg path {
+.t-check > svg path {
   stroke-dasharray: var(--check-len, 15);
   stroke-dashoffset: var(--check-len, 15);
   /* it leaves whole, with its circle */
   transition: stroke-dashoffset 0s var(--check-box);
 }
-[aria-pressed="true"] > .t-check svg path {
+:is([aria-pressed="true"] > .t-check, .t-check.is-on) > svg path {
   stroke-dashoffset: 0;
   transition: stroke-dashoffset var(--check-draw) var(--check-ease) var(--check-delay);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .t-check svg path { transition: none !important; stroke-dashoffset: 0 !important; }
+  .t-check > svg path { transition: none !important; stroke-dashoffset: 0 !important; }
 }
 
 /* ── Tooltip open / close (17-tooltip.md) ── */
@@ -708,8 +708,8 @@ html:not(.tv) .t-side :focus-visible { outline: none; }
 }
 .t-check > svg { transform-origin: center; }
 .t-check > :not(svg) { transform-origin: right; }
-[aria-pressed="false"] > .t-check > svg { opacity: 0; transform: scale(0.9); }
-[aria-pressed="true"] > .t-check > :not(svg) { opacity: 0; filter: blur(2px); transform: scale(0.9); }
+:is([aria-pressed="false"] > .t-check, .t-check.is-off) > svg { opacity: 0; transform: scale(0.9); }
+:is([aria-pressed="true"] > .t-check, .t-check.is-on) > :not(svg) { opacity: 0; filter: blur(2px); transform: scale(0.9); }
 @media (prefers-reduced-motion: reduce) {
   .t-check > * { transition: opacity var(--check-box) ease-out; transform: none !important; filter: none !important; }
 }

@@ -13,8 +13,8 @@ const WIDTH_PX = 240
 const HEIGHT_PX = 120
 const GAP_PX = 6
 const MARGIN_PX = 16
-/** time to see the check */
-const CLOSE_MS = 700
+/** time for the check to draw itself */
+const CLOSE_MS = 900
 
 /** under the button and inside the screen, or above when it does not fit */
 function place(menu: HTMLElement, button: HTMLElement) {
@@ -116,9 +116,9 @@ export function ShareButton({ path, position }: Props) {
             <li key={origin}>
               <button type="button" onClick={() => void share(origin)} className="flex h-9 w-full items-center gap-3 rounded-lg px-2.5 text-left text-sm focus-visible:outline-none">
                 <span className="min-w-0 flex-1 truncate">{label}</span>
-                <span className={cn('t-copy text-muted', copied === origin && 'copied')}>
-                  <Icon name="copy" className="size-4" />
-                  <Icon name="check" className="size-4" />
+                <span className={cn('t-check', copied === origin ? 'is-on' : 'is-off')}>
+                  <span className="grid size-5 place-items-center text-muted"><Icon name="copy" className="size-4" /></span>
+                  <Icon name="check" className="size-5 rounded-full bg-accent p-0.5 text-accent-fg" />
                 </span>
               </button>
             </li>
