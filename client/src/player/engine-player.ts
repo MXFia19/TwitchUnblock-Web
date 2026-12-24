@@ -33,6 +33,10 @@ export type EnginePlayer = {
   setHeading: (o: Heading & { game?: string }) => void
   setChapters: (list: unknown[]) => void
   setMuted: (list: unknown[]) => void
+  /** the recording of this live, once it is loaded. onRewind: seconds behind, true when it takes over */
+  setLiveTimeline: (o: { startedAt: number; onRewind: (behind: number) => boolean } | null) => void
+  /** a button on a video opened from its live. null hides it */
+  setBackToLive: (fn: (() => void) | null) => void
   /** real time of day, ms */
   setBroadcastStart: (ms: number | null) => void
   setStoryboard: (sb: unknown) => void

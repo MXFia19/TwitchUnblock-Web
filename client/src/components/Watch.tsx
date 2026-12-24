@@ -11,6 +11,7 @@ import { accountStream } from '../player/account-stream'
 import { dodgeAds } from '../player/ad-backup'
 import { mountPlayer, playerReport, type EnginePlayer } from '../player/engine-player'
 import { qualityNote } from '../player/quality-note'
+import { rewindTo } from '../player/rewind'
 import { navigate, PATHS } from '../router'
 import { followSources, isProxyFirst } from '../sources'
 import { countLive, countPlay } from '../usage'
@@ -182,6 +183,7 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
   let misses = 0
   const showInfo = (info: LiveInfo) => {
     setHeading(player, info)
+    rewindTo(player, info)
     cb.setPhase({ kind: 'playing', info })
   }
   const refreshInfo = async () => {
@@ -209,6 +211,7 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     if (isPlaying) void noteQuality()
     if (p.kind === 'playing') infoTimer = window.setInterval(refreshInfo, INFO_EVERY_MS)
     if (p.kind === 'playing') {
+      rewindTo(player, p.info)
       chat.openLive({ channel: login, channelId: p.info.id })
       stopEvents = startEvents(p.info)
     }

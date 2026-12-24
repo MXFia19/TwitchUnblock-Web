@@ -10,6 +10,7 @@ import { logError, logPlaybackStop } from '../journal'
 import { dateLabel } from '../lib/format'
 import { useAsync, type Async } from '../lib/useAsync'
 import { mountPlayer, type EnginePlayer } from '../player/engine-player'
+import { wayBack } from '../player/rewind'
 import { flushOnPause, flushProgress, progressReady } from '../progress-sync'
 import { navigate, PATHS } from '../router'
 import { isTv } from '../tv/remote'
@@ -189,6 +190,7 @@ async function startVideo({ id, login, at }: Source, { player, chat, current, cb
   if (info) player.setHeading({ name: info.channel.name, title: info.title, game: info.game, avatar: info.channel.avatar })
   current.seconds = startAt
   player.load({ links: links.links, variants: links.variants, kind: 'vod', startAt })
+  player.setBackToLive(wayBack(id))
   cb.setStatus('playing')
   if (startAt && at === null) player.flash(t('resume_at', { t: formatClock(startAt) }))
   if (isUnlisted(id)) return
