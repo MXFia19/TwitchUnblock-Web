@@ -27,31 +27,24 @@ type PrefKey = 'lowLatency' | 'clickPause' | 'bgDataSaver' | 'adBackup' | 'chatS
 /** label is an i18n.js key */
 type Row = { key: PrefKey; label: string; icon: IconName }
 
-const GROUPS: { title: string; rows: Row[] }[] = [
-  {
-    title: 'video',
-    rows: [
-      { key: 'lowLatency', label: 'low_latency', icon: 'zap' },
-      { key: 'clickPause', label: 'click_pause', icon: 'circle-pause' },
-      { key: 'bgDataSaver', label: 'bg_saver', icon: 'leaf' },
-      { key: 'adBackup', label: 'ad_backup', icon: 'megaphone-off' },
-    ],
-  },
-  {
-    title: 'chat',
-    rows: [
-      { key: 'chatSync', label: 'chat_sync', icon: 'refresh-cw' },
-      { key: 'timestamps', label: 'timestamps', icon: 'clock' },
-      { key: 'hideBots', label: 'hide_bots', icon: 'bot-off' },
-      { key: 'hideGiftSubs', label: 'hide_gift_subs', icon: 'gift' },
-    ],
-  },
+/** the player's, the chat's, then the rest */
+const SWITCHES: Row[] = [
+  { key: 'lowLatency', label: 'low_latency', icon: 'zap' },
+  { key: 'clickPause', label: 'click_pause', icon: 'circle-pause' },
+  { key: 'bgDataSaver', label: 'bg_saver', icon: 'leaf' },
+  { key: 'adBackup', label: 'ad_backup', icon: 'megaphone-off' },
+  { key: 'chatSync', label: 'chat_sync', icon: 'refresh-cw' },
+  { key: 'timestamps', label: 'timestamps', icon: 'clock' },
+  { key: 'hideBots', label: 'hide_bots', icon: 'bot-off' },
+  { key: 'hideGiftSubs', label: 'hide_gift_subs', icon: 'gift' },
+  { key: 'showRecommendations', label: 'recs_setting', icon: 'compass' },
 ]
-
-const RECS: Row = { key: 'showRecommendations', label: 'recs_setting', icon: 'compass' }
 const SYNC: Row = { key: 'syncSettings', label: 'sync_settings', icon: 'cloud-check' }
 const USAGE: Row = { key: 'shareUsage', label: 'share_usage', icon: 'chart-column' }
 
+const line = (key: string) => <div key={key} className="pointer-events-none my-1 h-px bg-line" />
+
+/** switches, then menus, then what opens its own window */
 export function Settings() {
   const isSignedIn = useSession().status === 'in'
   const unread = useUnread()
@@ -61,20 +54,18 @@ export function Settings() {
   const hasConnect = canInstall || availability === 'on' || availability === 'off'
   return (
     <SharedLayoutBg data-tip-side="left">
-      {GROUPS.flatMap((g) => [
-        ...g.rows.map((r) => <div key={r.key}><PrefSwitch row={r} /></div>),
-        g.title === 'video' && <div key="sources"><WindowRow icon="radio" label={t('live_source')} onOpen={openSources} /></div>,
-        <div key={g.title} className="pointer-events-none my-1 h-px bg-line" />,
-      ])}
-      {!isTv && <div key="notifications"><WindowRow icon="bell" label={t('push_title')} onOpen={openNotifications} /></div>}
-      <div key="recs"><PrefSwitch row={RECS} /></div>
-      {hasHidden && <div key="hidden"><WindowRow icon="eye-off" label={t('hidden_title')} onOpen={openHidden} /></div>}
+      {SWITCHES.map((r) => <div key={r.key}><PrefSwitch row={r} /></div>)}
+      {isSignedIn && <div key="sync"><PrefSwitch row={SYNC} onChange={(isOn) => { if (isOn) syncSettings({ isPull: true }) }} /></div>}
+      <div key="usage"><PrefSwitch row={USAGE} onChange={onShareUsage} /></div>
+      {line('menus')}
       <div key="theme"><ThemeMenu /></div>
       <div key="language"><LanguageMenu /></div>
+      {line('windows')}
+      <div key="sources"><WindowRow icon="radio" label={t('live_source')} onOpen={openSources} /></div>
+      {!isTv && <div key="notifications"><WindowRow icon="bell" label={t('push_title')} onOpen={openNotifications} /></div>}
+      {hasHidden && <div key="hidden"><WindowRow icon="eye-off" label={t('hidden_title')} onOpen={openHidden} /></div>}
       {hasConnect && <div key="connect"><WindowRow icon="puzzle" label={ui('connectTitle')} isNew={Boolean(update)} onOpen={() => openConnect()} /></div>}
-      {isSignedIn && <div key="sync"><PrefSwitch row={SYNC} onChange={(isOn) => { if (isOn) syncSettings({ isPull: true }) }} /></div>}
       {!isTv && <div key="backup"><WindowRow icon="archive" label={t('backup')} onOpen={openBackup} /></div>}
-      <div key="usage"><PrefSwitch row={USAGE} onChange={onShareUsage} /></div>
       <div key="feedback"><WindowRow icon="bug" label={t('feedback_short')} count={unread} onOpen={() => openFeedback()} /></div>
       <div key="changelog"><WindowRow icon="sparkles" label={t('changelog')} onOpen={openChangelog} /></div>
       <div key="tour"><WindowRow icon="route" label={t('replay_tutorial')} onOpen={openTour} /></div>
