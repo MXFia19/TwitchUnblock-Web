@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { getChannelAbout, type About, type ExtensionPanel, type TextPanel } from '../engine'
+import { getChannelAbout, type About, type EmoteGroup, type ExtensionPanel, type TextPanel } from '../engine'
 import { t, ui } from '../i18n'
 import { viewersShort } from '../lib/format'
 import { masonry } from '../lib/masonry'
@@ -24,7 +24,10 @@ export function ChannelAbout({ login, name }: { login: string | null; name: stri
             <Bio about={data} name={name} />
             {data.panels.length > 0 && (
               <ul ref={masonry} className="relative mt-6">
-                {data.panels.map((p) => p.type === 'EXTENSION' ? <ExtensionCard key={p.id} panel={p} /> : <Panel key={p.id} panel={p} />)}
+                {data.panels.map((p) => {
+                  if (p.type !== 'EXTENSION') return <Panel key={p.id} panel={p} />
+                  return p.emotes.length > 0 ? <EmotesPanel key={p.id} name={p.name} groups={p.emotes} /> : <ExtensionCard key={p.id} panel={p} />
+                })}
               </ul>
             )}
           </>
@@ -76,6 +79,40 @@ function Panel({ panel: p }: { panel: TextPanel }) {
       {p.title && <h3 className="mb-2 text-balance font-medium [overflow-wrap:anywhere]">{p.title}</h3>}
       {image && (isWeb(p.linkURL) ? <a href={p.linkURL} target="_blank" rel="noopener noreferrer" className="block">{image}</a> : image)}
       {p.description && <p className="mt-3 text-sm text-muted first:mt-0 [overflow-wrap:anywhere]"><PanelText text={p.description} /></p>}
+    </li>
+  )
+}
+
+const FADE = 'pointer-events-none absolute inset-x-0 z-10 h-4 bg-panel'
+
+function groupTitle({ kind, tier }: EmoteGroup) {
+  if (kind === 'tier') return ui('emotesTier', { n: String(tier) })
+  return kind === 'follower' ? ui('emotesFollower') : 'Bits'
+}
+
+// the Emotes Showcase extension, drawn from Twitch's public data
+function EmotesPanel({ name, groups }: { name: string; groups: EmoteGroup[] }) {
+  return (
+    <li className="absolute">
+      <h3 className="mb-2 text-balance font-medium [overflow-wrap:anywhere]">{name}</h3>
+      <div className="relative overflow-hidden rounded-2xl bg-panel ring-1 ring-line">
+        <div className={`${FADE} top-0 [-webkit-mask-image:linear-gradient(to_bottom,black,transparent)]`} />
+        <div className="flex max-h-120 flex-col gap-5 overflow-y-auto p-4">
+          {groups.map((g) => (
+            <section key={g.kind + g.tier}>
+              <h4 className="mb-3 text-xs text-muted">{groupTitle(g)}</h4>
+              <ul className="grid grid-cols-[repeat(7,2rem)] justify-between gap-y-3">
+                {g.emotes.map((e) => (
+                  <li key={e.id} title={e.token} className="grid size-8 place-items-center">
+                    <img src={`https://static-cdn.jtvnw.net/emoticons/v2/${e.id}/default/dark/2.0`} alt={e.token} loading="lazy" decoding="async" className="max-h-full max-w-full" />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+        <div className={`${FADE} bottom-0 [-webkit-mask-image:linear-gradient(to_top,black,transparent)]`} />
+      </div>
     </li>
   )
 }

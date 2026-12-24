@@ -81,6 +81,8 @@ const UI = {
   clipRange: ['Time range', 'Période', 'Periodo', 'Periodo', 'Период', '時間範圍', 'الفترة'],
   watchLive: ['Watch live', 'Voir le live', 'Ver en directo', 'Guarda in diretta', 'Смотреть эфир', '觀看直播', 'شاهد البث المباشر'],
   extensionSample: ['Sample image. The panel opens on Twitch.', 'Image d’exemple. Le panneau s’ouvre sur Twitch.', 'Imagen de ejemplo. El panel se abre en Twitch.', 'Immagine di esempio. Il pannello si apre su Twitch.', 'Пример изображения. Панель открывается на Twitch.', '範例圖片。面板會在 Twitch 開啟。', 'صورة توضيحية. تُفتح اللوحة على Twitch.'],
+  emotesTier: ['Tier {n}', 'Niveau {n}', 'Nivel {n}', 'Livello {n}', 'Уровень {n}', '第 {n} 級', 'المستوى {n}'],
+  emotesFollower: ['Followers', 'Followers', 'Seguidores', 'Follower', 'Фолловеры', '追隨者', 'المتابعون'],
   chooseChannels: ['Choose channels', 'Choisir des chaînes', 'Elegir canales', 'Scegli i canali', 'Выбрать каналы', '選擇頻道', 'اختر القنوات'],
   lastLive: ['Last live: {ago}', 'Dernier live : {ago}', 'Último directo: {ago}', 'Ultima diretta: {ago}', 'Последний эфир: {ago}', '上次直播：{ago}', 'آخر بث: {ago}'],
   mentionSound: ['Sound on mentions', 'Son quand on te mentionne', 'Sonido al mencionarte', 'Suono quando ti menzionano', 'Звук при упоминании', '被提及時播放音效', 'صوت عند الإشارة إليك'],

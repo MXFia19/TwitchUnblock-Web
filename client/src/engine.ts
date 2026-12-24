@@ -183,7 +183,15 @@ export type TextPanel = {
   type: 'DEFAULT'; id: string; title: string | null; imageURL: string | null; linkURL: string | null; description: string | null
 }
 
-export type ExtensionPanel = { type: 'EXTENSION'; id: string; name: string; summary: string; icon: string; screenshots: string[]; url: string }
+export type ExtensionPanel = {
+  type: 'EXTENSION'; id: string; name: string; summary: string; icon: string; screenshots: string[]; url: string
+  /** only for the Emotes Showcase extension */
+  emotes: EmoteGroup[]
+}
+
+export type EmoteGroup = { kind: 'tier' | 'follower' | 'bits'; tier: number; emotes: { id: string; token: string }[] }
+
+const EMOTES_SHOWCASE = '3yumzvi6r4wfycsk7vt1kbtto9s0n3'
 
 export async function getChannelAbout(login: string): Promise<About | null> {
   type Raw = Omit<About, 'panels'> & { panels: TextPanel[] }
@@ -216,12 +224,43 @@ async function getExtensionPanels(login: string) {
   const active = new Map((data.user.channel?.selfInstalledExtensions ?? [])
     .filter(({ installation: i }) => i.activationConfig?.anchor === 'PANEL' && i.activationConfig.state === 'ACTIVE')
     .map(({ installation: i }) => [i.activationConfig.slot, i.extension]))
+  const hasShowcase = [...active.values()].some((e) => e.clientID === EMOTES_SHOWCASE)
+  const emotes = hasShowcase ? await getChannelEmotes(login).catch(() => []) : []
   const panels = new Map<string, ExtensionPanel>()
   for (const { id, slotID } of data.user.panels) {
     const e = slotID ? active.get(slotID) : undefined
-    if (e) panels.set(id, { type: 'EXTENSION', id, name: e.name, summary: e.summary, icon: e.iconURLs?.square100 ?? '', screenshots: e.screenshotURLs ?? [], url: `https://www.twitch.tv/popout/${login}/extensions/${e.clientID}/panel` })
+    if (e) panels.set(id, {
+      type: 'EXTENSION', id, name: e.name, summary: e.summary, icon: e.iconURLs?.square100 ?? '', screenshots: e.screenshotURLs ?? [],
+      url: `https://www.twitch.tv/popout/${login}/extensions/${e.clientID}/panel`,
+      emotes: e.clientID === EMOTES_SHOWCASE ? emotes : [],
+    })
   }
   return { order: data.user.panels.map((p) => p.id), panels }
+}
+
+async function getChannelEmotes(login: string): Promise<EmoteGroup[]> {
+  type Emote = { id: string; token: string; type: string }
+  type Raw = {
+    subscriptionProducts: { tier: string; emotes: Emote[] | null }[] | null
+    cheer: { badgeTierEmotes: Emote[] | null } | null
+    channel: { localEmoteSets: { emotes: Emote[] | null }[] | null } | null
+  }
+  const data = (await api.gql(`query($l: String!) { user(login: $l) {
+    subscriptionProducts { tier emotes { id token type } }
+    cheer { badgeTierEmotes(filter: ALL) { id token type } }
+    channel { localEmoteSets { emotes { id token type } } }
+  } }`, { l: login })) as { user: Raw | null } | null
+  const user = data?.user
+  const tiers = (user?.subscriptionProducts ?? [])
+    .map((p): EmoteGroup => ({ kind: 'tier', tier: Number(p.tier) / 1000, emotes: p.emotes ?? [] }))
+    .sort((a, b) => a.tier - b.tier)
+  const local = (user?.channel?.localEmoteSets ?? []).flatMap((s) => s.emotes ?? [])
+  const groups: EmoteGroup[] = [
+    ...tiers,
+    { kind: 'follower', tier: 0, emotes: local.filter((e) => e.type === 'FOLLOWER') },
+    { kind: 'bits', tier: 0, emotes: user?.cheer?.badgeTierEmotes ?? [] },
+  ]
+  return groups.filter((g) => g.emotes.length > 0)
 }
 
 export type LiveLinks = { links: Record<string, string>; variants?: Record<string, unknown>; source?: string; error?: string }
