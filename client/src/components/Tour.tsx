@@ -11,9 +11,7 @@ import { Icon } from './Icon'
 import { LanguageMenu } from './LanguageMenu'
 
 /** `at`: the data-tour it points to. without one it is a centered card */
-type Step = { at?: string; title: string; text?: string }
-
-const hasKeyboard = !isTv && matchMedia('(pointer: fine)').matches
+type Step = { at?: string; title: string; text: string }
 
 const steps = (): Step[] => [
   { title: t('tour_welcome_title'), text: t('tour_welcome_text') },
@@ -21,17 +19,6 @@ const steps = (): Step[] => [
   { at: 'browse', title: new Intl.ListFormat(lang()).format([ui('explore'), t('multi_title')]), text: ui('tourBrowse', { explore: ui('explore'), multi: t('multi_title'), n: String(MAX_TILES) }) },
   { at: 'search', title: t('tour_channel_title'), text: t('tour_channel_text') },
   { at: 'account', title: t('tour_settings_title'), text: ui('tourAccount') },
-  ...(hasKeyboard ? [{ title: t('tour_player_title') }] : []),
-]
-
-const KEYS = (): [string, string][] => [
-  ['K', t('play')],
-  ['←', t('back10')],
-  ['→', t('fwd10')],
-  ['M', t('mute')],
-  ['F', t('fullscreen')],
-  // its text already carries the key
-  ['T', t('theatre').replace(/\s*[(（]t[)）]/i, '')],
 ]
 
 const BUTTON = 'press h-10 rounded-lg px-4 text-sm font-medium'
@@ -48,8 +35,8 @@ export function Tour() {
   const all = steps()
   const { at, title, text } = all[step] ?? all[0]
   const isLast = step === all.length - 1
-  // the hole of a card closes over its neighbour
-  const near = at ?? all[step ? step - 1 : 1].at
+  // the card's hole is closed over the first one
+  const near = at ?? all[1].at
 
   const place = useEffectEvent(() => {
     if (dialog.current?.open) placeTour(veil.current!, bubble.current!, near!, Boolean(at))
@@ -102,9 +89,8 @@ export function Tour() {
                         <h2 id={titleId} className="min-w-0 flex-1 text-balance font-medium">{title}</h2>
                         {at && <span className="text-xs tabular-nums text-subtle">{step}/{all.filter((s) => s.at).length}</span>}
                       </div>
-                      {text && <p className="mt-1.5 text-pretty text-sm text-muted">{text}</p>}
+                      <p className="mt-1.5 text-pretty text-sm text-muted">{text}</p>
                       {!step && <div className="mt-4 rounded-lg bg-surface shadow-field"><LanguageMenu id="tour-language" /></div>}
-                      {!at && step > 0 && <Shortcuts />}
                     </motion.div>
                   </AnimatePresence>
                 </MotionConfig>
@@ -126,19 +112,6 @@ export function Tour() {
         </div>
       </div>
     </dialog>
-  )
-}
-
-function Shortcuts() {
-  return (
-    <dl className="mt-3 grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-2 text-sm">
-      {KEYS().map(([key, label]) => (
-        <div key={key} className="contents">
-          <dt><kbd className="grid h-7 min-w-7 place-items-center rounded-md bg-surface px-2 font-sans text-xs font-medium shadow-field">{key}</kbd></dt>
-          <dd className="text-muted">{label}</dd>
-        </div>
-      ))}
-    </dl>
   )
 }
 
