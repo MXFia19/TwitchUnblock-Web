@@ -54,12 +54,9 @@ function Notifications({ channels }: { channels: Async<Channel[]> }) {
         aria-checked={isOn}
         disabled={isBusy}
         onClick={() => void (isOn ? turnOff() : turnOn())}
-        className="mt-4 flex w-full items-start gap-4 text-left disabled:opacity-60"
+        className="mt-4 flex w-full items-center gap-4 text-left disabled:opacity-60"
       >
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-medium">{t('push_live')}</span>
-          <span className="mt-0.5 block text-pretty text-sm text-muted">{ui('pushSub')}</span>
-        </span>
+        <span className="min-w-0 flex-1 text-sm font-medium">{t('push_live')}</span>
         <Toggle isOn={isOn} />
       </button>
       {note && <p role={note.isError ? 'alert' : 'status'} className={cn('mt-4 text-pretty rounded-lg px-3 py-2 text-sm', note.isError ? 'bg-live/15' : 'bg-surface')}>{t(note.key)}</p>}

@@ -206,15 +206,6 @@ const UI = {
     '將網站加入主畫面，再登入以帶入你的頻道。',
     'أضف الموقع إلى الشاشة الرئيسية، ثم سجّل الدخول لجلب قنواتك.',
   ],
-  pushSub: [
-    'On a computer, keep the browser open.',
-    'Sur ordinateur, laisse le navigateur ouvert.',
-    'En PC, deja abierto el navegador.',
-    'Sul computer, tieni aperto il browser.',
-    'На компьютере не закрывайте браузер.',
-    '在電腦上請保持瀏覽器開啟。',
-    'على الكمبيوتر، أبقِ المتصفح مفتوحًا.',
-  ],
   pushLost: [
     'Notifications stopped. Turn them off and on again.',
     'Notifications interrompues. Désactive-les puis réactive-les.',
