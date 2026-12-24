@@ -81,18 +81,21 @@
 /* the video's width, not the window's: the sidebar and the chat can leave it narrow */
 .player .p-bar { container: player-bar / inline-size; }
 /* room for the way back to the live: the arrow keys still skip */
+.player .p-back-live { flex: none; }
+@container player-bar (max-width: 860px) {
+  .player:has(.p-back-live:not([hidden])) .p-chap-label { display: none; }
+}
 @container player-bar (max-width: 700px) {
   .player:has(.p-back-live:not([hidden])) :is(.p-back, .p-fwd) { display: none; }
   .player:has(.p-back-live:not([hidden])) .p-time { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
-  .player .p-back-live { flex: none; }
 }
 @container player-bar (max-width: 640px) { .player .p-chap-label { display: none; } }
 @container player-bar (max-width: 520px) {
-  .player .p-latency { display: none; }
+  .player .p-latency, .player:has(.p-back-live:not([hidden])) .p-chapters { display: none; }
   .player .p-time { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
 }
 @container player-bar (max-width: 440px) {
-  .player :is(.p-back, .p-fwd) { display: none; }
+  .player :is(.p-back, .p-fwd), .player:has(.p-back-live:not([hidden])) .p-time { display: none; }
   .player .p-btn:not(.p-chapters) { width: 34px; margin-inline: -1px; }
 }
 
