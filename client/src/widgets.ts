@@ -113,26 +113,32 @@ function leaders(id: 'cheers' | 'gifters', board: Leaders | undefined): Ranking 
 // Schedule From Videos
 
 const HOUR = 3_600_000
+const RECENT = 60 * 24 * HOUR
 
 async function liveHours({ login }: { login: string }): Promise<Widget | null> {
   const data = await gql(`query($l: String!) { user(login: $l) {
     videos(first: 100, type: ARCHIVE, sort: TIME) { edges { node { recordedAt lengthSeconds } } }
   } }`, { l: login }) as { user: { videos: { edges: { node: { recordedAt: string; lengthSeconds: number } }[] } | null } | null } | null
   const lives = (data?.user?.videos?.edges ?? []).map(({ node }) => ({ start: Date.parse(node.recordedAt), length: node.lengthSeconds * 1000 }))
+    // some channels keep streams from years ago
+    .filter((x) => x.start > Date.now() - RECENT)
   return lives.length > 0 ? { kind: 'hours', days: hourShares(lives, Date.now()) } : null
 }
 
+const week = () => Array.from({ length: 7 }, () => Array<number>(24).fill(0))
+
 export function hourShares(lives: { start: number; length: number }[], now: number) {
-  const days = Array.from({ length: 7 }, () => Array<number>(24).fill(0))
-  const weeks = Math.max(1, (now - Math.min(...lives.map((x) => x.start))) / (7 * 24 * HOUR))
-  for (const { start, length } of lives) {
-    const end = start + length
+  const live = week()
+  const all = week()
+  const add = (to: number[][], start: number, end: number) => {
     for (let at = new Date(start).setMinutes(0, 0, 0); at < end; at += HOUR) {
       const hour = new Date(at)
-      days[(hour.getDay() + 6) % 7][hour.getHours()] += (Math.min(end, at + HOUR) - Math.max(start, at)) / HOUR / weeks
+      to[(hour.getDay() + 6) % 7][hour.getHours()] += Math.min(end, at + HOUR) - Math.max(start, at)
     }
   }
-  return days.map((day) => day.map((share) => Math.min(1, share)))
+  for (const { start, length } of lives) add(live, start, Math.min(now, start + length))
+  add(all, Math.min(...lives.map((x) => x.start)), now)
+  return live.map((day, d) => day.map((time, h) => (all[d][h] ? Math.min(1, time / all[d][h]) : 0)))
 }
 
 // Emotes Showcase
