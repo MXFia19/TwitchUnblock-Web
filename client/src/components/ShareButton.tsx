@@ -14,10 +14,8 @@ const WIDTH_PX = 240
 const HEIGHT_PX = 120
 const GAP_PX = 6
 const MARGIN_PX = 16
-/** time for the check to draw itself */
 const CLOSE_MS = 900
 
-/** under the button and inside the screen, or above when it does not fit */
 function place(menu: HTMLElement, button: HTMLElement) {
   const r = button.getBoundingClientRect()
   const { clientWidth } = document.documentElement
@@ -32,36 +30,32 @@ function place(menu: HTMLElement, button: HTMLElement) {
   })
 }
 
-/** the 1h2m3s of Twitch links */
+// the 1h2m3s of Twitch links
 const stamp = (s: number) => `${Math.floor(s / 3600)}h${Math.floor((s % 3600) / 60)}m${s % 60}s`
 
-/** phones have their own share sheet */
 const hasShareSheet = () => matchMedia('(pointer: coarse)').matches && typeof navigator.share === 'function'
 
 type Props = {
-  /** the same on Twitch and here */
   path: string
-  /** where a video is, in seconds */
+  /** seconds into the video */
   position?: () => number
 }
 
-/** the link to what is playing, on Twitch or on this site */
 export function ShareButton({ path, position }: Props) {
   const button = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
-  // read when the menu opens, so the link is the one it announces
   const [at, setAt] = useState(0)
   const [copied, setCopied] = useState('')
 
   useEffect(() => {
     if (!copied) return
     const close = setTimeout(() => menu.current?.hidePopover(), CLOSE_MS)
-    // out of sight, so the check is not seen leaving the next time
+    // once out of sight, so the check is not seen leaving
     const reset = setTimeout(() => setCopied(''), CLOSE_MS + cssMs('--dropdown-close-dur'))
     return () => { clearTimeout(close); clearTimeout(reset) }
   }, [copied])
 
-  // the button would move away from the menu
+  // the menu would drift from its button
   useEffect(() => {
     const hide = () => menu.current?.hidePopover()
     const onScroll = (e: Event) => { if (e.target instanceof Node && e.target.contains(button.current)) hide() }
@@ -82,7 +76,6 @@ export function ShareButton({ path, position }: Props) {
         await navigator.share({ url })
         return menu.current?.hidePopover()
       } catch (e) {
-        // closed without picking anything
         if (e instanceof Error && e.name === 'AbortError') return
       }
     }

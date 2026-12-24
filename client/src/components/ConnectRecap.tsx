@@ -7,10 +7,8 @@ import { Avatar } from './Avatar'
 import { ConnectAnswer, LongList } from './ConnectAnswer'
 import { RadioChips } from './RadioChips'
 
-/** exact under 10, whole above */
 const amount = (n: number) => n.toLocaleString(lang(), { maximumFractionDigits: n < 10 ? 1 : 0 })
 
-/** Twitch's yearly recap: what this account watched, and what it streamed */
 export function ConnectRecap() {
   const [year, setYear] = useState<number | null>(null)
   const { session } = useConnect()

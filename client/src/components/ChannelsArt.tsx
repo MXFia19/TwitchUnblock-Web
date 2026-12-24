@@ -10,7 +10,6 @@ const MARK = {
   heart: 'M12 20.5 4.4 13.1A5.1 5.1 0 0 1 11.6 5.8L12 6.2l.4-.4a5.1 5.1 0 0 1 7.2 7.3Z',
 }
 
-/** a list of channels lying on the floor. the violet one says why it is empty: asleep, or none followed yet */
 export function ChannelsArt({ mark, className }: { mark: keyof typeof MARK; className?: string }) {
   return (
     <svg viewBox="-182 -26 341 226" aria-hidden="true" fill="none" strokeLinecap="round" strokeLinejoin="round" className={className}>
@@ -24,7 +23,7 @@ export function ChannelsArt({ mark, className }: { mark: keyof typeof MARK; clas
   )
 }
 
-type RowProps = { order: number; /** how long its lines are */ name: number; game: number }
+type RowProps = { order: number; name: number; game: number }
 
 function Row({ order, name, game }: RowProps) {
   return (

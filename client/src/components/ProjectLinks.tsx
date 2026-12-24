@@ -7,7 +7,6 @@ const labels: Record<string, string> = { discord: 'discord_join', kofi: 'kofi_su
 
 type Props = { className: string; listClassName?: string }
 
-/** in the top bar, or in the account menu where the bar has no room */
 export function ProjectLinks({ className, listClassName }: Props) {
   const hidden = useHiddenLinks()
   return (

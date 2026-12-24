@@ -7,7 +7,6 @@ import { Icon } from './Icon'
 const GAP_PX = 6
 const MARGIN_PX = 16
 
-/** below the button, above when it does not fit, or over it when neither side has room */
 function place(menu: HTMLElement, trigger: HTMLElement, fullHeight: number) {
   const r = trigger.getBoundingClientRect()
   const below = innerHeight - r.bottom - GAP_PX - MARGIN_PX
@@ -25,7 +24,7 @@ function place(menu: HTMLElement, trigger: HTMLElement, fullHeight: number) {
   })
 }
 
-/** as it closes it leaves the top layer, and the account menu becomes its frame: same spot, measured from there */
+// once closed it leaves the top layer, and is placed from the account menu
 function holdPlace(menu: HTMLElement) {
   const frame = menu.parentElement?.closest('.t-dropdown')
   if (!frame) return
@@ -42,7 +41,6 @@ type Props = {
   id: string
   icon: IconName
   label: string
-  /** what is picked now */
   value: ReactNode
   /** px at the usual text size, tall enough for all of it */
   fullHeight: number
@@ -50,17 +48,16 @@ type Props = {
   children: ReactNode
 }
 
-/** a popover inside the account menu */
 export function SubMenu({ id, icon, label, value, fullHeight, className, children }: Props) {
   const trigger = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
 
-  // if the settings scroll, the menu would drift from its button
+  // the menu would drift from its button
   useEffect(() => {
     const onScroll = (e: Event) => {
       const list = e.target
       if (!(list instanceof Element) || !trigger.current || !list.contains(trigger.current) || !menu.current?.matches(':popover-open')) return
-      // the list grew while at its end (a row under it left): the menu follows its button
+      // it scrolled because a row under it left, not by hand: follow the button
       if (list.scrollTop > 0 && list.scrollTop + list.clientHeight >= list.scrollHeight - 1) place(menu.current, trigger.current, fullHeight)
       else menu.current.hidePopover()
     }

@@ -38,10 +38,8 @@ type Props = { login: string; followed: Async<Channel[]> }
 
 const SWITCH_EVERY_MS = 60_000
 
-/** how often to check the channel is still live */
 const INFO_EVERY_MS = 30_000
 
-/** a channel's stream */
 export function Watch({ login, followed }: Props) {
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' })
   const [attempt, setAttempt] = useState(0)
@@ -84,7 +82,7 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     player.setLiveSource(current.source)
   }
 
-  /** links through another worker, or the same ones again so the player retries */
+  // links through another worker, or the same ones again so the player retries
   const switchWorker = (base: string) => {
     if (Date.now() - lastSwitch < SWITCH_EVERY_MS || !hasOtherWorker(base)) return false
     lastSwitch = Date.now()
@@ -130,7 +128,6 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     if (isPlaying && !account.update() && !ads.isAway()) swapLinks()
   })
 
-  /** nothing to say while the extension plays it with higher qualities on */
   const noteQuality = async () => {
     if (account.live && playerPrefs().prefs.higherQualities) return player.setQualityNote(null)
     const note = await qualityNote(login, current.links, account.isHigherOffered)
@@ -138,7 +135,6 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
   }
 
   let restarts = 0
-  /** the order changed: the stream goes on from the source that is first now */
   const restart = async () => {
     if (!isPlaying) return
     const mine = ++restarts
@@ -170,7 +166,7 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     chat.stopConnect()
     cb.setPhase({ kind: 'ended', info: { ...info, stream: null }, raid })
   }
-  // playback stops on a failure or when the stream ends: only Twitch knows which
+  // a failure or the end of the stream: only Twitch knows which
   const onPlaybackError = async () => {
     const state = playerReport()
     const info = await getChannelInfo(login).catch(() => null)
@@ -239,7 +235,6 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
   }
 }
 
-/** the stream of an offline channel starts on its own. returns its cleanup */
 function waitForLive(login: string, onLive: () => void) {
   let isOver = false
   const check = async () => {
@@ -262,11 +257,10 @@ function waitForLive(login: string, onLive: () => void) {
   return stop
 }
 
-/** again on every refresh: the title can change midway */
 const setHeading = (player: EnginePlayer, { name, avatar, stream }: LiveInfo) =>
   player.setHeading({ name, title: stream?.title, game: stream?.game, avatar })
 
-/** fills `current` with the links, so a dead relay can be swapped. null if the page is gone */
+// fills `current` with the links. null if the page is gone
 async function startLive(login: string, player: EnginePlayer, current: LiveLinks, account: ReturnType<typeof accountStream>, isCurrent: () => boolean): Promise<Phase | null> {
   try {
     const info = await getChannelInfo(login)
@@ -320,7 +314,6 @@ function Offline({ info, link }: { info: LiveInfo; link: { href: string; label: 
   return <WatchMessage title={ui('offlineTitle', { c: info.name })} body={next || t('chat_offline_hint')} link={link} />
 }
 
-/** one row on phones, where the chat needs the space */
 const tagRow = (row: HTMLUListElement | null) => { if (row) sideScroll(row) }
 
 function LiveHeader({ info, followed }: { info: LiveInfo; followed: Async<Channel[]> }) {

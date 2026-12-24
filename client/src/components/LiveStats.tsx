@@ -9,9 +9,8 @@ import { LiveNumber } from './LiveNumber'
 
 type Props = { viewers: number; startedAt: string }
 
-/** who watches, and for how long it has been live */
 export function LiveStats({ viewers, startedAt }: Props) {
-  // todo: chatters counter. Twitch does not list chats of more than about 1,000 people, so big channels had no number
+  // todo: chatters counter. Twitch does not list chats of more than about 1,000 people
   // const chatters = useChatters(login, viewers)
   return (
     <div className="flex h-5 items-center gap-3 text-sm tabular-nums text-muted">

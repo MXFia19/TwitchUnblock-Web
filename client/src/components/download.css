@@ -1,4 +1,3 @@
-/* two native sliders over one track: only their handles take the pointer */
 .dl-range { position: relative; height: 1.5rem; }
 .dl-range::before, .dl-range > span {
   content: ''; position: absolute; top: calc(50% - 3px); height: 6px; border-radius: 3px;

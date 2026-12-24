@@ -3,7 +3,6 @@ import { cn } from '../lib/cn'
 
 type Props = { name: IconName; className?: string }
 
-/** decorative: the button around it carries the accessible name */
 export const Icon = ({ name, className }: Props) => (
   <svg
     viewBox="0 0 24 24"

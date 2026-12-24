@@ -4,13 +4,10 @@ import './clapper.css'
 const W = 128
 const SLATE_H = 84
 const BAR_H = 18
-/** the thickness, seen along the top edges */
 const DEPTH = 8
-/** from the left end of the bar to where it turns */
 const HINGE = 5
 const STRIPES = [0, 30, 60, 90]
 
-/** an open clapperboard with nothing written on it. it claps once, then rests */
 export function ClapperArt({ className }: { className?: string }) {
   return (
     <svg viewBox="-8 -64 144 152" aria-hidden="true" fill="none" strokeLinejoin="round" strokeWidth="1.5" className={className}>
@@ -30,7 +27,7 @@ export function ClapperArt({ className }: { className?: string }) {
 
 type SolidProps = { x?: number; y?: number; height: number; radius: number; motion?: string; children: ReactNode }
 
-/** a flat piece with its thickness. every layer turns in place, so the depth always points up */
+// every layer turns in place, so the depth always points up
 function Solid({ x = 0, y = 0, height, radius, motion, children }: SolidProps) {
   const face = (className: string) => <rect x={x} y={y} width={W} height={height} rx={radius} className={className} />
   const layer = (depth: number, className: string) => (

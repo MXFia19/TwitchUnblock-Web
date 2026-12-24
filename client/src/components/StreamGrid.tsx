@@ -12,10 +12,9 @@ import { SkeletonReveal } from './SkeletonReveal'
 
 export const GRID = 'card-grid grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4'
 
-/** a button level with the card's title */
 export const ON_TITLE = '-right-1.5 bottom-[26px]'
 
-type Props = { isLoading: boolean; streams: Stream[]; empty: ReactNode; footer?: ReactNode; /** over each card */ button?: (s: Stream) => ReactNode }
+type Props = { isLoading: boolean; streams: Stream[]; empty: ReactNode; footer?: ReactNode; button?: (s: Stream) => ReactNode }
 
 export function StreamGrid({ isLoading, streams, empty, footer, button }: Props) {
   return (
@@ -32,10 +31,10 @@ export function StreamGrid({ isLoading, streams, empty, footer, button }: Props)
   )
 }
 
-/** fills the window with whole rows of 1, 2, 3 and 4 columns */
+// whole rows of 1, 2, 3 and 4 columns
 const SKELETON_CARDS = 24
 
-/** same measures as StreamCard, or VideoCard without a photo */
+// same measures as StreamCard, or VideoCard without a photo
 export function StreamSkeleton({ hasPhoto = true }: { hasPhoto?: boolean }) {
   return (
     <ul className={GRID}>

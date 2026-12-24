@@ -7,7 +7,7 @@ import { PERCENT } from '../lib/format'
 import { Dialog } from './Dialog'
 import { Button, DownloadSetup } from './DownloadSetup'
 
-/** picks a part of a video, then follows its download. closing it does not stop anything */
+// closing it does not stop the download
 export function DownloadDialog() {
   const { isOpen, source, id } = useDownloadWindow()
   const job = useDownload()
@@ -44,7 +44,6 @@ function stateText(j: Download) {
   return t(j.state === 'cancelled' ? 'dl_cancelled' : 'dl_failed_msg')
 }
 
-/** what happened to the parts Twitch muted or deleted */
 const soundText = (j: Download) => ([['dl_restored', j.restored], ['dl_muted', j.muted], ['dl_skipped', j.skipped]] as const)
   .filter(([, seconds]) => seconds > 0)
   .map(([key, seconds]) => t(key, { d: formatClock(seconds) }))
@@ -55,7 +54,6 @@ function Buttons({ job }: { job: Download }) {
   if (job.state === 'running') {
     return (
       <>
-        {/* nothing to keep before the first piece */}
         <Button onClick={() => control('keep')} isDisabled={!job.bytes}>{t('dl_stop_keep')}</Button>
         <Button onClick={() => control('cancel')}>{t('cancel')}</Button>
       </>

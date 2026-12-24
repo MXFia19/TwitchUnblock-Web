@@ -2,7 +2,7 @@ import { cn } from '../lib/cn'
 
 type Props = { className?: string }
 
-/** straight edges sit on multiples of 1.5, so they stay crisp at 16 px */
+// straight edges on multiples of 1.5 stay crisp at 16 px
 export const Logo = ({ className }: Props) => (
   <svg
     viewBox="0 0 24 24"

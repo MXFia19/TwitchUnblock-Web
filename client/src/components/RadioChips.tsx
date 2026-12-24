@@ -1,6 +1,5 @@
-type Props = { name: string; label: string; options: { id: string; label: string }[]; value: string; onChange: (id: string) => void; /** only read aloud */ isLabelHidden?: boolean }
+type Props = { name: string; label: string; options: { id: string; label: string }[]; value: string; onChange: (id: string) => void; isLabelHidden?: boolean }
 
-/** one of a few. native radios, so the arrows work */
 export function RadioChips({ name, label, options, value, onChange, isLabelHidden }: Props) {
   return (
     <fieldset>

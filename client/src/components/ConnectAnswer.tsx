@@ -5,7 +5,6 @@ import { SkeletonReveal } from './SkeletonReveal'
 
 type Props = { error?: string; isLoading: boolean; onRetry: () => void; children: ReactNode }
 
-/** what the extension said, or why it could not */
 export function ConnectAnswer({ error, isLoading, onRetry, children }: Props) {
   if (error) {
     return (
@@ -26,7 +25,6 @@ export const ErrorNote = ({ children }: { children: ReactNode }) => <p role="ale
 
 const FADE = 'pointer-events-none absolute inset-x-0 z-10 h-4 bg-panel'
 
-/** a long list inside the drawer */
 export const LongList = ({ children }: { children: ReactNode }) => (
   <div className="relative -mx-1 overflow-hidden">
     <div className={`${FADE} top-0 [-webkit-mask-image:linear-gradient(to_bottom,black,transparent)]`} />

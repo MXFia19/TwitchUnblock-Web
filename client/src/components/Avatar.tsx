@@ -5,12 +5,10 @@ import { initial } from '../lib/format'
 type Props = {
   src: string
   name: string
-  /** size and type of the initial, e.g. 'size-8 text-sm' */
   className?: string
   isLazy?: boolean
 }
 
-/** falls back to the initial when the photo fails */
 export function Avatar({ src, name, className, isLazy = false }: Props) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
   if (!src || failedSrc === src) {

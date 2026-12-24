@@ -35,17 +35,13 @@ type CardProps = {
   length: string
   views: number | null
   meta: string[]
-  /** more videos behind it */
   isStack?: boolean
-  /** right over the picture, under the labels */
   preview?: ReactNode
-  /** over the picture, or in its place */
   children?: ReactNode
-  /** a button of its own, not part of the link */
+  /** a button of its own, outside the link */
   action?: ReactNode
 }
 
-/** a recorded video, a clip or a collection */
 export const VideoCard = (props: CardProps) => <li className={CARD}><CardContent {...props} /></li>
 
 export const CARD = 'group/card relative'
@@ -93,7 +89,6 @@ function RecordedCard({ video: v }: { video: Video }) {
   )
 }
 
-/** 0 to 1, along the bottom of the picture */
 export function WatchedBar({ ratio }: { ratio: number }) {
   if (ratio <= 0.01) return null
   return (

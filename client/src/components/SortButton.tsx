@@ -14,7 +14,6 @@ const looks = (): Record<Sort, { icon: IconName; label: string }> => ({
 
 type Props = { sorts: readonly Sort[]; value: Sort; hrefOf: (sort: Sort) => string }
 
-/** each click goes to the next order. it lives in the url, without a step back for each one */
 export function SortButton({ sorts, value, hrefOf }: Props) {
   const look = looks()
   const next = sorts[(sorts.indexOf(value) + 1) % sorts.length]
@@ -27,7 +26,6 @@ export function SortButton({ sorts, value, hrefOf }: Props) {
       onClick={() => replaceUrl(hrefOf(next))}
       className="press relative flex h-10 shrink-0 overflow-clip rounded-full bg-surface px-3 lg:px-4 text-sm font-medium shadow-field hover:bg-raised"
     >
-      {/* only the current one takes room. the others fade where they were */}
       {(Object.keys(look) as Sort[]).map((sort) => (
         <span key={sort} aria-hidden={sort !== value} className={cn('t-soft flex h-full items-center gap-2 whitespace-nowrap', sort !== value && 'absolute left-3 top-0 lg:left-4')}>
           <Icon name={look[sort].icon} className="size-[18px] text-muted" />

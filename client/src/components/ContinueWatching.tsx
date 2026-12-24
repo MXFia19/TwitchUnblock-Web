@@ -13,7 +13,6 @@ const MAX_VIDEOS = 12
 /** transitions.dev: smooth out */
 const MOVE: Transition = { duration: 0.25, ease: [0.22, 1, 0.36, 1] }
 
-/** videos left halfway, last watched first */
 export function ContinueWatching() {
   useAccountProgress()
   const videos = unfinishedVideos().slice(0, MAX_VIDEOS)
@@ -98,7 +97,6 @@ function Card({ video: v }: { video: UnfinishedVideo }) {
 
 function RemoveButton({ video: v }: { video: UnfinishedVideo }) {
   const remove = (button: HTMLElement) => {
-    // the keyboard goes on from the next one
     const card = button.closest('li')
     const next = card?.nextElementSibling ?? card?.previousElementSibling
     next?.querySelector('button')?.focus({ preventScroll: true })
@@ -119,7 +117,6 @@ function RemoveButton({ video: v }: { video: UnfinishedVideo }) {
 
 type MoveProps = { isBack?: boolean; isDisabled: boolean; scroller: RefObject<HTMLElement | null> }
 
-/** almost a full window, so the last card seen stays in view. touch screens swipe */
 function MoveButton({ isBack, isDisabled, scroller }: MoveProps) {
   const move = () => {
     const el = scroller.current
@@ -140,7 +137,6 @@ function MoveButton({ isBack, isDisabled, scroller }: MoveProps) {
   )
 }
 
-/** `watch` goes on the list: it also changes when a card leaves */
 function useEdges(scroller: RefObject<HTMLElement | null>) {
   const [edges, setEdges] = useState({ isAtStart: true, isAtEnd: true })
   const watch = useCallback((list: HTMLElement | null) => {

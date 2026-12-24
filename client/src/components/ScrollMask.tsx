@@ -2,8 +2,7 @@ import type { ReactNode } from 'react'
 
 const FADE = 'absolute inset-x-0 bg-bg'
 
-/** the page fades at both edges of its scroller instead of being cut. at the top only once it
- *  scrolls (transitions.css) */
+// the top fade only shows once it scrolls (transitions.css)
 export const ScrollMask = ({ children }: { children: ReactNode }) => (
   <>
     <div className="pointer-events-none sticky top-0 z-20 h-0">

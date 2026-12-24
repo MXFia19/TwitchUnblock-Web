@@ -12,7 +12,6 @@ import { PinMark } from './PinMark'
 
 type Props = { icon: IconName; label: string; name: string; isPressed?: boolean; ref?: Ref<HTMLButtonElement>; children?: ReactNode; className?: string; onClick: () => void }
 
-/** over a card's link, shows up with the pointer or focus. always there on a touch screen */
 function CardButton({ icon, label, name, isPressed, ref, children, className, onClick }: Props) {
   if (isTv) return null
   return (
@@ -40,7 +39,7 @@ export function PinButton({ login, name, isQuiet, className }: PinProps) {
   const isPinned = usePinned().includes(login)
   const button = useRef<HTMLButtonElement>(null)
   const isClicked = useRef(false)
-  // the card leaves the pointer behind, so the button fades out on the way. pinned from another list, it fades in
+  // the card moves away from the pointer, so the button fades out on the way
   useSwitched(isPinned, () => {
     if (isClicked.current ? !isPinned : !isQuiet) button.current?.animate([{ opacity: isPinned ? 0 : 1 }, {}], TIMING)
     isClicked.current = false

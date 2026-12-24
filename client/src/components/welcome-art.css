@@ -1,4 +1,3 @@
-/* the welcome's picture. every color comes from the accent, so it changes with it */
 .welcome-art {
   --sky: oklch(from var(--color-accent) 0.8 0.12 calc(h - 50));
   --bright: oklch(from var(--color-accent) 0.7 0.19 calc(h + 28));

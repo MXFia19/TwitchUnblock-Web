@@ -10,7 +10,6 @@ import { SkeletonReveal } from './SkeletonReveal'
 import { GRID, StreamSkeleton } from './StreamGrid'
 import { PILL, VideoCard } from './VideoGrid'
 
-/** a channel's collections. each one opens its first video, and the rest follow */
 export function CollectionList({ login }: { login: string }) {
   const lists = useAsync(useCallback(() => getCollections(login), [login]))
   if (lists.status === 'error') return <p className="text-pretty text-sm text-muted">{ui('loadFailed')}</p>

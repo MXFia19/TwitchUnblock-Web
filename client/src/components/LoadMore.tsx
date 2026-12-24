@@ -3,20 +3,19 @@ import { t, ui } from '../i18n'
 import { cssMs } from '../lib/cssMs'
 import type { Pages } from '../lib/usePages'
 
-/** infinite scroll. on failure it leaves a retry button in place */
 export function LoadMore({ pages: c }: { pages: Pages<unknown> }) {
   const end = useRef<HTMLDivElement>(null)
   const { hasMore, hasMoreError, isLoadingMore, loadMore } = c
-  // the first page appears before asking for another: new cards halfway froze its fade in safari
+  // new cards while the first page fades in froze Safari
   const [isSettled, setSettled] = useState(false)
   useEffect(() => {
     const id = setTimeout(() => setSettled(true), cssMs('--reveal-dur') + 200)
     return () => clearTimeout(id)
   }, [])
-  // observe again after each page: if the end is still in view, load another
+  // observes again after each page, in case the end is still in view
   useEffect(() => {
     if (!end.current || !isSettled || !hasMore || hasMoreError || isLoadingMore) return
-    // <main> is what scrolls: the margin only counts against it
+    // the margin only counts against what scrolls, which is <main>
     const ahead = { root: end.current.closest('main'), rootMargin: '800px 0px' }
     const io = new IntersectionObserver((e) => { if (e[0]?.isIntersecting) loadMore() }, ahead)
     io.observe(end.current)

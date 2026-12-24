@@ -16,14 +16,12 @@ import { Viewers } from './Viewers'
 
 type Props = {
   channels: Async<Channel[]>
-  /** the channel on screen */
   login: string | null
   isCollapsed: boolean
   onToggle: () => void
 }
 
-/** it changes at once and lib/foldSidebar.ts slides the panel's edge over what was there. the panel is
- *  drawn in two parts: the left one stays and the right one moves */
+// the panel is two halves: lib/foldSidebar.ts slides the right one
 export function Sidebar({ channels, login, isCollapsed, onToggle }: Props) {
   const isLoading = channels.status === 'loading'
   return (
@@ -50,7 +48,7 @@ export function Sidebar({ channels, login, isCollapsed, onToggle }: Props) {
       >
         <div className="relative flex h-12 shrink-0 items-center overflow-hidden">
           <div data-still><h2 className="side-puff whitespace-nowrap pl-5 text-sm font-semibold">{t('rail_title')}</h2></div>
-          {/* 6 px left when collapsed: centered over the photos */}
+          {/* 6 px left when collapsed, to center it over the photos */}
           <span className="absolute right-3 transition-transform duration-[var(--resize-dur)] ease-[var(--resize-ease)] motion-reduce:transition-none group-data-[collapsed=true]/side:-translate-x-1.5">
             <button
               type="button"
@@ -65,7 +63,6 @@ export function Sidebar({ channels, login, isCollapsed, onToggle }: Props) {
           </span>
         </div>
 
-        {/* skeleton reveal (14): both lists share the space and crossfade */}
         <div data-still className={cn('t-skel is-long relative min-h-0 flex-1', !isLoading && 'is-revealed')}>
           <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-4 bg-panel [-webkit-mask-image:linear-gradient(to_bottom,black,transparent)]" />
           <ul aria-hidden="true" className={cn('t-skel-skeleton overflow-hidden px-2 pt-1', isLoading && 'is-pulsing')}>
@@ -82,29 +79,26 @@ export function Sidebar({ channels, login, isCollapsed, onToggle }: Props) {
 }
 
 const PANEL = 'size-full rounded-2xl bg-panel shadow-float ring-1 ring-line'
-// collapsing lives in css, not React: no repaint of hundreds of rows
+// collapsing lives in css, so React does not render hundreds of rows again
 const WHEN_COLLAPSED_HIDE = 'group-data-[collapsed=true]/side:hidden'
 const slideBackground = (list: HTMLUListElement | null) => (list ? hoverBackground(list, 'inset-x-2 rounded-lg bg-surface', 'li:has(> a)') : undefined)
-/** the text keeps its width and the row clips it */
 const ROW = 'relative flex h-13 items-center gap-3 overflow-hidden rounded-lg px-3'
 const ROW_TEXT = 'w-[180px] shrink-0'
 
-/** the open and close icons only differ in the arrow, so it flips */
 function PanelIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" className="size-[18px]">
       <path strokeWidth="1.75" d="M6 3H18C19.6569 3 21 4.34315 21 6V18C21 19.6569 19.6569 21 18 21H6C4.34315 21 3 19.6569 3 18V6C3 4.34315 4.34315 3 6 3ZM9 3V21" />
-      {/* width in screen px: it does not thin out while flipping */}
+      {/* without non-scaling it thins out while flipping */}
       <path strokeWidth="1.3125" vectorEffect="non-scaling-stroke" d="M16 9L13 12L16 15" className="origin-[14.5px_12px] transition-transform duration-[var(--resize-dur)] ease-in-out motion-reduce:transition-none group-data-[collapsed=true]/side:-scale-x-100" />
     </svg>
   )
 }
 
-/** enough rows for the whole screen, the rest is clipped */
 const ROW_PX = 52
 const SKELETON_ROWS = Math.ceil(Math.max(screen.height, innerHeight) / ROW_PX)
 
-/** same measures as ChannelRow */
+// same measures as ChannelRow
 function SkeletonRows() {
   return Array.from({ length: SKELETON_ROWS }, (_, i) => (
     <li key={i} className={ROW}>
@@ -134,7 +128,7 @@ const SidebarBody = memo(function SidebarBody({ channels, login }: Pick<Props, '
       </>
     )
   }
-  // live channels come first, so what is live now stays together
+  // live channels come first
   const firstOffline = channels.data.findIndex((c) => !c.stream)
   const live = firstOffline < 0 ? channels.data.length : firstOffline
   const row = (c: Channel) => <ChannelRow key={c.login} channel={c} button={<PinButton isQuiet login={c.login} name={c.name} className={ROW_BUTTON} />} />
@@ -155,7 +149,6 @@ const subscribeWide = (fn: () => void) => {
 }
 
 function Recommended({ channels, login }: Pick<Props, 'channels' | 'login'>) {
-  // on a phone the sidebar is hidden
   const isWide = useSyncExternalStore(subscribeWide, () => WIDE.matches)
   const recs = useRecs(channels, login, isWide)
   const name = useSyncExternalStore(subscribeKnown, () => knownChannel(recs.login)?.name ?? recs.login)
@@ -169,9 +162,8 @@ function Recommended({ channels, login }: Pick<Props, 'channels' | 'login'>) {
   )
 }
 
-/** opens and closes by its height. another `id` swaps what is inside */
 function Section({ id, title, streams }: { id?: string; title: string; streams: Stream[] }) {
-  // clipped only while it opens or closes: at other times its rows slide past the edge
+  // clipped only while it moves: at other times its rows slide past the edge
   const [isMoving, setMoving] = useState(false)
   return (
     <motion.li
@@ -192,7 +184,6 @@ function Section({ id, title, streams }: { id?: string; title: string; streams: 
   )
 }
 
-/** collapsing folds it, and only a gap stays between two groups of photos */
 function Label({ children }: { children: ReactNode }) {
   return (
     <li role="presentation" className="side-fold px-3 text-xs font-medium text-subtle">
@@ -214,7 +205,7 @@ const ROW_BUTTON = cn('inset-y-0 right-2 my-auto pointer-coarse:hidden', WHEN_CO
 function ChannelRow({ channel: c, button }: { channel: Channel; button?: ReactNode }) {
   const s = c.stream
   return (
-    // rows off screen are not painted, so hundreds of them can collapse at once
+    // rows off screen are not painted, so hundreds can collapse at once
     <li className="group/item relative [contain-intrinsic-height:52px] [content-visibility:auto]">
       <a
         href={PATHS.channel(c.login)}
@@ -244,13 +235,11 @@ function RowText({ channel: c, hasButton }: { channel: Channel; hasButton: boole
       <span className="min-w-0 flex-1">
         <span className={cn('flex items-center gap-1.5 text-sm font-medium', !s && 'text-muted')}>
           <span className="truncate">{c.name}</span>
-          {/* takes no room while unpinned */}
           <PinMark isOn={isPinned} className={cn('size-3 text-subtle', !isPinned && '-mr-4.5')} />
         </span>
         <span className="block truncate text-xs text-subtle">{s ? s.game || t('live_now') : t('offline')}</span>
       </span>
       {s && (
-        // its place goes to the button
         <Viewers value={s.viewers} className={cn('shrink-0 text-muted transition-opacity duration-150', hasButton && 'group-hover/item:opacity-0 tv:group-has-[button:focus-visible]/item:opacity-0')} />
       )}
     </>

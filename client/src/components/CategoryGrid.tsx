@@ -19,10 +19,9 @@ export function CategoryGrid({ categories }: { categories: Pages<Category> }) {
   )
 }
 
-/** fills the window with whole rows of 3, 6 and 7 columns */
+// whole rows of 3, 6 and 7 columns
 const SKELETON_CARDS = 42
 
-/** same measures as CategoryCard */
 function CategorySkeleton() {
   return (
     <ul className={GRID}>

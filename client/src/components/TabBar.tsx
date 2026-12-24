@@ -11,7 +11,6 @@ const tabs = (multi: string): { href: string; label: string; icon: IconName }[] 
   { href: multi, label: t('multi_title'), icon: 'layout-dashboard' },
 ]
 
-/** navigation for phones and small tablets */
 export function TabBar({ current }: { current: string }) {
   const multi = PATHS.multi(useMulti().tiles.map((x) => x.key))
   return (

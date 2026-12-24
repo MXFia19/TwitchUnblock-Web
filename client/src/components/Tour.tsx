@@ -11,7 +11,7 @@ import { isTv } from '../tv/remote'
 import { Icon } from './Icon'
 import { WelcomeArt } from './WelcomeArt'
 
-/** `at`: the data-tour it points to. without one it is a centered card */
+// at: the data-tour it points to, none for a centered card
 type Step = { at?: string; title: string; text: string }
 
 const steps = (): Step[] => [
@@ -24,7 +24,6 @@ const steps = (): Step[] => [
 
 const BUTTON = 'press h-10 rounded-full px-4 text-sm font-medium'
 
-/** a dark veil with a hole over the real thing, and a bubble next to it */
 export function Tour() {
   const { isOpen, step, side } = useTour()
   const titleId = useId()
@@ -36,7 +35,7 @@ export function Tour() {
   const all = steps()
   const { at, title, text } = all[step] ?? all[0]
   const isLast = step === all.length - 1
-  // the card's hole is closed over the first one
+  // without a target, the closed hole waits over the first one
   const near = at ?? all[1].at
 
   const place = useEffectEvent(() => {
@@ -125,7 +124,7 @@ const EDGE = 12
 
 const contentOf = (bubble: HTMLElement) => bubble.querySelector<HTMLElement>('.t-resize > div')!
 
-/** phones and computers have their own bars: the one on screen */
+// phones and computers have their own bars: the one on screen
 const find = (name: string) => [...document.querySelectorAll<HTMLElement>(`[data-tour~="${name}"]`)].find((el) => el.getClientRects().length)
 
 function placeTour(veil: HTMLElement, bubble: HTMLElement, name: string, isPointing: boolean) {
@@ -154,9 +153,9 @@ function placeTour(veil: HTMLElement, bubble: HTMLElement, name: string, isPoint
 
 const keep = (at: number, end: number) => Math.max(EDGE, Math.min(at, end - EDGE))
 
-/** all the screen but a rounded box. always the same commands, so it can animate */
+// always the same path commands, so it can animate
 function hole(x: number, y: number, w: number, h: number, radius: number) {
-  // safari turns an arc of 0 into a line, another command
+  // Safari turns an arc of 0 into a line, another command
   const r = Math.max(0.01, Math.min(radius, w / 2, h / 2))
   const corner = (dx: number, dy: number) => `a${r} ${r} 0 0 1 ${dx} ${dy}`
   return `path(evenodd, "M0 0H${innerWidth}V${innerHeight}H0Z M${x + r} ${y}h${w - 2 * r}${corner(r, r)}v${h - 2 * r}${corner(-r, r)}h${2 * r - w}${corner(-r, -r)}v${2 * r - h}${corner(r, -r)}Z")`

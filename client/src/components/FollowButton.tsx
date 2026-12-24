@@ -19,16 +19,14 @@ type Props = {
   isPlain?: boolean
 }
 
-/** follows on Twitch with the extension, and on this device without it */
 export function FollowButton(props: Props) {
   const me = useFollowingLogin()
   if (me === props.login) return null
   return me ? <TwitchFollow {...props} /> : <DeviceFollow {...props} />
 }
 
-type ToggleProps = { login: string; isOn: boolean; /** the list is still loading */ isUnknown?: boolean; isPlain?: boolean; isBusy?: boolean; onToggle: () => void }
+type ToggleProps = { login: string; isOn: boolean; isUnknown?: boolean; isPlain?: boolean; isBusy?: boolean; onToggle: () => void }
 
-/** once followed only the heart stays, with the bell beside it, as on Twitch */
 function Toggle({ login, isOn, isUnknown, isPlain, isBusy, onToggle }: ToggleProps) {
   return (
     <span aria-hidden={isUnknown} className="t-soft inline-flex shrink-0">
@@ -52,7 +50,7 @@ function Toggle({ login, isOn, isUnknown, isPlain, isBusy, onToggle }: TogglePro
   )
 }
 
-function UnfollowDialog({ login, text, children, isOpen, onClose }: { login: string; text: string; /** the button that does it */ children: ReactNode; isOpen: boolean; onClose: () => void }) {
+function UnfollowDialog({ login, text, children, isOpen, onClose }: { login: string; text: string; children: ReactNode; isOpen: boolean; onClose: () => void }) {
   return (
     <Dialog isOpen={isOpen} onClose={onClose} title={t('unfollow_title', { c: login })}>
       <p className="mt-1 text-pretty text-sm text-muted">{text}</p>
@@ -66,7 +64,7 @@ function UnfollowDialog({ login, text, children, isOpen, onClose }: { login: str
 
 const useIsLocal = (login: string) => useSyncExternalStore(subscribeFollows, followedLogins).includes(login)
 
-/** without the extension, a channel followed on Twitch is left there */
+// without the extension, a channel followed on Twitch is left there
 function DeviceFollow({ login, followed, isPlain }: Props) {
   const isLocal = useIsLocal(login)
   // just unfollowed: the list takes a moment to catch up

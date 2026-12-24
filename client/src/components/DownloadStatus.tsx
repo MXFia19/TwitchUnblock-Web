@@ -5,7 +5,6 @@ import { cn } from '../lib/cn'
 const PENDING = ['running', 'stopped', 'saving']
 const TURN = 2 * Math.PI * 9
 
-/** the download in progress, from any page */
 export function DownloadStatus() {
   const job = useDownload()
   if (!job || !PENDING.includes(job.state)) return null

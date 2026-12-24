@@ -17,7 +17,6 @@ type Status = 'loading' | 'playing' | 'missing' | 'error'
 
 type Props = { slug: string; login: string; followed: Async<Channel[]> }
 
-/** a clip, with the chat of the video it was cut from */
 export function WatchClip({ slug, login, followed }: Props) {
   const [status, setStatus] = useState<Status>('loading')
   const [clip, setClip] = useState<ClipInfo | null>(null)
@@ -58,7 +57,6 @@ type Callbacks = FrameControls & {
 
 function mountClip(hosts: Hosts, slug: string, cb: Callbacks): () => void {
   let isCurrent = true
-  /** where the clip starts in its video */
   let offset: number | null = null
 
   const { player, release: releasePlayer } = mountPlayer(hosts.player, {
@@ -85,7 +83,6 @@ function mountClip(hosts: Hosts, slug: string, cb: Callbacks): () => void {
 
   getClip(slug).then((clip) => {
     if (!isCurrent) return
-    // no chat without its video
     if (!clip?.video) cb.setChat(false)
     if (!clip) return cb.setStatus('missing')
     const { channel, video } = clip
@@ -134,7 +131,6 @@ function ClipHeader({ slug, clip, followed, position }: HeaderProps) {
       )}
       actions={(
         <>
-          {/* picks the video up where the clip is */}
           {video && <button type="button" onClick={() => navigate(PATHS.video(video.id, channel.login, video.offset + position()))} className={ACTION}>{t('full_vod')}</button>}
           <DownloadButton clip={clip} />
           <FollowButton key={channel.login} login={channel.login} followed={followed} />

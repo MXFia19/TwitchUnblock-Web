@@ -10,16 +10,15 @@ type Props = {
   children?: ReactNode
 }
 
-/** on phones it leaves the flow to slide down, so it keeps its height */
+// on phones it leaves the flow to slide down, so it keeps its height
 function keepHeight(slide: HTMLElement | null) {
   if (!slide) return
-  // every message inherits it: beside the video it isn't used, and there it stalled each click
+  // every message inherits it: set beside the video too, it stalled each click
   const observer = new ResizeObserver(() => { if (!WIDE.matches) slide.style.setProperty('--chat-h', `${slide.offsetHeight}px`) })
   observer.observe(slide)
   return () => observer.disconnect()
 }
 
-/** the chat beside the video, or under it on phones. it slides out of the window */
 export function ChatPanel({ isOpen, isTheatre, host, children }: Props) {
   return (
     <div ref={keepHeight} inert={!isOpen} data-open={isOpen} className="chat-slide flex min-h-0 lg:shrink-0">

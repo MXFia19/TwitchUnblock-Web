@@ -6,17 +6,16 @@ import { Button } from './DownloadSetup'
 
 type State = 'idle' | 'moving' | 'done' | 'move_blocked' | 'move_failed'
 
-/** time to read that it worked */
 const RELOAD_MS = 900
 
 const other = otherSite()
 
-/** the site has two addresses and the browser keeps their data apart: brings it here or takes it there */
+// the site has two addresses, and the browser keeps their data apart
 export function MoveData() {
   const [state, setState] = useState<State>('idle')
   if (!other) return null
 
-  // the window opens during the click, or the browser blocks it
+  // the window has to open during the click, or the browser blocks it
   const move = async (run: () => Promise<void>) => {
     setState('moving')
     try {

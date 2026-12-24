@@ -7,7 +7,6 @@ import { SubMenu } from './SubMenu'
 
 const accentName = (a: Accent) => (a === 'teal' ? ui('accentCyan') : t(`accent_${a}`))
 
-/** native radios, so the arrows work. it stays open, to try several */
 export function ThemeMenu() {
   const accent = useAccent()
   const background = useBackground()
@@ -39,7 +38,6 @@ export function ThemeMenu() {
   )
 }
 
-/** its darkest and its lightest tone. auto: half dark, half light */
 const Sample = ({ background: b }: { background: Background }) => (
   <span className="flex size-5 shrink-0 overflow-hidden rounded-full border border-line-strong">
     <span data-bg={b === 'auto' ? 'dark' : b} className="flex-1 bg-bg" />

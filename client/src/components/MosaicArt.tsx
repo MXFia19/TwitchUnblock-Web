@@ -6,11 +6,9 @@ const W = 160
 const H = 90
 const GAP = 16
 
-/** a place in the mosaic */
 const at = (column: number, row: number) => ({ x: column * (W + GAP), y: row * (H + GAP), width: W, height: H })
 const FREE = at(1, 1)
 
-/** isometric mosaic: three videos, the violet one sounding, and a place to fill */
 export function MosaicArt({ className }: { className?: string }) {
   return (
     <svg viewBox="-190 -36 480 312" aria-hidden="true" fill="none" strokeLinecap="round" strokeLinejoin="round" className={className}>

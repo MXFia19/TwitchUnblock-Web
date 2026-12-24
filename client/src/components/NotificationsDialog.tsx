@@ -14,7 +14,6 @@ import { Icon } from './Icon'
 import { RadioChips } from './RadioChips'
 import { Toggle } from './Toggle'
 
-/** a notification when a followed channel goes live. on an iPhone, how to install the site first */
 export function NotificationsDialog({ channels }: { channels: Async<Channel[]> }) {
   const { isOpen } = usePush()
   return (
@@ -81,7 +80,6 @@ function Notifications({ channels }: { channels: Async<Channel[]> }) {
   )
 }
 
-/** where a tapped notification opens */
 function OpenIn() {
   const { prefs, savePrefs } = playerPrefs()
   const [app, setApp] = useState((prefs.notifApp as string | null) ?? '')
@@ -98,7 +96,6 @@ function OpenIn() {
   )
 }
 
-/** a search only earns its place in a long list */
 const SEARCH_FROM = 8
 
 const lightRows = (list: HTMLUListElement | null) => (list ? hoverBackground(list, 'inset-x-1.5 rounded-lg bg-raised', 'button') : undefined)

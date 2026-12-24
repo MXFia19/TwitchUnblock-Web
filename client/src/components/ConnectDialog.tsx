@@ -12,7 +12,6 @@ import { PrefSwitch } from './Settings'
 import { SlidePages } from './SlidePages'
 import { Spinner } from './Spinner'
 
-/** the extension and what it brings: drops, the chat badge and the yearly recap */
 export function ConnectDialog() {
   const { isOpen, opened, view } = useConnectDrawer()
   const { availability, session, version } = useConnect()
@@ -29,7 +28,6 @@ export function ConnectDialog() {
     </Dialog>
   )
 }
-
 
 const lightRows = (list: HTMLElement | null) => (list ? hoverBackground(list, 'inset-x-1.5 rounded-lg bg-raised', 'button') : undefined)
 

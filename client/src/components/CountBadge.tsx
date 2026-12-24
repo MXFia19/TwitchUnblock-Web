@@ -1,7 +1,6 @@
 import NumberFlow from '@number-flow/react'
 import { useState } from 'react'
 
-/** notification badge (03), over the top right corner of an icon */
 export function CountBadge({ count }: { count: number }) {
   // on the way out it still shows the last number
   const [shown, setShown] = useState(count)

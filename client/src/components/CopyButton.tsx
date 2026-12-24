@@ -5,9 +5,7 @@ import { Icon } from './Icon'
 
 type Props = {
   text: () => string
-  /** its name and tooltip */
   label: string
-  /** read aloud once copied. on screen the check says it */
   done: string
   icon?: IconName
   /** no clipboard permission */
@@ -15,7 +13,6 @@ type Props = {
   className: string
 }
 
-/** its icon turns into a check for a moment */
 export function CopyButton({ text, label, done, icon = 'copy', onFail, className }: Props) {
   const [copies, setCopies] = useState(0)
   useEffect(() => {

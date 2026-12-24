@@ -4,9 +4,8 @@ import { cn } from '../lib/cn'
 import { closeDialog, openDialog, resizeToContent } from '../lib/surface'
 import { Icon } from './Icon'
 
-type Props = { isOpen: boolean; onClose: () => void; title: string; subtitle?: string; onBack?: () => void; /** rises from the bottom edge and stays on it */ isDrawer?: boolean; children: ReactNode }
+type Props = { isOpen: boolean; onClose: () => void; title: string; subtitle?: string; onBack?: () => void; isDrawer?: boolean; children: ReactNode }
 
-/** a centered window or a drawer. native: Esc and focus come for free, and its height follows the content */
 export function Dialog({ isOpen, onClose, title, subtitle, onBack, isDrawer, children }: Props) {
   const titleId = useId()
   const dialog = useRef<HTMLDialogElement>(null)
@@ -21,7 +20,7 @@ export function Dialog({ isOpen, onClose, title, subtitle, onBack, isDrawer, chi
       onClose={onClose}
       // a dismissed file picker sends its own cancel up here
       onCancel={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); onClose() } }}
-      // the backdrop belongs to the dialog itself
+      // a press on the backdrop lands on the dialog itself
       onPointerDown={(e) => { if (e.target === e.currentTarget) onClose() }}
       className={cn(
         't-dialog m-auto w-[min(480px,calc(100vw-24px))] overflow-hidden rounded-2xl bg-panel text-fg shadow-float ring-1 ring-line',

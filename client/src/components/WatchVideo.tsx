@@ -26,7 +26,6 @@ type Status = 'loading' | 'playing' | 'missing' | 'error'
 
 type Props = { id: string; login: string; at: number | null; collection: string; followed: Async<Channel[]> }
 
-/** a recorded video with its chat. from a collection, the next one follows */
 export function WatchVideo({ id, login, at, collection, followed }: Props) {
   const [status, setStatus] = useState<Status>('loading')
   const [info, setInfo] = useState<VideoInfo | null>(null)
@@ -50,7 +49,7 @@ export function WatchVideo({ id, login, at, collection, followed }: Props) {
     setStatus('loading')
     setAttempt((n) => n + 1)
   }
-  // the previous page's button comes here
+  // the previous page's download button lands here
   useEffect(() => {
     const url = new URL(location.href)
     if (!info || status !== 'playing' || !url.searchParams.has('download')) return
@@ -82,7 +81,6 @@ export function WatchVideo({ id, login, at, collection, followed }: Props) {
 }
 
 type Source = { id: string; login: string; at: number | null }
-/** what is playing, for the download window */
 type Playback = LiveLinks & { seconds: number; chapters: Promise<VideoMarkers['chapters']> }
 type Callbacks = FrameControls & { setStatus: (s: Status) => void; setInfo: (i: VideoInfo | null) => void; playback: Playback; onEnded: () => void }
 
@@ -98,7 +96,7 @@ function mountVideo(hosts: Hosts, source: Source, cb: Callbacks): () => void {
   Object.assign(current, { links: {}, variants: undefined, seconds: 0, chapters: Promise.resolve([]) })
   cb.setStatus('loading')
 
-  /** links through another worker, or the same ones again so the player retries */
+  // links through another worker, or the same ones again so the player retries
   const switchWorker = (base: string) => {
     if (Date.now() - lastSwitch < SWITCH_EVERY_MS || !hasOtherWorker(base)) return false
     lastSwitch = Date.now()
@@ -177,7 +175,6 @@ async function startVideo({ id, login, at }: Source, { player, chat, current, cb
   ])
   if (!isCurrent()) return
   cb.setInfo(info)
-  // the stats leave out the unlisted ones
   if (!isUnlisted(id)) countPlay(typeof links !== 'string' && hasLinks(links) ? 'vod' : 'vod_fail')
   if (typeof links === 'string' || !hasLinks(links)) {
     logError('vod', `${id} : ${typeof links === 'string' ? links : links.error || 'aucun lien'}`)

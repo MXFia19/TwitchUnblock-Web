@@ -1,10 +1,8 @@
 import { useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react'
 import { getVideoStoryboard, paintStoryboard, storyboardSheet, type Storyboard } from '../engine'
 
-/** a pointer passing by loads nothing */
 const STAY_MS = 350
 
-/** the mouse stays on the card. a finger does not hover */
 function useStay(spot: RefObject<HTMLElement | null>, onStay: (left: AbortSignal) => void, onMove?: (x: number) => void) {
   const stay = useEffectEvent(onStay)
   const move = useEffectEvent((x: number) => onMove?.(x))
@@ -34,10 +32,9 @@ async function loadImage(src: string) {
   await image.decode()
 }
 
-/** the live as it is now. a picture and not a video: each video would cost the relay dozens of requests */
+// a picture and not a video: each video would cost the relay dozens of requests
 export function LivePreview({ thumb }: { thumb: string }) {
   const spot = useRef<HTMLSpanElement>(null)
-  // the previous one stays below while the new one fades in
   const [pictures, setPictures] = useState<string[]>([])
   useStay(spot, async (left) => {
     const now = `${thumb}${thumb.includes('?') ? '&' : '?'}tu=${Math.floor(Date.now() / 60_000)}`
@@ -56,13 +53,12 @@ export function LivePreview({ thumb }: { thumb: string }) {
 
 const LAYER = 'pointer-events-none absolute inset-x-0 bottom-0 overflow-hidden opacity-0 transition-opacity duration-200 ease-out data-shown:opacity-100'
 
-/** the mouse runs through the video, from its start on the left to its end on the right */
 export function VideoPreview({ id, length }: { id: string; length: number }) {
   const spot = useRef<HTMLSpanElement>(null)
   const frame = useRef<HTMLSpanElement>(null)
   const bar = useRef<HTMLSpanElement>(null)
   const board = useRef<Storyboard | null>(null)
-  /** sheets asked for, true once they can be painted */
+  // sheets asked for, true once they can be painted
   const sheets = useRef(new Map<string, boolean>())
   const x = useRef(0)
   const isHere = useRef(false)
@@ -79,7 +75,6 @@ export function VideoPreview({ id, length }: { id: string; length: number }) {
       paintStoryboard(frame.current, sb, at, box.width)
       setIsShown(true)
     } else if (!sheets.current.has(sheet)) {
-      // the last frame stays meanwhile
       sheets.current.set(sheet, false)
       loadImage(sheet).then(() => { sheets.current.set(sheet, true); paint() }, () => sheets.current.delete(sheet))
     }

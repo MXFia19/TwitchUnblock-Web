@@ -13,7 +13,6 @@ import { Settings } from './Settings'
 const MENU_ID = 'account-menu'
 const TEXT_BUTTON = 'press h-9 whitespace-nowrap rounded-full bg-surface px-4 text-sm font-medium text-fg shadow-field hover:bg-raised'
 
-/** account and settings in one menu. signed out, it only holds the settings */
 export function AccountButton() {
   const session = useSession()
   const unread = useUnread()
@@ -47,7 +46,6 @@ export function AccountButton() {
   )
 }
 
-/** native popover: Esc, click outside and focus come for free */
 function AccountMenu({ login, avatar }: { login: string | null; avatar: string }) {
   return (
     <div

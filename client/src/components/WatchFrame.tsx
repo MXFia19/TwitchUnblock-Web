@@ -20,16 +20,14 @@ export type FrameControls = {
 }
 
 type Props = {
-  /** puts the engine's player and chat in place and returns its cleanup. must be stable */
+  /** puts the player and chat in place and returns its cleanup. must be stable */
   mount: (hosts: Hosts, controls: FrameControls) => () => void
   overlay: ReactNode
-  /** nothing to play yet, and the header may still be on its way */
   isLoading: boolean
   header: ReactNode
   about: ReactNode
 }
 
-/** the engine's player and chat in our layout, for streams and videos */
 export function WatchFrame({ mount, overlay, isLoading, header, about }: Props) {
   const frame = useRef<HTMLDivElement>(null)
   const playerHost = useRef<HTMLDivElement>(null)
@@ -60,11 +58,9 @@ export function WatchFrame({ mount, overlay, isLoading, header, about }: Props) 
     return unmount
   }, [mount, toggleTheatre])
 
-  // 12 px to the edges and between panels, like the sidebar
   return (
     <div className={cn('relative flex h-full flex-col overflow-clip md:-ms-[276px] md:ps-[276px] lg:flex-row lg:pb-3 lg:pe-3 lg:ps-[288px]', isTheatre && 'lg:bg-black lg:pb-0 lg:pe-0 lg:ps-[276px]')}>
-      {/* both reach under the sidebar, and this one under the chat too: the video is not cut while
-          they trade places */}
+      {/* reaches under the sidebar and the chat: the video is not cut while they move */}
       <div className={cn('lg:-me-[352px] lg:-ms-[288px] lg:min-w-0 lg:flex-1 lg:overflow-y-auto lg:pe-[352px] lg:ps-[288px]', isChatOpen ? 'shrink-0' : 'max-lg:min-h-0 max-lg:flex-1 max-lg:overflow-y-auto')}>
         <div
           ref={frame}
@@ -80,7 +76,7 @@ export function WatchFrame({ mount, overlay, isLoading, header, about }: Props) 
         </div>
         <div className={cn(isTheatre && 'lg:hidden')}>
           {(isLoading || header) && <SkeletonReveal isLoading={!header} skeleton={<HeaderSkeleton />}>{header}</SkeletonReveal>}
-          {/* on phones the chat takes this space: it shows once the chat is closed */}
+          {/* on phones the chat takes this space */}
           <div data-glide className={cn(isChatOpen && 'max-lg:hidden')}>{about}</div>
         </div>
       </div>

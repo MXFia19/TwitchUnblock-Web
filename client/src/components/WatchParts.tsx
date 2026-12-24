@@ -7,7 +7,7 @@ import { Spinner } from './Spinner'
 
 export const ACTION = 'press inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-full bg-surface px-4 text-sm font-medium shadow-field hover:bg-raised'
 
-/** always there, so it can fade out over the first frame */
+// always mounted, so it can fade out over the first frame
 export function WatchLoading({ isLoading }: { isLoading: boolean }) {
   return (
     <div role="status" className={cn('watch-loading absolute inset-0 grid place-items-center bg-black', !isLoading && 'is-done')}>
@@ -17,7 +17,6 @@ export function WatchLoading({ isLoading }: { isLoading: boolean }) {
   )
 }
 
-/** over the player when there is nothing to play. a link out, or a retry */
 export function WatchMessage({ title, body, link, onRetry }: { title: string; body?: string; link?: { href: string; label: string }; onRetry?: () => void }) {
   return (
     <div className="watch-message absolute inset-0 grid place-items-center bg-panel p-6 text-center">
@@ -35,17 +34,15 @@ type HeaderProps = {
   channel: { login: string; name: string; avatar: string }
   isLive?: boolean
   title?: string
-  /** under the title: category, tags, date… */
   meta?: ReactNode
   actions: ReactNode
-  /** under the buttons */
   stats?: ReactNode
 }
 
 const HEADER = 'mx-auto max-w-[calc((100dvh-200px)*16/9)] px-4 py-3 lg:px-0 lg:py-4'
 const COLUMNS = 'flex flex-wrap gap-3 sm:flex-nowrap'
 
-/** same measures as WatchHeader with a one-line title */
+// same measures as WatchHeader with a one-line title
 export function HeaderSkeleton() {
   return (
     <div className={cn(HEADER, COLUMNS)}>
@@ -60,7 +57,6 @@ export function HeaderSkeleton() {
   )
 }
 
-/** the name and photo open the channel's page */
 export function WatchHeader({ channel: c, isLive, title, meta, actions, stats }: HeaderProps) {
   const href = PATHS.videos(c.login)
   return (

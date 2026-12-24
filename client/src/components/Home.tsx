@@ -12,7 +12,6 @@ import { News } from './News'
 import { ScrollMask } from './ScrollMask'
 import { SkeletonReveal } from './SkeletonReveal'
 
-/** more than this is too long to browse by hand */
 const MAX_LIVE_SLIDES = 20
 
 type Props = { channels: Async<Channel[]> }
@@ -45,7 +44,6 @@ function LiveSection({ channels }: { channels: Async<Channel[]> }) {
   )
 }
 
-/** your live channels, or the most watched in your language */
 function LiveContent({ channels }: { channels: Async<Channel[]> }) {
   const live = channels.status === 'ready' ? channels.data.flatMap((c): Stream[] => (c.stream ? [c.stream] : [])) : []
   if (!live.length) return <TopLive followed={channels} />

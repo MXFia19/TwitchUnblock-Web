@@ -3,7 +3,6 @@ import { cn } from '../lib/cn'
 
 type Tab = { label: string; href: string; isCurrent?: boolean }
 
-/** sliding tabs (16) */
 export function Tabs({ tabs, label }: { tabs: Tab[]; label: string }) {
   const nav = useRef<HTMLElement>(null)
   const pill = useRef<HTMLSpanElement>(null)
@@ -16,16 +15,14 @@ export function Tabs({ tabs, label }: { tabs: Tab[]; label: string }) {
     const place = (isSliding: boolean) => {
       const width = `${current.offsetWidth}px`
       const transform = `translateX(${current.offsetLeft}px)`
-      // there, or on its way
       if (el.style.width === width && el.style.transform === transform) return
       if (!isSliding) el.style.transition = 'none'
       Object.assign(el.style, { width, transform })
       void el.offsetWidth
       el.style.transition = ''
-      // on phones they do not all fit
       nav.current?.scrollTo({ left: current.offsetLeft - current.offsetWidth })
     }
-    // it slides to another tab, and sticks to its own when the row changes around it
+    // slides to another tab, but sticks to its own when the row changes around it
     place(Boolean(shown.current) && shown.current !== current)
     shown.current = current
     const observer = new ResizeObserver(() => place(false))

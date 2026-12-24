@@ -4,7 +4,7 @@ import { ENTER, TIMING } from '../lib/iconSwap'
 import { useSwitched } from '../lib/useSwitched'
 import { Icon } from './Icon'
 
-/** the filled pin of a pinned channel. always there, so it can leave too */
+// always mounted, so it can animate out
 export function PinMark({ isOn, className }: { isOn: boolean; className?: string }) {
   const mark = useRef<HTMLSpanElement>(null)
   useSwitched(isOn, () => mark.current?.animate(isOn ? ENTER : ENTER.toReversed(), TIMING))

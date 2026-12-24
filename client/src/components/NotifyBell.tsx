@@ -5,7 +5,6 @@ import { isTv } from '../tv/remote'
 import { Icon } from './Icon'
 import { ACTION } from './WatchParts'
 
-/** whether this channel notifies when it goes live. it comes and leaves with the follow */
 export function NotifyBell({ login, isShown }: { login: string; isShown: boolean }) {
   const { isOn, muted } = usePush()
   if (isTv) return null
@@ -17,7 +16,6 @@ export function NotifyBell({ login, isShown }: { login: string; isShown: boolean
     if (isNotified) next.add(login)
     else next.delete(login)
     if (next.size !== muted.size) setMuted(next)
-    // the browser has to allow them first
     if (!isOn) openNotifications()
   }
 

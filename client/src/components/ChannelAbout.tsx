@@ -11,7 +11,6 @@ import { SkeletonReveal } from './SkeletonReveal'
 
 const isWeb = (url: string | null): url is string => /^https?:\/\//i.test(url ?? '')
 
-/** what Twitch lists under the player: bio, followers, links and panels. null login: not known yet */
 export function ChannelAbout({ login, name }: { login: string | null; name: string }) {
   const load = useCallback(() => getChannelAbout(login!), [login])
   const about = useAsync(login ? load : null)
@@ -81,7 +80,7 @@ function Panel({ panel: p }: { panel: TextPanel }) {
   )
 }
 
-/** Twitch only lets its own site embed extensions, so this shows the author's sample picture and opens the real one there */
+// Twitch only lets its own site embed extensions, so this shows a sample picture
 function ExtensionCard({ panel: p }: { panel: ExtensionPanel }) {
   const [failed, setFailed] = useState(0)
   const picture = p.screenshots[failed]
@@ -95,7 +94,7 @@ function ExtensionCard({ panel: p }: { panel: ExtensionPanel }) {
         {/* the button below is the same link, with a name */}
         <a {...link} aria-hidden="true" tabIndex={-1} className="block bg-surface">
           {picture
-            // 4:3 is the size Twitch asks for: it holds the height until the picture loads
+            // 4:3, the size Twitch asks authors for
             ? <img key={picture} src={picture} alt="" width={1024} height={768} loading="lazy" decoding="async" onError={next} className="w-full" />
             : <span className="flex h-36 items-center justify-center">
                 {hasIcon ? <img src={p.icon} alt="" decoding="async" onError={next} className="img-edge size-16 rounded-xl" /> : <Icon name="grid-2x2" className="size-10 text-muted" />}

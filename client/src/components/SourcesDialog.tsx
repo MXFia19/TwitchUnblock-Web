@@ -10,7 +10,6 @@ import { Dialog } from './Dialog'
 import { Icon } from './Icon'
 import { ACTION } from './WatchParts'
 
-/** which source plays first, and which ones follow if it fails */
 export function SourcesDialog() {
   const order = useSources()
   return (
@@ -64,7 +63,7 @@ function RemoveButton({ id }: { id: string }) {
   )
 }
 
-/** a luminous-ttv server of your own */
+// takes the address of a luminous-ttv server
 function AddSource() {
   const [text, setText] = useState('')
   const [isBad, setIsBad] = useState(false)
@@ -106,7 +105,7 @@ function AddSource() {
 function MoveButton({ id, by, isDisabled }: { id: string; by: 1 | -1; isDisabled: boolean }) {
   const move = ({ currentTarget: button }: MouseEvent<HTMLButtonElement>) => {
     moveItems(() => moveSource(id, by))
-    // at the end of the list it turns off: the keys stay on the same source
+    // at the end of the list it turns off: keep the focus on the same source
     if (button.disabled) button.parentElement?.querySelector<HTMLElement>('button:enabled')?.focus()
   }
   return (

@@ -20,14 +20,13 @@ import { PillRadios } from './PillRadios'
 import { SlidePages } from './SlidePages'
 import { Toggle } from './Toggle'
 
-/** the engine's texts start with an emoji */
+// the engine's texts start with an emoji
 const kindLabel = (kind: Kind) => t(`fb_${kind}`).replace(/^[^\p{L}]+/u, '')
 const statusLabel = (status = 'new') => t(`fb_status_${status}`)
 const when = (at: number) => new Date(at).toLocaleString(lang(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
 const DEPTH: Record<View['name'], number> = { form: 0, mine: 1, log: 1, thread: 2 }
 
-/** problems and ideas for the author, the ones sent and their replies */
 export function FeedbackDialog() {
   const { isOpen, opened, view, reports } = useFeedback()
   const thread = view.name === 'thread' ? reports.find((r) => r.id === view.id) : undefined
@@ -50,7 +49,6 @@ const LIST = 'relative isolate rounded-xl bg-surface p-1.5 shadow-field'
 
 const lightRows = (list: HTMLElement | null) => (list ? hoverBackground(list, 'inset-x-1.5 rounded-lg bg-raised', 'button') : undefined)
 
-/** what went wrong, next to the button */
 function Note() {
   const { note } = useFeedback()
   return note ? <p role="alert" className="text-pretty rounded-lg bg-live/15 px-3 py-2 text-sm">{note}</p> : null
@@ -89,7 +87,7 @@ function Form() {
   )
 }
 
-/** the text of each kind in the same place: the picked one fades in, and nothing around it moves */
+// all the texts share one cell, so nothing around them moves
 function PerKind({ text }: { text: (kind: Kind) => string }) {
   const { draft } = useFeedback()
   return (
@@ -166,7 +164,7 @@ function PageRow({ icon, label, count, isNew, onOpen }: PageRowProps) {
   )
 }
 
-// ── screenshots ──
+// screenshots
 
 type Where = 'draft' | 'reply'
 
@@ -208,7 +206,7 @@ function Photos({ where, photos, children }: { where: Where; photos: string[]; c
   )
 }
 
-// ── sent ──
+// sent
 
 function Mine() {
   const { reports } = useFeedback()
@@ -309,7 +307,7 @@ function Bubble({ message: m, report: r }: { message: Message; report: Report })
   )
 }
 
-// ── error log ──
+// error log
 
 const readLog = () => ((traceCount() ? journalLines().reverse() : errorLines().map(scrub)) as string[])
 

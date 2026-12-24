@@ -1,4 +1,3 @@
-/* once: winds up, claps, bounces, and opens again to where it rests */
 .clapper-bar { rotate: -16deg; animation: clap 1500ms 400ms; }
 @keyframes clap {
   0% { animation-timing-function: ease-out; }

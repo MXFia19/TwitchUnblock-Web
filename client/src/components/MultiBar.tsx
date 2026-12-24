@@ -17,10 +17,8 @@ type Props = {
   onTheatre: () => void
 }
 
-/** empty places to show: all of them would be clutter */
 const PLACES = Math.min(4, MAX_TILES)
 
-/** a place per video: the channels in it, then where the next one goes */
 export function MultiBar({ followed, isChatOn, onChat, isTheatre, onTheatre }: Props) {
   const { tiles, audible } = useMulti()
   const isEmpty = !tiles.length

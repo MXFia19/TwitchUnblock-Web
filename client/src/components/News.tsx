@@ -10,7 +10,7 @@ import { changeVote, closeNews, isOver, pick, reportKinds, useNews, vote, type A
 import { seeRecap, useRecapYear } from '../recap'
 import { Icon } from './Icon'
 
-/** transitions.dev: smooth out */
+// transitions.dev: smooth out
 const MOVE: Transition = { duration: 0.25, ease: [0.22, 1, 0.36, 1] }
 const FOLD = { initial: { height: 0, opacity: 0 }, animate: { height: 'auto', opacity: 1 }, exit: { height: 0, opacity: 0 }, className: 'overflow-hidden' }
 
@@ -18,7 +18,6 @@ const MAIN = 'bg-accent text-accent-fg shadow-depth hover:bg-accent-hover'
 const OTHER = 'bg-surface shadow-field hover:bg-raised'
 const BUTTON = 'press inline-flex h-9 items-center gap-2 rounded-full px-4 text-sm font-medium disabled:pointer-events-none disabled:opacity-50'
 
-/** on top of home: your yearly recap, and what the author has to say */
 export function News() {
   const { announcement, poll, closed } = useNews()
   const recapYear = useRecapYear()
@@ -61,10 +60,10 @@ const RecapCard = ({ year }: { year: number }) => (
   </Card>
 )
 
-/** by the language: the arabic text starts with a latin name, and auto would take that */
+// not auto in Arabic: the text starts with a Latin name
 const direction = () => (lang() === 'ar' ? 'rtl' : 'auto')
 
-/** the usual call for reports (worker.js) comes in english only, so the words are ours */
+// the worker sends this call in English only, so the words are ours
 const isHelpCall = (a: Announcement) => a.action === 'feedback' && /^Help (me|us) improve TwitchUnblock$/.test(a.title) && /every report counts/i.test(a.message)
 
 function AnnouncementCard({ announcement: a }: { announcement: Announcement }) {
@@ -88,7 +87,6 @@ function AnnouncementCard({ announcement: a }: { announcement: Announcement }) {
   )
 }
 
-/** the choices turn into the results in place: a bar grows behind each one */
 function PollCard({ poll }: { poll: Poll }) {
   const { mine, results, picks, isEditing, isSending, pollNote } = useNews()
   const hasEnded = poll.ended || isOver(poll)
@@ -129,9 +127,10 @@ function PollCard({ poll }: { poll: Poll }) {
   )
 }
 
-/** share: from 0 to 1, null while voting. aria-disabled, so the keyboard stays on it */
+// share: 0 to 1, null while voting
 type OptionProps = { label: string; isPicked: boolean; isLocked: boolean; share: number | null; onPick: () => void }
 
+// aria-disabled instead of disabled, so the keyboard stays on it
 function Option({ label, isPicked, isLocked, share, onPick }: OptionProps) {
   return (
     <button
@@ -170,7 +169,6 @@ function Note({ text }: { text: string }) {
   )
 }
 
-/** 25 min, 3 h, 2 days */
 function timeLeft(until: number) {
   const minutes = Math.max(1, Math.round((until - Date.now()) / 60_000))
   const [value, unit] = minutes < 60 ? [minutes, 'minute'] : minutes < 48 * 60 ? [Math.round(minutes / 60), 'hour'] : [Math.round(minutes / 1440), 'day']

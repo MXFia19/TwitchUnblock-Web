@@ -8,21 +8,20 @@ import { MoveData } from './MoveData'
 
 type Note = 'exported' | 'unreadable' | Added
 
-/** written on each render: the file can bring another language */
+// written on each render: the file can bring another language
 function noteText(note: Note) {
   if (note === 'exported') return t('export_done')
   if (note === 'unreadable') return t('import_bad')
   return ui('backupImported', { n: String(note.channels), v: String(note.videos) })
 }
 
-/** saves everything to a file, or brings it from one */
 export function BackupDialog() {
   const input = useRef<HTMLInputElement>(null)
   const [note, setNote] = useState<Note | null>(null)
 
   const isOpen = useBackupOpen()
   const [wasOpen, setWasOpen] = useState(isOpen)
-  // on the way in: on the way out it would shrink while it leaves
+  // cleared on the way in: on the way out it would shrink while it leaves
   if (isOpen !== wasOpen) {
     setWasOpen(isOpen)
     if (isOpen) setNote(null)
@@ -49,7 +48,7 @@ export function BackupDialog() {
         onChange={(e) => {
           const file = e.target.files?.[0]
           if (file) void load(file)
-          // the same file can be picked again
+          // emptied, so the same file can be picked again
           e.target.value = ''
         }}
       />

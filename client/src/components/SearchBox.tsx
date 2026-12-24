@@ -16,7 +16,6 @@ const MAX_CATEGORIES = 5
 
 type Results = { q: string; channels: ChannelHit[]; categories: Category[] } | null
 
-/** results are plain links in a native popover, so Tab, Enter and Esc just work */
 export function SearchBox() {
   const [q, setQ] = useState('')
   const [results, setResults] = useState<Results>(null)
@@ -28,7 +27,6 @@ export function SearchBox() {
   const pasted = pastedPath(query)
   const isStale = isOpen && !pasted && results?.q !== query
 
-  // one search per pause, not per letter
   useEffect(() => {
     if (query.length < 2 || pasted) return
     let isCurrent = true
@@ -53,7 +51,7 @@ export function SearchBox() {
   const onType = (value: string) => {
     setQ(value)
     if (value.trim().length < 2) return void close()
-    // a new search starts clean. refining one keeps the results until the new ones land
+    // refining a search keeps the old results until the new ones land
     if (!isOpen) setResults(null)
     open()
   }
@@ -71,7 +69,7 @@ export function SearchBox() {
     <>
       <label ref={box} data-tour="search" className="flex h-10 min-w-0 flex-1 cursor-text items-center gap-2 rounded-full bg-surface pl-4 pr-3 text-sm text-subtle shadow-field transition-shadow duration-150 focus-within:shadow-field-focus">
         <span className="sr-only">{t('search')}</span>
-        {/* placeholder=" " lets :placeholder-shown tell when it is empty */}
+        {/* the blank placeholder lets :placeholder-shown tell when it is empty */}
         <span className="relative flex min-w-0 flex-1">
           <input
             ref={input}
@@ -91,7 +89,6 @@ export function SearchBox() {
             <span className="truncate max-sm:hidden">{ui('searchPlaceholder')}</span>
           </span>
         </span>
-        {/* always mounted, so it can fade out too */}
         <button
           type="button"
           onClick={clear}

@@ -11,7 +11,6 @@ import { SkeletonReveal } from './SkeletonReveal'
 const MAX_ROWS = 20
 const PANEL = 'max-w-3xl divide-y divide-line overflow-hidden rounded-2xl bg-panel ring-1 ring-inset ring-line'
 
-/** a channel's next streams, in this device's time zone */
 export function ScheduleList({ login, schedule }: { login: string; schedule: Async<Schedule> }) {
   if (schedule.status === 'error') return <p className="text-pretty text-sm text-muted">{ui('loadFailed')}</p>
   return (

@@ -11,16 +11,14 @@ import './hero-carousel.css'
 
 const thumbAt = (url: string, size: string) => url.replace('440x248', size)
 
-/** two on each side, plus one hidden slot to enter and leave */
+// two on each side, plus one hidden slot to enter and leave
 const REACH = 3
-/** how far ahead images load */
 const PRELOAD = 5
 const SWIPE_PX = 40
 const MAX_TAGS = 3
-/** waits for the card to settle, so skipping past several loads none */
+// skipping past several cards loads no preview
 const PREVIEW_AFTER_MS = 500
 
-/** shortest way around: the list loops */
 function placeOf(i: number, center: number, total: number) {
   const ahead = (i - center + total) % total
   return ahead > total / 2 ? ahead - total : ahead
@@ -28,7 +26,6 @@ function placeOf(i: number, center: number, total: number) {
 
 type Props = { streams: Stream[]; label: string }
 
-/** the center stream plays muted, its neighbours peek out behind it */
 export function HeroCarousel({ streams, label }: Props) {
   // by channel, not index: the list refreshes and can reorder
   const [login, setLogin] = useState(streams[0].login)
@@ -57,7 +54,6 @@ export function HeroCarousel({ streams, label }: Props) {
   )
 }
 
-/** ← and → anywhere, except while typing or in an open menu */
 function useArrowKeys(section: RefObject<HTMLElement | null>, center: number, move: (step: number) => void) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -77,7 +73,6 @@ function useArrowKeys(section: RefObject<HTMLElement | null>, center: number, mo
   }, [section, center])
 }
 
-/** the tap that ends a swipe does not open the channel */
 function useSwipe(move: (step: number) => void) {
   const startX = useRef<number | null>(null)
   const hasSwiped = useRef(false)
@@ -102,7 +97,7 @@ function useSwipe(move: (step: number) => void) {
   }
 }
 
-/** the engine's 360p preview. it stops by itself when out of view */
+// the engine stops it by itself when out of view
 function usePreview(login: string, isCenter: boolean) {
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -117,7 +112,6 @@ function Slide({ stream: s, place, onPick }: { stream: Stream; place: number; on
   const isCenter = place === 0
   const box = usePreview(s.login, isCenter)
   const hasImage = Boolean(s.thumb) && Math.abs(place) <= PRELOAD
-  // a neighbour moves to the center instead of opening
   const pick = (e: MouseEvent) => {
     if (isCenter) return
     e.preventDefault()
@@ -169,7 +163,7 @@ function StreamInfo({ stream: s }: { stream: Stream }) {
 
 const soundIcon = (isOn: boolean) => icon(isOn ? 'volume' : 'mute', 20)
 
-/** the engine only says if it is pressed */
+// the engine only changes aria-pressed, so the icon follows it
 function followSound(button: HTMLButtonElement | null) {
   if (!button) return
   iconSwap(button)
@@ -178,7 +172,7 @@ function followSound(button: HTMLButtonElement | null) {
   return () => observer.disconnect()
 }
 
-/** the engine (chanpreview.js) shows it and toggles the sound */
+// chanpreview.js shows it and toggles the sound
 function SoundButton() {
   return (
     <button ref={followSound} dangerouslySetInnerHTML={{ __html: soundIcon(false) }} type="button" hidden className="hero-sound press absolute left-3 top-[calc(var(--card)*9/16-3.25rem)] grid size-10 place-items-center rounded-full bg-black/60 text-white *:[grid-area:1/1] hover:bg-black/80" />

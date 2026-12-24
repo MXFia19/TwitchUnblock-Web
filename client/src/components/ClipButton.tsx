@@ -19,7 +19,6 @@ function clipError(e: ConnectError) {
   return connectError(e, true)
 }
 
-/** clips what is on screen, with the extension */
 export function ClipButton({ login }: { login: string }) {
   const me = useActingLogin()
   const [isBusy, setIsBusy] = useState(false)

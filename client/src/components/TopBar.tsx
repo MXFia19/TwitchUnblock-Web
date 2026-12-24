@@ -21,7 +21,6 @@ export function TopBar({ current }: { current: string }) {
   return (
     <header data-chrome className="flex h-16 shrink-0 items-center gap-4 px-4 md:grid md:grid-cols-[minmax(max-content,1fr)_minmax(0,420px)_1fr] md:gap-6 md:px-6">
       <div className="flex min-w-0 items-center gap-6 lg:gap-10">
-        {/* centered over the photos of the sidebar, which has this same margin */}
         <HomeLink />
         <nav data-tour="browse" className="flex shrink-0 items-center gap-4 whitespace-nowrap max-md:hidden lg:gap-6">
           {nav(videos).map((item) => (

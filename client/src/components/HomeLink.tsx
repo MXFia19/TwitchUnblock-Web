@@ -5,7 +5,6 @@ import { Logo } from './Logo'
 const GAP = 20
 const EDGE = 8
 
-/** the logo. under the mouse its name comes out and the bar moves over, when there is room */
 export function HomeLink() {
   return (
     <a

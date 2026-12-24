@@ -4,7 +4,6 @@ import { PATHS } from '../router'
 import { Dialog } from './Dialog'
 import { EmptyState } from './EmptyState'
 
-/** what was hidden, to bring it back */
 export function HiddenDialog() {
   const channels = useHiddenChannels()
   const categories = useHiddenCategories()

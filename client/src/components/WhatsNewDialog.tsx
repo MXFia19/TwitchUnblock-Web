@@ -5,7 +5,6 @@ import { Dialog } from './Dialog'
 import { Button } from './DownloadSetup'
 import { Spinner } from './Spinner'
 
-/** what changed since the last visit, or in every version */
 export function WhatsNewDialog() {
   const { isOpen, isAll, entries, hasFailed } = useWhatsNew()
   return (
@@ -30,7 +29,7 @@ function Days({ entries }: { entries: Entry[] }) {
               <span className="text-xs tabular-nums text-subtle">{day.version}</span>
             </div>
             <ul className="mt-2 grid list-disc gap-2 ps-4 text-sm text-muted marker:text-subtle">
-              {/* the remote scrolls by going from one to the next */}
+              {/* the tv remote scrolls by going from one to the next */}
               {day.items.map((item) => <li key={item} tabIndex={isTv ? 0 : undefined} className="text-pretty wrap-anywhere">{item}</li>)}
             </ul>
           </section>
@@ -43,7 +42,6 @@ function Days({ entries }: { entries: Entry[] }) {
 
 const dayOf = (version: string) => version.slice(0, 10)
 
-/** several versions can come out the same day: together, under the newest */
 function byDay(entries: Entry[]) {
   const days: { version: string; items: string[] }[] = []
   for (const { version, items } of entries) {

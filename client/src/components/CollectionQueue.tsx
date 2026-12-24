@@ -11,7 +11,6 @@ import { PILL } from './VideoGrid'
 
 type Props = { collection: Async<Collection | null>; videoId: string }
 
-/** under the player: the collection it plays from, at the current video */
 export function CollectionQueue({ collection, videoId }: Props) {
   if (collection.status === 'error' || (collection.status === 'ready' && !collection.data)) return null
   const data = collection.status === 'ready' ? collection.data : null

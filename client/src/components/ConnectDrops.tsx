@@ -4,7 +4,6 @@ import { lang, t, ui } from '../i18n'
 import { ConnectAnswer, ErrorNote, LongList } from './ConnectAnswer'
 import { Icon } from './Icon'
 
-/** the campaigns of the account that are not over */
 export function ConnectDrops() {
   const { drops: stamp } = useConnectDrawer()
   const { data, error, reload } = useAnswer<Inventory>('drops.inventory', '{}', stamp)

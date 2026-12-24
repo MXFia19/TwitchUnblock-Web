@@ -3,7 +3,6 @@ import { cn } from '../lib/cn'
 
 type Props = { isLoading: boolean; skeleton: ReactNode; children: ReactNode; className?: string }
 
-/** skeleton reveal (14) in flow, for blocks whose height depends on the data */
 export function SkeletonReveal({ isLoading, skeleton, children, className }: Props) {
   // data already loaded: the page fades in on its own
   const [hasSkeleton, setHasSkeleton] = useState(isLoading)

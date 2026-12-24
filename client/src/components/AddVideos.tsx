@@ -14,8 +14,6 @@ export const ADD_ID = 'multi-add'
 
 type Props = { followed: Async<Channel[]>; hasButton: boolean }
 
-/** followed channels that are live, any other by name, or a video by its link.
- *  the empty page opens it with its own button, through ADD_ID */
 export function AddVideos({ followed, hasButton }: Props) {
   const [q, setQ] = useState('')
   const [found, setFound] = useState<{ q: string; channels: ChannelHit[] }>({ q: '', channels: [] })
@@ -34,13 +32,13 @@ export function AddVideos({ followed, hasButton }: Props) {
     return () => { isCurrent = false; clearTimeout(timer) }
   }, [query, isName])
 
-  // the empty page's button gives way to this one. with no room left there is none
+  // the button that opened it changes with the first video, and a full page has none
   const isFull = tiles.length > 0 && !hasButton
   useLayoutEffect(() => {
     const pop = document.getElementById(ADD_ID)
     if (!pop?.matches(':popover-open')) return
     if (!isFull) return place(pop)
-    // once the last check has drawn itself
+    // lets the last check finish drawing
     const timer = setTimeout(() => pop.hidePopover(), 500)
     return () => clearTimeout(timer)
   }, [hasButton, isFull])
@@ -133,7 +131,6 @@ export function AddVideos({ followed, hasButton }: Props) {
   )
 }
 
-/** under the button that opens it, or over it when the list would not fit */
 function place(pop: HTMLElement) {
   const button = document.querySelector(`[popovertarget="${ADD_ID}"]`)
   if (!button) return
@@ -144,7 +141,7 @@ function place(pop: HTMLElement) {
   pop.dataset.origin = isUp ? 'bottom-center' : 'top-center'
   pop.style.top = isUp ? 'auto' : `${r.bottom + 8}px`
   pop.style.bottom = isUp ? `${innerHeight - r.top + 8}px` : 'auto'
-  // for the list, without the 57 px of the field
+  // 57 px is the height of the field
   pop.style.setProperty('--room', `${Math.max(120, (isUp ? r.top : below) - 8 - 57 - 16)}px`)
   pop.style.left = `${Math.max(16, Math.min(r.left + r.width / 2 - width / 2, innerWidth - width - 16))}px`
 }

@@ -2,22 +2,20 @@ import { AnimatePresence, motion, MotionConfig } from 'motion/react'
 import { useState, type ReactNode } from 'react'
 import { SLIDE } from '../lib/slide'
 
-/** the button that opened a page leaves with the old one */
+// the button that opened a page leaves with the old one
 const takeFocus = (page: HTMLElement | null) => { if (page?.closest('dialog')?.open) page.focus({ preventScroll: true }) }
 
 type Props = {
-  /** goes up each time the drawer opens: its first page does not slide */
+  /** goes up each time the drawer opens, so its first page does not slide */
   opened: number
   id: string
-  /** deeper pages come from the right */
   depth: number
   children: ReactNode
 }
 
-/** the pages of a drawer */
 export function SlidePages({ opened, id, depth, children }: Props) {
   const [last, setLast] = useState({ id, depth, side: 1 })
-  // kept while rendering: the page that leaves needs it too
+  // set while rendering: the page that leaves needs the side too
   if (last.id !== id) setLast({ id, depth, side: depth < last.depth ? -1 : 1 })
   if (!opened) return null
   return (

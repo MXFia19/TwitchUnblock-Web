@@ -5,7 +5,6 @@ import { SharedLayoutBg } from './SharedLayoutBg'
 import { SubMenu } from './SubMenu'
 import { Toggle } from './Toggle'
 
-/** which links the top bar shows */
 export function HeaderMenu() {
   const hidden = useHiddenLinks()
   return (

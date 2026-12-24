@@ -13,17 +13,14 @@ const TEN_MIN = 600
 
 const pickQuality = (all: string[]) => all.find((q) => /^720p/i.test(q)) ?? all[0] ?? ''
 
-/** quality and part to download */
 export function DownloadSetup({ source: s }: { source: DownloadSource }) {
   const qualities = qualitiesOf(s.links)
   const [quality, setQuality] = useState(() => pickQuality(qualities))
   const plan = usePlan(s.links, quality)
   const [chosen, setChosen] = useState<Range>({ start: s.position >= 10 ? Math.floor(s.position) : 0, end: Infinity })
-  // chapters add up only after picking one
   const [isByChapter, setIsByChapter] = useState(false)
   const [restore, setRestore] = useState(true)
 
-  // the video's length shows the controls while the plan loads
   const duration = plan?.duration || s.length
   const range = clampRange(chosen, duration)
   const found = useAsync(useCallback(() => s.chapters, [s]))
@@ -92,7 +89,7 @@ export function DownloadSetup({ source: s }: { source: DownloadSource }) {
   )
 }
 
-/** undefined while it loads, null when that quality cannot be read */
+// undefined while it loads, null when that quality cannot be read
 function usePlan(links: Record<string, string>, quality: string): Plan | null | undefined {
   const [plans, setPlans] = useState<Record<string, Plan | null>>({})
   const url = links[quality]
@@ -138,7 +135,6 @@ const STEP = 'press grid h-9 cursor-pointer place-items-center px-2.5 text-xs fo
 
 type TimeFieldProps = { label: string; value: number; onChange: (seconds: number) => void }
 
-/** typed as 1:02:03, or a minute at a time */
 function TimeField({ label, value, onChange }: TimeFieldProps) {
   const [draft, setDraft] = useState<string | null>(null)
   const commit = () => {
@@ -184,7 +180,6 @@ function Slider({ range, duration, onChange }: SliderProps) {
 
 type ButtonProps = { onClick?: () => void; children: ReactNode; isMain?: boolean; isDisabled?: boolean; isSubmit?: boolean }
 
-/** a link that looks like the main button */
 export const MAIN_LINK = 'press flex h-10 w-full items-center justify-center rounded-full bg-accent px-4 text-sm font-medium text-accent-fg shadow-depth hover:bg-accent-hover'
 
 export function Button({ onClick, children, isMain, isDisabled, isSubmit }: ButtonProps) {

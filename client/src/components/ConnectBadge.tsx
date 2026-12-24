@@ -9,7 +9,6 @@ import { Icon } from './Icon'
 type Badge = { badgeSet: string; badgeVersion: string; key: string; title: string; imageUrl: string | null }
 type Badges = { available: Badge[]; selected: string | null }
 
-/** the badge next to the name in chat, everywhere and in the channel being watched */
 export function ConnectBadge() {
   const { mismatch } = useConnect()
   const route = routeOf(new URL(useHref(), location.origin))
@@ -25,7 +24,7 @@ export function ConnectBadge() {
   )
 }
 
-/** Twitch's own 72 px version */
+// the /3 at the end is Twitch's 72 px version
 const large = (url: string) => (/^https:\/\/static-cdn\.jtvnw\.net\/badges\/v1\/[\w-]+\/1$/.test(url) ? `${url.slice(0, -1)}3` : url)
 
 function Group({ title, channel }: { title: string; channel?: string }) {
@@ -59,7 +58,6 @@ function Group({ title, channel }: { title: string; channel?: string }) {
               <input type="radio" name={`badge-${channel ?? 'all'}`} checked={b.key === selected} onChange={() => pick(b)} className="sr-only" />
               {b.imageUrl ? <img src={large(b.imageUrl)} alt="" className="size-9 object-contain" /> : <Icon name="award" className="size-9 text-muted" />}
               <span className="w-full truncate text-center text-xs text-muted">{b.title}</span>
-              {/* the check pops in on the picked one */}
               <span aria-hidden="true" className={cn('absolute right-1.5 top-1.5 grid size-4 place-items-center rounded-full bg-accent text-accent-fg transition-[scale,opacity] duration-150 ease-out motion-reduce:transition-none', b.key !== selected && 'scale-50 opacity-0')}><Icon name="check" className="size-3" /></span>
             </label>
           ))}

@@ -3,7 +3,6 @@ import { Icon } from './Icon'
 
 type Props = { name: string; label: string; options: { id: string; label: string; icon: IconName }[]; value: string; onChange: (id: string) => void }
 
-/** one of a few, with a pill that slides to it (tabs sliding, 16). native radios, so the arrows work */
 export function PillRadios({ name, label, options, value, onChange }: Props) {
   const picked = options.findIndex((o) => o.id === value)
   return (

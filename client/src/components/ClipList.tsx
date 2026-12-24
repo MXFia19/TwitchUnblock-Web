@@ -13,7 +13,6 @@ import { VideoCard } from './VideoGrid'
 
 const clipId = (c: Clip) => c.slug
 
-/** a channel's clips, most watched first */
 export function ClipList({ login, range }: { login: string; range: ClipRange }) {
   const load = useCallback((cursor: unknown) => getClips(login, range, cursor), [login, range])
   const pages = usePages(load, clipId)

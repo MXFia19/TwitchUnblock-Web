@@ -22,13 +22,10 @@ import { SharedLayoutBg } from './SharedLayoutBg'
 import { ThemeMenu } from './ThemeMenu'
 import { Toggle } from './Toggle'
 
-/** engine preferences (store.js) that can change here */
 type PrefKey = 'lowLatency' | 'clickPause' | 'bgDataSaver' | 'adBackup' | 'vodProgress' | 'autoRaid' | 'hideCommands' | 'chatSync' | 'timestamps' | 'hideBots' | 'hideGiftSubs' | 'hideWatchStreaks' | 'plainHighlights' | 'showRecommendations' | 'syncSettings' | 'shareUsage' | 'higherQualities' | 'subAdFree'
 
-/** label is an i18n.js key */
 type Row = { key: PrefKey; label: string; icon: IconName }
 
-/** the player's, the chat's, then the rest */
 const SWITCHES: Row[] = [
   { key: 'lowLatency', label: 'low_latency', icon: 'zap' },
   { key: 'clickPause', label: 'click_pause', icon: 'circle-pause' },
@@ -50,11 +47,9 @@ const USAGE: Row = { key: 'shareUsage', label: 'share_usage', icon: 'chart-colum
 
 const line = (key: string) => <div key={key} className="pointer-events-none my-1 h-px bg-line" />
 
-/** switches, then menus, then what opens its own window */
 export function Settings() {
   const isSignedIn = useSession().status === 'in'
   const unread = useUnread()
-  // from the chat, the apps or the previous page: the way to bring it back
   const hasHidden = useHasHidden()
   const { availability, update } = useConnect()
   const hasConnect = canInstall || availability === 'on' || availability === 'off'
@@ -81,7 +76,7 @@ export function Settings() {
 }
 
 const HINTS = { lowLatency: 'lowLatencySub', bgDataSaver: 'bgSaverSub', adBackup: 'adBackupSub', chatSync: 'chatSyncSub', syncSettings: 'syncSettingsSub', shareUsage: 'shareUsageSub', higherQualities: 'higherQualitiesSub', subAdFree: 'subAdFreeSub' } as const
-/** what leaves the device has to be readable without a mouse too */
+// what leaves the device has to be readable without a mouse too
 const LEAVES_DEVICE: PrefKey[] = ['syncSettings', 'shareUsage']
 
 export function PrefSwitch({ row, onChange }: { row: Row; onChange?: (isOn: boolean) => void }) {
@@ -118,7 +113,6 @@ export function PrefSwitch({ row, onChange }: { row: Row; onChange?: (isOn: bool
 
 type WindowRowProps = { icon: IconName; label: string; count?: number; isNew?: boolean; onOpen: () => void }
 
-/** opens its own window */
 function WindowRow({ icon, label, count = 0, isNew, onOpen }: WindowRowProps) {
   return (
     <button type="button" aria-haspopup="dialog" onClick={onOpen} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium">
