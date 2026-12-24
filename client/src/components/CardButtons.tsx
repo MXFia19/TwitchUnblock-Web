@@ -1,9 +1,9 @@
 import { useRef, type MouseEvent, type ReactNode, type Ref } from 'react'
 import type { IconName } from '../icons'
-import { isStill } from '../chat/chat-motion'
 import type { Category, Stream } from '../engine'
 import { t } from '../i18n'
 import { cn } from '../lib/cn'
+import { hideCard } from '../lib/hideCard'
 import { TIMING } from '../lib/iconSwap'
 import { moveItems } from '../lib/moveItems'
 import { undoToast } from '../lib/undoToast'
@@ -61,18 +61,6 @@ export function PinButton({ login, name, isQuiet, className }: PinProps) {
       <PinMark isOn={isPinned} className="absolute size-[18px] text-accent-hi pointer-coarse:size-4" />
     </CardButton>
   )
-}
-
-/** the card fades away, then the rest closes the gap */
-async function hideCard(button: HTMLElement, hide: () => void) {
-  const card = button.closest('li')
-  // from the keyboard, the next card takes the focus
-  const next = button.matches(':focus-visible') ? card?.nextElementSibling ?? card?.previousElementSibling : null
-  const fade = isStill() ? null : card?.animate([{}, { opacity: 0, transform: 'scale(0.96)' }], { duration: 150, easing: 'ease-out', fill: 'forwards' })
-  await fade?.finished
-  moveItems(hide)
-  fade?.cancel()
-  next?.querySelector('a')?.focus({ preventScroll: true })
 }
 
 export function HideChannelButton({ stream: s, className }: { stream: Stream; className?: string }) {
