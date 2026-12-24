@@ -763,14 +763,16 @@ html:not(.tv) .t-side :focus-visible { outline: none; }
 /* ── the logo's name (HomeLink.tsx) ── */
 /* all of it in one breath, and only transforms: text moved by the layout jumps from pixel to pixel */
 .t-logo-name, header > [data-tour="search"], header nav[data-tour="browse"] { --name-move: 500ms cubic-bezier(0.45, 0.05, 0.15, 1); }
-.t-logo-name { opacity: 0; filter: blur(4px); transform: translateX(-10px); visibility: hidden; transition: opacity var(--name-move), filter var(--name-move), transform var(--name-move), visibility 500ms; }
-[dir="rtl"] .t-logo-name { transform: translateX(10px); }
-[data-named] .t-logo-name { opacity: 1; filter: none; transform: none; visibility: visible; }
+/* it goes in and out behind the logo, cut at its edge, so it never crosses the menu */
+.t-logo-name { visibility: hidden; transition: visibility 500ms; }
+.t-logo-name > span { transform: translateX(-100%); transition: transform var(--name-move); }
+[dir="rtl"] .t-logo-name > span { transform: translateX(100%); }
+[data-named] .t-logo-name { visibility: visible; }
+[data-named] .t-logo-name > span { transform: none; }
 header nav[data-tour="browse"] { transition: transform var(--name-move); }
 header > [data-tour="search"] { transition: transform var(--name-move), box-shadow 150ms; }
 [data-named] nav[data-tour="browse"] { transform: translateX(var(--nav-by)); }
 [data-named] > [data-tour="search"] { transform: translateX(var(--search-by)); }
 @media (prefers-reduced-motion: reduce) {
-  .t-logo-name { filter: none; transform: none !important; }
-  .t-logo-name, header nav[data-tour="browse"], header > [data-tour="search"] { transition: opacity 150ms ease; }
+  .t-logo-name > span, header nav[data-tour="browse"], header > [data-tour="search"] { transition: none; }
 }
