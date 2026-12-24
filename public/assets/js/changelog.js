@@ -6,6 +6,18 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.24',
+    items: {
+      it: ['Nuova interfaccia su computer, telefono e TV.', 'Punti canale: vedi le ricompense di ogni canale in chat. Ottieni e riscatta punti con TwitchUnblock Connect.', 'Multi-live: fino a 9 video insieme (4 sul telefono).', 'Dirette: se un server non risponde, il lettore passa a un altro.'],
+      fr: ['Nouvelle interface sur ordinateur, téléphone et TV.', 'Points de chaîne : vois les récompenses de chaque chaîne dans le chat. Gagne et échange des points avec TwitchUnblock Connect.', 'Multi-live : jusqu’à 9 vidéos à la fois (4 sur téléphone).', 'Lives : si un serveur échoue, le lecteur passe à un autre.'],
+      en: ['New interface on computer, phone and TV.', 'Channel points: see each channel’s rewards in the chat. Earn and redeem points with TwitchUnblock Connect.', 'Multi-live: up to 9 videos at once (4 on a phone).', 'Lives: if a server fails, the player switches to another.'],
+      es: ['Nueva interfaz en PC, teléfono y TV.', 'Puntos de canal: ve las recompensas de cada canal en el chat. Gana y canjea puntos con TwitchUnblock Connect.', 'Multi-live: hasta 9 vídeos a la vez (4 en el teléfono).', 'Directos: si un servidor falla, el reproductor cambia a otro.'],
+      ru: ['Новый интерфейс на компьютере, телефоне и ТВ.', 'Баллы канала: награды каждого канала видны в чате. Получайте и тратьте баллы с TwitchUnblock Connect.', 'Мульти-просмотр: до 9 видео одновременно (4 на телефоне).', 'Трансляции: если сервер не отвечает, плеер переключается на другой.'],
+      'zh-Hant': ['電腦、手機和電視都有全新介面。', '頻道點數：在聊天室查看每個頻道的獎勵。用 TwitchUnblock Connect 賺取並兌換點數。', '多直播：最多同時觀看 9 部影片（手機為 4 部）。', '直播：伺服器沒有回應時，播放器會改用另一個。'],
+      ar: ['واجهة جديدة على الكمبيوتر والهاتف والتلفاز.', 'نقاط القناة: شاهد مكافآت كل قناة في الدردشة. اكسب النقاط واستبدلها باستخدام TwitchUnblock Connect.', 'بث مباشر متعدد: حتى 9 فيديوهات في وقت واحد (4 على الهاتف).', 'البث المباشر: إذا تعطّل خادم، ينتقل المشغّل إلى آخر.'],
+    },
+  },
+  {
     version: '2026.12.23b',
     items: {
       it: ['Il sito invia meno richieste al nostro server, che ha un limite giornaliero: resta disponibile più facilmente nelle ore di punta.', 'Sicurezza: il codice temporaneo che accompagna i video non viene più inviato a un altro server se una richiesta del sito viene reindirizzata.'],
