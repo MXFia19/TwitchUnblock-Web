@@ -1,8 +1,13 @@
+import { cssEase, isStill } from '../chat/chat-motion'
+import { cssMs } from './cssMs'
+
 // transitions.dev tooltip (17): one bubble for every title, the engine's included
 const GAP = 8
 const EDGE = 8
 // keeps the bubble open while crossing between two buttons
 const GRACE_MS = 100
+// further than this it opens again instead of flying over the page
+const TRAVEL_PX = 320
 
 export function startTooltips() {
   const tip = document.createElement('div')
@@ -16,7 +21,7 @@ export function startTooltips() {
   document.body.append(tip)
 
   let trigger: HTMLElement | null = null
-  let group: HTMLElement | null = null
+  let shownFor: HTMLElement | null = null
   let label = ''
   let isMuted = false
   let timer = 0
@@ -26,9 +31,14 @@ export function startTooltips() {
     clearTimeout(timer)
     const isShown = tip.dataset.show === 'true'
     if (!isShown) { tip.hidePopover(); tip.showPopover() }
+    const from = tip.getBoundingClientRect()
+    const to = trigger!.getBoundingClientRect()
+    const canTravel = isShown && Math.hypot(from.x + from.width / 2 - to.x - to.width / 2, from.y + from.height / 2 - to.y - to.height / 2) < TRAVEL_PX
+    const isNew = trigger !== shownFor
+    shownFor = trigger
+    const old = canTravel && isNew && !isStill() ? text.cloneNode(true) as HTMLElement : null
     fill(text, trigger!, label)
-    const canTravel = isShown && group === trigger!.parentElement
-    group = trigger!.parentElement
+    if (old) swapText(tip, text, old)
     if (!canTravel) tip.style.transition = 'none'
     place(tip, text, trigger!)
     if (!canTravel) { void tip.offsetWidth; tip.style.transition = '' }
@@ -85,6 +95,17 @@ export function startTooltips() {
   }, true)
 }
 
+// text swap soft (34)
+function swapText(tip: HTMLElement, text: HTMLElement, old: HTMLElement) {
+  const timing = { duration: cssMs('--tt-move-dur'), easing: cssEase('--tt-move-ease') }
+  const away = { opacity: 0, filter: 'blur(2px)' }
+  for (const last of tip.querySelectorAll('.is-old')) last.remove()
+  old.classList.add('is-old')
+  tip.append(old)
+  old.animate([{}, away], { ...timing, fill: 'forwards' }).finished.then(() => old.remove(), () => old.remove())
+  text.animate([away, {}], timing)
+}
+
 function fill(text: HTMLElement, trigger: HTMLElement, label: string) {
   text.textContent = label
   const { tipHead, tipFoot } = trigger.dataset
@@ -114,15 +135,19 @@ function place(tip: HTMLElement, text: HTMLElement, trigger: HTMLElement) {
   const css = getComputedStyle(tip)
   const width = Math.ceil(text.offsetWidth + parseFloat(css.paddingLeft) + parseFloat(css.paddingRight))
   const height = text.offsetHeight + parseFloat(css.paddingTop) + parseFloat(css.paddingBottom)
-  const side = trigger.closest<HTMLElement>('[data-tip-side]')?.dataset.tipSide
+  const host = trigger.closest<HTMLElement>('[data-tip-side]')
+  const side = host?.dataset.tipSide
+  // beside the whole panel, not over its edge
+  const panel = ((side && host?.closest('[popover]')) || host || trigger).getBoundingClientRect()
   // in Arabic the sidebar is on the right
-  const isFlipped = side === 'right' && r.right + GAP + width > innerWidth - EDGE
-  const isLeft = (side === 'left' || isFlipped) && r.left - GAP - width >= EDGE
+  const isFlipped = side === 'right' && panel.right + GAP + width > innerWidth - EDGE
+  const isLeft = (side === 'left' || isFlipped) && panel.left - GAP - width >= EDGE
   const isBeside = isLeft || side === 'right'
   const isBelow = r.top - GAP - height < EDGE
-  const x = isLeft ? r.left - GAP - width : isBeside ? r.right + GAP : r.left + r.width / 2 - width / 2
+  const x = isLeft ? panel.left - GAP - width : isBeside ? panel.right + GAP : r.left + r.width / 2 - width / 2
   const y = isBeside ? r.top + r.height / 2 - height / 2 : isBelow ? r.bottom + GAP : r.top - GAP - height
   tip.style.width = `${width}px`
+  tip.style.height = `${height}px`
   tip.style.transformOrigin = isLeft ? '100% 50%' : isBeside ? '0 50%' : isBelow ? '50% 0' : '50% 100%'
   tip.style.setProperty('--tt-x', `${Math.max(EDGE, Math.min(x, innerWidth - width - EDGE))}px`)
   tip.style.setProperty('--tt-y', `${Math.max(EDGE, Math.min(y, innerHeight - height - EDGE))}px`)

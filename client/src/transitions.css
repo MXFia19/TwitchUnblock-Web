@@ -452,7 +452,8 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
     opacity   var(--tt-out-dur) var(--tt-out-ease),
     scale     var(--tt-out-dur) var(--tt-out-ease),
     translate var(--tt-move-dur) var(--tt-move-ease),
-    width     var(--tt-move-dur) var(--tt-move-ease);
+    width     var(--tt-move-dur) var(--tt-move-ease),
+    height    var(--tt-move-dur) var(--tt-move-ease);
 }
 .t-tt[data-show='true'] {
   opacity: 1;
@@ -461,9 +462,11 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
     opacity   var(--tt-in-dur) var(--tt-in-ease) var(--tt-delay),
     scale     var(--tt-in-dur) var(--tt-in-ease) var(--tt-delay),
     translate var(--tt-move-dur) var(--tt-move-ease),
-    width     var(--tt-move-dur) var(--tt-move-ease);
+    width     var(--tt-move-dur) var(--tt-move-ease),
+    height    var(--tt-move-dur) var(--tt-move-ease);
 }
 .t-tt-text { display: block; width: max-content; max-width: min(280px, calc(100vw - 36px)); overflow-wrap: anywhere; text-wrap: pretty; }
+.t-tt-text.is-old { position: absolute; top: 6px; left: 10px; }
 .t-tt-head { display: block; color: var(--color-accent-hi); }
 .t-tt-foot { display: flex; align-items: center; gap: 6px; color: var(--color-muted); font-variant-numeric: tabular-nums; }
 .t-tt-foot::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--color-live); }
