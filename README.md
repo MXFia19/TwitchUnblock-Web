@@ -4,7 +4,7 @@
 
 # TwitchUnblock
 
-**Born from annoying ads. Built by the community.**
+**Born from annoying ads**
 
 [![Discord](https://shieldcn.dev/discord/online-members/cEsMRdxsVq.svg?variant=secondary)](https://discord.gg/cEsMRdxsVq)
 [![GitHub stars](https://shieldcn.dev/github/stars/TwitchUnblock/TwitchUnblock-Web.svg?variant=secondary)](https://github.com/TwitchUnblock/TwitchUnblock-Web/stargazers)
