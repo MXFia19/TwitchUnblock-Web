@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { sourceName } from '../../../public/assets/js/i18n.js'
 import { followSession, mountChat } from '../chat/engine-chat'
-import { getChannelInfo, getLive, getSchedule, knownChannel, linksAvoiding, playerPrefs, toast, type Channel, type LiveInfo, type LiveLinks } from '../engine'
+import { getChannelInfo, getLive, getSchedule, hasOtherWorker, knownChannel, linksAvoiding, playerPrefs, toast, type Channel, type LiveInfo, type LiveLinks } from '../engine'
 import { t, ui } from '../i18n'
 import { logError, logPlaybackStop } from '../journal'
 import { nextStreamLabel } from '../lib/schedule'
@@ -30,6 +30,8 @@ type Phase =
   | { kind: 'error' }
 
 type Props = { login: string; followed: Async<Channel[]> }
+
+const SWITCH_EVERY_MS = 60_000
 
 /** how often to check the channel is still live */
 const INFO_EVERY_MS = 30_000
@@ -66,6 +68,24 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
   let isCurrent = true
   const current: LiveLinks = { links: {} }
   let infoTimer = 0
+  let isPlaying = false
+  let lastSwitch = 0
+
+  const swapLinks = () => {
+    player.swapLinks(current.links, current.variants)
+    player.setLiveSource(current.source)
+  }
+
+  /** links through another worker, or the same ones again so the player retries */
+  const switchWorker = (base: string) => {
+    if (Date.now() - lastSwitch < SWITCH_EVERY_MS || !hasOtherWorker(base)) return false
+    lastSwitch = Date.now()
+    void getLive(login, base)
+      .then((next) => { if (isCurrent && Object.keys(next?.links ?? {}).length) Object.assign(current, { variants: {} }, next) }, () => {})
+      .then(() => { if (isCurrent && isPlaying && !account.update() && !ads.onFatal()) swapLinks() })
+    return true
+  }
+
   const { player, release: releasePlayer } = mountPlayer(hosts.player, {
     fullscreenTarget: hosts.frame,
     onError: () => { if (!ads.onFatal()) void onPlaybackError() },
@@ -75,8 +95,8 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     onAccountFatal: () => account.onFatal(),
     onReload: cb.retry,
     onWorkerDown: (base) => {
-      const next = linksAvoiding(base, current.links)
-      if (!next) return false
+      const next = linksAvoiding(base, current)
+      if (!next) return switchWorker(base)
       current.links = next
       if (account.update()) return true
       // the relay that fell was serving the other source: back to this one
@@ -104,7 +124,6 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     if (isCurrent) player.setQualityNote(note)
   }
 
-  let isPlaying = false
   let restarts = 0
   /** the order changed: the stream goes on from the source that is first now */
   const restart = async () => {

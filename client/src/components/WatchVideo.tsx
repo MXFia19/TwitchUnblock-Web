@@ -116,7 +116,7 @@ function mountVideo(hosts: Hosts, source: Source, cb: Callbacks): () => void {
     },
     onWorkerDown: (base) => {
       if (navigator.onLine === false) return false
-      const next = linksAvoiding(base, current.links)
+      const next = linksAvoiding(base, current)
       if (!next) return switchWorker(base)
       current.links = next
       player.swapLinks(next, current.variants)

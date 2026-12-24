@@ -225,8 +225,8 @@ async function getExtensionPanels(login: string) {
 
 export type LiveLinks = { links: Record<string, string>; variants?: Record<string, unknown>; source?: string; error?: string }
 
-/** the worker tries each source in order */
-export const getLive = (login: string) => api.getLive(login) as Promise<LiveLinks>
+/** the worker tries each source in order. `avoid`: a worker that just failed */
+export const getLive = (login: string, avoid: string | null = null) => api.getLive(login, { avoid: avoid as null }) as Promise<LiveLinks>
 export const isCustomSource = (id: string) => api.isCustomSource(id) as boolean
 
 /** muted stream inside a box with a <video>. only one plays at a time */
@@ -235,8 +235,9 @@ export const stopPreview = () => stopChannelPreview()
 
 export const playerPrefs = () => ({ prefs: store.prefs, savePrefs: () => store.savePrefs() })
 
-/** marks a dead relay and returns links that avoid it, or null */
-export function linksAvoiding(base: string, links: Record<string, string>): Record<string, string> | null {
+/** marks a dead relay and returns links that avoid it, or null. a relay that is the source itself has no stand-in */
+export function linksAvoiding(base: string, { links, source }: LiveLinks): Record<string, string> | null {
+  if (base === api.SOFIA_BASE && api.isRelaySource(source)) return null
   const without = base === api.RELAY_BASE ? api.withoutRelay : base === api.SOFIA_BASE ? api.withoutSofia : null
   if (!without || !api.markWorkerDown(base)) return null
   logError('lecteur', `relais injoignable (${new URL(base).host}) : lecture par un autre`)
