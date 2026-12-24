@@ -32,6 +32,7 @@ const SETTINGS: typeof SHARED = {
   chatSync: bool,
   multiChat: bool,
   audioCompressor: bool,
+  showRecommendations: bool,
 }
 
 type Fields = Record<string, unknown>

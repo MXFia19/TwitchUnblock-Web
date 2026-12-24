@@ -58,7 +58,8 @@ export default function App() {
   const pins = usePinned()
   const channels = useMemo(() => (loaded.status === 'ready' ? { ...loaded, data: pinnedFirst(loaded.data, pins) } : loaded), [loaded, pins])
   const route = routeOf(new URL(href, location.origin)) ?? { page: 'home' }
-  const title = route.page === 'channel' || route.page === 'videos' || route.page === 'clips' || route.page === 'schedule' ? `${route.login} - TwitchUnblock` : route.page === 'multi' ? `${t('multi_title')} - TwitchUnblock` : 'TwitchUnblock'
+  const login = route.page === 'channel' || route.page === 'videos' || route.page === 'clips' || route.page === 'schedule' ? route.login : null
+  const title = login ? `${login} - TwitchUnblock` : route.page === 'multi' ? `${t('multi_title')} - TwitchUnblock` : 'TwitchUnblock'
   useEffect(() => { document.title = title }, [title])
   const [isCollapsed, setIsCollapsed] = useState(() => localStorage.getItem(SIDEBAR_KEY) === '1')
 
@@ -73,7 +74,7 @@ export default function App() {
     <div className="flex h-dvh flex-col overflow-hidden bg-bg">
       <TopBar current={NAV_OF[route.page] ?? ''} />
       <div className="flex min-h-0 flex-1">
-        <Sidebar channels={channels} isCollapsed={isCollapsed} onToggle={toggleSidebar} />
+        <Sidebar channels={channels} login={login} isCollapsed={isCollapsed} onToggle={toggleSidebar} />
         <main key={pageKey(route, href)} className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
           <Page route={route} channels={channels} />
         </main>

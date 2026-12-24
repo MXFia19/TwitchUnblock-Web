@@ -135,6 +135,11 @@ export type LiveInfo = {
 /** channels already seen, to draw their name and photo before the answer arrives */
 const known = new Map<string, LiveInfo>()
 export const knownChannel = (login: string) => known.get(login) ?? null
+const knownListeners = new Set<() => void>()
+export function subscribeKnown(fn: () => void) {
+  knownListeners.add(fn)
+  return () => { knownListeners.delete(fn) }
+}
 
 /** null when the channel does not exist */
 export async function getChannelInfo(login: string): Promise<LiveInfo | null> {
@@ -153,6 +158,7 @@ export async function getChannelInfo(login: string): Promise<LiveInfo | null> {
     stream: s ? { title: s.title, viewers: s.viewersCount, startedAt: s.createdAt, game: s.game?.displayName ?? '' } : null,
   }
   known.set(info.login, info)
+  for (const fn of knownListeners) fn()
   return info
 }
 

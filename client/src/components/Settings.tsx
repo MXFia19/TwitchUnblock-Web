@@ -19,7 +19,7 @@ import { SharedLayoutBg } from './SharedLayoutBg'
 import { Toggle } from './Toggle'
 
 /** engine preferences (store.js) that can change here */
-type PrefKey = 'lowLatency' | 'clickPause' | 'bgDataSaver' | 'adBackup' | 'chatSync' | 'timestamps' | 'hideBots' | 'hideGiftSubs' | 'syncSettings' | 'shareUsage'
+type PrefKey = 'lowLatency' | 'clickPause' | 'bgDataSaver' | 'adBackup' | 'chatSync' | 'timestamps' | 'hideBots' | 'hideGiftSubs' | 'showRecommendations' | 'syncSettings' | 'shareUsage'
 
 /** label and label_sub are i18n.js keys */
 type Row = { key: PrefKey; label: string; icon: IconName }
@@ -45,6 +45,7 @@ const GROUPS: { title: string; rows: Row[] }[] = [
   },
 ]
 
+const RECS: Row = { key: 'showRecommendations', label: 'recs_setting', icon: 'compass' }
 const SYNC: Row = { key: 'syncSettings', label: 'sync_settings', icon: 'cloud-check' }
 const USAGE: Row = { key: 'shareUsage', label: 'share_usage', icon: 'chart-column' }
 
@@ -58,6 +59,7 @@ export function Settings() {
         <div key={g.title} className="pointer-events-none my-1 h-px bg-line" />,
       ])}
       {!isTv && <div key="notifications"><WindowRow icon="bell" label={t('push_title')} onOpen={openNotifications} /></div>}
+      <div key="recs"><PrefSwitch row={RECS} /></div>
       <div key="hidden"><WindowRow icon="eye-off" label={t('hidden_title')} onOpen={openHidden} /></div>
       <div key="language"><LanguageMenu /></div>
       {isSignedIn && <div key="sync"><PrefSwitch row={SYNC} onChange={(isOn) => { if (isOn) syncSettings({ isPull: true }) }} /></div>}

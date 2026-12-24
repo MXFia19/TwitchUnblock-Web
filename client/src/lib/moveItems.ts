@@ -1,10 +1,11 @@
 import { flushSync } from 'react-dom'
 import { cssEase, cssMs, isStill } from '../chat/chat-motion'
 
-/** runs a change that reorders the lists marked with data-moves, and slides each item to its new place */
+/** runs a change that reorders the lists marked with data-moves, and slides each item to its new place.
+ *  an item with a list inside stays still: its own items move */
 export function moveItems(change: () => void) {
   if (isStill()) return change()
-  const items = [...document.querySelectorAll('[data-moves] > li')]
+  const items = [...document.querySelectorAll('[data-moves] > li:not(:has([data-moves]))')]
   const before = items.map((el) => el.getBoundingClientRect())
   flushSync(change)
   const timing = { duration: cssMs('--resize-dur'), easing: cssEase('--resize-ease') }

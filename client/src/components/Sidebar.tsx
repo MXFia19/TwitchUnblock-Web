@@ -1,24 +1,28 @@
-import { Fragment, memo } from 'react'
-import type { Channel } from '../engine'
+import { AnimatePresence, motion, MotionConfig } from 'motion/react'
+import { memo, useSyncExternalStore, type ReactNode } from 'react'
+import { knownChannel, subscribeKnown, type Channel, type Stream } from '../engine'
 import type { Async } from '../lib/useAsync'
 import { cn } from '../lib/cn'
 import { hoverBackground } from '../lib/hoverBackground'
 import { t, ui, useLang } from '../i18n'
 import { PATHS } from '../router'
 import { usePinned } from '../lists'
+import { useRecs } from '../recs'
 import { Avatar } from './Avatar'
-import { PinButton } from './CardButtons'
+import { HideChannelButton, PinButton } from './CardButtons'
 import { PinMark } from './PinMark'
 import { Viewers } from './Viewers'
 
 type Props = {
   channels: Async<Channel[]>
+  /** the channel on screen */
+  login: string | null
   isCollapsed: boolean
   onToggle: () => void
 }
 
 /** only the width changes and it clips the text, so photos never move */
-export function Sidebar({ channels, isCollapsed, onToggle }: Props) {
+export function Sidebar({ channels, login, isCollapsed, onToggle }: Props) {
   const isLoading = channels.status === 'loading'
   return (
     <aside
@@ -58,7 +62,7 @@ export function Sidebar({ channels, isCollapsed, onToggle }: Props) {
           <SkeletonRows />
         </ul>
         <ul ref={slideBackground} data-moves aria-busy={isLoading} className="t-skel-content isolate overflow-y-auto overscroll-contain px-2 pb-4 pt-1">
-          {!isLoading && <SidebarBody channels={channels} />}
+          {!isLoading && <SidebarBody channels={channels} login={login} />}
         </ul>
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-4 bg-panel [-webkit-mask-image:linear-gradient(to_top,black,transparent)]" />
       </div>
@@ -68,7 +72,7 @@ export function Sidebar({ channels, isCollapsed, onToggle }: Props) {
 
 // collapsing lives in css, not React: no repaint of hundreds of rows
 const WHEN_COLLAPSED_HIDE = 'group-data-[collapsed=true]/side:hidden'
-const slideBackground = (list: HTMLUListElement | null) => (list ? hoverBackground(list, 'li:has(a)', 'inset-x-2 rounded-lg bg-surface') : undefined)
+const slideBackground = (list: HTMLUListElement | null) => (list ? hoverBackground(list, 'li:has(> a)', 'inset-x-2 rounded-lg bg-surface') : undefined)
 /** the text keeps its width and the row clips it */
 const ROW = 'relative flex h-13 items-center gap-3 overflow-hidden rounded-lg px-3'
 const ROW_TEXT = 'w-[180px] shrink-0'
@@ -104,35 +108,86 @@ function SkeletonRows() {
   ))
 }
 
-const SidebarBody = memo(function SidebarBody({ channels }: { channels: Async<Channel[]> }) {
+const SidebarBody = memo(function SidebarBody({ channels, login }: Pick<Props, 'channels' | 'login'>) {
   useLang()
   if (channels.status === 'loading') return null
   if (channels.status === 'error') {
     return <li className={cn('px-3 py-2 text-pretty text-sm text-muted', WHEN_COLLAPSED_HIDE)}>{ui('loadFailed')}</li>
   }
   if (!channels.data.length) {
-    return <li className={cn('px-3 py-2 text-pretty text-sm text-muted', WHEN_COLLAPSED_HIDE)}>{t('offline_none')}</li>
+    return (
+      <>
+        <li className={cn('px-3 py-2 text-pretty text-sm text-muted', WHEN_COLLAPSED_HIDE)}>{t('offline_none')}</li>
+        <Recommended channels={channels} login={login} />
+      </>
+    )
   }
-  // live channels come first: a label marks where offline ones start
+  // live channels come first, so what is live now stays together
   const firstOffline = channels.data.findIndex((c) => !c.stream)
-  return channels.data.map((c, i) => (
-    <Fragment key={c.login}>
-      {i === firstOffline && <OfflineLabel />}
-      <ChannelRow channel={c} />
-    </Fragment>
-  ))
+  const live = firstOffline < 0 ? channels.data.length : firstOffline
+  const row = (c: Channel) => <ChannelRow key={c.login} channel={c} button={<PinButton isQuiet login={c.login} name={c.name} className={ROW_BUTTON} />} />
+  return (
+    <>
+      {channels.data.slice(0, live).map(row)}
+      <Recommended channels={channels} login={login} />
+      {firstOffline >= 0 && <Label>{t('offline_channels')}</Label>}
+      {channels.data.slice(live).map(row)}
+    </>
+  )
 })
 
-/** fades out but keeps its height */
-function OfflineLabel() {
+const WIDE = matchMedia('(min-width: 48rem)')
+const subscribeWide = (fn: () => void) => {
+  WIDE.addEventListener('change', fn)
+  return () => WIDE.removeEventListener('change', fn)
+}
+
+function Recommended({ channels, login }: Pick<Props, 'channels' | 'login'>) {
+  // on a phone the sidebar is hidden
+  const isWide = useSyncExternalStore(subscribeWide, () => WIDE.matches)
+  const recs = useRecs(channels, login, isWide)
+  const name = useSyncExternalStore(subscribeKnown, () => knownChannel(recs.login)?.name ?? recs.login)
   return (
-    <li role="presentation" className="overflow-hidden whitespace-nowrap px-3 pb-1 pt-4 text-xs font-medium text-subtle">
-      <span className="side-puff inline-block">{t('offline_channels')}</span>
+    <MotionConfig reducedMotion="user" transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}>
+      <AnimatePresence initial={false}>
+        {recs.similar.length > 0 && <Section key="similar" id={recs.login} title={t('recs_similar', { c: name })} streams={recs.similar} />}
+        {recs.forYou.length > 0 && <Section key="for-you" title={t('recs_for_you')} streams={recs.forYou} />}
+      </AnimatePresence>
+    </MotionConfig>
+  )
+}
+
+/** opens and closes by its height. another `id` swaps what is inside */
+function Section({ id, title, streams }: { id?: string; title: string; streams: Stream[] }) {
+  return (
+    <motion.li
+      initial={{ height: 0, opacity: 0, overflow: 'hidden' }}
+      // clipped only while it opens: hiding a channel slides the rows past the edge
+      animate={{ height: 'auto', opacity: 1, transitionEnd: { overflow: 'visible' } }}
+      exit={{ height: 0, opacity: 0, overflow: 'hidden' }}
+    >
+      <motion.ul key={id} data-moves aria-label={title} initial={{ opacity: 0, filter: 'blur(3px)' }} animate={{ opacity: 1, filter: 'blur(0px)', transitionEnd: { filter: 'none' } }}>
+        <Label>{title}</Label>
+        {streams.map((s) => (
+          <ChannelRow key={s.login} channel={{ login: s.login, name: s.name, avatar: s.avatar, lastEnd: null, stream: s }} button={<HideChannelButton stream={s} className={ROW_BUTTON} />} />
+        ))}
+      </motion.ul>
+    </motion.li>
+  )
+}
+
+/** fades out but keeps its height */
+function Label({ children }: { children: ReactNode }) {
+  return (
+    <li role="presentation" className="overflow-hidden px-3 pb-1 pt-4 text-xs font-medium text-subtle">
+      <span className="side-puff line-clamp-2 w-[224px] text-pretty wrap-anywhere">{children}</span>
     </li>
   )
 }
 
-function ChannelRow({ channel: c }: { channel: Channel }) {
+const ROW_BUTTON = cn('inset-y-0 right-2 my-auto pointer-coarse:hidden', WHEN_COLLAPSED_HIDE)
+
+function ChannelRow({ channel: c, button }: { channel: Channel; button: ReactNode }) {
   const isLive = Boolean(c.stream)
   return (
     // rows off screen are not painted, so hundreds of them can collapse at once
@@ -150,7 +205,7 @@ function ChannelRow({ channel: c }: { channel: Channel }) {
           <RowText channel={c} />
         </span>
       </a>
-      <PinButton isQuiet login={c.login} name={c.name} className={cn('inset-y-0 right-2 my-auto pointer-coarse:hidden', WHEN_COLLAPSED_HIDE)} />
+      {button}
     </li>
   )
 }
@@ -169,7 +224,7 @@ function RowText({ channel: c }: { channel: Channel }) {
         <span title={s?.game || undefined} className="block truncate text-xs text-subtle">{s ? s.game || t('live_now') : t('offline')}</span>
       </span>
       {s && (
-        // its place goes to the pin
+        // its place goes to the button
         <Viewers value={s.viewers} className="shrink-0 text-muted transition-opacity duration-150 group-hover/item:opacity-0 group-has-[button:focus-visible]/item:opacity-0" />
       )}
     </>

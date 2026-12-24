@@ -1,17 +1,20 @@
+import { AnimatePresence, motion } from 'motion/react'
 import { Avatar } from '../components/Avatar'
-import { PinButton } from '../components/CardButtons'
+import { HideChannelButton, PinButton } from '../components/CardButtons'
 import { EmptyState } from '../components/EmptyState'
 import { ON_TITLE, StreamGrid } from '../components/StreamGrid'
 import type { Channel, Stream } from '../engine'
 import { t, ui } from '../i18n'
 import type { Async } from '../lib/useAsync'
+import { useRecs } from '../recs'
 import { PATHS } from '../router'
 
-/** live ones as cards, then offline */
+/** live ones as cards, the ones Twitch recommends, then offline */
 export function Following({ channels }: { channels: Async<Channel[]> }) {
   const list = channels.status === 'ready' ? channels.data : []
   const live = list.flatMap((c): Stream[] => (c.stream ? [c.stream] : []))
   const offline = list.filter((c) => !c.stream)
+  const { forYou } = useRecs(channels, null)
   return (
     <div className="mx-auto flex max-w-[1600px] flex-col gap-10 px-4 pb-10 pt-4 md:px-14 md:pt-6">
       <section aria-labelledby="following-live">
@@ -27,6 +30,14 @@ export function Following({ channels }: { channels: Async<Channel[]> }) {
           />
         )}
       </section>
+      <AnimatePresence initial={false}>
+        {forYou.length > 0 && (
+          <motion.section key="for-you" aria-labelledby="following-for-you" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
+            <h2 id="following-for-you" className="mb-4 text-balance text-lg font-medium">{t('recs_for_you')}</h2>
+            <StreamGrid isLoading={false} streams={forYou} button={(s) => <HideChannelButton stream={s} className={ON_TITLE} />} empty={null} />
+          </motion.section>
+        )}
+      </AnimatePresence>
       {offline.length > 0 && <OfflineList channels={offline} />}
     </div>
   )

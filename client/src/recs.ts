@@ -1,0 +1,64 @@
+// lives Twitch recommends: for you, and close to the channel on screen
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { createRecs } from '../../public/assets/js/recs.js'
+import { thumb } from '../../public/assets/js/util.js'
+import { playerPrefs, subscribePrefs, type Channel, type Stream } from './engine'
+import { lang, useLang } from './i18n'
+import { moveItems } from './lib/moveItems'
+import type { Async } from './lib/useAsync'
+import { useHiddenCategories, useHiddenChannels } from './lists'
+
+/** the engine keeps each list 5 or 10 minutes: this only asks if it got old */
+const CHECK_EVERY_MS = 60_000
+
+// the extension would bring the account's own list: until it is here, the one without an account
+const NO_EXTENSION = { state: () => ({ availability: 'absent' }), mismatch: () => false, onChange: () => {} }
+
+const listeners = new Set<() => void>()
+const engine = createRecs({
+  storage: localStorage,
+  connect: NO_EXTENSION,
+  lang,
+  onUpdate: () => { for (const fn of listeners) fn() },
+})
+
+type Recs = { /** the channel `similar` is about */ login: string; similar: Stream[]; forYou: Stream[] }
+const NONE: Recs = { login: '', similar: [], forYou: [] }
+
+const isOn = () => playerPrefs().prefs.showRecommendations !== false
+
+/** without followed or hidden channels, nor the same one twice. asks nothing while not shown */
+export function useRecs(followed: Async<Channel[]>, login: string | null, isShown = true): Recs {
+  const language = useLang()
+  const isAsked = useSyncExternalStore(subscribePrefs, isOn) && isShown && followed.status === 'ready'
+  const [recs, setRecs] = useState(NONE)
+  useEffect(() => {
+    if (!isAsked) return
+    const read = (isAnswer: boolean) => {
+      const forYou = engine.forYou() as Stream[] | null
+      const similar = login ? (engine.similar(login) as Stream[] | null) : []
+      setRecs((was) => ({
+        forYou: forYou ?? was.forYou,
+        // the previous channel's list stays until the new one arrives, so they swap in place
+        ...(similar || isAnswer ? { login: login ?? '', similar: similar ?? [] } : { login: was.login, similar: was.similar }),
+      }))
+    }
+    read(false)
+    const answered = () => moveItems(() => read(true))
+    listeners.add(answered)
+    const timer = setInterval(() => { if (!document.hidden) read(false) }, CHECK_EVERY_MS)
+    return () => { listeners.delete(answered); clearInterval(timer) }
+  }, [isAsked, login, language])
+
+  const channels = useHiddenChannels()
+  const categories = useHiddenCategories()
+  if (!isAsked) return NONE
+  const out = new Set([...channels.map((c) => c.login), ...categories.map((c) => c.id)])
+  const isVisible = (s: Stream) => !out.has(s.login) && !out.has(s.gameId)
+  const similar = recs.similar.filter((s) => isVisible(s) && s.login !== login)
+  // the engine leaves the size open. this is the one of the other lives
+  const sized = (s: Stream) => ({ ...s, thumb: thumb(s.thumb, 440, 248) })
+  const above = new Set([...followed.data, ...similar].map((c) => c.login))
+  // the channel on screen stays in it: its row would vanish under the pointer
+  return { login: recs.login, similar, forYou: recs.forYou.filter((s) => isVisible(s) && !above.has(s.login)).map(sized) }
+}
