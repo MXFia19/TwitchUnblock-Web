@@ -18,6 +18,7 @@ import { Icon } from './Icon'
 import { openSources } from '../sources'
 import { LanguageMenu } from './LanguageMenu'
 import { SharedLayoutBg } from './SharedLayoutBg'
+import { ThemeMenu } from './ThemeMenu'
 import { Toggle } from './Toggle'
 
 /** engine preferences (store.js) that can change here */
@@ -68,6 +69,7 @@ export function Settings() {
       {!isTv && <div key="notifications"><WindowRow icon="bell" label={t('push_title')} onOpen={openNotifications} /></div>}
       <div key="recs"><PrefSwitch row={RECS} /></div>
       {hasHidden && <div key="hidden"><WindowRow icon="eye-off" label={t('hidden_title')} onOpen={openHidden} /></div>}
+      <div key="theme"><ThemeMenu /></div>
       <div key="language"><LanguageMenu /></div>
       {hasConnect && <div key="connect"><WindowRow icon="puzzle" label={ui('connectTitle')} isNew={Boolean(update)} onOpen={() => openConnect()} /></div>}
       {isSignedIn && <div key="sync"><PrefSwitch row={SYNC} onChange={(isOn) => { if (isOn) syncSettings({ isPull: true }) }} /></div>}
