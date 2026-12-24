@@ -274,8 +274,25 @@
   transition-delay: var(--page-stagger);
 }
 
+/* any number of pages. stacked, so the box is as tall as the tallest */
+.t-pages { display: grid; }
+.t-pages > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+  transition:
+    opacity   var(--page-fade-dur)  var(--page-fade-ease),
+    transform var(--page-slide-dur) var(--page-slide-ease),
+    filter    var(--page-slide-dur) var(--page-slide-ease);
+}
+.t-pages > [inert] {
+  opacity: 0;
+  transform: translateX(var(--page-slide-distance));
+  filter: blur(var(--page-blur));
+}
+.t-pages > [inert][data-side="before"] { transform: translateX(calc(var(--page-slide-distance) * -1)); }
+
 @media (prefers-reduced-motion: reduce) {
-  .t-page-slide .t-page { transition: none !important; }
+  .t-page-slide .t-page, .t-pages > * { transition: none !important; }
 }
 
 /* tabs sliding (16-tabs-sliding.md) */

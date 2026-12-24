@@ -134,6 +134,18 @@ async function readChannelEmotes(rec, channelId, login) {
   if ([bttv, ffz, stv].includes(undefined)) rec.retry = true
 }
 
+/** Emotes BTTV et FFZ d'une chaîne, sans toucher à celles du chat. */
+export async function thirdPartyEmotes(channelId, login) {
+  const [bttv, ffz] = await Promise.all([
+    getJSON(`https://api.betterttv.net/3/cached/users/twitch/${channelId}`),
+    getJSON(`https://api.frankerfacez.com/v1/room/${login}`),
+  ])
+  return {
+    bttv: [...readBTTV(bttv?.channelEmotes, 'channel', login), ...readBTTV(bttv?.sharedEmotes, 'channel')],
+    ffz: readFFZSets(ffz?.sets, 'channel'),
+  }
+}
+
 // Pour la fiche d'une emote, en plus de l'image : `scope` (global, channel,
 // personal), `by` (auteur), `orig` (nom d'origine 7TV, quand la chaîne l'a
 // renommée), `zw` (7TV : se superpose à l'emote précédente), `mod` (BTTV et
