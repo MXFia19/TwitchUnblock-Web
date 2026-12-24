@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { SITES } from '../../public/assets/js/move.js'
 import { SITE_VERSION } from '../../public/assets/js/usage.js'
 import { navigate, PATHS } from './router'
 import { siteDefaults } from './site-defaults'
@@ -16,10 +17,10 @@ const isReturning = (() => {
   try { return [SEEN_KEY, 'tu_prefs', 'twitch_token', 'twitch_vod_history'].some((k) => localStorage.getItem(k)) } catch { return true }
 })()
 
-// a reload or a link opened from the site is the same visit
+// a reload, a link opened from the site or its other address is the same visit
 const isArriving = (() => {
   try {
-    const isSame = sessionStorage.getItem(ARRIVED_KEY) || document.referrer.startsWith(`${location.origin}/`)
+    const isSame = sessionStorage.getItem(ARRIVED_KEY) || [location.origin, ...SITES].some((site) => document.referrer.startsWith(`${site}/`))
     sessionStorage.setItem(ARRIVED_KEY, '1')
     return !isSame && !isTv
   } catch { return false }

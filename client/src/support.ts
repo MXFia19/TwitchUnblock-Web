@@ -1,6 +1,7 @@
 // the window that greets you: ways to help and who built the site
 import { useSyncExternalStore } from 'react'
 import { read, write } from './lib/storage'
+import { isBusy } from './whats-new'
 
 const REPO = 'TwitchUnblock/TwitchUnblock-Web'
 export const REPO_URL = `https://github.com/${REPO}`
@@ -49,6 +50,8 @@ export function openSupport(contributors: Contributor[], onClosed: () => void) {
 /** called again once it has faded out: only then can another window open */
 export function closeSupport() {
   if (current.isOpen) return set({ isOpen: false })
+  // a second click while it fades
+  if (isBusy()) return
   next?.()
   next = null
 }
