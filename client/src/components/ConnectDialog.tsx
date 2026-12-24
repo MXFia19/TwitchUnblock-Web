@@ -1,3 +1,4 @@
+import { SITES } from '../../../public/assets/js/move.js'
 import { closeConnect, showConnect, useConnect, useConnectDrawer, type ConnectView } from '../connect'
 import type { IconName } from '../icons'
 import { t, ui } from '../i18n'
@@ -34,6 +35,15 @@ const lightRows = (list: HTMLElement | null) => (list ? hoverBackground(list, 'i
 function Home() {
   const { availability, session, mismatch, update, installUrl, hasDrops, hasBadge, hasRecap } = useConnect()
   if (availability === 'idle' || availability === 'detecting') return <div className="grid h-24 place-items-center"><Spinner /></div>
+  if (availability === 'absent' && !SITES.includes(location.origin)) {
+    const site = new URL(SITES[0]).host
+    return (
+      <div className="grid gap-4">
+        <p className="text-pretty text-sm text-muted">{ui('connectElsewhere', { site })}</p>
+        <a href={SITES[0] + location.pathname + location.search} target="_blank" rel="noopener" className={MAIN_LINK}>{ui('openSite', { site })}</a>
+      </div>
+    )
+  }
   if (availability === 'absent') {
     return (
       <div className="grid gap-4">
