@@ -184,6 +184,9 @@ function Slider({ range, duration, onChange }: SliderProps) {
 
 type ButtonProps = { onClick?: () => void; children: ReactNode; isMain?: boolean; isDisabled?: boolean; isSubmit?: boolean }
 
+/** a link that looks like the main button */
+export const MAIN_LINK = 'press flex h-10 w-full items-center justify-center rounded-lg bg-accent px-3 text-sm font-medium text-accent-fg shadow-depth hover:bg-accent-hover'
+
 export function Button({ onClick, children, isMain, isDisabled, isSubmit }: ButtonProps) {
   return (
     <button

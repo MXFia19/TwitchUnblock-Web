@@ -6,6 +6,7 @@ import { ConnectBadge } from './ConnectBadge'
 import { ConnectDrops } from './ConnectDrops'
 import { ConnectRecap } from './ConnectRecap'
 import { Dialog } from './Dialog'
+import { MAIN_LINK } from './DownloadSetup'
 import { Icon } from './Icon'
 import { PrefSwitch } from './Settings'
 import { SlidePages } from './SlidePages'
@@ -29,7 +30,6 @@ export function ConnectDialog() {
   )
 }
 
-const MAIN_LINK = 'press flex h-10 w-full items-center justify-center rounded-lg bg-accent px-3 text-sm font-medium text-accent-fg shadow-depth hover:bg-accent-hover'
 
 const lightRows = (list: HTMLElement | null) => (list ? hoverBackground(list, 'button', 'inset-x-1.5 rounded-lg bg-raised') : undefined)
 
