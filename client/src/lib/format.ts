@@ -18,6 +18,20 @@ export const viewersLabel = (n: number) => t('raid_viewers', { n: formatNumber(n
 
 export const dateLabel = (ms: number) => new Intl.DateTimeFormat(lang(), { day: 'numeric', month: 'short', year: 'numeric' }).format(ms)
 
+const UNITS = [['year', 31_536_000], ['month', 2_592_000], ['week', 604_800], ['day', 86_400], ['hour', 3600], ['minute', 60]] as const
+const agoFormats = new Map<string, Intl.RelativeTimeFormat>()
+
+/** "3 hours ago" */
+export function agoLabel(iso: string) {
+  const seconds = Math.max(60, (Date.now() - Date.parse(iso)) / 1000)
+  const [unit, size] = UNITS.find(([, s]) => seconds >= s) ?? UNITS[5]
+  const known = agoFormats.get(lang()) ?? new Intl.RelativeTimeFormat(lang())
+  agoFormats.set(lang(), known)
+  return known.format(-Math.floor(seconds / size), unit)
+}
+
+export const capitalize = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1)
+
 // by grapheme, or an emoji would be cut in half
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 export function initial(name: string) {

@@ -6,6 +6,7 @@ import { EmptyState } from '../components/EmptyState'
 import { ON_TITLE, StreamGrid } from '../components/StreamGrid'
 import type { Channel, Stream } from '../engine'
 import { t, ui } from '../i18n'
+import { agoLabel, capitalize } from '../lib/format'
 import type { Async } from '../lib/useAsync'
 import { useForYou } from '../recs'
 import { PATHS } from '../router'
@@ -47,12 +48,15 @@ function OfflineList({ channels }: { channels: Channel[] }) {
   return (
     <section aria-labelledby="following-offline">
       <h2 id="following-offline" className="mb-4 text-balance text-lg font-medium">{t('offline_channels')}</h2>
-      <ul data-moves className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5 2xl:grid-cols-6">
+      <ul data-moves className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6">
         {channels.map((c) => (
           <li key={c.login} className="group/item relative">
-            <a href={PATHS.channel(c.login)} title={c.name} className="flex items-center gap-3 rounded-lg p-2 pr-10 transition-colors duration-150 hover:bg-surface">
+            <a href={PATHS.channel(c.login)} title={c.name} className="flex items-center gap-2 rounded-lg p-2 pr-8 transition-colors duration-150 hover:bg-surface max-md:pl-0">
               <Avatar src={c.avatar} name={c.name} isLazy className="size-9 text-sm opacity-60 grayscale" />
-              <span className="truncate text-sm text-muted">{c.name}</span>
+              <span className="min-w-0">
+                <span className="block truncate text-sm text-muted">{c.name}</span>
+                {c.lastEnd && <span className="block text-xs text-subtle">{capitalize(agoLabel(c.lastEnd))}</span>}
+              </span>
             </a>
             <PinButton login={c.login} name={c.name} className="inset-y-0 right-1.5 my-auto" />
           </li>

@@ -2,9 +2,10 @@ import { useCallback, useState } from 'react'
 import { sourceName } from '../../../public/assets/js/i18n.js'
 import { followSession, mountChat } from '../chat/engine-chat'
 import { liveEvents, type RaidTarget } from '../chat/live-events'
-import { followMainRelay, getChannelInfo, getLive, getSchedule, hasOtherWorker, isGeoBlocked, knownChannel, linksAvoiding, playerPrefs, toast, type Channel, type LiveInfo, type LiveLinks } from '../engine'
+import { followMainRelay, getChannelInfo, getChannels, getLive, getSchedule, hasOtherWorker, isGeoBlocked, knownChannel, linksAvoiding, playerPrefs, toast, type Channel, type LiveInfo, type LiveLinks } from '../engine'
 import { t, ui } from '../i18n'
 import { logError, logPlaybackStop } from '../journal'
+import { agoLabel } from '../lib/format'
 import { nextStreamLabel } from '../lib/schedule'
 import { sideScroll } from '../lib/sideScroll'
 import { useAsync, type Async } from '../lib/useAsync'
@@ -308,9 +309,16 @@ function Overlay({ phase, login, onRetry }: { phase: Phase; login: string; onRet
 }
 
 function Offline({ info, link }: { info: LiveInfo; link: { href: string; label: string } }) {
-  const schedule = useAsync(useCallback(() => getSchedule(info.login, info.id), [info.login, info.id]))
-  const next = schedule.status === 'ready' ? nextStreamLabel(schedule.data) : ''
-  return <WatchMessage title={ui('offlineTitle', { c: info.name })} body={next || t('chat_offline_hint')} link={link} />
+  // together, or the message would move twice
+  const load = useCallback(() => Promise.all([
+    getSchedule(info.login, info.id).catch(() => null),
+    getChannels([info.login]).then(([c]) => c?.lastEnd ?? null, () => null),
+  ]), [info.login, info.id])
+  const times = useAsync(load)
+  const [schedule, lastEnd] = times.status === 'ready' ? times.data : [null, null]
+  const next = schedule && nextStreamLabel(schedule)
+  const last = lastEnd && ui('lastLive', { ago: agoLabel(lastEnd) })
+  return <WatchMessage title={ui('offlineTitle', { c: info.name })} body={[last, next].filter(Boolean).join('\n') || t('chat_offline_hint')} link={link} />
 }
 
 const tagRow = (row: HTMLUListElement | null) => { if (row) sideScroll(row) }

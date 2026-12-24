@@ -3,7 +3,7 @@ import { memo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { knownChannel, subscribeKnown, type Channel, type Stream } from '../engine'
 import type { Async } from '../lib/useAsync'
 import { cn } from '../lib/cn'
-import { viewersLabel } from '../lib/format'
+import { agoLabel, capitalize, viewersLabel } from '../lib/format'
 import { hoverBackground } from '../lib/hoverBackground'
 import { useViewers } from '../lib/viewers'
 import { t, ui, useLang } from '../i18n'
@@ -239,7 +239,7 @@ function RowText({ channel: c, viewers, hasButton }: { channel: Channel; viewers
           <span className="truncate">{c.name}</span>
           <PinMark isOn={isPinned} className={cn('size-3 text-subtle', !isPinned && '-mr-4.5')} />
         </span>
-        <span className="block truncate text-xs text-subtle">{s ? s.game || t('live_now') : t('offline')}</span>
+        <span className="block truncate text-xs text-subtle">{s ? s.game || t('live_now') : c.lastEnd ? capitalize(agoLabel(c.lastEnd)) : t('offline')}</span>
       </span>
       {s && (
         <Viewers value={viewers} className={cn('shrink-0 text-muted transition-opacity duration-150', hasButton && 'group-hover/item:opacity-0 tv:group-has-[button:focus-visible]/item:opacity-0')} />
