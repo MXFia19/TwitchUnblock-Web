@@ -28,9 +28,9 @@ export function AccountButton() {
         <button type="button" onClick={retrySession} title={t('session_unverified')} className={TEXT_BUTTON}>{ui('reconnect')}</button>
       )}
       {session.status !== 'offline' && !login && (
-        <button type="button" onClick={() => signIn()} className={cn(TEXT_BUTTON, 'flex items-center gap-2 pl-2.5')}>
+        <button type="button" onClick={() => signIn()} title={ui('signIn')} className={cn(TEXT_BUTTON, 'flex items-center gap-2 pl-2.5')}>
           <Icon name="door-open" className="size-[18px] text-muted" />
-          {ui('signIn')}
+          <span className="max-sm:sr-only">{ui('signIn')}</span>
         </button>
       )}
       <button
