@@ -154,6 +154,20 @@ test('affichage : classes des lignes, puis réglages appliqués aux lignes déj�
   assert.ok(hlEl.classList.contains('hl'))
 })
 
+// ── Réglages du site ────────────────────────────────────────────────────
+test('réglages : au menu, masqués par la feuille de style, partagés avec l’app iPhone', () => {
+  const menu = read('client/src/components/Settings.tsx')
+  const sync = read('client/src/settings-sync.ts')
+  for (const k of ['hideWatchStreaks', 'plainHighlights']) {
+    assert.equal(DEFAULT_PREFS[k], false)
+    assert.ok(menu.includes(`{ key: '${k}', label: '`), k)
+  }
+  assert.match(read('client/src/chat/chat-base.css'), /\.chat\.hide-streaks \.msg\.streak \{ display: none; \}/)
+  // À la fin, dans l'ordre de l'app : l'empreinte des réglages en dépend.
+  assert.match(sync, /  hideWatchStreaks: bool,\n  plainHighlights: bool,\n\}\nconst KEYS/)
+  assert.match(sync, /ADDED_LATER = \[.*'chatAltBg', 'hideWatchStreaks', 'plainHighlights'\]/)
+})
+
 // ── Textes ──────────────────────────────────────────────────────────────
 test('textes : les 7 langues du site', () => {
   const keys = ['hide_watch_streaks', 'plain_highlights', 'header_buttons']
