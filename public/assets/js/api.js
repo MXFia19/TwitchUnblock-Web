@@ -888,8 +888,8 @@ export function streamFromHelix(s) {
   }
 }
 
-const TOP_STREAMS_Q = `query($n: Int!, $langs: [Language!], $tags: [String!], $after: Cursor) {
-    streams(first: $n, after: $after, options: { broadcasterLanguages: $langs, freeformTags: $tags }) {
+const TOP_STREAMS_Q = `query($n: Int!, $langs: [Language!], $tags: [String!], $sort: StreamSort, $after: Cursor) {
+    streams(first: $n, after: $after, options: { broadcasterLanguages: $langs, freeformTags: $tags, sort: $sort }) {
       edges { cursor node {
         title viewersCount createdAt previewImageURL(width: 440, height: 248) freeformTags { name }
         broadcaster { login displayName profileImageURL(width: 50) }
@@ -903,9 +903,10 @@ const topStreamsFrom = (data) => ({ items: (data?.streams?.edges ?? []).map((e) 
 /** Page suivante du top des lives, sans compte (gqlNext) : 30 lives, le
  *  plafond de Twitch pour `streams`. { items, next, refused } ; lève sur une
  *  panne réseau. Sert à « Charger plus » et à compléter le top. `tags` :
- *  seulement les lives qui les portent tous (voir getTopStreams). */
-export async function getTopStreamsAfter(language, after, tags = []) {
-  const r = await gqlNext(TOP_STREAMS_Q, { n: 30, langs: language ? [language.toUpperCase()] : null, tags: tags?.length ? tags : null, after })
+ *  seulement les lives qui les portent tous, `sort` : l'ordre (voir
+ *  getTopStreams). */
+export async function getTopStreamsAfter(language, after, tags = [], sort = 'VIEWER_COUNT') {
+  const r = await gqlNext(TOP_STREAMS_Q, { n: 30, langs: language ? [language.toUpperCase()] : null, tags: tags?.length ? tags : null, sort, after })
   return { ...topStreamsFrom(r.data), refused: r.refused }
 }
 
@@ -913,20 +914,24 @@ export async function getTopStreamsAfter(language, after, tags = []) {
  *  site passait par Helix et réservait donc l'accueil aux comptes connectés.
  *  24 lives d'abord, puis par 30 avec `cursor` (voir servePage). `tags` :
  *  seulement les lives qui portent tous ces tags (freeformTags de Twitch,
- *  sans la casse, comme dans une catégorie). { items, cursor, locked } */
-export async function getTopStreams(language, cursor = null, tags = []) {
+ *  sans la casse, comme dans une catégorie). `sort` : VIEWER_COUNT,
+ *  VIEWER_COUNT_ASC ou RECENT. { items, cursor, locked } */
+export async function getTopStreams(language, cursor = null, tags = [], sort = 'VIEWER_COUNT') {
   const tagList = (tags ?? []).filter(Boolean)
   const helixLang = language ? `?language=${encodeURIComponent(language.toLowerCase().replace('_', '-'))}` : ''
   // Helix ne filtre pas par tag : un live sans tous les tags n'a pas de clé,
   // helixMore le saute (getCategoryStreams).
   const hasTags = (s) => tagList.every((x) => (s.tags ?? []).some((y) => String(y).toLowerCase() === x.toLowerCase()))
-  const helixFrom = (c) => helixMore(c, `streams${helixLang}`, streamFromHelix, (s) => (hasTags(s) ? s.login : null), 30)
+  // Helix ne connaît que l'ordre par audience : ailleurs, la liste s'arrête.
+  const helixFrom = (c) => (sort === 'VIEWER_COUNT'
+    ? helixMore(c, `streams${helixLang}`, streamFromHelix, (s) => (hasTags(s) ? s.login : null), 30)
+    : servePage({ ...c, more: false }, 30))
   let page
   if (cursor?.rest?.length) page = servePage(cursor, 30)
-  else if (cursor?.next && !cursor.blocked) page = await gqlMore(cursor, (after) => getTopStreamsAfter(language, after, tagList), (s) => s.login, 30, helixFrom)
+  else if (cursor?.next && !cursor.blocked) page = await gqlMore(cursor, (after) => getTopStreamsAfter(language, after, tagList, sort), (s) => s.login, 30, helixFrom)
   else if (cursor) page = await helixFrom(cursor)
   else {
-    const data = await gql(TOP_STREAMS_Q, { n: 24, langs: language ? [language.toUpperCase()] : null, tags: tagList.length ? tagList : null, after: null })
+    const data = await gql(TOP_STREAMS_Q, { n: 24, langs: language ? [language.toUpperCase()] : null, tags: tagList.length ? tagList : null, sort, after: null })
     const { items, next } = topStreamsFrom(data)
     page = servePage({ rest: items, seen: new Set(items.map((s) => s.login)), more: Boolean(data?.streams?.pageInfo?.hasNextPage), next, after: null }, 24)
   }

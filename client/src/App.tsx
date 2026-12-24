@@ -103,6 +103,7 @@ export default function App() {
  *  collection, so full screen stays on from one video to the next */
 function pageKey(route: Route, href: string) {
   if (route.page === 'clips' || route.page === 'schedule') return PATHS.videos(route.login)
+  if (route.page === 'explore') return PATHS.explore
   if (route.page === 'video' && route.collection) return route.collection
   // on the home page's own path
   if (route.page === 'multi') return 'multi'
@@ -118,7 +119,7 @@ function Page({ route, channels }: { route: Route; channels: Async<Channel[]> })
   if (route.page === 'video') return <WatchVideo id={route.id} login={route.login} at={route.at} collection={route.collection} followed={channels} />
   if (route.page === 'multi') return <MultiLive videos={route.videos} followed={channels} />
   if (route.page === 'following') return <Following channels={channels} />
-  if (route.page === 'explore') return <Explore />
+  if (route.page === 'explore') return <Explore route={route} followed={channels} />
   if (route.page === 'category') return <CategoryPage slug={route.slug} followed={channels} />
   return <Home channels={channels} />
 }

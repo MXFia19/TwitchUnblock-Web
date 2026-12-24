@@ -1,12 +1,21 @@
 // the site's own urls, same as Twitch's
 import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
-import { CLIP_RANGES, isUnlisted, twitchTime, type ClipRange } from './engine'
+import { CLIP_RANGES, isUnlisted, twitchTime, type ClipRange, type StreamSort } from './engine'
+
+/** in Twitch's words, but by name */
+export type Sort = StreamSort | 'NAME'
+/** the first one is the default. Twitch only orders categories by viewers */
+export const EXPLORE_SORTS = {
+  categories: ['VIEWER_COUNT', 'NAME'],
+  live: ['VIEWER_COUNT', 'RECENT', 'VIEWER_COUNT_ASC'],
+} as const satisfies Record<string, readonly Sort[]>
+export type ExploreRoute = { page: 'explore'; tab: keyof typeof EXPLORE_SORTS; sort: Sort }
 
 export type Route =
   | { page: 'home' }
   | { page: 'following' }
-  | { page: 'explore' }
+  | ExploreRoute
   /** logins and v:<video>~<seconds>. none: the ones saved on this device */
   | { page: 'multi'; videos: string[] }
   | { page: 'category'; slug: string }
@@ -23,10 +32,14 @@ export type Route =
 const VIDEO_FILTERS = ['archives', 'highlights', 'collections'] as const
 export type VideoFilter = (typeof VIDEO_FILTERS)[number]
 
+const sortQuery = (sort: Sort = 'VIEWER_COUNT') => (sort === 'VIEWER_COUNT' ? '' : `?sort=${sort}`)
+
 export const PATHS = {
   home: '/',
   following: '/directory/following',
   explore: '/directory',
+  categories: (sort?: Sort) => `/directory${sortQuery(sort)}`,
+  live: (sort?: Sort) => `/directory/all${sortQuery(sort)}`,
   multi: (videos: string[] = []) => `/?multi=${videos.join(',')}`,
   category: (slug: string) => `/directory/category/${encodeURIComponent(slug)}`,
   channel: (login: string) => `/${login}`,
@@ -70,7 +83,10 @@ export function routeOf(url: URL): Route | null {
   if (first === 'following') return { page: 'following' }
   if (first === 'directory') {
     if ((b === 'category' || b === 'game') && c) return { page: 'category', slug: decodeURIComponent(c).toLowerCase() }
-    return { page: b === 'following' ? 'following' : 'explore' }
+    if (b === 'following') return { page: 'following' }
+    const tab = b === 'all' ? 'live' : 'categories'
+    const asked = url.searchParams.get('sort')
+    return { page: 'explore', tab, sort: EXPLORE_SORTS[tab].find((s) => s === asked) ?? 'VIEWER_COUNT' }
   }
   if (OTHER_PAGES.includes(first) || !/^[a-z0-9_]{1,25}$/.test(first)) return null
   if (b.toLowerCase() === 'videos') {

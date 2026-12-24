@@ -1,13 +1,56 @@
+import { useCallback } from 'react'
 import { CategoryGrid } from '../components/CategoryGrid'
-import { ui } from '../i18n'
+import { EmptyState } from '../components/EmptyState'
+import { LoadMore } from '../components/LoadMore'
+import { SortMenu } from '../components/SortMenu'
+import { StreamGrid } from '../components/StreamGrid'
+import { Tabs } from '../components/Tabs'
+import { getLiveStreams, type Channel, type Stream, type StreamSort } from '../engine'
+import { t, ui } from '../i18n'
+import type { Async } from '../lib/useAsync'
+import { usePages } from '../lib/usePages'
 import { useTopCategories } from '../lib/useTopCategories'
+import { useVisibleStreams } from '../lists'
+import { EXPLORE_SORTS, PATHS, type ExploreRoute } from '../router'
 
-export function Explore() {
-  const categories = useTopCategories()
+type Props = { route: ExploreRoute; followed: Async<Channel[]> }
+
+/** /directory: categories. /directory/all: live channels */
+export function Explore({ route, followed }: Props) {
+  const { tab, sort } = route
+  const tabs = [
+    { href: PATHS.explore, label: t('nav_categories'), isCurrent: tab === 'categories' },
+    { href: PATHS.live(), label: ui('liveChannels'), isCurrent: tab === 'live' },
+  ]
   return (
     <div className="mx-auto max-w-[1600px] px-4 pb-10 pt-4 md:px-14 md:pt-6">
-      <h1 className="mb-6 text-balance text-2xl font-medium">{ui('explore')}</h1>
-      <CategoryGrid categories={categories} />
+      <h1 className="mb-4 text-balance text-2xl font-medium">{ui('explore')}</h1>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <Tabs tabs={tabs} label={ui('explore')} />
+        <SortMenu sorts={EXPLORE_SORTS[tab]} value={sort} hrefOf={tab === 'live' ? PATHS.live : PATHS.categories} />
+      </div>
+      {/* another order is another list */}
+      {tab === 'live'
+        ? <LiveChannels key={sort} sort={sort as StreamSort} followed={followed} />
+        : <Categories key={sort} isByName={sort === 'NAME'} />}
     </div>
+  )
+}
+
+const Categories = ({ isByName }: { isByName: boolean }) => <CategoryGrid categories={useTopCategories(isByName)} />
+
+const streamId = (s: Stream) => s.login
+
+function LiveChannels({ sort, followed }: { sort: StreamSort; followed: Async<Channel[]> }) {
+  const streams = usePages(useCallback((cursor: unknown) => getLiveStreams(sort, cursor), [sort]), streamId)
+  const visible = useVisibleStreams(streams.items, followed)
+  if (streams.first.status === 'error') return <p className="text-pretty text-sm text-muted">{ui('loadFailed')}</p>
+  return (
+    <StreamGrid
+      isLoading={streams.first.status === 'loading'}
+      streams={visible}
+      empty={<EmptyState icon="radio" title={t('no_live')} link={{ href: PATHS.explore, label: ui('exploreCategories') }} />}
+      footer={<LoadMore pages={streams} />}
+    />
   )
 }

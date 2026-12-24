@@ -116,6 +116,14 @@ export async function getTopStreams(language: string | null): Promise<Stream[]> 
   return page.items ?? []
 }
 
+export type StreamSort = 'VIEWER_COUNT' | 'VIEWER_COUNT_ASC' | 'RECENT'
+
+/** every language, 30 per page */
+export async function getLiveStreams(sort: StreamSort, cursor: unknown = null): Promise<Page<Stream>> {
+  const page = (await api.getTopStreams(null, cursor as null, [], sort)) as { items?: Stream[]; cursor?: unknown }
+  return { items: page.items ?? [], cursor: page.cursor ?? null }
+}
+
 /** 40 per page. the engine's opaque cursor asks for the next, null at the end */
 export async function getTopCategories(cursor: unknown = null): Promise<Page<Category>> {
   const page = (await api.getTopCategories(cursor as null)) as { items?: Category[]; cursor?: unknown }
