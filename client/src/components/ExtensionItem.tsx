@@ -1,5 +1,4 @@
-import { useInView } from 'motion/react'
-import { useCallback, useId, useRef, useState } from 'react'
+import { useCallback, useId, useState } from 'react'
 import { timeLabel, type ExtensionPanel } from '../engine'
 import { lang, t, ui } from '../i18n'
 import { cn } from '../lib/cn'
@@ -22,16 +21,12 @@ export function ExtensionItem({ panel }: { panel: ExtensionPanel }) {
 }
 
 function Drawn({ panel }: { panel: ExtensionPanel }) {
-  const box = useRef<HTMLDivElement>(null)
-  const isSeen = useInView(box, { once: true, margin: '400px' })
   const load = useCallback(() => loadWidget(panel), [panel])
-  const widget = useAsync(isSeen ? load : null)
+  const widget = useAsync(load)
   return (
-    <div ref={box}>
-      <SkeletonReveal isLoading={widget.status === 'loading'} skeleton={<div className="t-skel-bar h-100 rounded-2xl bg-surface" />}>
-        {widget.status === 'ready' && widget.data ? <Content widget={widget.data} /> : <Sample panel={panel} />}
-      </SkeletonReveal>
-    </div>
+    <SkeletonReveal isLoading={widget.status === 'loading'} skeleton={<div className="t-skel-bar h-100 rounded-2xl bg-surface" />}>
+      {widget.status === 'ready' && widget.data ? <Content widget={widget.data} /> : <Sample panel={panel} />}
+    </SkeletonReveal>
   )
 }
 
@@ -77,8 +72,10 @@ function Rankings({ rankings }: { rankings: Ranking[] }) {
 const MONDAY = new Date(2024, 0, 1)
 const dateOf = (day: number, hour: number) => new Date(MONDAY.getFullYear(), MONDAY.getMonth(), MONDAY.getDate() + day, hour)
 
+const clock = () => new Date()
+
 function Hours({ days }: { days: number[][] }) {
-  const [now] = useState(() => new Date())
+  const now = clock()
   const today = (now.getDay() + 6) % 7
   const most = Math.max(...days.flat())
   const short = new Intl.DateTimeFormat(lang(), { weekday: 'short' })
@@ -89,7 +86,7 @@ function Hours({ days }: { days: number[][] }) {
       <div className="grid gap-y-0.5">
         {days.map((hours, day) => (
           <div key={day} className="flex items-center">
-            <span className={cn('w-9 shrink-0 truncate text-xs text-muted', day === today && 'font-medium text-fg')}>{short.format(dateOf(day, 0))}</span>
+            <span className={cn('w-11 shrink-0 truncate text-xs text-muted', day === today && 'font-medium text-fg')}>{short.format(dateOf(day, 0))}</span>
             <div className="grid h-6 flex-1 grid-cols-24 gap-x-0.5">
               {hours.map((share, hour) => (
                 <span
@@ -102,7 +99,7 @@ function Hours({ days }: { days: number[][] }) {
             </div>
           </div>
         ))}
-        <div aria-hidden="true" className="ms-9 grid grid-cols-4 whitespace-nowrap pt-1 text-xs tabular-nums text-muted">
+        <div aria-hidden="true" className="ms-11 grid grid-cols-4 whitespace-nowrap pt-1 text-xs tabular-nums text-muted">
           {[0, 6, 12, 18].map((hour) => <span key={hour}>{timeLabel(dateOf(0, hour).getTime()).replace(':00', '')}</span>)}
         </div>
       </div>
@@ -126,7 +123,7 @@ function Emotes({ groups }: { groups: EmoteGroup[] }) {
         {groups.map((g) => (
           <section key={g.kind + (g.tier ?? '')}>
             <h4 className="mb-3 text-xs text-muted">{groupTitle(g)}</h4>
-            <ul className="grid grid-cols-[repeat(7,2rem)] justify-between gap-y-3">
+            <ul className="grid grid-cols-[repeat(7,2rem)] justify-between gap-y-3 tv:grid-cols-[repeat(5,2rem)]">
               {g.emotes.map((e) => (
                 <li key={e.id} title={e.name} className="grid size-8 place-items-center">
                   <img src={e.url} alt={e.name} loading="lazy" decoding="async" className="max-h-full max-w-full" />

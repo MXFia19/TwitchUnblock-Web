@@ -19,6 +19,7 @@ export function startTooltips() {
   tip.setAttribute('role', 'tooltip')
   const text = document.createElement('span')
   text.className = 't-tt-text'
+  text.dir = 'auto'
   tip.append(text)
   document.body.append(tip)
 
