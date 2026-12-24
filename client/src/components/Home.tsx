@@ -9,6 +9,7 @@ import { CategoryGrid } from './CategoryGrid'
 import { ContinueWatching } from './ContinueWatching'
 import { HeroCarousel, HeroSkeleton } from './HeroCarousel'
 import { News } from './News'
+import { ScrollMask } from './ScrollMask'
 import { SkeletonReveal } from './SkeletonReveal'
 
 /** more than this is too long to browse by hand */
@@ -19,18 +20,20 @@ type Props = { channels: Async<Channel[]> }
 export function Home({ channels }: Props) {
   const categories = useTopCategories()
   return (
-    <div className="mx-auto flex max-w-[1600px] flex-col gap-10 pb-10 pt-4 md:pt-6">
-      <div>
-        <News />
-        <LiveSection channels={channels} />
-        <ContinueWatching />
-      </div>
+    <ScrollMask>
+      <div className="mx-auto flex max-w-[1600px] flex-col gap-10 pb-16 pt-4 md:pt-6">
+        <div>
+          <News />
+          <LiveSection channels={channels} />
+          <ContinueWatching />
+        </div>
 
-      <section aria-labelledby="trending-title" className="px-4 md:px-14">
-        <h2 id="trending-title" className="mb-4 text-balance text-lg font-medium">{ui('trending')}</h2>
-        <CategoryGrid categories={categories} />
-      </section>
-    </div>
+        <section aria-labelledby="trending-title" className="px-4 md:px-14">
+          <h2 id="trending-title" className="mb-4 text-balance text-lg font-medium">{ui('trending')}</h2>
+          <CategoryGrid categories={categories} />
+        </section>
+      </div>
+    </ScrollMask>
   )
 }
 

@@ -775,3 +775,13 @@ html:not(.tv) .t-side :focus-visible { outline: none; }
     transition: none;
   }
 }
+
+/* ── scroll mask ── */
+/* nothing above yet: no fade. without scroll timelines it only covers the padding */
+@supports not (animation-timeline: scroll()) {
+  .scroll-mask-top { height: 1rem; }
+}
+@supports (animation-timeline: scroll()) {
+  .scroll-mask-top { animation: scroll-mask linear both; animation-timeline: scroll(); animation-range: 0 48px; }
+  @keyframes scroll-mask { from { opacity: 0; } }
+}
