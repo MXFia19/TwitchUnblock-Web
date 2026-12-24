@@ -21,9 +21,16 @@ export function masonry(list: HTMLElement | null) {
     }
     list.style.height = `${Math.max(0, Math.max(...heights) - GAP)}px`
   }
-  // images change the height of a panel as they load
-  const observer = new ResizeObserver(layout)
+  // images change the height of a panel as they load. on the next frame, or the browser logs a loop error
+  let frame = 0
+  const observer = new ResizeObserver(() => {
+    cancelAnimationFrame(frame)
+    frame = requestAnimationFrame(layout)
+  })
   for (const el of [list, ...items]) observer.observe(el)
   layout()
-  return () => observer.disconnect()
+  return () => {
+    cancelAnimationFrame(frame)
+    observer.disconnect()
+  }
 }
