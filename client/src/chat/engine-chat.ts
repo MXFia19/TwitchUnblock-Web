@@ -12,6 +12,7 @@ import { getSession, signIn, subscribeSession } from '../session'
 import { connectMotion } from './chat-connect'
 import { chatLoading } from './chat-loading'
 import { chatMotion } from './chat-motion'
+import { soundOnMention } from './mention-sound'
 
 export type EngineChat = {
   openLive: (o: { channel: string; channelId: string | null }) => void
@@ -67,6 +68,7 @@ function createShared() {
   shortLogin(chat, q('.chat-login')!)
   chatMotion(root, chat)
   connectMotion(chat, root)
+  soundOnMention(chat)
   subscribePrefs((isMine) => { if (!isMine) chat.applyPrefs() })
   subscribeLang(() => { applyStatic(root); translateOpen(chat, q('.chat-status')) })
   return { root, chat, startLoading: chatLoading(root) }
