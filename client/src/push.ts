@@ -26,6 +26,7 @@ type Saved = { on: boolean; hash?: string; at?: number; ep?: string; n?: number 
 
 const STATE_KEY = 'tu_push'
 const MUTED_KEY = 'tu_push_muted'
+const PICKED_KEY = 'tu_push_picked'
 
 const saved = () => read<Saved>(STATE_KEY, { on: false })
 const isOn = () => support === 'ready' && Notification.permission === 'granted' && saved().on
@@ -42,12 +43,15 @@ type Push = {
   count: number
   followed: string[]
   muted: ReadonlySet<string>
+  /** turned on by hand, the last one first */
+  picked: string[]
   note: Note | null
 }
 
 let current: Push = {
   isOpen: false, isOn: isOn(), isBusy: false, isLost: false, count: saved().n ?? 0,
-  followed: followedLogins(), muted: new Set(read<string[]>(MUTED_KEY, [])), note: null,
+  followed: followedLogins(), muted: new Set(read<string[]>(MUTED_KEY, [])),
+  picked: read<string[]>(PICKED_KEY, []), note: null,
 }
 const listeners = new Set<() => void>()
 function set(next: Partial<Push>) {
@@ -93,8 +97,12 @@ export function followsRead(userId: string | null, logins: string[] | null) {
 
 let pickTimer = 0
 export function setMuted(muted: ReadonlySet<string>) {
+  const turnedOn = [...current.muted].filter((l) => !muted.has(l))
+  // all at once is not a pick
+  const picked = turnedOn.length > 1 ? [] : [...turnedOn, ...current.picked.filter((l) => !muted.has(l) && !turnedOn.includes(l))]
   write(MUTED_KEY, [...muted])
-  set({ muted })
+  write(PICKED_KEY, picked)
+  set({ muted, picked })
   clearTimeout(pickTimer)
   pickTimer = window.setTimeout(sync, PICK_MS)
 }
