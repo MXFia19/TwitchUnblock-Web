@@ -1033,6 +1033,23 @@ export async function getLive(login, { avoid = null } = {}) {
   }
 }
 
+/** Direct réservé à certains pays ? Demandé d'ici, avec l'adresse de la
+ *  personne (GQL répond à toutes les origines) : `geoblock_reason` (son pays
+ *  n'y a pas accès) ou `ci_gb` (vrai pour un direct à règles par pays, faux
+ *  ailleurs — sondé le 19/12). Pour quand nos sources ne disent que « rien »
+ *  alors que la chaîne est en live : un match réservé aux États-Unis,
+ *  regardé depuis les États-Unis, affichait « aucune source ne répond »
+ *  (fb_mxs8ajqc) — le Worker y avait un jeton sans blocage, refusé ensuite. */
+export async function liveCountryRules(login) {
+  try {
+    const data = await gql('query($login: String!) { streamPlaybackAccessToken(channelName: $login, params: {platform: "web", playerBackend: "mediaplayer", playerType: "embed"}) { value } }', { login })
+    const v = JSON.parse(data?.streamPlaybackAccessToken?.value || '{}')
+    return Boolean(v.geoblock_reason) || v.ci_gb === true
+  } catch {
+    return false
+  }
+}
+
 /** Relais d'un autre pays (source `id` : « bg »…, relay.mjs avec
  *  LIVE_SOURCE=twitch) : jeton, liste maîtresse et playlists de la vidéo pris
  *  depuis son pays, ses liens passant par lui. Même réponse que /api/get-live du Worker ; null sans

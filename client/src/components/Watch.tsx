@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react'
 import { sourceName } from '../../../public/assets/js/i18n.js'
 import { followSession, mountChat } from '../chat/engine-chat'
 import { liveEvents, type RaidTarget } from '../chat/live-events'
-import { followMainRelay, getChannelInfo, getLive, getSchedule, hasOtherWorker, knownChannel, linksAvoiding, playerPrefs, toast, type Channel, type LiveInfo, type LiveLinks } from '../engine'
+import { followMainRelay, getChannelInfo, getLive, getSchedule, hasOtherWorker, isGeoBlocked, knownChannel, linksAvoiding, playerPrefs, toast, type Channel, type LiveInfo, type LiveLinks } from '../engine'
 import { t, ui } from '../i18n'
 import { logError, logPlaybackStop } from '../journal'
 import { nextStreamLabel } from '../lib/schedule'
@@ -29,7 +29,7 @@ type Phase =
   | { kind: 'offline'; info: LiveInfo }
   | { kind: 'ended'; info: LiveInfo; raid: RaidTarget | null }
   | { kind: 'missing' }
-  | { kind: 'error' }
+  | { kind: 'error'; isGeoBlocked?: boolean }
 
 type Props = { login: string; followed: Async<Channel[]> }
 
@@ -270,7 +270,8 @@ async function startLive(login: string, player: EnginePlayer, current: LiveLinks
     if (!info) return { kind: 'missing' }
     if (!info.stream) return { kind: 'offline', info }
     account.ask()
-    const live = await getLive(login).catch(() => null)
+    let error: unknown = null
+    const live = await getLive(login).catch((e: unknown) => { error = e; return null })
     if (!isCurrent()) return null
     if (live?.links && Object.keys(live.links).length) Object.assign(current, live)
     await account.choose()
@@ -279,7 +280,7 @@ async function startLive(login: string, player: EnginePlayer, current: LiveLinks
     if (!Object.keys(stream.links).length) {
       countPlay('live_fail')
       logError('direct', `${login} : ${live?.error || 'aucun lien'}`)
-      return { kind: 'error' }
+      return { kind: 'error', isGeoBlocked: await isGeoBlocked(login, error) }
     }
     const source = account.live?.sourceId() ?? current.source
     countLive(source)
@@ -304,7 +305,9 @@ function Overlay({ phase, login, onRetry }: { phase: Phase; login: string; onRet
       return <WatchMessage title={t('live_ended')} body={t('chat_offline_hint')} link={raid ? { href: PATHS.channel(raid.login), label: ui('watchTarget', { u: raid.name }) } : vods} />
     }
     case 'missing': return <WatchMessage title={t('not_found')} body={login} link={{ href: PATHS.home, label: ui('backHome') }} />
-    case 'error': return <WatchMessage title={t('err_live')} body={t('err_live_sources')} onRetry={onRetry} />
+    case 'error': return phase.isGeoBlocked ? (
+      <WatchMessage title={t('err_live')} body={t('err_geo_blocked')} link={{ href: `https://www.twitch.tv/${login}`, label: t('clip_open_twitch') }} />
+    ) : <WatchMessage title={t('err_live')} body={t('err_live_sources')} onRetry={onRetry} />
   }
 }
 

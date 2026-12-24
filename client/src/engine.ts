@@ -227,6 +227,13 @@ async function getExtensionPanels(login: string) {
 export type LiveLinks = { links: Record<string, string>; variants?: Record<string, unknown>; source?: string; error?: string }
 
 /** the worker tries each source in order. `avoid`: a worker that just failed */
+/** no source has a live that Twitch shows: is it only for some countries? */
+export const isGeoBlocked = async (login: string, error: unknown) => {
+  const { code, status } = (error ?? {}) as { code?: string; status?: number }
+  if (code === 'geo_blocked') return true
+  return (status === 404 || status === 400) && await api.liveCountryRules(login) as boolean
+}
+
 export const getLive = (login: string, avoid: string | null = null) => api.getLive(login, { avoid: avoid as null }) as Promise<LiveLinks>
 export const isCustomSource = (id: string) => api.isCustomSource(id) as boolean
 
