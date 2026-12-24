@@ -1821,6 +1821,18 @@ export class ChatView {
     if (this.stick) this.scrollToBottom()
   }
 
+  /** Mentionné (avec ou sans @) ou mot-clé surveillé : surligné. */
+  mentionsMe(m) {
+    if (m.isSelf || m.systemMsg) return false
+    const me = this.o.session().login
+    const words = this.o.prefs.highlightWords ?? []
+    const watched = words.length ? watchedWords(words) : null
+    return m.tokens.some((tk) => {
+      const v = String(tk.value ?? '').toLowerCase().replace(/^@/, '').replace(/[.,!?:;]+$/, '')
+      return me && (tk.kind === 'mention' || tk.kind === 'text') && v === me
+    }) || Boolean(watched?.test(watchText(m.tokens)))
+  }
+
   renderMessage(m) {
     const div = document.createElement('div')
     if (m.notice === 'raid') {
@@ -1837,13 +1849,6 @@ export class ChatView {
     }
 
     const me = this.o.session().login
-    const words = this.o.prefs.highlightWords ?? []
-    const watched = !m.isSelf && words.length ? watchedWords(words) : null
-    // Mentionné (avec ou sans @) ou mot-clé surveillé : surligné.
-    const mentionsMe = !m.isSelf && (m.tokens.some((tk) => {
-      const v = String(tk.value ?? '').toLowerCase().replace(/^@/, '').replace(/[.,!?:;]+$/, '')
-      return me && (tk.kind === 'mention' || tk.kind === 'text') && v === me
-    }) || Boolean(watched?.test(watchText(m.tokens))))
     // « msg-announce », pas « announce » : cette classe-là est celle de la
     // bannière d'annonce du site (mise en page en colonnes, bordure) — le
     // message en héritait et le pseudo s'écrasait sur plusieurs lignes.
@@ -1855,7 +1860,7 @@ export class ChatView {
       + (m.isHighlightedMsg ? ' hl-msg' : '')
       + (m.streak ? ' streak' : '')
       + (m.isFirstMessage ? ' first' : '')
-      + (mentionsMe ? ' me' : '')
+      + (this.mentionsMe(m) ? ' me' : '')
       + (m.isHistorical && this.mode === 'live' ? ' old' : '')
       + (m.isDeleted ? ' deleted' : '')
     div.dataset.id = m.id
