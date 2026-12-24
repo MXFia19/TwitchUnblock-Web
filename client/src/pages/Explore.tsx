@@ -2,7 +2,7 @@ import { useCallback } from 'react'
 import { CategoryGrid } from '../components/CategoryGrid'
 import { EmptyState } from '../components/EmptyState'
 import { LoadMore } from '../components/LoadMore'
-import { SortMenu } from '../components/SortMenu'
+import { SortButton } from '../components/SortButton'
 import { StreamGrid } from '../components/StreamGrid'
 import { Tabs } from '../components/Tabs'
 import { getLiveStreams, type Channel, type Stream, type StreamSort } from '../engine'
@@ -24,10 +24,11 @@ export function Explore({ route, followed }: Props) {
   ]
   return (
     <div className="mx-auto max-w-[1600px] px-4 pb-10 pt-4 md:px-14 md:pt-6">
-      <h1 className="mb-4 text-balance text-2xl font-medium">{ui('explore')}</h1>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <Tabs tabs={tabs} label={ui('explore')} />
-        <SortMenu sorts={EXPLORE_SORTS[tab]} value={sort} hrefOf={tab === 'live' ? PATHS.live : PATHS.categories} />
+      <div className="mb-6 flex items-center gap-3 md:gap-5">
+        {/* on phones the bottom bar already says it */}
+        <h1 className="text-2xl font-medium max-md:sr-only">{ui('explore')}</h1>
+        <div className="min-w-0 flex-1"><Tabs tabs={tabs} label={ui('explore')} /></div>
+        <SortButton sorts={EXPLORE_SORTS[tab]} value={sort} hrefOf={tab === 'live' ? PATHS.live : PATHS.categories} />
       </div>
       {/* another order is another list */}
       {tab === 'live'

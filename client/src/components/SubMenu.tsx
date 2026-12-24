@@ -22,24 +22,20 @@ function place(menu: HTMLElement, trigger: HTMLElement, fullHeight: number) {
   })
 }
 
-type Row = {
+type Props = {
+  id: string
   icon: IconName
   label: string
   /** what is picked now */
   value: ReactNode
-}
-
-type Props = (Row | { /** instead of the row */ trigger: ReactNode }) & {
-  id: string
-  triggerClassName?: string
   /** px, tall enough for all of it */
   fullHeight: number
   className?: string
   children: ReactNode
 }
 
-/** a popover with a few options: a row of the account menu, or a button of its own */
-export function SubMenu({ id, triggerClassName, fullHeight, className, children, ...row }: Props) {
+/** a popover inside the account menu */
+export function SubMenu({ id, icon, label, value, fullHeight, className, children }: Props) {
   const trigger = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
 
@@ -58,14 +54,12 @@ export function SubMenu({ id, triggerClassName, fullHeight, className, children,
         ref={trigger}
         type="button"
         popoverTarget={id}
-        className={cn('flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium', triggerClassName)}
+        className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium"
       >
-        {'trigger' in row ? row.trigger : <>
-          <Icon name={row.icon} className="size-[18px] text-muted" />
-          <span className="flex-1">{row.label}</span>
-          <span className="text-muted">{row.value}</span>
-          <Icon name="chevron-down" className="size-4 text-muted" />
-        </>}
+        <Icon name={icon} className="size-[18px] text-muted" />
+        <span className="flex-1">{label}</span>
+        <span className="text-muted">{value}</span>
+        <Icon name="chevron-down" className="size-4 text-muted" />
       </button>
       <div
         id={id}
