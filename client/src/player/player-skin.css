@@ -34,7 +34,11 @@
 
 :fullscreen .p-chat { display: none; }
 .player .p-progress { height: 16px; margin: 4px 6px 0; }
-.player .p-played { background: #fff; }
+/* the accent buttons' depth, on a line */
+.player .p-played {
+  border-radius: inherit;
+  background: linear-gradient(to bottom, color-mix(in oklab, var(--accent-light), white 35%), var(--color-accent));
+}
 .player .p-knob { background: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.2); }
 /* only videos fill it: a live would keep the last one's */
 .player[data-kind='live'] .p-buffer { display: none; }
