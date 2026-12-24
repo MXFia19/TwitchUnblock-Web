@@ -172,7 +172,7 @@ jobs:
   amo:
     name: Publish on AMO
     needs: build
-    if: github.ref == 'refs/heads/main' && github.repository == 'MXFia19/TwitchUnblock-Web'
+    if: github.ref == 'refs/heads/main' && github.repository == 'TwitchUnblock/TwitchUnblock-Web'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

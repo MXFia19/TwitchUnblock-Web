@@ -81,7 +81,7 @@ with its own source code zip. Upload it from the add-on's page in the Developer 
 > • In the extension's window, you can turn off the connection to the website, automatic
 > claims, or bets, votes and rewards at any time.
 >
-> Open source (MIT): https://github.com/MXFia19/TwitchUnblock-Web/tree/main/extension
+> Open source (MIT): https://github.com/TwitchUnblock/TwitchUnblock-Web/tree/main/extension
 >
 > TwitchUnblock and this extension are not affiliated with or endorsed by Twitch.
 
@@ -89,7 +89,7 @@ with its own source code zip. Upload it from the add-on's page in the Developer 
 - **Requires payment, non-free services or software, or additional hardware:** no.
 - **Firefox categories:** Photos, Music & Videos; Social & Communication.
 - **Support email:** the developer's.
-- **Support website:** https://github.com/MXFia19/TwitchUnblock-Web/issues
+- **Support website:** https://github.com/TwitchUnblock/TwitchUnblock-Web/issues
 - **License:** MIT License (see [LICENSE](../LICENSE)).
 - **This add-on has a privacy policy:** yes → paste [PRIVACY.md](../PRIVACY.md).
 - **Homepage** (in the listing's details, once submitted): https://twitchunblock-web.pages.dev

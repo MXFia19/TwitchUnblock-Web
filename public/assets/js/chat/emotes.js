@@ -8,7 +8,26 @@
 import { gql } from '../api.js'
 
 const globals = new Map()   // nom → emote
-const channel = new Map()   // nom → emote (canal courant)
+/** Emotes des chaînes, par id Twitch : { map (nom → emote), shadowed,
+ *  promise, retry }. Plusieurs chats peuvent être ouverts à la fois
+ *  (multi-live, « Un chat sous chaque vidéo ») : chacun lit celles de sa
+ *  chaîne, par le `channelId` des fonctions ci-dessous. Une chaîne reste tant
+ *  qu'un chat ouvert l'affiche, plus les KEEP_UNHELD dernières qu'aucun
+ *  n'affiche (rouvertes sans relecture). Ordre de la Map : la plus récente
+ *  en dernier. */
+const channels = new Map()
+/** Chaînes gardées sans chat qui les affiche : un chat rouvert sur l'une
+ *  d'elles (onglet du multi-live repris, « Un chat sous chaque vidéo »
+ *  coupé puis rallumé, ✕ d'un des deux chats) relisait ses emotes. */
+const KEEP_UNHELD = 4
+/** Chat (client LiveChat ou VodChat) → id de la chaîne qu'il affiche. */
+const holders = new Map()
+/** Chaîne du dernier chat chargé : celle des appels sans `channelId`. */
+let lastChannelId = null
+const NO_EMOTES = new Map()
+const idOf = (v) => (v ? String(v) : null)
+/** Emotes de la chaîne `channelId` (undefined : celle du dernier chat chargé). */
+const channelMap = (channelId) => channels.get(channelId === undefined ? lastChannelId : idOf(channelId))?.map ?? NO_EMOTES
 /** Les emotes Twitch n'arrivent que par les messages : on les mémorise au vol
  *  pour l'autocomplétion et le sélecteur — les TWITCH_SEEN_MAX vues le plus
  *  récemment : un long direct très actif en ajoutait sans fin. */
@@ -16,7 +35,6 @@ const twitchSeen = new Map()
 const TWITCH_SEEN_MAX = 1000
 
 let globalsPromise = null
-let loadedChannelId = null
 /** Emotes personnelles BTTV Pro : id Twitch de l'auteur → Map(nom → emote). */
 const personal = new Map()
 
@@ -67,42 +85,53 @@ export function loadGlobalEmotes() {
   return globalsPromise
 }
 
-/** Lecture des emotes de la chaîne en cours (ou finie), rendue aux appels
- *  suivants pour la même chaîne : le second rendait la main tout de suite,
- *  avant les emotes (messages affichés sans elles). */
-let channelPromise = null
-/** Emote FFZ ou 7TV recouverte par une emote BTTV du même nom ajoutée en
- *  direct : remise quand celle-ci est retirée (elle disparaissait avec). */
-const shadowed = new Map()
-
-export async function loadChannelEmotes(channelId, login) {
-  if (loadedChannelId === channelId && channelId) return channelPromise
-  // Toujours vider : sans identifiant (infos de la chaîne indisponibles),
-  // les emotes de la chaîne précédente restaient affichées.
-  loadedChannelId = channelId || null
-  channel.clear()
-  shadowed.clear()
-  channelPromise = null
-  if (!channelId) return
-  channelPromise = readChannelEmotes(channelId, login)
-  return channelPromise
+/** Emotes de la chaîne du chat `holder` : la lecture en cours (ou finie) est
+ *  rendue aux appels suivants pour la même chaîne — le second rendait la
+ *  main tout de suite, avant les emotes (messages affichés sans elles). Les
+ *  chaînes qu'aucun chat n'affiche plus sont oubliées, sauf les dernières
+ *  (KEEP_UNHELD). Sans identifiant (infos de la chaîne indisponibles), le
+ *  chat n'a pas d'emotes de chaîne : celles de la précédente restaient
+ *  affichées. */
+export function loadChannelEmotes(channelId, login, holder = null) {
+  const id = idOf(channelId)
+  holders.set(holder, id)
+  lastChannelId = id
+  const known = id ? channels.get(id) : undefined
+  if (known) { channels.delete(id); channels.set(id, known) }
+  const held = new Set(holders.values())
+  const unheld = [...channels.keys()].filter((key) => !held.has(key))
+  for (const key of unheld.slice(0, -KEEP_UNHELD)) channels.delete(key)
+  if (!id) return Promise.resolve()
+  if (known && !known.retry) return known.promise
+  /** `shadowed` : emote FFZ ou 7TV recouverte par une emote BTTV du même nom
+   *  ajoutée en direct, remise quand celle-ci est retirée (elle disparaissait
+   *  avec). */
+  const rec = { map: new Map(), shadowed: new Map(), promise: null, retry: false }
+  channels.set(id, rec)
+  rec.promise = readChannelEmotes(rec, id, login)
+  return rec.promise
 }
 
-async function readChannelEmotes(channelId, login) {
+/** Chat fermé : sa chaîne peut être oubliée au prochain chargement. */
+export function releaseChannelEmotes(holder = null) {
+  holders.delete(holder)
+}
+
+async function readChannelEmotes(rec, channelId, login) {
   const [bttv, ffz, stv] = await Promise.all([
     getJSON(`https://api.betterttv.net/3/cached/users/twitch/${channelId}`),
     getJSON(`https://api.frankerfacez.com/v1/room/${login}`),
     getJSON(`https://7tv.io/v3/users/twitch/${channelId}`),
   ])
   // Une réponse tardive d'une chaîne quittée entre-temps est ignorée.
-  if (loadedChannelId !== channelId) return
-
+  if (channels.get(channelId) !== rec) return
+  const channel = rec.map
   for (const e of readBTTV(bttv?.channelEmotes, 'channel', login)) channel.set(e.name, e)
   for (const e of readBTTV(bttv?.sharedEmotes, 'channel')) channel.set(e.name, e)
   for (const e of readFFZSets(ffz?.sets, 'channel')) channel.set(e.name, e)
   for (const e of read7TV(stv?.emote_set?.emotes, 'channel')) channel.set(e.name, e)
   // Même chose pour la chaîne : rechargée au prochain démarrage du chat.
-  if ([bttv, ffz, stv].includes(undefined)) loadedChannelId = null
+  if ([bttv, ffz, stv].includes(undefined)) rec.retry = true
 }
 
 // Pour la fiche d'une emote, en plus de l'image : `scope` (global, channel,
@@ -167,12 +196,12 @@ function read7TV(arr, scope) {
   return out
 }
 
-/** Emote BTTV, FFZ ou 7TV par sa source et son id, pour sa fiche : chaîne,
- *  emotes personnelles, puis globales. */
-export function findEmote(source, id) {
+/** Emote BTTV, FFZ ou 7TV par sa source et son id, pour sa fiche : chaîne
+ *  (`channelId`, celle du chat), emotes personnelles, puis globales. */
+export function findEmote(source, id, channelId) {
   if (!source || !id) return null
   const match = (e) => e.source === source && e.id === id
-  for (const e of channel.values()) if (match(e)) return e
+  for (const e of channelMap(channelId).values()) if (match(e)) return e
   for (const map of personal.values()) for (const e of map.values()) if (match(e)) return e
   for (const e of globals.values()) if (match(e)) return e
   return null
@@ -180,9 +209,10 @@ export function findEmote(source, id) {
 
 /** Le canal l'emporte sur le global : un streamer peut redéfinir une emote.
  *  `userId` : auteur du message, pour ses emotes personnelles BTTV Pro
- *  (après celles de la chaîne, avant les globales). */
-export function resolveEmote(name, userId) {
-  return channel.get(name) ?? (userId ? personal.get(String(userId))?.get(name) : null) ?? globals.get(name) ?? null
+ *  (après celles de la chaîne, avant les globales). `channelId` : la chaîne
+ *  du chat (undefined : celle du dernier chat chargé). */
+export function resolveEmote(name, userId, channelId) {
+  return channelMap(channelId).get(name) ?? (userId ? personal.get(String(userId))?.get(name) : null) ?? globals.get(name) ?? null
 }
 
 export function twitchEmote(id, name) {
@@ -320,12 +350,12 @@ export function ownTwitchEmote(name, ids) {
 
 /** Propositions pour l'autocomplétion : le préfixe l'emporte sur l'occurrence
  *  — en tapant « Kappa » on veut Kappa avant KappaPride. */
-export function suggestEmotes(prefix, limit = 8) {
+export function suggestEmotes(prefix, limit = 8, channelId) {
   const kw = prefix.toLowerCase()
   if (!kw) return []
   const starts = []
   const contains = []
-  for (const e of pool()) {
+  for (const e of pool(channelId)) {
     const n = e.name.toLowerCase()
     if (n.startsWith(kw)) starts.push(e)
     else if (n.includes(kw)) contains.push(e)
@@ -334,16 +364,17 @@ export function suggestEmotes(prefix, limit = 8) {
   return [...starts.sort(byName), ...contains.sort(byName)].slice(0, limit)
 }
 
-function pool() {
+function pool(channelId) {
   const all = new Map()
-  for (const [n, e] of channel) all.set(n, e)
+  for (const [n, e] of channelMap(channelId)) all.set(n, e)
   for (const [n, e] of twitchSeen) if (!all.has(n)) all.set(n, e)
   for (const [n, e] of globals) if (!all.has(n)) all.set(n, e)
   return all.values()
 }
 
 /** Pour le sélecteur : celles de la chaîne d'abord, puis les globales. */
-export function emoteCatalog() {
+export function emoteCatalog(channelId) {
+  const channel = channelMap(channelId)
   const seen = new Set(channel.keys())
   const chan = [...channel.values()]
   const global = [...twitchSeen.values(), ...globals.values()].filter((e) => {
@@ -358,47 +389,76 @@ export function emoteCatalog() {
 // personnelles des abonnés Pro (« lookup_user », annoncées quand ils ouvrent
 // le chat ; pas de rattrapage pour ceux d'avant notre arrivée) et emotes
 // ajoutées, renommées ou retirées sur la chaîne pendant le live.
+// Une seule connexion pour tous les chats en direct ouverts (multi-live) :
+// elle rejoint la chaîne de chacun.
 let bttvSocket = null
-let bttvChannel = null
+/** Chat en direct (client LiveChat) → id de la chaîne qu'il suit. */
+const bttvWatchers = new Map()
+/** Chaînes rejointes sur la connexion ouverte. */
+const bttvJoined = new Set()
 let bttvRetry = 2000
 
 function bttvSend(name, data) {
   if (bttvSocket?.readyState === 1) bttvSocket.send(JSON.stringify({ name, data }))
 }
 
-/** Suit la chaîne du chat en direct (une seule à la fois). */
-export function joinBttvLive(channelId) {
-  if (!channelId || bttvChannel === channelId) return
-  if (bttvChannel) bttvSend('part_channel', { name: `twitch:${bttvChannel}` })
-  bttvChannel = channelId
-  if (!bttvSocket || bttvSocket.readyState > 1) connectBttv()
-  else bttvSend('join_channel', { name: `twitch:${channelId}` })
+/** Le chat `holder` suit la chaîne `channelId` en direct. */
+export function joinBttvLive(channelId, holder = null) {
+  if (!channelId) return
+  bttvWatchers.set(holder, String(channelId))
+  bttvSync()
 }
 
-export function leaveBttvLive(channelId) {
-  if (!bttvChannel || (channelId && channelId !== bttvChannel)) return
-  bttvSend('part_channel', { name: `twitch:${bttvChannel}` })
-  bttvChannel = null
-  const ws = bttvSocket
-  bttvSocket = null
-  ws?.close()
+/** Le chat `holder` ne suit plus sa chaîne ; plus aucun chat : la connexion se ferme. */
+export function leaveBttvLive(holder = null) {
+  if (!bttvWatchers.delete(holder)) return
+  bttvSync()
+}
+
+/** Les chaînes rejointes suivent celles des chats ouverts. */
+function bttvSync() {
+  const want = new Set(bttvWatchers.values())
+  if (!want.size) {
+    for (const id of bttvJoined) bttvSend('part_channel', { name: `twitch:${id}` })
+    bttvJoined.clear()
+    const ws = bttvSocket
+    bttvSocket = null
+    ws?.close()
+    return
+  }
+  if (!bttvSocket || bttvSocket.readyState > 1) return connectBttv()
+  // Connexion en cours : elle rejoindra les chaînes à son ouverture.
+  if (bttvSocket.readyState !== 1) return
+  for (const id of [...bttvJoined]) {
+    if (want.has(id)) continue
+    bttvSend('part_channel', { name: `twitch:${id}` })
+    bttvJoined.delete(id)
+  }
+  for (const id of want) {
+    if (bttvJoined.has(id)) continue
+    bttvSend('join_channel', { name: `twitch:${id}` })
+    bttvJoined.add(id)
+  }
 }
 
 function connectBttv() {
   let ws
   try { ws = new WebSocket('wss://sockets.betterttv.net/ws') } catch { return }
   bttvSocket = ws
+  bttvJoined.clear()
   ws.onopen = () => {
+    if (bttvSocket !== ws) return
     bttvRetry = 2000
-    if (bttvChannel) bttvSend('join_channel', { name: `twitch:${bttvChannel}` })
+    bttvSync()
   }
   ws.onmessage = (ev) => onBttvEvent(ev.data)
   ws.onclose = () => {
     if (bttvSocket !== ws) return
     bttvSocket = null
-    if (!bttvChannel) return
+    bttvJoined.clear()
+    if (!bttvWatchers.size) return
     // Recul progressif : inutile de marteler un serveur absent.
-    setTimeout(() => { if (!bttvSocket && bttvChannel) connectBttv() }, bttvRetry)
+    setTimeout(() => { if (!bttvSocket && bttvWatchers.size) connectBttv() }, bttvRetry)
     bttvRetry = Math.min(60_000, bttvRetry * 2)
   }
 }
@@ -408,6 +468,8 @@ function onBttvEvent(raw) {
   try { evt = JSON.parse(raw) } catch { return }
   const d = evt?.data ?? {}
   const chan = String(d.channel ?? '').split(':').pop()
+  // Emotes de cette chaîne, si un chat l'affiche.
+  const rec = chan ? channels.get(chan) : null
   if (evt.name === 'lookup_user') {
     if (!d.pro || !d.providerId || !Array.isArray(d.emotes) || !d.emotes.length) return
     const map = new Map(readBTTV(d.emotes, 'personal').map((e) => [e.name, { ...e, personal: true }]))
@@ -415,26 +477,28 @@ function onBttvEvent(raw) {
     personal.delete(String(d.providerId))
     personal.set(String(d.providerId), map)
     if (personal.size > 500) personal.delete(personal.keys().next().value)
-  } else if ((evt.name === 'emote_create' || evt.name === 'emote_update') && chan === loadedChannelId && d.emote?.id) {
+  } else if ((evt.name === 'emote_create' || evt.name === 'emote_update') && rec && d.emote?.id) {
+    const channel = rec.map
     const old = [...channel.values()].find((e) => e.source === 'bttv' && e.id === d.emote.id)
     const code = d.emote.code ?? old?.name
     if (!code) return
-    if (old) unshadow(old.name)
+    if (old) unshadow(rec, old.name)
     const prev = channel.get(code)
-    if (prev && prev.source !== 'bttv') shadowed.set(code, prev)
+    if (prev && prev.source !== 'bttv') rec.shadowed.set(code, prev)
     channel.set(code, {
       id: d.emote.id, name: code, url: `https://cdn.betterttv.net/emote/${d.emote.id}/2x`, source: 'bttv', scope: 'channel',
       by: d.emote.user?.displayName || d.emote.user?.name || old?.by, mod: old?.mod ?? false,
     })
-  } else if (evt.name === 'emote_delete' && chan === loadedChannelId && d.emoteId) {
-    const old = [...channel.values()].find((e) => e.source === 'bttv' && e.id === d.emoteId)
-    if (old) unshadow(old.name)
+  } else if (evt.name === 'emote_delete' && rec && d.emoteId) {
+    const old = [...rec.map.values()].find((e) => e.source === 'bttv' && e.id === d.emoteId)
+    if (old) unshadow(rec, old.name)
   }
 }
 
-/** Emote BTTV `name` retirée (ou renommée) : celle qu'elle recouvrait revient. */
-function unshadow(name) {
-  channel.delete(name)
-  const prev = shadowed.get(name)
-  if (prev) { channel.set(name, prev); shadowed.delete(name) }
+/** Emote BTTV `name` retirée (ou renommée) des emotes de la chaîne `rec` :
+ *  celle qu'elle recouvrait revient. */
+function unshadow(rec, name) {
+  rec.map.delete(name)
+  const prev = rec.shadowed.get(name)
+  if (prev) { rec.map.set(name, prev); rec.shadowed.delete(name) }
 }

@@ -6,6 +6,30 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.23b',
+    items: {
+      it: ['Il sito invia meno richieste al nostro server, che ha un limite giornaliero: resta disponibile più facilmente nelle ore di punta.', 'Sicurezza: il codice temporaneo che accompagna i video non viene più inviato a un altro server se una richiesta del sito viene reindirizzata.'],
+      fr: ['Le site envoie moins de requêtes à notre serveur, qui a une limite par jour : il reste plus facilement disponible aux heures chargées.', 'Sécurité : le code temporaire qui accompagne les vidéos n’est plus envoyé à un autre serveur si une requête du site est redirigée.'],
+      en: ['The site sends fewer requests to our server, which has a daily limit: it stays available more easily at busy times.', 'Security: the temporary code that goes with videos is no longer sent to another server if one of the site’s requests is redirected.'],
+      es: ['El sitio envía menos solicitudes a nuestro servidor, que tiene un límite diario: sigue disponible con más facilidad en las horas punta.', 'Seguridad: el código temporal que acompaña a los vídeos ya no se envía a otro servidor si una solicitud del sitio se redirige.'],
+      ru: ['Сайт отправляет меньше запросов на наш сервер, у которого есть дневной лимит: в часы пик он реже оказывается недоступен.', 'Безопасность: временный код, который сопровождает видео, больше не отправляется на другой сервер, если запрос сайта перенаправлен.'],
+      'zh-Hant': ['網站傳送到我們的伺服器的請求變少了（伺服器有每日上限），尖峰時段更容易保持可用。', '安全性：網站的請求被重新導向時，影片附帶的臨時代碼不會再傳送到其他伺服器。'],
+      ar: ['يرسل الموقع طلبات أقل إلى خادمنا الذي له حد يومي: يبقى متاحًا بسهولة أكبر في أوقات الذروة.', 'الأمان: لم يعد الرمز المؤقت المرافق للفيديوهات يُرسل إلى خادم آخر إذا أُعيد توجيه أحد طلبات الموقع.'],
+    },
+  },
+  {
+    version: '2026.12.22e',
+    items: {
+      it: ['Chat: due nuove impostazioni, disattivate di default: «Nascondi le trasmissioni consecutive» e «Messaggi evidenziati senza colore». Sincronizzate con il tuo account Twitch.', 'Barra in alto: i pulsanti Discord, GitHub e Ko-fi si possono nascondere uno per uno in Impostazioni → Intestazione.'],
+      fr: ['Chat : deux nouveaux réglages, coupés par défaut : « Masquer les séries de visionnage » et « Messages mis en évidence sans couleur ». Synchronisés avec ton compte Twitch.', 'Barre du haut : les boutons Discord, GitHub et Ko-fi se masquent un par un dans Réglages → En-tête.'],
+      en: ['Chat: two new settings, off by default: “Hide watch streaks” and “Plain highlighted messages”. Synced with your Twitch account.', 'Top bar: the Discord, GitHub and Ko-fi buttons can each be hidden in Settings → Header.'],
+      es: ['Chat: dos ajustes nuevos, desactivados por defecto: «Ocultar rachas de visualizaciones» y «Mensajes destacados sin color». Se sincronizan con tu cuenta de Twitch.', 'Barra superior: los botones de Discord, GitHub y Ko-fi se pueden ocultar uno a uno en Ajustes → Encabezado.'],
+      ru: ['Чат: две новые настройки, по умолчанию выключены: «Скрывать серии просмотров» и «Выделенные сообщения без цвета». Синхронизируются с вашим аккаунтом Twitch.', 'Верхняя панель: кнопки Discord, GitHub и Ko-fi можно скрыть по отдельности в Настройки → Шапка.'],
+      'zh-Hant': ['聊天室：新增兩個設定，預設關閉：「隱藏連續觀賞」和「醒目訊息不加顏色」。會與你的 Twitch 帳號同步。', '頂端列：Discord、GitHub 和 Ko-fi 的按鈕可在「設定 → 頁首」中逐一隱藏。'],
+      ar: ['الدردشة: إعدادان جديدان، معطّلان افتراضيًا: «إخفاء سلاسل المشاهدات» و«الرسائل المميزة بلا لون». تتم مزامنتهما مع حسابك على Twitch.', 'الشريط العلوي: يمكن إخفاء أزرار Discord وGitHub وKo-fi واحدًا تلو الآخر من الإعدادات ← الشريط العلوي.'],
+    },
+  },
+  {
     version: '2026.12.22d',
     items: {
       it: ['Italiano: corretti alcuni errori di traduzione (livello dell’Hype Train, tempo di follow richiesto in chat, notifiche).'],

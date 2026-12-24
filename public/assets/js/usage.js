@@ -21,7 +21,7 @@ import { API_URL, noteQuotaHint, quotaPaused } from './api.js'
 import { uid } from './util.js'
 import { connect, usageFields } from './connect.js'
 
-export const SITE_VERSION = '2026.12.22d'
+export const SITE_VERSION = '2026.12.23b'
 const ID_KEY = 'tu_install_id'
 const LAST_KEY = 'tu_last_ping'
 const EV_KEY = 'tu_usage_ev'
@@ -51,12 +51,16 @@ export function installId() {
 function post(body) {
   // Connecté : le jeton Twitch permet au Worker de compter le compte (une
   // seule fois sur tous les appareils) au lieu de cet identifiant aléatoire.
+  // Dans le corps (`auth`), en texte simple : sans en-tête Authorization ni
+  // Content-Type JSON, la requête reste « simple » et le navigateur n'envoie
+  // pas de préflight OPTIONS avant (une requête de plus dans le quota du
+  // Worker). Le Worker lit le JSON quel que soit le type annoncé.
   let token = null
   try { token = localStorage.getItem('twitch_token') } catch {}
   return fetch(`${API_URL}/api/ping`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    body: JSON.stringify(body),
+    headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+    body: JSON.stringify(token ? { ...body, auth: token } : body),
     keepalive: true,
   })
 }

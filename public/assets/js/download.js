@@ -16,7 +16,7 @@
 //  vidéo lisible telle quelle. Il peut aussi reprendre là où il en était.
 // ═══════════════════════════════════════════════════════════════════════════
 
-import { RELAY_BASE, fixProxiedUrl, vpsRelayOf, withProxyToken, withoutRelay, withoutSofia } from './api.js'
+import { RELAY_BASE, fixProxiedUrl, tokenInit, vpsRelayOf, withProxyToken, withoutRelay, withoutSofia } from './api.js'
 import { lang, t } from './i18n.js'
 import { qualityLabel, sortQualities } from './player.js'
 import { removeVodAds } from './vodads.js'
@@ -294,7 +294,8 @@ async function fetchTries(url, signal, { retries = 2 } = {}) {
   for (let attempt = 0; ; attempt++) {
     try {
       // Jeton du proxy expiré pendant un long téléchargement : le plus frais.
-      const res = await fetch(withProxyToken(url), { signal })
+      const link = withProxyToken(url)
+      const res = await fetch(link, tokenInit(link, { signal }))
       if (res.ok) return await res.blob()
       const err = new Error(`HTTP ${res.status}`)
       err.status = res.status
@@ -365,7 +366,8 @@ export function control(what) {
 export const qualitiesOf = (links) => sortQualities(Object.keys(links)).filter((q) => q.toLowerCase() !== 'auto')
 
 async function fetchPlan(playlistUrl) {
-  const res = await fetch(withProxyToken(playlistUrl))
+  const link = withProxyToken(playlistUrl)
+  const res = await fetch(link, tokenInit(link))
   if (!res.ok) throw new Error(`HTTP ${res.status}`)
   const text = await res.text()
   if (!text.startsWith('#EXTM3U')) throw new Error('not a playlist')

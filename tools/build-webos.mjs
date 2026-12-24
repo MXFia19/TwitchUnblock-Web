@@ -39,7 +39,7 @@ const SRC = join(WEBOS, 'src')
 const OUT = join(ROOT, 'build', 'webos')
 const APP = join(OUT, 'app')
 const CACHE = join(ROOT, 'build', 'cache')
-const REPO = process.env.GITHUB_REPOSITORY || 'MXFia19/TwitchUnblock-Web'
+const REPO = process.env.GITHUB_REPOSITORY || 'TwitchUnblock/TwitchUnblock-Web'
 const MANIFEST = 'com.mxfia19.twitchunblock.manifest.json'
 /** Nom fixe du paquet dans la release (liens du README). */
 const RELEASE_IPK = 'twitchunblock-webos.ipk'

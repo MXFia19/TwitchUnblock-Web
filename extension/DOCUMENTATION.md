@@ -39,7 +39,7 @@ of the document shared by both sides).
 ### Chrome, Edge, Brave (unpacked extension)
 
 1. Download `twitchunblock-connect-chrome.zip` from the
-   [latest release](https://github.com/MXFia19/TwitchUnblock-Web/releases/latest)
+   [latest release](https://github.com/TwitchUnblock/TwitchUnblock-Web/releases/latest)
    (published by the *Extension* workflow on every push to `main`) and unzip it, or
    take the `extension/` folder of a cloned repository. Steps for users, in English:
    [INSTALL.md](INSTALL.md).
@@ -63,7 +63,7 @@ For development, load it as a temporary add-on (it goes away when Firefox closes
 given as a script, which Firefox requires); the Firefox version is built separately:
 `node extension/dev/build-firefox.mjs` (add `--dev` to keep the test preview) writes it to
 `extension-firefox/`, and `twitchunblock-connect-firefox.zip` of the
-[latest release](https://github.com/MXFia19/TwitchUnblock-Web/releases/latest) is the
+[latest release](https://github.com/TwitchUnblock/TwitchUnblock-Web/releases/latest) is the
 published one.
 
 1. Open `about:debugging#/runtime/this-firefox`.

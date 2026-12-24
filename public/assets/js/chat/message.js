@@ -60,8 +60,10 @@ export function linkifyHtml(text) {
 /** Découpe un segment de texte libre en liens, mentions, emotes tierces et
  *  mots. `userId` : auteur, pour ses emotes personnelles BTTV Pro. `ownSets` :
  *  notre propre message, sans positions d'emotes Twitch — celles des jeux du
- *  compte sont reconnues par leur nom, avant les tierces comme chez Twitch. */
-export function tokenizeSegment(segment, userId, ownSets = null) {
+ *  compte sont reconnues par leur nom, avant les tierces comme chez Twitch.
+ *  `channelId` : la chaîne du chat, pour ses emotes (plusieurs chats ouverts
+ *  à la fois : emotes.js). */
+export function tokenizeSegment(segment, userId, ownSets = null, channelId) {
   const out = []
   for (const word of segment.split(' ')) {
     if (!word) continue
@@ -71,7 +73,7 @@ export function tokenizeSegment(segment, userId, ownSets = null) {
     } else if (word.startsWith('@') && word.length > 1) {
       out.push({ kind: 'mention', value: word.slice(1) })
     } else {
-      const emote = (ownSets ? ownTwitchEmote(word, ownSets) : null) ?? resolveEmote(word, userId)
+      const emote = (ownSets ? ownTwitchEmote(word, ownSets) : null) ?? resolveEmote(word, userId, channelId)
       out.push(emote ? { kind: 'emote', emote } : { kind: 'text', value: word })
     }
   }
@@ -81,10 +83,10 @@ export function tokenizeSegment(segment, userId, ownSets = null) {
 /** Mots restés en texte parce que les emotes n'étaient pas encore chargées
  *  (message épinglé, lu en même temps qu'elles) : ceux qui en sont. Un jeton
  *  inchangé reste le même objet. */
-export function resolveWords(tokens, userId) {
+export function resolveWords(tokens, userId, channelId) {
   return tokens.map((tk) => {
     if (tk.kind !== 'text') return tk
-    const emote = resolveEmote(tk.value, userId)
+    const emote = resolveEmote(tk.value, userId, channelId)
     return emote ? { kind: 'emote', emote } : tk
   })
 }
@@ -103,6 +105,13 @@ function base(overrides) {
     offset: null,
     isAction: false,
     isHighlight: false,
+    // « Mettre mon message en évidence » (points de chaîne) : mis en avant
+    // comme les autres (isHighlight), mais sans couleur si
+    // prefs.plainHighlights le demande.
+    isHighlightedMsg: false,
+    // Série de visionnage partagée (USERNOTICE viewermilestone) : sa ligne
+    // et le message qui l'accompagne, masquables (prefs.hideWatchStreaks).
+    streak: false,
     isFirstMessage: false,
     replyTo: null,
     replyBody: null,
@@ -117,8 +126,9 @@ function base(overrides) {
 /**
  * Message IRC → message affichable. `historical` bascule l'horodatage sur le
  * tag `tmi-sent-ts` : en rejeu, l'heure d'arrivée n'a aucun sens.
+ * `channelId` : la chaîne du chat (ses emotes).
  */
-export function fromIRC(irc, historical = false) {
+export function fromIRC(irc, historical = false, channelId) {
   let text = ircText(irc)
   if (text === null) return null
 
@@ -141,13 +151,13 @@ export function fromIRC(irc, historical = false) {
   let cursor = 0
   for (const r of ranges) {
     if (r.start < cursor) continue
-    if (r.start > cursor) tokens.push(...tokenizeSegment(text.slice(cursor, r.start), author))
+    if (r.start > cursor) tokens.push(...tokenizeSegment(text.slice(cursor, r.start), author, null, channelId))
     tokens.push(r.gif
       ? { kind: 'gif', url: r.url, value: text.slice(r.start, r.end) }
       : { kind: 'emote', emote: twitchEmote(r.id, text.slice(r.start, r.end)) })
     cursor = r.end
   }
-  if (cursor < text.length) tokens.push(...tokenizeSegment(text.slice(cursor), author))
+  if (cursor < text.length) tokens.push(...tokenizeSegment(text.slice(cursor), author, null, channelId))
 
   const login = irc.tags.login || prefixNick(irc) || ''
   const displayName = irc.tags['display-name'] || login
@@ -171,6 +181,7 @@ export function fromIRC(irc, historical = false) {
     timestamp,
     isAction,
     isHighlight: irc.tags['msg-id'] === 'highlighted-message',
+    isHighlightedMsg: irc.tags['msg-id'] === 'highlighted-message',
     isFirstMessage: irc.tags['first-msg'] === '1',
     replyTo: irc.tags['reply-parent-display-name'] ? unescapeTag(irc.tags['reply-parent-display-name']) : null,
     replyBody: replyBody ? unescapeTag(replyBody) : null,
@@ -182,15 +193,16 @@ export function fromIRC(irc, historical = false) {
   })
 }
 
-/** Commentaire de VOD (GQL `video.comments`) → message affichable. */
-export function fromVodComment(node) {
+/** Commentaire de VOD (GQL `video.comments`) → message affichable, avec les
+ *  emotes de la chaîne `channelId`. */
+export function fromVodComment(node, channelId) {
   const login = node?.commenter?.login ?? ''
   const tokens = []
   for (const f of node?.message?.fragments ?? []) {
     if (f?.emote?.emoteID) {
       tokens.push({ kind: 'emote', emote: twitchEmote(f.emote.emoteID, String(f.text ?? '').trim()) })
     } else if (f?.text) {
-      tokens.push(...tokenizeSegment(String(f.text)))
+      tokens.push(...tokenizeSegment(String(f.text), undefined, null, channelId))
     }
   }
   const badgeTag = (node?.message?.userBadges ?? [])
@@ -221,7 +233,7 @@ const ANNOUNCE_COLORS = { PRIMARY: '#9146ff', BLUE: '#387aff', GREEN: '#00c853',
  * USERNOTICE (abonnement, raid entrant, annonce…) : le texte système, puis le
  * message éventuel de l'utilisateur. Partagé par le direct et l'historique.
  */
-export function noticeMessages(irc, historical = false) {
+export function noticeMessages(irc, historical = false, channelId) {
   const out = []
   const kind = irc.tags['msg-id'] ?? ''
   const sys = unescapeTag(irc.tags['system-msg'] ?? '')
@@ -241,20 +253,25 @@ export function noticeMessages(irc, historical = false) {
     }))
     return out
   }
+  // Série de visionnage partagée (« X watched 5 consecutive streams… »,
+  // msg-param-category=watch-streak) : la ligne et le message qui
+  // l'accompagne partent ensemble quand prefs.hideWatchStreaks les masque,
+  // comme dans l'app iPhone.
+  const streak = kind === 'viewermilestone'
   if (sys && kind !== 'announcement') {
     // Sub offert à quelqu'un (« X gifted a Tier 1 sub to Y! ») : une ligne par
     // personne, des dizaines d'un coup quand quelqu'un en offre en lot —
     // masquables (prefs.hideGiftSubs, coupé par défaut). Le résumé du lot
     // (« X is gifting 50 subs… », submysterygift) reste.
     const gift = kind === 'subgift' || kind === 'anonsubgift'
-    out.push(systemMessage(sys, { notice: /sub|gift/.test(kind) ? 'sub' : 'other', gift, timestamp, isHistorical: historical }))
+    out.push(systemMessage(sys, { notice: /sub|gift/.test(kind) ? 'sub' : 'other', gift, streak, timestamp, isHistorical: historical }))
   }
   if (ircText(irc)) {
-    const msg = fromIRC(irc, historical)
+    const msg = fromIRC(irc, historical, channelId)
     if (msg) {
       out.push(kind === 'announcement'
         ? { ...msg, isHighlight: true, announce: ANNOUNCE_COLORS[irc.tags['msg-param-color']] ?? ANNOUNCE_COLORS.PRIMARY }
-        : { ...msg, isHighlight: true })
+        : { ...msg, isHighlight: true, streak })
     }
   }
   return out
@@ -266,7 +283,7 @@ export function noticeMessages(irc, historical = false) {
  * (`me` : GLOBALUSERSTATE puis USERSTATE du salon), « /me » (ou « .me ») en
  * action, emotes (celles de Twitch seulement si le compte les a : `me.emoteSets`).
  */
-export function selfMessage(text, me, parent = null) {
+export function selfMessage(text, me, parent = null, channelId) {
   const login = me.login ?? ''
   const action = /^[/.]me\s+/i.exec(text)
   const body = action ? text.slice(action[0].length) : text
@@ -284,7 +301,7 @@ export function selfMessage(text, me, parent = null) {
     displayName: me.displayName || login,
     color: readableColor(me.color) ?? fallbackColor(login),
     badgeTag: me.badges ?? '',
-    tokens: tokenizeSegment(body, me.userId, me.emoteSets ?? []),
+    tokens: tokenizeSegment(body, me.userId, me.emoteSets ?? [], channelId),
     isAction: Boolean(action),
     isSelf: true,
     ...reply,

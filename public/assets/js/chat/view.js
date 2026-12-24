@@ -381,6 +381,12 @@ export class ChatView {
     this.cx = o.connect ? new ConnectLive(this, { connect: o.connect, isPlaying: o.isPlaying }) : null
   }
 
+  /** Chaîne du chat ouvert, pour ses emotes (id Twitch) et ses badges
+   *  (login) : plusieurs chats peuvent être ouverts à la fois (multi-live),
+   *  chacun avec les siens (emotes.js, badges.js). */
+  get emoteScope() { return this.client?.o?.channelId ?? null }
+  get badgeScope() { return this.channel ?? null }
+
   // ── Structure ───────────────────────────────────────────────────────────
   build() {
     this.root.classList.add('chat')
@@ -628,6 +634,14 @@ export class ChatView {
     else delete this.root.dataset.alt
     // Subs offerts masqués : ceux déjà affichés disparaissent aussi.
     this.root.classList.toggle('hide-gifts', Boolean(p.hideGiftSubs))
+    // Séries de visionnage masquées : pareil, la ligne et son message.
+    this.root.classList.toggle('hide-streaks', Boolean(p.hideWatchStreaks))
+    // « Mettre mon message en évidence » sans couleur : les messages déjà
+    // affichés perdent (ou retrouvent) leur fond et leur trait. Classe
+    // retirée plutôt que masquée en CSS : une mention ou un premier message
+    // garde alors sa propre couleur, et le fond alterné s'applique.
+    const plainHl = Boolean(p.plainHighlights)
+    for (const n of this.el.list.querySelectorAll('.msg.hl-msg')) n.classList.toggle('hl', !plainHl)
     // Synchro coupée ou rallumée dans les réglages : l'indicateur suit.
     if (this.mode === 'live') this.syncDelay()
     // Emotes masquées ailleurs (synchro des réglages, autre chat) : celles
@@ -846,7 +860,7 @@ export class ChatView {
       // Onglet en arrière-plan : inutile d'interroger Twitch.
       if (document.hidden && this.pin !== undefined) return
       let pin = null
-      try { pin = await fetchPinned(channel) } catch { return }
+      try { pin = await fetchPinned(channel, this.emoteScope) } catch { return }
       this.applyPin(pin, channel)
     }
     this.pin = undefined
@@ -937,7 +951,7 @@ export class ChatView {
     let twitchId = null
     if (el.classList.contains('badge')) {
       const [set, version] = String(el.dataset.badge ?? '').split('/')
-      const info = set ? badgeInfo(set, version) : null
+      const info = set ? badgeInfo(set, version, this.badgeScope) : null
       const title = info?.title || String(set ?? '').replace(/_/g, ' ')
       small = el.src
       // Taille /3 (72 px) : la /2 du chat (36 px) est floue à 44 px.
@@ -951,7 +965,7 @@ export class ChatView {
       const source = el.dataset.emoteSrc ?? ''
       const id = el.dataset.emoteId ?? ''
       small = pic?.src ?? ''
-      const e = source && source !== 'twitch' ? findEmote(source, id) : null
+      const e = source && source !== 'twitch' ? findEmote(source, id, this.emoteScope) : null
       const personal = Boolean(el.dataset.personal || e?.personal)
       const brand = { bttv: 'BetterTTV', ffz: 'FrankerFaceZ', '7tv': '7TV' }[source]
       const scope = { global: t('emote_scope_global'), channel: t('emote_scope_channel') }[e?.scope]
@@ -1046,10 +1060,10 @@ export class ChatView {
 
     box.classList.remove('open', 'can-open')
     box.style.height = ''
-    const badges = pin.badges.map((b) => `<img class="badge" src="${esc(b.url)}" alt="" title="${esc(badgeInfo(b.set, b.version)?.title || b.set)}" data-badge="${esc(b.version ? `${b.set}/${b.version}` : b.set)}">`).join('')
+    const badges = pin.badges.map((b) => `<img class="badge" src="${esc(b.url)}" alt="" title="${esc(badgeInfo(b.set, b.version, this.badgeScope)?.title || b.set)}" data-badge="${esc(b.version ? `${b.set}/${b.version}` : b.set)}">`).join('')
     // Lu en même temps que les emotes de la chaîne : celles arrivées depuis
     // remplacent les mots restés en texte (voir l'évènement « emotes »).
-    const tokens = resolveWords(pin.tokens)
+    const tokens = resolveWords(pin.tokens, undefined, this.emoteScope)
     box.innerHTML = `<div class="pin-panel">
       <div class="pin-row">
         <span class="pin-ic">${icon('pin', 14)}</span>
@@ -1117,7 +1131,7 @@ export class ChatView {
   refreshPinned() {
     if (this.mode !== 'live' || !this.channel) return
     const channel = this.channel
-    fetchPinned(channel).then((pin) => this.applyPin(pin, channel)).catch(() => {})
+    fetchPinned(channel, this.emoteScope).then((pin) => this.applyPin(pin, channel)).catch(() => {})
   }
 
   // ── Raid ───────────────────────────────────────────────────────────────
@@ -1616,7 +1630,7 @@ export class ChatView {
         // avec elles s'il en contient (ses emotes BTTV, FFZ ou 7TV restaient
         // en texte jusqu'au prochain épinglage).
         const pin = this.pin
-        if (pin && !this.el.pinned.hidden && resolveWords(pin.tokens).some((tk, i) => tk !== pin.tokens[i])) this.renderPinned(pin, true)
+        if (pin && !this.el.pinned.hidden && resolveWords(pin.tokens, undefined, this.emoteScope).some((tk, i) => tk !== pin.tokens[i])) this.renderPinned(pin, true)
         break
       }
       case 'ownemotes':
@@ -1815,7 +1829,7 @@ export class ChatView {
       return div
     }
     if (m.systemMsg) {
-      div.className = 'msg sys' + (m.notice === 'sub' ? ' notice-sub' : '') + (m.gift ? ' gift' : '')
+      div.className = 'msg sys' + (m.notice === 'sub' ? ' notice-sub' : '') + (m.gift ? ' gift' : '') + (m.streak ? ' streak' : '')
       div.textContent = m.systemMsg
       return div
     }
@@ -1831,9 +1845,13 @@ export class ChatView {
     // « msg-announce », pas « announce » : cette classe-là est celle de la
     // bannière d'annonce du site (mise en page en colonnes, bordure) — le
     // message en héritait et le pseudo s'écrasait sur plusieurs lignes.
+    // « hl-msg » : message « Mettre mon message en évidence », sans « hl »
+    // (ni fond ni trait) quand le réglage les veut sans couleur (applyPrefs).
     div.className = 'msg'
       + (m.announce ? ' msg-announce' : '')
-      + (m.isHighlight ? ' hl' : '')
+      + (m.isHighlight && !(m.isHighlightedMsg && this.o.prefs.plainHighlights) ? ' hl' : '')
+      + (m.isHighlightedMsg ? ' hl-msg' : '')
+      + (m.streak ? ' streak' : '')
       + (m.isFirstMessage ? ' first' : '')
       + (mentionsMe ? ' me' : '')
       + (m.isHistorical && this.mode === 'live' ? ' old' : '')
@@ -1850,7 +1868,7 @@ export class ChatView {
     }
     const time = this.mode === 'vod' && m.offset !== null ? formatClock(m.offset) : timeLabel(m.timestamp, this.o.prefs.timeFormat)
     html += `<span class="msg-time">${esc(time)}</span>`
-    m.badgeList ??= parseBadgeTag(m.badgeTag)
+    m.badgeList ??= parseBadgeTag(m.badgeTag, this.badgeScope)
     // Une image en échec garderait sa place, vide, et décalerait le pseudo.
     for (const b of m.badgeList) html += `<img class="badge" src="${esc(b.url)}" alt="" title="${esc(b.title || b.set)}" data-badge="${esc(b.id)}" onerror="this.remove()">`
     html += `<button class="msg-name" type="button" style="color:${esc(m.color)}">${esc(m.displayName)}</button>`
@@ -2057,7 +2075,7 @@ export class ChatView {
     } else if (word.length >= 2) {
       // Sans les emotes masquées (Réglages → Chat).
       const hidden = hiddenEmoteSet(this.o.prefs.hiddenEmotes)
-      this.suggestions = suggestEmotes(word, 8 + hidden.size).filter((e) => !hidden.has(e.name)).slice(0, 8)
+      this.suggestions = suggestEmotes(word, 8 + hidden.size, this.emoteScope).filter((e) => !hidden.has(e.name)).slice(0, 8)
         .map((e) => ({ kind: 'emote', value: e.name, label: e.name, url: e.url }))
     } else {
       this.suggestions = []
@@ -2410,7 +2428,7 @@ export class ChatView {
    *  couvre les quatre, sans onglets. */
   renderPicker() {
     const kw = this.el.emoteSearch.value.trim().toLowerCase()
-    const { channel, global } = emoteCatalog()
+    const { channel, global } = emoteCatalog(this.emoteScope)
     // Sans les emotes masquées (Réglages → Chat).
     const hidden = hiddenEmoteSet(this.o.prefs.hiddenEmotes)
     const keep = (e) => !hidden.has(e.name) && (!kw || e.name.toLowerCase().includes(kw))
@@ -2553,9 +2571,12 @@ export class ChatView {
   }
 
   /** Filtres du chat (réglages) : utilisateurs masqués, bots, commandes,
-   *  mots masqués. Nos propres messages et ceux du système passent toujours. */
+   *  mots masqués. Nos propres messages et ceux du système passent toujours,
+   *  sauf les subs offerts et les séries de visionnage, quand ils sont
+   *  masqués. */
   isFiltered(m) {
     if (m.gift && this.o.prefs.hideGiftSubs) return true
+    if (m.streak && this.o.prefs.hideWatchStreaks) return true
     if (m.isSelf || (m.userId === 'system' && !m.userName)) return false
     const p = this.o.prefs
     const login = String(m.userName || '').toLowerCase()

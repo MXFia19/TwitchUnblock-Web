@@ -8,7 +8,7 @@ import { logError } from './errlog.js'
 import { browserCodecs, videoFamily } from './hq.js'
 import { setSourceNames } from './i18n.js'
 import { cleanSources, completeOrder, orderToSave, storeSources, storedSources } from './sources.js'
-import { createProxyTokens } from './proxytoken.js'
+import { createProxyTokens, tokenInit } from './proxytoken.js'
 
 // Auto-hébergement : public/config.js peut remplacer l'adresse du Worker
 // (« same-origin » = le site et le Worker servis ensemble, comme sous Docker)
@@ -127,8 +127,12 @@ function proxyTokenGroup(url) {
 let tokenStorage = null
 try { tokenStorage = typeof localStorage === 'undefined' ? null : localStorage } catch {}
 const proxyTokens = createProxyTokens({ groupOf: proxyTokenGroup, storage: tokenStorage })
-/** Jeton d'une réponse JSON de `base` ({ tu, tuExp }), gardé s'il y en a un. */
-const noteProxyToken = (base, data) => proxyTokens.note(base, data)
+/** Jeton d'une réponse JSON de `base` ({ tu, tuExp }), gardé s'il y en a un
+ *  et si `from` (res.url) est bien un serveur du même groupe. */
+const noteProxyToken = (base, data, from) => proxyTokens.note(base, data, from)
+/** Options de fetch d'une adresse qui peut porter le jeton : aucune
+ *  redirection suivie avec lui (proxytoken.js). */
+export { tokenInit }
 /** Adresse prête à partir : une adresse /api/proxy de nos serveurs reçoit le
  *  jeton valable s'il lui en manque un ou si le sien a expiré ; toute autre
  *  reste telle quelle. Sans jeton connu, partie sans (un jeton est demandé
@@ -454,7 +458,7 @@ export async function workerJson(path, { timeout = 0, avoid = null } = {}) {
     }
     // Jeton du proxy donné avec les liens (direct, VOD, VOD récupérée).
     const data = await res.json()
-    noteProxyToken(base, data)
+    noteProxyToken(base, data, res.url)
     return data
   }
   // Aucun Worker joignable : erreur sans statut, affichée comme un problème
@@ -957,7 +961,24 @@ export async function getAvatars(logins) {
   }
 }
 
-export async function getVodMeta(id) {
+/** Lectures des infos d'une VOD en cours, par id : la tuile d'une VOD du
+ *  multi-live et son chat les demandaient en même temps (deux requêtes
+ *  identiques, quatre avec un chat sous chaque vidéo). Partagée tant
+ *  qu'elle n'a pas répondu ; rien n'est gardé ensuite (la durée d'une VOD
+ *  encore en cours d'enregistrement change). */
+const vodMetaPending = new Map()
+
+export function getVodMeta(id) {
+  const key = String(id)
+  let pending = vodMetaPending.get(key)
+  if (!pending) {
+    pending = readVodMeta(key).finally(() => vodMetaPending.delete(key))
+    vodMetaPending.set(key, pending)
+  }
+  return pending
+}
+
+async function readVodMeta(id) {
   const data = await gql(`query($id: ID!) {
     video(id: $id) {
       id title lengthSeconds createdAt
@@ -1030,7 +1051,7 @@ async function relayLive(id, login) {
       return j?.code === 'geo_blocked' ? { geo: true } : null
     }
     const data = await r.json()
-    noteProxyToken(relay, data)
+    noteProxyToken(relay, data, r.url)
     return data?.links && typeof data.links === 'object' && Object.keys(data.links).length ? { ...data, source: id } : null
   } catch {
     // Peut-être un relais remplacé depuis : la liste est relue (2 min au moins
@@ -1094,7 +1115,7 @@ export async function autoplayLive(login) {
   const timer = setTimeout(() => ctrl.abort(), 5000)
   let text = ''
   try {
-    const r = await fetch(auto, { cache: 'no-store', signal: ctrl.signal })
+    const r = await fetch(auto, tokenInit(auto, { cache: 'no-store', signal: ctrl.signal }))
     if (!r.ok) return null
     text = await r.text()
   } catch {
@@ -1189,11 +1210,15 @@ export const extProxyIds = () => [...extProxies]
 export let LIVE_SOURCES = sourceList.map((s) => s.id)
 setSourceNames(sourceList)
 
-const SOURCES_EVERY = 10 * 60_000
+// Une heure : la liste change rarement (réglée à la main dans /dashboard), et
+// la relire à chaque retour sur l'onglet pesait ~5 000 requêtes par jour sur
+// le Worker (décembre 2026). Un relais en panne la fait relire plus tôt.
+const SOURCES_EVERY = 60 * 60_000
 let sourcesAsked = 0
-/** Relit la liste des sources du Worker : au démarrage (10 min au moins entre
- *  deux), et après l'échec d'un relais (`force`, 2 min). Pour les prochains
- *  directs ; celui qui joue n'est pas touché. */
+/** Relit la liste des sources du Worker : au démarrage et au retour sur la
+ *  page (une heure au moins entre deux), et après l'échec d'un relais
+ *  (`force`, 2 min). Pour les prochains directs ; celui qui joue n'est pas
+ *  touché. */
 export async function refreshSources({ force = false } = {}) {
   const now = Date.now()
   if (quotaPaused() || now - sourcesAsked < 2 * 60_000 || (!force && now - storedSources().at < SOURCES_EVERY)) return
@@ -1293,7 +1318,7 @@ async function vpsVodLinks(path, avoid = null) {
       }
       if (!res.ok) continue
       const data = await res.json()
-      noteProxyToken(base, data)
+      noteProxyToken(base, data, res.url)
       if (!data?.links || !Object.keys(data.links).length) continue
       console.info(`[TwitchUnblock] Workers injoignables : liens de la VOD par le relais ${base === SOFIA_BASE ? 'de Sofia' : 'principal'}`)
       return data
@@ -2136,7 +2161,8 @@ async function loadStoryboard(id) {
     let list
     try {
       await proxyTokenReady(base)
-      const res = await fetch(proxyLink(base, info.href), { signal: AbortSignal.timeout?.(8000) })
+      const link = proxyLink(base, info.href)
+      const res = await fetch(link, tokenInit(link, { signal: AbortSignal.timeout?.(8000) }))
       if (!res.ok) continue
       list = JSON.parse(await res.text())
     } catch {

@@ -31,8 +31,9 @@ const QUERY = `query($l: String!) {
 /** Le message épinglé en cours, ou `null`. Lève quand Twitch ne donne pas
  *  la liste : sans épinglage, elle est vide (`edges: []`) ; une erreur de
  *  Twitch (HTTP 200 sans données) n'est pas « plus de message épinglé » —
- *  le bandeau disparaissait puis revenait à la relecture suivante. */
-export async function fetchPinned(login) {
+ *  le bandeau disparaissait puis revenait à la relecture suivante.
+ *  `channelId` : la chaîne du chat, pour ses emotes. */
+export async function fetchPinned(login, channelId) {
   const data = await gql(QUERY, { l: login })
   const edges = data?.channel?.pinnedChatMessages?.edges
   if (!Array.isArray(edges)) throw new Error('pinned')
@@ -47,10 +48,10 @@ export async function fetchPinned(login) {
     if (f?.content?.__typename === 'Emote' && f.content.id) {
       tokens.push({ kind: 'emote', emote: twitchEmote(f.content.id, String(f.text ?? '').trim()) })
     } else if (f?.text) {
-      tokens.push(...tokenizeSegment(String(f.text)))
+      tokens.push(...tokenizeSegment(String(f.text), undefined, null, channelId))
     }
   }
-  if (!tokens.length && msg.content?.text) tokens.push(...tokenizeSegment(msg.content.text))
+  if (!tokens.length && msg.content?.text) tokens.push(...tokenizeSegment(msg.content.text, undefined, null, channelId))
 
   const login_ = msg.sender?.login ?? ''
   const time = (iso) => { const t = Date.parse(iso ?? ''); return Number.isFinite(t) ? t : null }

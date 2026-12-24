@@ -134,7 +134,7 @@ test('Worker : réserve à 80 % — minutes des points refusées, avis sur le co
   assert.equal(body.retryAfter, retry)
   assert.ok(retry >= 60 && retry <= DAY / 1000, `Retry-After jusqu'à minuit UTC (${retry})`)
 
-  for (const [method, path, b] of [['GET', '/api/announcement'], ['POST', '/api/ping', { id: 'x' }], ['GET', '/api/stats']]) {
+  for (const [method, path, b] of [['GET', '/api/announcement'], ['GET', '/api/notices?p=web'], ['POST', '/api/ping', { id: 'x' }], ['GET', '/api/stats']]) {
     const r = await hit(worker, env, method, path, { body: b })
     assert.equal(r.headers.get('X-TU-Quota'), 'reserve', `${path} : avis`)
     assert.ok(Number(r.headers.get('Retry-After')) >= 60, `${path} : Retry-After`)
@@ -147,6 +147,35 @@ test('Worker : réserve à 80 % — minutes des points refusées, avis sur le co
   // Le reste (sauvegarde…) ne porte pas d'avis.
   const sync = await hit(worker, env, 'GET', '/api/sync/get?id=1')
   assert.equal(sync.headers.get('X-TU-Quota'), null)
+})
+
+test('Worker : annonce et sondage en un GET simple (/api/notices), jeton du ping lu dans le corps', async () => {
+  const worker = await freshWorker()
+  const env = newEnv()
+  const r = await hit(worker, env, 'GET', '/api/notices?p=web&device=00000000-0000-4000-8000-000000000000')
+  assert.equal(r.status, 200)
+  assert.equal(r.headers.get('Access-Control-Allow-Origin'), '*')
+  assert.equal(r.headers.get('Cache-Control'), 'no-store')
+  assert.deepEqual(await r.json(), { announcement: null, poll: { poll: null, mine: null, results: null } })
+  assert.equal((await hit(worker, env, 'POST', '/api/notices', { body: {} })).status, 405)
+  // Le site envoie son ping en texte simple, le jeton Twitch dans le corps
+  // (pas d'en-tête Authorization : pas de préflight). Il est vérifié comme
+  // celui de l'en-tête.
+  const asked = []
+  const realFetch = globalThis.fetch
+  globalThis.fetch = async (url, init) => {
+    asked.push([String(url), init?.headers?.Authorization])
+    return json({ user_id: '42', login: 'essai', client_id: 'c' })
+  }
+  try {
+    const p = await worker.fetch(new Request(`${WORKER}/api/ping`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8', 'CF-Connecting-IP': '198.51.100.9' },
+      body: JSON.stringify({ id: '11111111-1111-4111-8111-111111111111', platform: 'ios', version: '1', auth: 'jeton-essai' }),
+    }), env, ctx)
+    assert.equal(p.status, 200)
+    assert.ok(asked.some(([u, a]) => u.includes('/oauth2/validate') && a === 'OAuth jeton-essai'), 'jeton du corps vérifié')
+  } finally { globalThis.fetch = realFetch }
 })
 
 test('Worker : passé 95 %, la lecture répond comme Cloudflare au quota atteint (sans CORS, « 1027 »)', async () => {

@@ -16,7 +16,7 @@
 export const PROTOCOL = 1
 // Dernière release (workflow « Extension » sur main) : les deux zips à
 // télécharger sans compte GitHub, et les étapes d'installation en anglais.
-export const INSTALL_URL = 'https://github.com/MXFia19/TwitchUnblock-Web/releases/latest'
+export const INSTALL_URL = 'https://github.com/TwitchUnblock/TwitchUnblock-Web/releases/latest'
 // Firefox : la page de l'extension sur Firefox Add-ons (AMO), où le workflow
 // envoie chaque version ; installée de là, elle se met à jour seule.
 export const AMO_URL = 'https://addons.mozilla.org/firefox/addon/twitchunblock-connect/'

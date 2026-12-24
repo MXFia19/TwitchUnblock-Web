@@ -148,11 +148,11 @@ test('Worker : actions de l’assistant (Workers AI)', async () => {
 
 // Petite doc à la place de GitHub (une section pour développeurs dans chaque).
 const DOCS = {
-  'MXFia19/TwitchUnblock/HEAD/README.md': '# TwitchUnblock\n\n## 📲 Install\n\nInstall the iPhone app with SideStore or AltStore: add the source, then tap Install.\n\n## 🛠️ Build from source\n\nOpen the Xcode project and run XCODEONLY.\n',
-  'MXFia19/TwitchUnblock/HEAD/DOCUMENTATION.md': '# TwitchUnblock — full documentation\n\n## ✨ Features\n\n### Watching\n\n* **Quality** — change the stream quality in Settings › Playback › Quality; Auto follows your connection.\n* **Ads** — the stream plays without ads through the relays.\n\n### Chat\n\n* **Live chat** — read and send messages; scroll up to pause, tap Follow to resume.\n',
-  'MXFia19/TwitchUnblock-Android/HEAD/README.md': '# TwitchUnblock for Android\n\n## 📲 Install\n\nDownload the APK from the releases and open it to install the Android app.\n\n<details>\n<summary><b>Construire</b> · build</summary>\n\nGRADLEONLY assembleRelease.\n\n</details>\n',
-  'MXFia19/TwitchUnblock-Web/HEAD/README.md': '# TwitchUnblock — Web\n\n## Features\n\nWatch Twitch without ads in your browser, chat included.\n',
-  'MXFia19/TwitchUnblock-Web/HEAD/DOCUMENTATION.md': '# Web: full documentation\n\n## Features\n\n### Player\n\nThe player picks the quality on its own; change it in the gear menu.\n\n## Deployment\n\n### Worker (Cloudflare)\n\nDEPLOYONLY wrangler settings.\n',
+  'TwitchUnblock/TwitchUnblock/HEAD/README.md': '# TwitchUnblock\n\n## 📲 Install\n\nInstall the iPhone app with SideStore or AltStore: add the source, then tap Install.\n\n## 🛠️ Build from source\n\nOpen the Xcode project and run XCODEONLY.\n',
+  'TwitchUnblock/TwitchUnblock/HEAD/DOCUMENTATION.md': '# TwitchUnblock — full documentation\n\n## ✨ Features\n\n### Watching\n\n* **Quality** — change the stream quality in Settings › Playback › Quality; Auto follows your connection.\n* **Ads** — the stream plays without ads through the relays.\n\n### Chat\n\n* **Live chat** — read and send messages; scroll up to pause, tap Follow to resume.\n',
+  'TwitchUnblock/TwitchUnblock-Android/HEAD/README.md': '# TwitchUnblock for Android\n\n## 📲 Install\n\nDownload the APK from the releases and open it to install the Android app.\n\n<details>\n<summary><b>Construire</b> · build</summary>\n\nGRADLEONLY assembleRelease.\n\n</details>\n',
+  'TwitchUnblock/TwitchUnblock-Web/HEAD/README.md': '# TwitchUnblock — Web\n\n## Features\n\nWatch Twitch without ads in your browser, chat included.\n',
+  'TwitchUnblock/TwitchUnblock-Web/HEAD/DOCUMENTATION.md': '# Web: full documentation\n\n## Features\n\n### Player\n\nThe player picks the quality on its own; change it in the gear menu.\n\n## Deployment\n\n### Worker (Cloudflare)\n\nDEPLOYONLY wrangler settings.\n',
 }
 
 /** Fausse passerelle : HELLO à l'ouverture, READY après IDENTIFY, puis les
