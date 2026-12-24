@@ -4,6 +4,7 @@ import { t, ui } from '../i18n'
 import { cardEntrance } from '../lib/cardEntrance'
 import { cn } from '../lib/cn'
 import { viewersLabel } from '../lib/format'
+import { useViewers } from '../lib/viewers'
 import { PATHS } from '../router'
 import { Avatar } from './Avatar'
 import { LivePreview } from './CardPreview'
@@ -56,6 +57,7 @@ export function StreamSkeleton({ hasPhoto = true }: { hasPhoto?: boolean }) {
 }
 
 function StreamCard({ stream: s, button }: { stream: Stream; button?: ReactNode }) {
+  const viewers = useViewers(s.login, s.viewers)
   return (
     <li className="group/item relative">
       <a href={PATHS.channel(s.login)} className="group block">
@@ -64,8 +66,8 @@ function StreamCard({ stream: s, button }: { stream: Stream; button?: ReactNode 
           {s.thumb && <LivePreview thumb={s.thumb} />}
           <span className="absolute left-2 top-2 rounded-md bg-live px-1.5 py-0.5 text-xs font-medium text-white">{t('live_now')}</span>
           <span className="absolute bottom-2 left-2 rounded-md bg-black/70 px-1.5 py-0.5 text-xs tabular-nums text-white">
-            <LiveNumber value={s.viewers} />
-            <span className="sr-only">{viewersLabel(s.viewers)}</span>
+            <LiveNumber value={viewers} />
+            <span className="sr-only">{viewersLabel(viewers)}</span>
           </span>
         </span>
         <span className="mt-3 flex gap-3">

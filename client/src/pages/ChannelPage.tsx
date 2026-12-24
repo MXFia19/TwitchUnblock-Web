@@ -20,6 +20,7 @@ import { hasSchedule, nextStreamLabel } from '../lib/schedule'
 import { unlistedVideos } from '../lib/unlisted'
 import { useAsync, type Async } from '../lib/useAsync'
 import { usePages } from '../lib/usePages'
+import { useViewers } from '../lib/viewers'
 import { PATHS, type VideoFilter } from '../router'
 
 type Props = { login: string; filter: VideoFilter | 'clips' | 'schedule'; range?: ClipRange; followed: Async<Channel[]> }
@@ -73,6 +74,7 @@ type HeaderProps = {
 
 function Header({ login, info, followed, next }: HeaderProps) {
   const live = info?.stream
+  const viewers = useViewers(info?.login ?? login, live?.viewers ?? 0)
   return (
     <header className="mb-6 flex flex-wrap items-center gap-4">
       {info
@@ -83,7 +85,7 @@ function Header({ login, info, followed, next }: HeaderProps) {
         {live && (
           <p className="mt-1 flex min-w-0 items-center gap-x-3 text-sm">
             <span title={live.title} className="truncate text-muted">{live.title}</span>
-            <Viewers value={live.viewers} className="shrink-0 text-muted" />
+            <Viewers value={viewers} className="shrink-0 text-muted" />
           </p>
         )}
         {!live && next && (

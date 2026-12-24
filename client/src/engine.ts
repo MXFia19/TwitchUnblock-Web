@@ -6,6 +6,7 @@ import { logError } from '../../public/assets/js/errlog.js'
 import { initLang } from '../../public/assets/js/i18n.js'
 import { store as rawStore } from '../../public/assets/js/store.js'
 import { saveFile } from './lib/saveFile'
+import { noteViewers } from './lib/viewers'
 export { formatClock, formatDuration, toast, twitchTime } from '../../public/assets/js/util.js'
 
 export type Stream = {
@@ -103,7 +104,11 @@ export function followOtherTabs() {
   })
 }
 
-export const getChannels = (logins: string[]) => api.getChannelsByLogins(logins) as Promise<Channel[]>
+export async function getChannels(logins: string[]) {
+  const channels = (await api.getChannelsByLogins(logins)) as Channel[]
+  noteViewers(channels.flatMap(({ login, stream }) => (stream ? { login, viewers: stream.viewers } : [])))
+  return channels
+}
 
 export async function getTopStreams(language: string | null): Promise<Stream[]> {
   const page = (await api.getTopStreams(language)) as { items?: Stream[] }
@@ -162,6 +167,7 @@ export async function getChannelInfo(login: string): Promise<LiveInfo | null> {
     } : null,
   }
   known.set(info.login, info)
+  if (s) noteViewers([{ login: info.login, viewers: s.viewersCount }])
   for (const fn of knownListeners) fn()
   return info
 }

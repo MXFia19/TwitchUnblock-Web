@@ -3,6 +3,7 @@ import { icon } from '../../../public/assets/js/util.js'
 import { startPreview, stopPreview, type Stream } from '../engine'
 import { t, ui } from '../i18n'
 import { iconSwap } from '../lib/iconSwap'
+import { useViewers } from '../lib/viewers'
 import { PATHS } from '../router'
 import { Avatar } from './Avatar'
 import { Icon } from './Icon'
@@ -141,6 +142,7 @@ function Slide({ stream: s, place, onPick }: { stream: Stream; place: number; on
 }
 
 function StreamInfo({ stream: s }: { stream: Stream }) {
+  const viewers = useViewers(s.login, s.viewers)
   return (
     <span className="flex h-full flex-col gap-3 overflow-hidden p-3 @min-[40rem]:p-4">
       <span className="flex items-start gap-3">
@@ -148,7 +150,7 @@ function StreamInfo({ stream: s }: { stream: Stream }) {
         <span className="min-w-0 flex-1">
           <span title={s.name} className="block truncate text-sm font-medium">{s.name}</span>
           <span title={s.game || undefined} className="block truncate text-xs text-white/80">{s.game || ui('noCategory')}</span>
-          <Viewers value={s.viewers} className="mt-1" />
+          <Viewers value={viewers} className="mt-1" />
         </span>
       </span>
       <span className="line-clamp-2 text-pretty text-sm [overflow-wrap:anywhere] @min-[40rem]:line-clamp-3">{s.title}</span>

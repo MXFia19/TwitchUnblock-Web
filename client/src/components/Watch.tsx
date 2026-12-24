@@ -8,6 +8,7 @@ import { logError, logPlaybackStop } from '../journal'
 import { nextStreamLabel } from '../lib/schedule'
 import { sideScroll } from '../lib/sideScroll'
 import { useAsync, type Async } from '../lib/useAsync'
+import { noteViewers, useViewers } from '../lib/viewers'
 import { accountStream } from '../player/account-stream'
 import { dodgeAds } from '../player/ad-backup'
 import { mountPlayer, playerReport, type EnginePlayer } from '../player/engine-player'
@@ -194,10 +195,7 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
   }
 
   const startEvents = (info: LiveInfo) => liveEvents(chat, login, info.id, {
-    onViewers: (viewers) => {
-      const now = knownChannel(login) ?? info
-      if (isPlaying && now.stream) cb.setPhase({ kind: 'playing', info: { ...now, stream: { ...now.stream, viewers } } })
-    },
+    onViewers: (viewers) => noteViewers([{ login: info.login, viewers }], true),
     onEnd: () => endLive(info),
     onRaid: (target) => { raid = target },
     onFollow: (target) => { navigate(PATHS.channel(target)) },
@@ -318,6 +316,7 @@ const tagRow = (row: HTMLUListElement | null) => { if (row) sideScroll(row) }
 
 function LiveHeader({ info, followed }: { info: LiveInfo; followed: Async<Channel[]> }) {
   const s = info.stream
+  const viewers = useViewers(info.login, s?.viewers ?? 0)
   return (
     <WatchHeader
       channel={info}
@@ -341,7 +340,7 @@ function LiveHeader({ info, followed }: { info: LiveInfo; followed: Async<Channe
           <ShareButton path={PATHS.channel(info.login)} />
         </>
       )}
-      stats={s && <LiveStats key={info.login} viewers={s.viewers} startedAt={s.startedAt} />}
+      stats={s && <LiveStats key={info.login} viewers={viewers} startedAt={s.startedAt} />}
     />
   )
 }
