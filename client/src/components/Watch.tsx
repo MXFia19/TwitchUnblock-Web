@@ -166,6 +166,7 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     if (p.kind === 'playing') infoTimer = window.setInterval(refreshInfo, INFO_EVERY_MS)
     if (p.kind === 'playing') chat.openLive({ channel: login, channelId: p.info.id })
     if (p.kind === 'offline') chat.openOffline(login, p.info.id)
+    if (p.kind === 'missing') cb.setChat(false)
   })
   return () => {
     isCurrent = false
