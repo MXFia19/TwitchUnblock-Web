@@ -61,22 +61,16 @@
 .chat-head > * { flex-shrink: 0; }
 /* Pas de titre « Chat » : il ne servait à rien et prenait la place.
    Chat étroit (colonne de téléphone, multi-live, fenêtre réduite) : le
-   texte de l'épinglé part d'abord, puis la série de points. En dernier
-   recours, le solde des points rétrécit ; boutons et croix gardent leur
+   texte de l'épinglé part d'abord ; boutons et croix gardent leur
    taille. */
 @container chat-head (max-width: 460px) {
   .chat-head .pin-chip > span { display: none; }
   .chat-head .pin-chip { padding: 0 8px; }
 }
-@container chat-head (max-width: 380px) {
-  .chat-head .cx-streak { display: none; }
-}
 @container chat-head (max-width: 330px) {
   .chat-head .chat-sync { padding: 0 6px; }
   .chat-head .icon-btn.sm { width: 28px; }
 }
-.chat-head > .cx-points { flex-shrink: 1; }
-.chat-head > .cx-points { min-width: 0; overflow: hidden; }
 .chat-status { flex: 1; min-width: 0; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chat-status[data-state='disconnected'] { color: var(--danger); }
 /* Message épinglé : bandeau compact d'une ligne, déplié au chevron. */

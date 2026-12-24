@@ -70,7 +70,7 @@ function createShared() {
   followHidden(q('.chat-resume'), 'toast')
   shortLogin(chat, q('.chat-login')!)
   chatMotion(root, chat)
-  connectMotion(chat, q('.cx-rewards')!, q('.chat-events')!, q('.chat-drops')!)
+  connectMotion(chat, root)
   subscribePrefs((isMine) => { if (!isMine) chat.applyPrefs() })
   subscribeLang(() => { applyStatic(root); translateOpen(chat, q('.chat-status')) })
   return { root, chat, startLoading: chatLoading(root) }

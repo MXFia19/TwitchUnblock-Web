@@ -1,23 +1,24 @@
 /* what the Connect extension adds to the chat: points, rewards, bets, polls and drops */
 
-/* points in the header, like the delay chip */
-.chat .cx-points { display: inline-flex; align-items: center; gap: 4px; transition: opacity 200ms ease, transform 200ms var(--ease-out-strong); }
+/* points beside the emotes */
+.chat .cx-points { display: inline-flex; flex: none; align-items: center; gap: 2px; transition: opacity 200ms ease, transform 200ms var(--ease-out-strong); }
 .chat .cx-points[hidden] { display: none; }
 @starting-style { .chat .cx-points { opacity: 0; transform: scale(0.9); } }
+/* only the icon: the balance is in the panel and in the tooltip */
 .chat .cx-bal {
-  display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 9px 0 7px;
-  border-radius: 999px; background: rgb(var(--tint) / 0.08); color: var(--text);
-  font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap;
-  transition: background-color 200ms ease, color 200ms ease, transform 160ms var(--ease-out-strong);
+  display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px;
+  transition: background-color 200ms ease, transform 160ms var(--ease-out-strong);
 }
-.chat .cx-bal:hover { background: rgb(var(--tint) / 0.12); }
+.chat .cx-bal:hover { background: rgb(var(--tint) / 0.08); }
 .chat .cx-bal:active { transform: scale(0.96); }
-/* no balance to show: only the icon */
-.chat .cx-bal.bare { justify-content: center; width: 26px; padding: 0; }
-.chat .cx-bal.bare .cx-bal-n { display: none; }
-.chat .cx-bal.gain { color: var(--color-accent-hi); }
+.chat .cx-bal-n { display: none; }
 .chat .cx-bal-ic { display: grid; color: var(--color-accent-hi); }
-.chat .cx-bal-ic :is(svg, img) { width: 14px; height: 14px; object-fit: contain; }
+.chat .cx-bal-ic :is(svg, img) { width: 18px; height: 18px; object-fit: contain; }
+/* no field: beside "log in", as tall as it */
+.chat .chat-foot { display: flex; align-items: center; gap: 8px; }
+.chat .chat-foot > :is(.chat-login, .chat-banned) { flex: 1; min-width: 0; }
+.chat .chat-foot .cx-bal { width: 44px; height: 44px; border-radius: 12px; background: var(--color-surface); box-shadow: var(--shadow-field); }
+.chat .chat-foot .cx-bal:hover { background: var(--color-raised); }
 .chat .cx-streak { display: none; }
 .chat .cx-claim {
   display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
@@ -80,6 +81,8 @@
 .chat .cx-confirm span { grid-column: 1 / -1; font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }
 
 /* ── rewards ── */
+/* it rises from the field, like the emotes, and is only as tall as its list */
+.chat .cx-rewards { left: 12px; right: 12px; top: auto; bottom: calc(var(--composer-h, 58px) + 2px); max-height: min(400px, 100% - var(--composer-h, 58px) - 10px); }
 .chat .cx-rw-bal { display: inline-flex; align-items: center; gap: 4px; margin-right: 4px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); }
 .chat .cx-rw-list { gap: 2px; }
 .chat .cx-rw-list > .cx-line { padding: 0 8px 8px; }

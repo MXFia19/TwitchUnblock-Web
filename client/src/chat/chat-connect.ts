@@ -5,23 +5,68 @@ import { cssMs } from '../lib/cssMs'
 import { closeSurface } from '../lib/surface'
 import type { EngineChat } from './engine-chat'
 
-type Internals = EngineChat & { stick: boolean; scrollToBottom: () => void }
+type Internals = EngineChat & {
+  stick: boolean
+  scrollToBottom: () => void
+  hidePicker: () => void
+  refreshComposer: () => void
+}
 
 type Cards = NonNullable<EngineChat['cx']> & {
+  toggleRewards: () => void
   closeRewards: () => void
   renderRewards: () => void
-  rw: { step: 'list' | 'confirm' | 'sending' }
+  rw: { step: 'list' | 'confirm' | 'sending'; input: string }
 }
 
-export function connectMotion(view: EngineChat, rewards: HTMLElement, events: HTMLElement, drops: HTMLElement) {
+export function connectMotion(view: EngineChat, root: HTMLElement) {
   if (!view.cx) return
+  const chat = view as Internals
   const cx = view.cx as Cards
-  rewardsPanel(rewards, cx)
-  resizeCards(events, drops, view as Internals)
+  const q = (sel: string) => root.querySelector<HTMLElement>(sel)!
+  placePoints(q, chat)
+  rewardsPanel(q('.cx-rewards'), cx)
+  oneAtATime(q('.cx-rewards'), q('.emote-picker'), cx, chat)
+  resizeCards(q('.chat-events'), q('.chat-drops'), chat)
 }
 
-/** the list and the reward to confirm are two pages side by side (08) */
+/** the points sit beside the emotes, or beside "log in" while there is no field */
+function placePoints(q: (sel: string) => HTMLElement, chat: Internals) {
+  const [points, field, login] = [q('.cx-points'), q('.chat-input-row'), q('.chat-login')]
+  const foot = document.createElement('div')
+  foot.className = 'chat-foot'
+  login.before(foot)
+  foot.append(login, q('.chat-banned'))
+  const place = () => {
+    if (field.hidden) foot.append(points)
+    else q('.chat-emote-btn').before(points)
+  }
+  const refresh = chat.refreshComposer.bind(chat)
+  chat.refreshComposer = () => {
+    refresh()
+    place()
+  }
+  place()
+}
+
+/** rewards and emotes open in the same place. a click outside closes them */
+function oneAtATime(box: HTMLElement, picker: HTMLElement, cx: Cards, chat: Internals) {
+  const toggle = cx.toggleRewards.bind(cx)
+  cx.toggleRewards = () => {
+    if (!picker.hidden) chat.hidePicker()
+    toggle()
+  }
+  document.addEventListener('pointerdown', (e) => {
+    if (box.hidden || !(e.target instanceof Element) || e.target.closest('.cx-rewards, .cx-points')) return
+    // a message being written or sent is not lost
+    const { step, input } = cx.rw
+    if (step === 'list' || (step === 'confirm' && !input)) cx.closeRewards()
+  }, true)
+}
+
+/** menu dropdown (05). the list and the reward to confirm are two pages side by side (08) */
 function rewardsPanel(box: HTMLElement, cx: Cards) {
+  box.dataset.origin = 'bottom-right'
   // the engine empties the panel on close: its content stays until it has faded
   const close = cx.closeRewards.bind(cx)
   cx.closeRewards = () => {
@@ -36,9 +81,16 @@ function rewardsPanel(box: HTMLElement, cx: Cards) {
   }
 
   let wasList = true
+  let resize: Animation | null = null
   const render = cx.renderRewards.bind(cx)
   cx.renderRewards = () => {
+    const from = box.childElementCount ? box.offsetHeight : 0
     render()
+    resize?.cancel()
+    const to = box.offsetHeight
+    if (from && to && from !== to && !isStill()) {
+      resize = box.animate([{ height: `${from}px` }, { height: `${to}px` }], { duration: cssMs('--resize-dur'), easing: cssEase('--resize-ease') })
+    }
     const isList = cx.rw.step === 'list'
     if (isList === wasList) return
     wasList = isList
