@@ -6,9 +6,12 @@ import { t } from './i18n'
 import type { Kind } from './feedback'
 import { read, write } from './lib/storage'
 
-const AGAIN_MS = 5 * 60_000
+const AGAIN_MS = 30 * 60_000
+const KEPT_KEY = 'tu_notices'
 /** a longer timer would go off at once */
 const MAX_WAIT_MS = 24 * 60 * 60_000
+/** the worker takes a poll down this long after it ends */
+const POLL_STAYS_MS = 24 * 60 * 60_000
 const CLOSED_KEYS = { announcement: 'tu_ann_dismissed', poll: 'tu_poll_dismissed' }
 const MAX_CLOSED = 20
 
@@ -66,26 +69,49 @@ class Refused extends Error {
   constructor(status: number) { super(String(status)); this.status = status }
 }
 
-// ── announcement ──
+// ── announcement and poll, in one request ──
 
-async function loadAnnouncement() {
-  const { announcement } = await ask<{ announcement: Announcement | null }>('/api/announcement?p=web')
-  set({ announcement })
+type Notices = { announcement: Announcement | null; poll: PollState | null }
+
+async function load(): Promise<Notices> {
+  const device = installId()
+  try {
+    return await ask<Notices>(`/api/notices?p=web&device=${encodeURIComponent(device)}`)
+  } catch (e) {
+    if (!(e instanceof Refused) || e.status !== 404) throw e
+    // a worker from before that route
+    const [{ announcement }, poll] = await Promise.all([ask<Notices>('/api/announcement?p=web'), ask<PollState>('/api/poll', { device })])
+    return { announcement, poll }
+  }
 }
-
-// ── poll ──
 
 let endTimer = 0
 
-async function loadPoll() {
-  const state = await ask<PollState>('/api/poll', { device: installId() })
+function show({ announcement, poll }: Notices) {
+  set({ announcement: announcement ?? null })
   // a vote on its way brings its own answer
   if (current.isSending) return
+  const state = poll ?? { poll: null, mine: null, results: null }
   set({ ...state, ...(state.poll?.id !== current.poll?.id && { picks: null, isEditing: false, pollNote: '' }) })
   clearTimeout(endTimer)
   // the results come out when it ends
   if (state.poll && !isOver(state.poll)) endTimer = window.setTimeout(() => void refresh(true), Math.min(state.poll.until - Date.now() + 1000, MAX_WAIT_MS))
 }
+
+/** the last answer, for the other tabs and the next visit */
+type Kept = Notices & { at: number; api: string }
+
+function keep() {
+  const { announcement, poll, mine, results } = current
+  write(KEPT_KEY, { at: shownAt, api: api.API_URL, announcement, poll: { poll, mine, results } } satisfies Kept)
+}
+
+function readKept() {
+  const kept = read<Partial<Kept>>(KEPT_KEY, {})
+  return kept.api === api.API_URL && kept.at ? (kept as Kept) : null
+}
+
+// ── vote ──
 
 export function pick(option: number) {
   const { poll, picks, mine } = current
@@ -104,6 +130,7 @@ export async function vote(choices: number[]) {
     const state = await ask<PollState>('/api/poll/vote', { device: installId(), pollId: poll.id, choices })
     if (!state.poll) throw new Error('no poll')
     set({ poll: state.poll, mine: state.mine, results: state.results, picks: null, isEditing: false, isSending: false })
+    keep()
   } catch (e) {
     const isClosed = e instanceof Refused && e.status === 410
     set({ isSending: false, picks: poll.multi ? choices : null, pollNote: t(isClosed ? 'poll_closed' : 'poll_failed') })
@@ -113,15 +140,32 @@ export async function vote(choices: number[]) {
 
 // ── when to ask ──
 
-let askedAt = 0
+/** date of the answer on screen */
+let shownAt = 0
+let isAsking = false
 
 async function refresh(isForced = false) {
-  if (!isForced && Date.now() - askedAt < AGAIN_MS) return
+  const kept = readKept()
+  // the same date too: a vote in another tab keeps it
+  if (kept && kept.at >= shownAt) {
+    shownAt = kept.at
+    const last = kept.poll?.poll
+    show(last && last.until + POLL_STAYS_MS <= Date.now() ? { ...kept, poll: null } : kept)
+  }
+  const { poll } = current
+  // it ended while the site was closed. once per poll, even if this clock runs ahead
+  const isMissingResults = poll && isOver(poll) && !poll.ended && shownAt < poll.until
+  const age = Date.now() - shownAt
+  const isFresh = !isForced && !isMissingResults && age >= 0 && age < AGAIN_MS
   // the worker is running out for the day: what is here stays
-  if (api.quotaPaused()) return set({})
-  askedAt = Date.now()
-  const done = await Promise.allSettled([loadAnnouncement(), loadPoll()])
-  if (done.some((d) => d.status === 'rejected')) { askedAt = 0; set({}) }
+  if (isAsking || isFresh || api.quotaPaused()) return set({})
+  isAsking = true
+  try {
+    const answer = await load()
+    shownAt = Date.now()
+    show(answer)
+    keep()
+  } catch { set({}) } finally { isAsking = false }
 }
 
 export function startNews() {
