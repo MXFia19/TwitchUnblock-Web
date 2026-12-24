@@ -26,7 +26,7 @@ export function ThemeMenu() {
       <SharedLayoutBg role="radiogroup" aria-label={t('background_theme')} className="border-t border-line pt-1.5">
         {BACKGROUNDS.map((b) => (
           <div key={b}>
-            <label className="flex h-9 cursor-pointer items-center gap-3 rounded-lg px-2.5 text-sm">
+            <label className="flex h-9 cursor-pointer items-center gap-3 rounded-lg px-2.5 text-sm tv:has-focus-visible:outline-2 tv:has-focus-visible:-outline-offset-2 tv:has-focus-visible:outline-fg">
               <input type="radio" name="background" value={b} checked={b === background} onChange={() => pickTheme({ themeBg: b })} className="sr-only" />
               <Sample background={b} />
               <span className={cn('flex-1 truncate', b === background && 'font-medium')}>{t(`bg_${b}`)}</span>

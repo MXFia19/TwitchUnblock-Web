@@ -187,9 +187,12 @@ function stepSelect(sel, step, wrap) {
 // ── Où l'on peut aller ─────────────────────────────────────────────────────
 const FOCUSABLE = 'a[href], button, input:not([type="hidden"]), select, textarea, summary, [tabindex], [contenteditable="true"], [contenteditable=""]'
 
+// Une case ou un bouton radio caché (sr-only) se voit par son étiquette.
+const boxOf = (el) => ((el.matches('input.sr-only') && el.closest('label')) || el).getBoundingClientRect()
+
 export function visible(el) {
   if (!el?.isConnected || el.closest('[inert]')) return false
-  const r = el.getBoundingClientRect()
+  const r = boxOf(el)
   if (r.width < 2 || r.height < 2) return false
   const cs = getComputedStyle(el)
   // pointer-events: none : commandes du lecteur masquées, avis cachés…
@@ -309,14 +312,14 @@ function arrive(wanted) {
 const TOL = 4
 
 function nearest(from, list, dir) {
-  const c = from.getBoundingClientRect()
+  const c = boxOf(from)
   const horizontal = dir === 'left' || dir === 'right'
   const center = horizontal ? (c.top + c.bottom) / 2 : (c.left + c.right) / 2
   let best = null
   let bestScore = Infinity
   for (const el of list) {
     if (el === from || el.contains(from) || from.contains(el)) continue
-    const r = el.getBoundingClientRect()
+    const r = boxOf(el)
     if (r.width < 2 || r.height < 2) continue
     const gap = dir === 'down' ? r.top - c.bottom
       : dir === 'up' ? c.top - r.bottom
