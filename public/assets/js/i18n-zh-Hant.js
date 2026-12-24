@@ -575,6 +575,7 @@ export const ZH_HANT = {
   reward_input_ph: '你的訊息（最多 200 字元）',
   reward_input_needed: '請輸入這項獎勵要求的訊息。',
   reward_redeem: '兌換',
+  reward_highlight: '醒目顯示我的訊息',
   reward_done: '已兌換獎勵：{r}',
   reward_err_unavailable: '這項獎勵目前無法使用（已暫停、已兌完、冷卻中或有限制）。',
   reward_err_changed: '獎勵已變更：請重新開啟清單。',

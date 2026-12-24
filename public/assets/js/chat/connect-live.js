@@ -129,6 +129,9 @@ function predFromConnect(e) {
 const freshBet = (id = null) => ({ id, self: null, amount: '', amountN: 0, pick: null, step: 'idle', error: '', note: '' })
 const freshPollUi = (open = false) => ({ pick: null, step: 'idle', error: '', note: '', open })
 /** Panneau des récompenses : liste, puis confirmation et envoi. */
+/** « Mettre mon message en évidence » vient de Twitch, sans titre traduit. */
+const rewardTitle = (r) => (r.id.endsWith(':SEND_HIGHLIGHTED_MESSAGE') ? t('reward_highlight') : r.title)
+
 const freshRw = () => ({ step: 'list', pick: null, input: '', error: '', loading: false })
 
 export class ConnectLive {
@@ -525,14 +528,14 @@ export class ConnectLive {
       // Confirmation : récompense, coût, consigne, texte demandé, puis envoi.
       const sending = rw.step === 'sending'
       body = `<div class="cx-rw-confirm">
-        <div class="cx-reward static">${this.rewardIcon(r)}<span class="cx-reward-text"><b>${esc(r.title)}</b></span>
+        <div class="cx-reward static">${this.rewardIcon(r)}<span class="cx-reward-text"><b>${esc(rewardTitle(r))}</b></span>
           <span class="cx-reward-cost">${icon('points', 12)}${esc(fmt(r.cost))}</span></div>
         ${r.prompt ? `<p class="cx-line">${esc(r.prompt)}</p>` : ''}
         ${r.requiresInput ? `<textarea class="text-input cx-rw-input" data-cx-input rows="3" maxlength="${MAX_REWARD_INPUT}"
           placeholder="${esc(t('reward_input_ph'))}" aria-label="${esc(t('reward_input_ph'))}"${sending ? ' disabled' : ''}>${esc(rw.input)}</textarea>
           <small class="muted cx-rw-count">${rw.input.length}/${MAX_REWARD_INPUT}</small>` : ''}
         <div class="cx-confirm">
-          <span>${esc(t('reward_confirm', { r: r.title, n: fmt(r.cost) }))}</span>
+          <span>${esc(t('reward_confirm', { r: rewardTitle(r), n: fmt(r.cost) }))}</span>
           <button class="btn ghost sm" type="button" data-cx-cancel${sending ? ' disabled' : ''}>${esc(t('cancel'))}</button>
           <button class="btn primary sm" type="button" data-cx-confirm${sending ? ' disabled' : ''}>${esc(t(sending ? 'connect_sending' : 'reward_redeem'))}</button>
         </div>
@@ -552,7 +555,7 @@ export class ConnectLive {
           const cd = !x.paused && x.inStock && x.cooldownEndsAt > now ? ` data-cx-cd="${x.cooldownEndsAt}"` : ''
           return `<button class="cx-reward" type="button" data-cx-reward="${esc(x.id)}"${why || spendOff ? ' disabled' : ''}>
             ${this.rewardIcon(x)}
-            <span class="cx-reward-text"><b>${esc(x.title)}</b>${why ? `<small${cd}>${esc(why)}</small>` : x.prompt ? `<small>${esc(x.prompt)}</small>` : ''}</span>
+            <span class="cx-reward-text"><b>${esc(rewardTitle(x))}</b>${why ? `<small${cd}>${esc(why)}</small>` : x.prompt ? `<small>${esc(x.prompt)}</small>` : ''}</span>
             <span class="cx-reward-cost">${icon('points', 12)}${esc(compact(x.cost))}</span>
           </button>`
         }).join('') : `<p class="muted small">${esc(t('rewards_empty'))}</p>`)
@@ -636,7 +639,7 @@ export class ConnectLive {
       if (d.balance != null) this.setBalance(d.balance)
       this.at.points = 0
       if (this.rw === rw) this.closeRewards()
-      toast(t('reward_done', { r: r.title }), 'success')
+      toast(t('reward_done', { r: rewardTitle(r) }), 'success')
     }, (e) => {
       if (gen !== this.gen) return
       this.at.points = 0   // échange peut-être passé : solde relu

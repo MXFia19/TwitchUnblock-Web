@@ -582,6 +582,7 @@ export const IT = {
   reward_input_ph: 'Il tuo messaggio (200 caratteri al massimo)',
   reward_input_needed: 'Scrivi il messaggio che chiede la ricompensa.',
   reward_redeem: 'Riscatta',
+  reward_highlight: 'Evidenzia il mio messaggio',
   reward_done: 'Ricompensa riscattata · {r}',
   reward_err_unavailable: 'Ricompensa al momento non disponibile. Potrebbe essere in pausa, esaurita, in attesa di riattivazione o soggetta a limiti.',
   reward_err_changed: 'La ricompensa è cambiata. Riapri l’elenco.',

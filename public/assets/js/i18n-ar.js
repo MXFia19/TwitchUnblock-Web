@@ -613,6 +613,7 @@ export const AR = {
   reward_input_ph: "رسالتك (200 حرف كحد أقصى)",
   reward_input_needed: "اكتب الرسالة التي تطلبها هذه المكافأة.",
   reward_redeem: "استرداد",
+  reward_highlight: "تمييز رسالتي",
   reward_done: "تم استرداد المكافأة: {r}",
   reward_err_unavailable: "المكافأة غير متاحة حالياً لأنها موقوفة مؤقتاً أو نفدت كميتها أو في فترة انتظار أو محدودة العدد.",
   reward_err_changed: "تغيرت المكافأة. افتح القائمة مرة أخرى.",
