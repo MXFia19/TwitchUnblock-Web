@@ -24,7 +24,7 @@ const scope = () =>
 function first(root: HTMLElement): HTMLElement | null {
   if (root !== document.body && !root.matches(':fullscreen')) return null
   const main = $('main')
-  if (!main || $('.t-skel:not(.is-revealed)', main)) return player()
+  if (!main || $('.t-skel:not(.is-revealed, .t-skel .t-skel)', main)) return player()
   const reachable = (candidates(main) as HTMLElement[]).filter(visible)
   return player() ?? reachable.find((el) => el.closest('.hero, .card-grid, .mtile')) ?? reachable[0] ?? null
 }

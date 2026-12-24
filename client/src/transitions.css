@@ -151,13 +151,13 @@
     opacity var(--reveal-dur) var(--reveal-ease),
     filter  var(--reveal-dur) var(--reveal-ease);
 }
-.t-skel.is-revealed .t-skel-skeleton {
+.t-skel.is-revealed > .t-skel-skeleton {
   opacity: 0;
   pointer-events: none;
   filter: blur(var(--reveal-blur));
 }
 /* none, not blur(0): a filter would trap the fixed menus inside, and they would jump */
-.t-skel.is-revealed .t-skel-content {
+.t-skel.is-revealed > .t-skel-content {
   opacity: 1;
   filter: none;
 }
