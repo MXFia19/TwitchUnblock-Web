@@ -26,7 +26,6 @@ export function Following({ channels }: { channels: Async<Channel[]> }) {
           <StreamGrid
             isLoading={channels.status === 'loading'}
             streams={live}
-            isLive
             button={(s) => <PinButton login={s.login} name={s.name} className={ON_TITLE} />}
             empty={<EmptyState art={<ChannelsArt mark={list.length ? 'moon' : 'heart'} className="w-60 max-w-full" />} title={list.length ? t('no_live_followed') : ui('noFollowed')} link={{ href: PATHS.explore, label: ui('exploreCategories') }} />}
           />
