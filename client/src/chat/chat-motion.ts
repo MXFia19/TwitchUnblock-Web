@@ -61,6 +61,7 @@ function emotePicker(picker: HTMLElement, tabs: HTMLElement, grid: HTMLElement, 
   new MutationObserver(movePill).observe(tabs, { childList: true })
   new ResizeObserver(movePill).observe(tabs)
 
+  const drawn = keepTabs(tabs, grid)
   slideTabs(picker, tabs, grid)
 
   // the engine empties the grid on close: wait until the panel has faded
@@ -69,6 +70,7 @@ function emotePicker(picker: HTMLElement, tabs: HTMLElement, grid: HTMLElement, 
     const wait = cssMs('--dropdown-close-dur')
     picker.hidden = true
     isFresh = true
+    drawn.clear()
     setTimeout(() => { if (picker.hidden) grid.replaceChildren() }, wait)
   }
   // a sent message closes it. one that could not be sent stays in the input
@@ -83,6 +85,19 @@ function emotePicker(picker: HTMLElement, tabs: HTMLElement, grid: HTMLElement, 
     if (picker.hidden || !(e.target instanceof Element)) return
     if (!e.target.closest('.emote-picker, .chat-input-row, .chat-info')) chat.hidePicker()
   }, true)
+}
+
+/** the engine draws a tab again on each visit, and safari loads its images again: if nothing changed,
+ *  the ones from last time come back. empty it to forget them */
+function keepTabs(tabs: HTMLElement, grid: HTMLElement) {
+  const drawn = new Map<string, { html: string; nodes: ChildNode[] }>()
+  const active = () => tabs.querySelector<HTMLElement>('.active')?.dataset.tab ?? ''
+  tabs.addEventListener('click', () => drawn.set(active(), { html: grid.innerHTML, nodes: [...grid.childNodes] }), true)
+  tabs.addEventListener('click', () => {
+    const last = drawn.get(active())
+    if (last && last.nodes[0] !== grid.firstChild && last.html === grid.innerHTML) grid.replaceChildren(...last.nodes)
+  })
+  return drawn
 }
 
 /** page side-by-side (08): the emotes leave towards their tab and the new ones come from theirs */
