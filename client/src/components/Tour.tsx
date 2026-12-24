@@ -9,6 +9,7 @@ import { MAX_TILES } from '../multi/engine-multi'
 import { closeTour, goTo, useTour } from '../tour'
 import { isTv } from '../tv/remote'
 import { Icon } from './Icon'
+import { WelcomeArt } from './WelcomeArt'
 
 /** `at`: the data-tour it points to. without one it is a centered card */
 type Step = { at?: string; title: string; text: string }
@@ -89,6 +90,7 @@ export function Tour() {
                 <MotionConfig reducedMotion="user" transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}>
                   <AnimatePresence initial={false} mode="popLayout" custom={side}>
                     <motion.div key={step} custom={side} variants={SLIDE} initial="from" animate="shown" exit="to" className="w-full">
+                      {!at && <WelcomeArt className="-mx-5 -mt-5 mb-5 h-40" />}
                       <div className="flex items-baseline gap-3">
                         <h2 id={titleId} className="min-w-0 flex-1 text-balance font-medium">{title}</h2>
                         {at && <span className="text-xs tabular-nums text-subtle">{step}/{all.filter((s) => s.at).length}</span>}
