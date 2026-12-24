@@ -2,7 +2,7 @@ import NumberFlow from '@number-flow/react'
 import { AnimatePresence, motion, MotionConfig, type Transition } from 'motion/react'
 import { useEffect, useId, useReducer, type ReactNode } from 'react'
 import { openConnect } from '../connect'
-import { openFeedback } from '../feedback'
+import { openFeedback, type Kind } from '../feedback'
 import type { IconName } from '../icons'
 import { lang, t, ui } from '../i18n'
 import { cn } from '../lib/cn'
@@ -26,18 +26,19 @@ export function News() {
     <MotionConfig reducedMotion="user" transition={MOVE}>
       <AnimatePresence initial={false}>
         {recapYear && <motion.div key="recap" {...FOLD}><RecapCard year={recapYear} /></motion.div>}
-        {announcement && !isOver(announcement) && !closed.includes(announcement.id) && (
+        {announcement && !isHelpCall(announcement) && !isOver(announcement) && !closed.includes(announcement.id) && (
           <motion.div key={announcement.id} {...FOLD}><AnnouncementCard announcement={announcement} /></motion.div>
         )}
         {poll && !closed.includes(poll.id) && (
           <motion.div key={poll.id} {...FOLD}><PollCard poll={poll} /></motion.div>
         )}
       </AnimatePresence>
+      <HelpCard />
     </MotionConfig>
   )
 }
 
-type CardProps = { icon: IconName; label: string; title: string; onClose: () => void; children: ReactNode }
+type CardProps = { icon: IconName; label: string; title: string; /** none: it stays */ onClose?: () => void; children: ReactNode }
 
 function Card({ icon, label, title, onClose, children }: CardProps) {
   const id = useId()
@@ -46,9 +47,11 @@ function Card({ icon, label, title, onClose, children }: CardProps) {
       <section aria-labelledby={id} className="grid grid-cols-[auto_1fr_auto] gap-x-3 rounded-2xl bg-panel p-4">
         <span className="grid h-9 w-6 place-items-center text-accent-hi"><Icon name={icon} /></span>
         <h2 id={id} dir={direction()} className="self-center py-1.5 text-pretty font-medium wrap-anywhere">{title || label}</h2>
-        <button type="button" title={t('close')} aria-label={`${t('close')}: ${title || label}`} onClick={onClose} className="press grid size-9 place-items-center rounded-full text-muted hover:bg-surface hover:text-fg">
-          <Icon name="x" className="size-4.5" />
-        </button>
+        {onClose && (
+          <button type="button" title={t('close')} aria-label={`${t('close')}: ${title || label}`} onClick={onClose} className="press grid size-9 place-items-center rounded-full text-muted hover:bg-surface hover:text-fg">
+            <Icon name="x" className="size-4.5" />
+          </button>
+        )}
         <div className="col-span-full min-w-0 sm:col-span-1 sm:col-start-2">{children}</div>
       </section>
     </div>
@@ -64,29 +67,39 @@ const RecapCard = ({ year }: { year: number }) => (
 // not auto in Arabic: the text starts with a Latin name
 const direction = () => (lang() === 'ar' ? 'rtl' : 'auto')
 
-// the worker sends this call in English only, so the words are ours
+// the worker sends this call in English only and for a few days: ours stays
 const isHelpCall = (a: Announcement) => a.action === 'feedback' && /^Help (me|us) improve TwitchUnblock$/.test(a.title) && /every report counts/i.test(a.message)
 
 function AnnouncementCard({ announcement: a }: { announcement: Announcement }) {
   const kinds = reportKinds(a)
-  const [title, message] = isHelpCall(a) ? [ui('helpTitle'), ui('helpText')] : [a.title, a.message]
   return (
-    <Card icon="megaphone" label="TwitchUnblock" title={title} onClose={() => closeNews('announcement', a.id)}>
-      {message && <p dir={direction()} className="max-w-prose whitespace-pre-line text-pretty text-sm text-muted wrap-anywhere">{message}</p>}
+    <Card icon="megaphone" label="TwitchUnblock" title={a.title} onClose={() => closeNews('announcement', a.id)}>
+      {a.message && <Message text={a.message} />}
       {(kinds.length > 0 || a.link) && (
         <div className="mt-3 flex flex-wrap gap-2">
-          {kinds.map((kind, i) => (
-            <button key={kind} type="button" onClick={() => openFeedback(kind)} className={cn(BUTTON, i ? OTHER : MAIN)}>
-              <Icon name={kind === 'idea' ? 'lightbulb' : 'bug'} className="size-4" />
-              {t(`announcement_${kind}`)}
-            </button>
-          ))}
+          <ReportButtons kinds={kinds} />
           {a.link && <a href={a.link} target="_blank" rel="noopener" className={cn(BUTTON, kinds.length ? OTHER : MAIN)}>{t('announcement_open')}</a>}
         </div>
       )}
     </Card>
   )
 }
+
+const HelpCard = () => (
+  <Card icon="megaphone" label="" title={ui('helpTitle')}>
+    <Message text={ui('helpText')} />
+    <div className="mt-3 flex flex-wrap gap-2"><ReportButtons kinds={['bug', 'idea']} /></div>
+  </Card>
+)
+
+const Message = ({ text }: { text: string }) => <p dir={direction()} className="max-w-prose whitespace-pre-line text-pretty text-sm text-muted wrap-anywhere">{text}</p>
+
+const ReportButtons = ({ kinds }: { kinds: Kind[] }) => kinds.map((kind, i) => (
+  <button key={kind} type="button" onClick={() => openFeedback(kind)} className={cn(BUTTON, i ? OTHER : MAIN)}>
+    <Icon name={kind === 'idea' ? 'lightbulb' : 'bug'} className="size-4" />
+    {t(`announcement_${kind}`)}
+  </button>
+))
 
 function PollCard({ poll }: { poll: Poll }) {
   const { mine, results, picks, isEditing, isSending, pollNote } = useNews()
