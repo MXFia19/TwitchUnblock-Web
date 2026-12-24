@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from 'react'
 import { qualityText } from '../../../public/assets/js/player.js'
-import { canStream, estimateBytes, formatBytes, isTooBig, loadPlan, qualitiesOf, startDownload, type DownloadSource, type Plan } from '../download'
+import { estimateBytes, formatBytes, isTooBig, loadPlan, qualitiesOf, startDownload, type DownloadSource, type Plan } from '../download'
 import { formatClock } from '../engine'
-import { t } from '../i18n'
+import { t, ui } from '../i18n'
 import { cn } from '../lib/cn'
 import { clampRange, isInside, moveEnd, moveStart, parseClock, pickChapter, toChapters, type Chapter, type Range } from '../lib/downloadRange'
 import { useAsync } from '../lib/useAsync'
@@ -72,13 +72,13 @@ export function DownloadSetup({ source: s }: { source: DownloadSource }) {
           <input type="checkbox" checked={restore} onChange={(e) => setRestore(e.target.checked)} className="mt-0.5 size-4 shrink-0 cursor-pointer accent-accent" />
           <span>
             <span className="block text-sm font-medium">{t('dl_restore')}</span>
-            <span className="mt-0.5 block text-pretty text-xs text-muted">{t('dl_restore_sub')}</span>
+            <span className="mt-0.5 block text-pretty text-xs text-muted">{ui('downloadSoundSub')}</span>
           </span>
         </label>
       )}
 
       <div>
-        {(plan === null || isOver) && <p role="alert" className="mb-3 text-pretty rounded-lg bg-live/15 px-3 py-2 text-sm">{t(plan === null ? 'dl_error' : 'dl_too_big')}</p>}
+        {(plan === null || isOver) && <p role="alert" className="mb-3 text-pretty rounded-lg bg-live/15 px-3 py-2 text-sm">{plan === null ? t('dl_error') : ui('downloadTooBig')}</p>}
         <Button
           isMain
           isDisabled={!plan || isOver}
@@ -86,7 +86,7 @@ export function DownloadSetup({ source: s }: { source: DownloadSource }) {
         >
           <span className="tabular-nums">{t('dl_download')}{duration > 0 && ` · ${t('dl_summary', { d: formatClock(range.end - range.start), s: formatBytes(size) })}`}</span>
         </Button>
-        <p className="mt-3 text-pretty text-xs text-muted">{t(canStream ? 'dl_note_stream' : 'dl_note_memory')}</p>
+        <p className="mt-3 text-pretty text-xs text-muted">{ui('downloadNote')}</p>
       </div>
     </div>
   )
@@ -130,7 +130,6 @@ function Chapters({ chapters, range, onPick }: ChaptersProps) {
         </ul>
         <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-2 bg-surface [-webkit-mask-image:linear-gradient(to_top,black,transparent)]" />
       </div>
-      <p className="mt-2 text-pretty text-xs text-muted">{t('dl_chapters_sub')}</p>
     </div>
   )
 }

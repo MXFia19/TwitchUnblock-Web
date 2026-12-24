@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from 'react'
 import * as dl from '../../public/assets/js/download.js'
 import type { RawChapter } from './lib/downloadRange'
-export { canStream, control, estimateBytes, formatBytes, isTooBig, pending } from '../../public/assets/js/download.js'
+export { control, estimateBytes, formatBytes, isTooBig, pending } from '../../public/assets/js/download.js'
 
 /** what a video offers to download */
 export type DownloadSource = {

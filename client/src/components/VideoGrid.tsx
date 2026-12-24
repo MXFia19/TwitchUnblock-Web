@@ -85,7 +85,7 @@ function RecordedCard({ video: v }: { video: Video }) {
       {isUnlisted(v.id) && (
         <span className="grid size-full place-items-center text-subtle">
           <Icon name="eye-off" className="size-7" />
-          <span title={t('unlisted_hint')} className={`${PILL} left-2 top-2`}>{t('unlisted_vod')}</span>
+          <span title={ui('unlistedHint')} className={`${PILL} left-2 top-2`}>{t('unlisted_vod')}</span>
         </span>
       )}
       <WatchedBar ratio={watched} />

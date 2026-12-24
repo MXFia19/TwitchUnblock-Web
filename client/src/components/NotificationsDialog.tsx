@@ -31,7 +31,7 @@ const STEPS = ['install_ios_1', 'install_ios_2', 'install_ios_3', 'install_ios_4
 function InstallSteps() {
   return (
     <>
-      <p className="mt-1 text-pretty text-sm text-muted">{t('notif_install_sub')}</p>
+      <p className="mt-1 text-pretty text-sm text-muted">{ui('installSub')}</p>
       <ol className="mt-5 grid gap-4">
         {STEPS.map((key, i) => (
           <li key={key} className="flex gap-3 text-sm">
@@ -46,7 +46,7 @@ function InstallSteps() {
 
 function Notifications({ channels }: { channels: Async<Channel[]> }) {
   const { isOn, isBusy, isLost, count, followed, note } = usePush()
-  const status = isLost ? 'push_lost' : count >= MAX_CHANNELS ? 'push_capped' : 'push_active'
+  const status = isLost ? ui('pushLost') : count >= MAX_CHANNELS ? ui('pushCapped', { n: String(count) }) : ''
   return (
     <>
       <button
@@ -59,7 +59,7 @@ function Notifications({ channels }: { channels: Async<Channel[]> }) {
       >
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium">{t('push_live')}</span>
-          <span className="mt-0.5 block text-pretty text-sm text-muted">{t('push_live_sub')}</span>
+          <span className="mt-0.5 block text-pretty text-sm text-muted">{ui('pushSub')}</span>
         </span>
         <Toggle isOn={isOn} />
       </button>
@@ -68,8 +68,8 @@ function Notifications({ channels }: { channels: Async<Channel[]> }) {
         <>
           <ChannelPicker channels={channels} />
           {isIos && <OpenIn />}
-          {(count > 0 || isLost) && <p className="mb-3 mt-5 text-pretty text-sm tabular-nums text-muted">{t(status, { n: count })}</p>}
-          {!isLost && <div className={cn(!count && 'mt-5')}><Button onClick={() => void sendTest()} isDisabled={isBusy}>{t('push_test')}</Button></div>}
+          {status && <p className="mt-5 text-pretty text-sm tabular-nums text-muted">{status}</p>}
+          {!isLost && <div className={status ? 'mt-3' : 'mt-5'}><Button onClick={() => void sendTest()} isDisabled={isBusy}>{t('push_test')}</Button></div>}
         </>
       )}
       {isOn && !followed.length && (
@@ -94,7 +94,7 @@ function OpenIn() {
   return (
     <div className="mt-6">
       <RadioChips name="notif-app" label={t('notif_app')} options={options} value={app} onChange={pick} />
-      <p className="mt-2 text-pretty text-xs text-muted">{t('notif_app_sub')}</p>
+      <p className="mt-2 text-pretty text-xs text-muted">{ui('openInAppSub')}</p>
     </div>
   )
 }

@@ -14,10 +14,10 @@ import { LanguageMenu } from './LanguageMenu'
 type Step = { at?: string; title: string; text: string }
 
 const steps = (): Step[] => [
-  { title: t('tour_welcome_title'), text: t('tour_welcome_text') },
-  { at: 'following', title: t('rail_title'), text: ui('tourFollowing', { follow: t('follow') }) },
-  { at: 'browse', title: new Intl.ListFormat(lang()).format([ui('explore'), t('multi_title')]), text: ui('tourBrowse', { explore: ui('explore'), multi: t('multi_title'), n: String(MAX_TILES) }) },
-  { at: 'search', title: t('tour_channel_title'), text: t('tour_channel_text') },
+  { title: t('tour_welcome_title'), text: ui('tourWelcome') },
+  { at: 'following', title: t('rail_title'), text: ui('tourFollowing') },
+  { at: 'browse', title: new Intl.ListFormat(lang()).format([ui('explore'), t('multi_title')]), text: ui('tourBrowse', { n: String(MAX_TILES) }) },
+  { at: 'search', title: t('tour_channel_title'), text: ui('tourChannel') },
   { at: 'account', title: t('tour_settings_title'), text: ui('tourAccount') },
 ]
 

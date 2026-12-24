@@ -21,7 +21,7 @@ import { Toggle } from './Toggle'
 /** engine preferences (store.js) that can change here */
 type PrefKey = 'lowLatency' | 'clickPause' | 'bgDataSaver' | 'adBackup' | 'chatSync' | 'timestamps' | 'hideBots' | 'hideGiftSubs' | 'showRecommendations' | 'syncSettings' | 'shareUsage'
 
-/** label and label_sub are i18n.js keys */
+/** label is an i18n.js key */
 type Row = { key: PrefKey; label: string; icon: IconName }
 
 const GROUPS: { title: string; rows: Row[] }[] = [
@@ -72,22 +72,15 @@ export function Settings() {
   )
 }
 
-const HAS_HINT: PrefKey[] = ['lowLatency', 'bgDataSaver', 'chatSync', 'shareUsage']
+const HINTS = { lowLatency: 'lowLatencySub', bgDataSaver: 'bgSaverSub', adBackup: 'adBackupSub', chatSync: 'chatSyncSub', syncSettings: 'syncSettingsSub', shareUsage: 'shareUsageSub' } as const
 /** what leaves the device has to be readable without a mouse too */
 const LEAVES_DEVICE: PrefKey[] = ['syncSettings', 'shareUsage']
-
-function hintOf({ key, label }: Row) {
-  // the engine's texts are too long for a tooltip
-  if (key === 'syncSettings') return ui('syncSettingsSub')
-  if (key === 'adBackup') return ui('adBackupSub')
-  return HAS_HINT.includes(key) ? t(`${label}_sub`) : undefined
-}
 
 function PrefSwitch({ row, onChange }: { row: Row; onChange?: (isOn: boolean) => void }) {
   const { prefs, savePrefs } = playerPrefs()
   const isOn = useSyncExternalStore(subscribePrefs, () => Boolean(prefs[row.key]))
 
-  const hint = hintOf(row)
+  const hint = row.key in HINTS ? ui(HINTS[row.key as keyof typeof HINTS]) : undefined
 
   const toggle = () => {
     prefs[row.key] = !isOn

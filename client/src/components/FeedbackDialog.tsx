@@ -38,10 +38,10 @@ export function FeedbackDialog() {
   // kept while rendering: the page that leaves needs it too
   if (last.view !== view) setLast({ view, side: DEPTH[view.name] < DEPTH[last.view.name] ? -1 : 1 })
   const thread = view.name === 'thread' ? reports.find((r) => r.id === view.id) : undefined
-  const title = { form: t('feedback'), mine: t('fb_mine'), log: t('errlog_title'), thread: thread ? kindLabel(thread.kind) : t('fb_mine') }[view.name]
+  const title = { form: t('feedback_short'), mine: t('fb_mine'), log: t('errlog_title'), thread: thread ? kindLabel(thread.kind) : t('fb_mine') }[view.name]
   const back = view.name === 'form' ? undefined : () => show({ name: view.name === 'thread' ? 'mine' : 'form' })
   return (
-    <Dialog isDrawer isOpen={isOpen} onClose={closeFeedback} title={title} subtitle={view.name === 'form' ? t('feedback_sub') : thread && statusLabel(thread.status)} onBack={back}>
+    <Dialog isDrawer isOpen={isOpen} onClose={closeFeedback} title={title} subtitle={thread && statusLabel(thread.status)} onBack={back}>
       {opened > 0 && (
         <MotionConfig reducedMotion="user" transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}>
           {/* a new key each time it opens: the first page does not slide */}
@@ -83,9 +83,9 @@ function Note() {
 }
 
 const ASK = {
-  bug: { icon: 'bug', label: 'askBug', hint: 'askBugHint' },
-  idea: { icon: 'lightbulb', label: 'askIdea', hint: 'askIdeaHint' },
-  other: { icon: 'message-square', label: 'askOther', hint: 'askOtherHint' },
+  bug: { icon: 'bug', label: 'askBug' },
+  idea: { icon: 'lightbulb', label: 'askIdea' },
+  other: { icon: 'message-square', label: 'askOther' },
 } as const
 
 const LABEL = 'mb-1.5 block text-sm font-medium'
@@ -143,21 +143,21 @@ function Fields() {
             rows={4}
             maxLength={MAX_LENGTH}
             aria-invalid={isShort}
-            aria-describedby={`${id}-hint`}
+            aria-describedby={isShort ? `${id}-short` : undefined}
             aria-placeholder={t(`fb_ph_${draft.kind}`)}
             className={cn(FIELD, 'resize-none py-2.5')}
           />
           {/* the browser's own placeholder cannot fade */}
           {!draft.message && <div aria-hidden="true" className="pointer-events-none absolute inset-x-3 top-2.5 text-sm text-subtle pointer-coarse:text-base"><PerKind text={(kind) => t(`fb_ph_${kind}`)} /></div>}
         </div>
-        <p id={`${id}-hint`} role={isShort ? 'alert' : undefined} className={cn('mb-3 mt-1.5 text-pretty text-xs text-muted', isShort && 'rounded-lg bg-live/15 px-3 py-2 text-sm text-fg')}>{isShort ? t('fb_short') : <PerKind text={(kind) => ui(ASK[kind].hint)} />}</p>
-        <Photos where="draft" photos={draft.photos} />
+        {isShort && <p id={`${id}-short`} role="alert" className="mt-1.5 text-pretty rounded-lg bg-live/15 px-3 py-2 text-sm">{t('fb_short')}</p>}
+        <div className="mt-3"><Photos where="draft" photos={draft.photos} /></div>
       </div>
       {login && (
         <button type="button" role="switch" aria-checked={draft.isSigned} onClick={() => setDraft({ isSigned: !draft.isSigned })} className="flex w-full items-start gap-4 text-left">
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-medium">{t('fb_sign')}</span>
-            <span className="mt-0.5 block text-pretty text-sm text-muted">{t('fb_sign_sub', { login })}</span>
+            <span className="mt-0.5 block text-pretty text-sm text-muted">{ui('reportSignSub', { login })}</span>
           </span>
           <Toggle isOn={draft.isSigned} />
         </button>
@@ -169,11 +169,10 @@ function Fields() {
             <input value={draft.name} onChange={(e) => setDraft({ name: e.target.value })} maxLength={30} autoComplete="nickname" className={cn(FIELD, 'h-10')} />
           </label>
         )}
-        <div>
-          <label htmlFor={`${id}-contact`} className={LABEL}>{t('fb_contact_ph')}</label>
-          <input id={`${id}-contact`} aria-describedby={`${id}-contact-hint`} value={draft.contact} onChange={(e) => setDraft({ contact: e.target.value })} maxLength={100} autoComplete="off" className={cn(FIELD, 'h-10')} />
-          <p id={`${id}-contact-hint`} className="mt-1.5 text-pretty text-xs text-muted">{ui('contactHint')}</p>
-        </div>
+        <label>
+          <span className={LABEL}>{t('fb_contact_ph')}</span>
+          <input value={draft.contact} onChange={(e) => setDraft({ contact: e.target.value })} maxLength={100} autoComplete="off" className={cn(FIELD, 'h-10')} />
+        </label>
       </div>
       {attached && <p className="wrap-anywhere text-pretty text-xs text-muted">{t('fb_info')} {describe(attached)}</p>}
     </>
@@ -245,8 +244,8 @@ function Mine() {
       <Note />
       {!rows.length && (
         <>
-          <p className="text-pretty text-sm text-muted">{t('fb_mine_empty')}</p>
-          <Button onClick={() => show({ name: 'form' })}>{t('feedback')}</Button>
+          <p className="text-pretty text-sm text-muted">{ui('noReports')}</p>
+          <Button onClick={() => show({ name: 'form' })}>{t('feedback_short')}</Button>
         </>
       )}
       {rows.length > 0 && (
@@ -362,11 +361,11 @@ function Log() {
 
   return (
     <div className="grid gap-4">
-      <p className="text-pretty text-sm text-muted">{t('errlog_sub')}</p>
+      <p className="text-pretty text-sm text-muted">{ui('logSub')}</p>
       <button type="button" role="switch" aria-checked={isDetailed} onClick={toggle} className="flex w-full items-start gap-4 text-left">
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium">{t('logs_detailed')}</span>
-          <span className="mt-0.5 block text-pretty text-sm text-muted">{t('logs_detailed_hint')}</span>
+          <span className="mt-0.5 block text-pretty text-sm text-muted">{ui('detailedLogSub')}</span>
         </span>
         <Toggle isOn={isDetailed} />
       </button>
