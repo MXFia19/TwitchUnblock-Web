@@ -29,12 +29,12 @@ export function MultiBar({ followed, isChatOn, onChat, isTheatre, onTheatre }: P
     <header
       data-glide
       className={cn(
-        'multi-bar flex h-12 shrink-0 items-center gap-4 px-4',
+        'multi-bar @container flex h-12 shrink-0 items-center gap-4 px-4',
         !isEmpty && 'lg:mb-2 lg:rounded-2xl lg:bg-panel lg:pr-1.5 lg:ring-1 lg:ring-inset lg:ring-line',
         isTheatre && 'lg:mb-0 lg:rounded-none lg:ring-0',
       )}
     >
-      <h1 className="truncate font-medium max-[359px]:sr-only">{t('multi_title')}</h1>
+      <h1 className={cn('truncate font-medium max-[359px]:sr-only', !isEmpty && 'sm:@max-[30rem]:sr-only', tiles.length > 4 && 'sm:@max-[42rem]:sr-only')}>{t('multi_title')}</h1>
       <div role="group" aria-label={`${tiles.length}/${MAX_TILES}`} className={cn('flex items-center gap-2', tiles.length > 4 && 'max-sm:gap-0 max-sm:-space-x-3')}>
         {tiles.map((x) => (
           <button
