@@ -295,17 +295,18 @@
 .user-card-id { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .user-card-id strong { font-size: 16px; }
 .user-card-id .muted { font-size: 12px; }
-/* one row, up to the card's edges: it scrolls when the buttons do not fit (lib/sideScroll.ts) */
-.user-card-actions {
-  --side: right; display: flex; flex: none; gap: 8px; margin: 8px -12px 0; padding: 4px 12px;
-  overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+/* one row, up to the card's edges */
+.user-card-actions { display: flex; flex: none; gap: 8px; margin: 8px -12px 0; padding: 4px 12px; overflow-x: auto; }
+/* it scrolls when its contents do not fit (lib/sideScroll.ts) */
+.side-scroll {
+  --side: right; overscroll-behavior-x: contain; scrollbar-width: none;
   -webkit-mask-image: linear-gradient(to var(--side), transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
   mask-image: linear-gradient(to var(--side), transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
   transition: --fade-start 150ms ease, --fade-end 150ms ease;
 }
-.user-card-actions:dir(rtl) { --side: left; }
-.user-card-actions[data-more-start] { --fade-start: 28px; }
-.user-card-actions[data-more-end] { --fade-end: 28px; }
+.side-scroll:dir(rtl) { --side: left; }
+.side-scroll[data-more-start] { --fade-start: 28px; }
+.side-scroll[data-more-end] { --fade-end: 28px; }
 .user-card-actions .btn { flex: none; white-space: nowrap; }
 @property --fade-start { syntax: '<length>'; inherits: false; initial-value: 0px; }
 @property --fade-end { syntax: '<length>'; inherits: false; initial-value: 0px; }
