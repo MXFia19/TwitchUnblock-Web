@@ -24,8 +24,6 @@
 
 > [!NOTE]
 > **New address since 21 November 2026:** twitchunblock-web.pages.dev (twitchunblock.vercel.app is paused by Vercel).
-> **Vibe-coded project:** built with AI coding assistants, prompted, reviewed and tested by humans.
-> Bug reports on Discord help a lot.
 
 ## Features
 
