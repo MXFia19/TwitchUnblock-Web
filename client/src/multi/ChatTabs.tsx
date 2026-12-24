@@ -22,12 +22,12 @@ export function ChatTabs({ tiles, shownKey, audible, onPick }: Props) {
   return (
     <div inert={tiles.length < 2} data-open={tiles.length > 1} className="t-chat-tabs shrink-0 px-3">
       <div className="min-h-0 overflow-hidden">
-        <nav ref={markReady} aria-label={t('multi_chat')} className="relative isolate mt-2 flex rounded-full bg-panel p-1 ring-1 ring-inset ring-line">
-          {/* sized by css alone, so it turns into its new shape along with the tabs */}
+        <nav ref={markReady} aria-label={t('multi_chat')} className="@container relative isolate mt-2 flex rounded-full bg-panel p-1 ring-1 ring-inset ring-line">
+          {/* sized by css alone, so it turns into its new shape along with the tabs. in cqw: safari rounds a % of its own width */}
           <span
             aria-hidden="true"
             className="t-tabs-pill absolute inset-y-1 left-1 -z-10 rounded-full bg-raised"
-            style={{ width: `calc((100% - 0.5rem) / ${tiles.length})`, transform: `translateX(${shown * 100}%)` }}
+            style={{ width: `calc(100cqw / ${tiles.length})`, transform: `translateX(calc(100cqw / ${tiles.length} * ${shown}))` }}
           />
           <AnimatePresence>
             {tiles.map((x, i) => (
@@ -87,7 +87,7 @@ function ChatTab({ tile, index, count, isShown, isHeard, isTight, isPhotoOnly, o
         isShown && 'text-fg',
       )}
     >
-      <Avatar src={tile.avatar ?? ''} name={tile.name} className={cn('size-5 text-[10px]', isTight && 'size-4', isHeard && 'ring-2 ring-accent-hi')} />
+      <Avatar src={tile.avatar ?? ''} name={tile.name} className={cn('size-5 text-[10px]', isTight && 'size-4', isHeard && '[box-shadow:0_0_0_2px_var(--color-accent-hi)]')} />
       <span className={isPhotoOnly ? 'sr-only' : 'truncate'}>{tile.name}</span>
     </button>
   )
