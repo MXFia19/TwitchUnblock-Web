@@ -21,6 +21,7 @@ import { startRouter } from './router'
 import { startSession } from './session'
 import { startSettingsSync } from './settings-sync'
 import { applySiteDefaults } from './site-defaults'
+import { startSources } from './sources'
 import { startTheme } from './theme'
 import { startWelcome } from './tour'
 import { startRemote } from './tv/remote'
@@ -38,6 +39,7 @@ startSettingsSync()
 startProgressSync()
 startSession()
 startConnect()
+startSources()
 startUsage()
 startPush()
 startFeedback()

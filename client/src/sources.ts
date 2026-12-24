@@ -81,6 +81,12 @@ const subscribe = (fn: () => void) => {
 }
 export const useSources = () => useSyncExternalStore(subscribe, () => sourceOrder().join()).split(',')
 
+/** the engine asks once an hour at most */
+export function startSources() {
+  void api.refreshSources()
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) void api.refreshSources() })
+}
+
 // ── window ──
 
 let isOpen = false
