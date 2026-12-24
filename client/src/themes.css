@@ -1,11 +1,8 @@
-/* accent and background, picked in the settings (theme.ts). index.css holds the default ones.
-   the picker sets the same attributes on its samples, so each color is written only here */
+/* theme.ts sets these attributes on the page, the picker on its samples */
 
-/* tint: hovers and edges over any surface. the shades: how dark the shadows are */
 :root { --tint: 255 255 255; --shade-near: 0.4; --shade-far: 0.35; --shade-lift: 0.3; --field-edge: var(--color-surface); }
 
-/* --accent-light reads on dark, --accent-deep on light. --hue tints the dark backgrounds.
-   the brightest ones take dark text (--color-accent-fg) */
+/* --accent-light reads on dark, --accent-deep on light */
 :root, [data-accent='twitch'] { --hue: 299; --color-accent: #7c4ddf; --accent-light: #8d62ec; --accent-deep: #6a3bcf; --color-accent-fg: #ffffff; }
 [data-accent='blue'] { --hue: 263; --color-accent: #1f6bff; --accent-light: #5c93ff; --accent-deep: #1550d6; --color-accent-fg: #ffffff; }
 [data-accent='green'] { --hue: 157; --color-accent: #10d084; --accent-light: #2fe39a; --accent-deep: #007a49; --color-accent-fg: #04170e; }
@@ -25,7 +22,7 @@
 }
 [data-bg='light'] {
   color-scheme: light;
-  /* the same with every accent, menus over the video included */
+  /* the same with every accent */
   --hue: 299;
   --tint: 0 0 0;
   --color-bg: #f6f4fa; --color-panel: #ffffff; --color-surface: #efecf5; --color-raised: #e2ddec;
@@ -47,6 +44,6 @@
   --shade-near: 0.4; --shade-far: 0.35; --shade-lift: 0.3; --field-edge: var(--color-surface);
 }
 
-/* the colors people pick on Twitch are light, and the yellow of the notices too */
+/* the colors people pick on Twitch are light, and so is the notices' yellow */
 :root[data-bg='light'] :is(.msg-name, .pin-sender, .cu-row b, .user-card-id strong) { filter: brightness(0.5) saturate(1.4); }
 :root[data-bg='light'] .chat-banned { color: #8a6d00; background: rgb(230 180 0 / 0.14); }

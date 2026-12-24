@@ -1,7 +1,6 @@
-/* transitions.dev snippets, pasted as they are. our adjustments live at the end, under
-   "glue" */
+/* transitions.dev snippets, pasted as they are. our adjustments are under "glue" */
 
-/* ── Menu dropdown (05-menu-dropdown.md) ── */
+/* menu dropdown (05-menu-dropdown.md) */
 :root {
   --dropdown-open-dur: 250ms;
   --dropdown-close-dur: 200ms;
@@ -46,7 +45,7 @@
   .t-dropdown { transition: none !important; }
 }
 
-/* ── Modal open / close (06-modal.md) ── */
+/* modal open / close (06-modal.md) */
 :root {
   --modal-open-dur: 250ms;
   --modal-close-dur: 200ms;
@@ -56,7 +55,7 @@
   --modal-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* on a native dialog: it closes for real once data-closing has played (surface.ts) */
+/* a native dialog closes for real once data-closing has played (surface.ts) */
 .t-dialog, .t-dialog::backdrop { opacity: 1; transition: opacity var(--modal-open-dur) var(--modal-ease), transform var(--modal-open-dur) var(--modal-ease); }
 .t-dialog::backdrop { background: rgb(0 0 0 / 0.6); }
 .t-dialog[data-closing], .t-dialog[data-closing]::backdrop { opacity: 0; transition-duration: var(--modal-close-dur); transition-timing-function: var(--modal-close-ease); }
@@ -66,12 +65,12 @@
   .t-dialog[open] { transform: scale(var(--modal-scale)); }
 }
 
-/* panel reveal (07) for a drawer: it comes all the way from the edge, so it needs no fade or blur */
+/* panel reveal (07) for a drawer */
 .t-drawer { --modal-open-dur: 400ms; --modal-close-dur: 300ms; --modal-ease: cubic-bezier(0.32, 0.72, 0, 1); --modal-close-ease: var(--modal-ease); }
 .t-dialog.t-drawer[data-closing] { opacity: 1; transform: translateY(100%); }
 @starting-style { .t-dialog.t-drawer[open] { opacity: 1; transform: translateY(100%); } }
 
-/* the guided tour: the veil fades, the bubble grows, and from step to step both travel (01) */
+/* card resize (01) for the guided tour */
 .t-dialog.t-tour { transform: none; }
 .t-tour::backdrop { background: none; }
 .t-tour-veil { transition: clip-path var(--resize-dur) var(--resize-ease); }
@@ -85,7 +84,7 @@
   .t-dialog, .t-dialog::backdrop { transition: none !important; }
 }
 
-/* ── Toast open / close (22-toast.md) ── */
+/* toast open / close (22-toast.md) */
 :root {
   --toast-open: 350ms;
   --toast-close: 250ms;
@@ -119,7 +118,7 @@
   .t-toast { transition: none !important; }
 }
 
-/* ── Skeleton loader and reveal (14-skeleton-reveal.md) ── */
+/* skeleton loader and reveal (14-skeleton-reveal.md) */
 :root {
   --pulse-dur: 1000ms;
   --pulse-count: 1;
@@ -129,10 +128,6 @@
   --reveal-ease: ease-in-out;
 }
 
-/* The wrap stacks two layers on the same coordinates. The
-   skeleton owns the cold pulse + the fade-out side of the
-   reveal; the content owns the fade-in side. They share the
-   same duration / ease so the swap reads as one motion. */
 .t-skel { position: relative; }
 .t-skel-skeleton,
 .t-skel-content {
@@ -161,22 +156,17 @@
   pointer-events: none;
   filter: blur(var(--reveal-blur));
 }
-/* none, not blur(0): a filter would hold the fixed menus inside, and they would jump as they close */
+/* none, not blur(0): a filter would trap the fixed menus inside, and they would jump */
 .t-skel.is-revealed .t-skel-content {
   opacity: 1;
   filter: none;
 }
-/* Snap-back when replaying: kill transitions so the reverse
-   (revealed → skeleton) is instant. Drop `.is-resetting`
-   after a forced reflow and the next reveal animates again. */
 .t-skel.is-resetting .t-skel-skeleton,
 .t-skel.is-resetting .t-skel-content {
   transition: none !important;
 }
 
-/* Pulse: place the animation on the bar/avatar children, not
-   on the skeleton itself, so the skeleton's opacity / filter
-   stay free for the cross-fade transition above. */
+/* on the children: the skeleton's opacity and filter belong to the crossfade */
 .t-skel-skeleton.is-pulsing > * {
   animation: t-skel-pulse var(--pulse-dur) ease-in-out var(--pulse-count);
 }
@@ -192,7 +182,7 @@
   .t-skel-skeleton.is-pulsing > * { animation: none !important; }
 }
 
-/* ── Card resize (01-card-resize.md) ── */
+/* card resize (01-card-resize.md) */
 :root {
   --resize-dur: 300ms;
   --resize-ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -209,7 +199,7 @@
   .t-resize { transition: none !important; }
 }
 
-/* ── Toggle (27-toggle.md) ── */
+/* toggle (27-toggle.md) */
 :root {
   --toggle-dur: 350ms;
   --toggle-travel: 14.66px;
@@ -241,7 +231,7 @@
   .t-toggle-thumb { animation: none !important; }
 }
 
-/* ── Page side-by-side (08-page-side-by-side.md) ── */
+/* page side-by-side (08-page-side-by-side.md) */
 :root {
   --page-slide-dur: 250ms;
   --page-fade-dur: 250ms;
@@ -288,12 +278,12 @@
   .t-page-slide .t-page { transition: none !important; }
 }
 
-/* ── Tabs sliding (16-tabs-sliding.md) ── */
+/* tabs sliding (16-tabs-sliding.md) */
 /* the pill is a ::before (chat-motion.ts): the engine rebuilds the tabs */
 :root {
   --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
   --tabs-dur: 280ms;
-  /* a stronger curve does almost half of the way in one frame, and it looks like a jump */
+  /* a stronger curve does almost half of the way in one frame, like a jump */
   --tabs-ease: cubic-bezier(0.4, 0, 0.2, 1);
 }
 .emote-tabs::before {
@@ -310,9 +300,8 @@
     transform var(--tabs-dur) var(--tabs-ease),
     width     var(--tabs-dur) var(--tabs-ease);
 }
-/* the text lights up as the pill arrives */
 .t-tabs-pill ~ :is([aria-current], :has(:checked)) { transition: transform 160ms var(--ease-out-strong), color var(--tabs-dur) var(--tabs-ease); }
-/* card resize (01) for the multi-live's: they make room for each other at the pill's pace */
+/* card resize (01) for the multi-live tabs */
 .t-chat-tabs {
   display: grid;
   grid-template-rows: 0fr;
@@ -343,7 +332,7 @@
   .t-chat-tab { transition: color 150ms ease !important; }
 }
 
-/* ── card resize (01) for the project links: the others make room, or close the gap ── */
+/* card resize (01) for the project links */
 .t-fold {
   grid-template: 1fr / 1fr;
   transition:
@@ -359,7 +348,7 @@ li.t-fold[data-open="false"] { margin-inline-end: -2.5rem; flex-grow: 0; }
 div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
 @media (prefers-reduced-motion: reduce) { .t-fold { transition: none !important; } }
 
-/* ── Notification badge (03-notification-badge.md) ── */
+/* notification badge (03-notification-badge.md) */
 :root {
   --badge-slide-dur: 260ms;
   --badge-pop-dur: 500ms;
@@ -415,7 +404,7 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
   .t-badge, .t-badge-dot { animation: none !important; transition: none !important; }
 }
 
-/* ── Checkbox check (25-checkbox-check.md) ── */
+/* checkbox check (25-checkbox-check.md) */
 :root {
   --check-box: 150ms;
   --check-draw: 200ms;
@@ -425,7 +414,6 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
 .t-check > svg path {
   stroke-dasharray: var(--check-len, 15);
   stroke-dashoffset: var(--check-len, 15);
-  /* it leaves whole, with its circle */
   transition: stroke-dashoffset 0s var(--check-box);
 }
 :is([aria-pressed="true"] > .t-check, .t-check.is-on) > svg path {
@@ -437,7 +425,7 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
   .t-check > svg path { transition: none !important; stroke-dashoffset: 0 !important; }
 }
 
-/* ── Tooltip open / close (17-tooltip.md) ── */
+/* tooltip open / close (17-tooltip.md) */
 :root {
   --tt-in-dur: 150ms;
   --tt-out-dur: 50ms;
@@ -476,7 +464,6 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
     width     var(--tt-move-dur) var(--tt-move-ease);
 }
 .t-tt-text { display: block; width: max-content; max-width: min(280px, calc(100vw - 36px)); overflow-wrap: anywhere; text-wrap: pretty; }
-/* a channel in the collapsed sidebar: its photo says nothing else */
 .t-tt-head { display: block; color: var(--color-accent-hi); }
 .t-tt-foot { display: flex; align-items: center; gap: 6px; color: var(--color-muted); font-variant-numeric: tabular-nums; }
 .t-tt-foot::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--color-live); }
@@ -484,38 +471,31 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
   .t-tt { transition: none !important; }
 }
 
-/* ── glue for the engine and the native popover ── */
-
-/* while closing, keep painting what the engine already hid. !important in the earliest layer
-   beats Tailwind's [hidden] */
+/* glue for the engine and the native popover */
+/* paints what the engine already hid: !important in the earliest layer beats [hidden] */
 @layer surface-keep {
   :is(.t-dropdown, .t-toast).is-closing[hidden] {
     display: var(--surface-display, block) !important;
   }
-  /* hidden by visibility instead: firefox can't transition display */
+  /* by visibility instead: Firefox can't transition display */
   .player .p-adbreak[hidden] { display: flex !important; }
 }
 /* the native popover leaves the top layer on close: keep it visible meanwhile */
 .t-dropdown[popover].is-closing { display: block; z-index: 50; }
 
-/* engine panels laid out with flex */
 .emote-picker, .bot-cmds, .user-card, .chat-resume, .chat-info { --surface-display: flex; }
 
-/* they came with their own `pop` */
+/* the engine gives them its own `pop` */
 .t-dropdown { animation: none; }
 
-/* chapters open from the left button */
 .p-menu[data-kind='chapters'] { transform-origin: bottom left; }
 
 /* centered without transform: .t-toast uses it */
 .toast, .chat-resume { left: 0; right: 0; margin-inline: auto; width: max-content; }
 
-/* in flow, for unknown heights: the skeleton holds the space, then fades out over the
-   content */
 .t-skel.is-flow:not(.is-revealed) > .t-skel-skeleton,
 .t-skel.is-flow.is-revealed > .t-skel-content { position: relative; inset: auto; }
 .t-skel.is-flow > .t-skel-skeleton { overflow: hidden; }
-/* data already loaded: the page plays the same crossfade as it appears */
 @starting-style {
   .t-skel.is-flow.is-revealed > .t-skel-skeleton { opacity: 1; filter: blur(0); }
   .t-skel.is-flow.is-revealed > .t-skel-content { opacity: 0; filter: blur(var(--reveal-blur)); }
@@ -526,20 +506,19 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
 /* 36 px track, 16 px thumb, 2 px of air */
 :root { --toggle-travel: 16px; --toggle-track: 150ms; }
 
-/* ── text swap soft (34) for the whole page ── */
-/* no blur: it would be the entire window */
+/* text swap soft (34) for the whole page. no blur: it would be the entire window */
 :root { --text-soft-dur: 300ms; --text-soft-ease: ease-in-out; }
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation-duration: var(--text-soft-dur);
   animation-timing-function: var(--text-soft-ease);
 }
-/* the old picture leaves over the new one, without the videos (lib/crossfade.ts) */
+/* --fade-cut leaves the videos out (lib/crossfade.ts) */
 ::view-transition-old(root) { z-index: 1; animation-name: page-out; mix-blend-mode: normal; clip-path: var(--fade-cut, none); }
 ::view-transition-new(root) { animation-name: none; mix-blend-mode: normal; }
 @keyframes page-out { to { opacity: 0; } }
 
-/* ── text swap soft (34) for texts that share a place ── */
+/* text swap soft (34) for texts that share a place */
 .t-soft {
   transition:
     opacity 200ms var(--text-soft-ease),
@@ -549,8 +528,7 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
 .t-soft[aria-hidden="true"] { opacity: 0; filter: blur(2px); visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .t-soft { filter: none !important; transition: none !important; } }
 
-/* ── page slide (08) from one channel to another and between a channel's pages (router.ts) ── */
-/* within a channel the photo and name travel to their new place. the bars stay still */
+/* page slide (08) between channels and between a channel's pages (router.ts) */
 [data-channel-move] main { view-transition-name: channel-page; }
 [data-channel-move='within'] .channel-photo { view-transition-name: channel-photo; }
 [data-channel-move='within'] .channel-name { view-transition-name: channel-name; }
@@ -559,14 +537,13 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
   animation-duration: var(--page-slide-dur);
   animation-timing-function: var(--page-slide-ease);
 }
-/* same text in two sizes: both copies fill the box */
 ::view-transition-old(channel-name),
 ::view-transition-new(channel-name) { width: 100%; height: 100%; }
 ::view-transition-old(channel-page) { animation: page-out var(--page-fade-dur) var(--page-fade-ease) both; }
 ::view-transition-new(channel-page) { animation: channel-page-in var(--page-slide-dur) var(--page-slide-ease) both; }
 @keyframes channel-page-in { from { opacity: 0; transform: translateY(var(--page-slide-distance)); } }
 
-/* ── theatre mode: the two bars leave by their edge. lib/glide.ts moves the rest ── */
+/* theatre mode: lib/glide.ts moves the rest */
 @media (min-width: 64rem) {
   [data-chrome] { transition: transform var(--resize-dur) var(--resize-ease), visibility var(--resize-dur); }
   html[data-theatre] [data-chrome] { position: absolute; z-index: 10; visibility: hidden; }
@@ -577,7 +554,7 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
   [data-chrome] { transition: none; }
 }
 
-/* ── the background that follows the pointer in lists (lib/hoverBackground.ts) ── */
+/* list background that follows the pointer (lib/hoverBackground.ts) */
 .t-hover-bg {
   opacity: 0;
   filter: blur(6px);
@@ -596,14 +573,13 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
   .t-hover-bg, .t-hover-bg[data-shown] { filter: none; transition: opacity 150ms ease-out; }
 }
 
-/* ── the sidebar's collapse ── */
-/* the panel in two parts, cut where the narrow one has its middle */
+/* sidebar collapse */
+/* the panel in two parts, cut at the middle of the narrow one */
 .side-slot { --side-cut: 36px; }
 .side-start, .side-end { position: absolute; inset-block: 0; inset-inline-start: 0; pointer-events: none; }
 .side-start { width: 72px; clip-path: inset(-4rem calc(100% - var(--side-cut) - 1px) -4rem -4rem); }
 .side-end { width: 264px; clip-path: inset(-4rem -4rem -4rem var(--side-cut)); }
 [data-collapsed="true"] > .side-end > div { transform: translateX(-192px); }
-/* texts dissolve like a puff of smoke and condense back once there is room */
 .side-puff {
   transform-origin: left center;
   transition:
@@ -619,14 +595,12 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
   transform: scale(1.06);
   transition-duration: 200ms;
 }
-/* accordion (21): the lines of text fold at once, dissolving in place, and the photos glide to their
-   room (lib/foldSidebar.ts) */
+/* accordion (21): lib/foldSidebar.ts glides the photos */
 .side-fold { display: grid; grid-template-rows: 1fr; }
 .side-fold > div { min-height: 0; }
 [data-collapsed="true"] .side-fold { grid-template-rows: 0fr; padding-top: 12px; }
-/* no gap on top of the first photos */
 [data-collapsed="true"] :is(.side-note, .t-skel-content > .side-fold:nth-child(-n+2), .t-skel-content > li:nth-child(-n+2) .side-fold, .side-note + li .side-fold) { padding-top: 0; }
-/* notification badge (03): the live dot pops over the photo as the count leaves */
+/* notification badge (03) for the live dot */
 .side-dot {
   opacity: 0;
   transform: scale(0);
@@ -645,12 +619,11 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
     opacity   var(--badge-fade-dur) var(--badge-pop-ease) 100ms,
     filter    var(--badge-pop-dur)  var(--badge-pop-ease) 100ms;
 }
-/* safari makes a layer for each row that fades and starts late. there a single veil blurs and
-   covers the texts of the rows. only safari knows this property */
+/* Safari makes a layer for each row that fades and starts late: one veil covers them all.
+   only Safari knows hanging-punctuation */
 @supports (hanging-punctuation: first) {
   .side-dot { filter: none !important; }
   .t-side li > a > .side-puff { opacity: 1; filter: none; transform: none; transition: none; }
-  /* titles and notes are few: they dissolve on their own, over the veil */
   .t-side .t-skel { isolation: isolate; }
   .t-side .t-skel.is-revealed .t-skel-content { z-index: auto; isolation: auto; }
   .t-side .t-skel-content .side-fold { position: relative; z-index: 3; }
@@ -659,12 +632,10 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
     content: '';
     position: absolute;
     inset: 0;
-    /* where the texts start */
     inset-inline-start: 4rem;
     z-index: 2;
     pointer-events: none;
   }
-  /* blurs what is behind it: all the texts in one layer */
   .t-side .t-skel::before {
     -webkit-backdrop-filter: blur(0);
     backdrop-filter: blur(0);
@@ -683,9 +654,7 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
   .t-side .t-skel::before { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; transition: none !important; }
 }
 
-/* ── card resize (01): the chat slides out of the window ── */
-/* its slot closes at once and the chat keeps its width, past the right edge. lib/glide.ts brings
-   both it and the video from where they were */
+/* card resize (01): the chat slides out, lib/glide.ts moves it and the video */
 .chat-slide { visibility: visible; }
 .chat-slide[data-open="false"] { visibility: hidden; }
 @media (min-width: 64rem) {
@@ -695,7 +664,6 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
   }
   .chat-slide[data-open="false"] { width: 0; }
 }
-/* phones: it leaves by the bottom, over the text that takes its place */
 @media (max-width: 63.98rem) {
   .chat-slide {
     flex: 1;
@@ -710,7 +678,6 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
     transform: translateY(100%);
   }
 }
-/* beside the sidebar: the page reaches under it */
 @media (min-width: 48rem) and (max-width: 63.98rem) {
   .chat-slide[data-open="false"] { inset-inline-start: 276px; }
 }
@@ -718,8 +685,7 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
   .chat-slide { transition: none !important; }
 }
 
-/* ── checkbox check (25) in the place of the viewers ── */
-/* they leave with the icon swap (09), the circle fills, then the check draws itself */
+/* checkbox check (25) and icon swap (09) in the place of the viewers */
 .t-check { --check-len: 21; display: inline-grid; flex: none; place-items: center end; }
 .t-check > * {
   grid-area: 1 / 1;
@@ -736,8 +702,7 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
   .t-check > * { transition: opacity var(--check-box) ease-out; transform: none !important; filter: none !important; }
 }
 
-/* ── icon swap (09) for the copy buttons ── */
-/* the icon turns into a check for a moment */
+/* icon swap (09) for the copy buttons */
 .t-copy { display: inline-grid; place-items: center; }
 .t-copy > svg {
   grid-area: 1 / 1;
@@ -748,7 +713,7 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
 .t-copy:is(.copied, .copied *) > svg:first-child { opacity: 0; transform: scale(0.25); filter: blur(4px); }
 @media (prefers-reduced-motion: reduce) { .t-copy > svg { transition: opacity 150ms ease-out; transform: none !important; filter: none !important; } }
 
-/* ── icon swap (09) for the bell, and for the heart under the pointer ── */
+/* icon swap (09) for the bell, and for the heart under the pointer */
 .t-pair { display: inline-grid; place-items: center; }
 .t-heart { display: grid; flex: none; width: 2.25rem; height: 2.25rem; place-items: center; }
 :is(.t-pair, .t-heart) > svg {
@@ -763,13 +728,12 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
   button:hover > .t-heart.is-on > svg + svg { opacity: 1; transform: none; filter: none; }
 }
 
-/* ── like button (23): the heart fills with a pop ── */
+/* like button (23) */
 .t-heart > svg:first-child path { fill: transparent; transition: fill 150ms cubic-bezier(0.22, 1, 0.36, 1); }
 .t-heart.is-on > svg:first-child path { fill: currentColor; }
 .t-heart.is-on { color: var(--color-accent-hi); animation: heart-pop 350ms cubic-bezier(0.34, 1.96, 0.64, 1); }
 @keyframes heart-pop { 30% { transform: scale(0.82); } }
 
-/* the bell makes its own room */
 .t-bell {
   display: inline-flex;
   width: 2.75rem;
@@ -783,22 +747,19 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
   .t-bell { filter: none !important; transition: none !important; }
 }
 
-/* the numbers beside the time live */
 .live-stat { transition: opacity var(--reveal-dur) var(--reveal-ease); }
 @starting-style { .live-stat { opacity: 0; } }
 
-/* a source just added */
 .source-row { transition: opacity var(--reveal-dur) var(--reveal-ease); }
 @starting-style { .source-row { opacity: 0; } }
 
-/* ── skeleton reveal (14) for what is not a skeleton ── */
+/* skeleton reveal (14) for what is not a skeleton */
 .watch-loading {
   transition:
     opacity    var(--reveal-dur) var(--reveal-ease),
     visibility var(--reveal-dur);
 }
 .watch-loading.is-done { visibility: hidden; opacity: 0; }
-/* messages over the player */
 .watch-message, .download-status { transition: opacity var(--reveal-dur) var(--reveal-ease); }
 @starting-style {
   .watch-message, .download-status { opacity: 0; }
@@ -807,8 +768,7 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
   .watch-loading, .watch-message, .download-status { transition: none; }
 }
 
-/* the video with its first frame (lib/blurIn.ts), the multi-live with its page. the blur is
-   larger than the cards' because so are they */
+/* the video waits for its first frame (lib/blurIn.ts) */
 .watch-frame video, .mtile video, .multi-page {
   transition:
     opacity var(--reveal-dur) var(--ease-out-strong),
@@ -823,7 +783,7 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
   .is-arriving { filter: none; }
 }
 
-/* cards play it one by one as they come into view (lib/cardEntrance.ts) */
+/* one by one as they come into view (lib/cardEntrance.ts) */
 @media (prefers-reduced-motion: no-preference) {
   .card-grid > li {
     transition:
@@ -837,8 +797,8 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
   }
 }
 
-/* ── scroll mask ── */
-/* nothing above yet: no fade. without scroll timelines it only covers the padding */
+/* scroll mask */
+/* without scroll timelines it only covers the padding */
 @supports not (animation-timeline: scroll()) {
   .scroll-mask-top { height: 1rem; }
 }
@@ -847,10 +807,9 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
   @keyframes scroll-mask { from { opacity: 0; } }
 }
 
-/* ── the logo's name (HomeLink.tsx) ── */
-/* all of it in one breath, and only transforms: text moved by the layout jumps from pixel to pixel */
+/* the logo's name (HomeLink.tsx) */
+/* only transforms: text moved by the layout jumps from pixel to pixel */
 .t-logo-name, header > [data-tour="search"], header nav[data-tour="browse"] { --name-move: 500ms cubic-bezier(0.45, 0.05, 0.15, 1); }
-/* it goes in and out behind the logo, cut at its edge, so it never crosses the menu */
 .t-logo-name { visibility: hidden; transition: visibility 500ms; }
 .t-logo-name > span { transform: translateX(-100%); transition: transform var(--name-move); }
 [dir="rtl"] .t-logo-name > span { transform: translateX(100%); }

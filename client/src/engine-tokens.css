@@ -1,5 +1,4 @@
-/* variables the engine's styles expect, mapped to our palette. again on the video, which stays dark
-   on a light background (themes.css) */
+/* what the engine's styles expect. again on the video, which stays dark (themes.css) */
 :root, .player, .mtile, .watch-frame {
   --bg: var(--color-bg);
   --card: var(--color-panel);

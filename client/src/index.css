@@ -1,4 +1,4 @@
-/* first on purpose: with !important the earliest layer wins (see transitions.css) */
+/* must be first: with !important the earliest layer wins (transitions.css) */
 @layer surface-keep;
 @import "tailwindcss";
 @import "./engine-tokens.css";
@@ -11,7 +11,6 @@
   font-display: swap;
 }
 
-/* near-black tinted by the accent (--hue), and one strong violet. themes.css changes them */
 @theme {
   --font-sans: "Allo", ui-sans-serif, system-ui, sans-serif;
 
@@ -29,14 +28,12 @@
   --color-accent-fg: #ffffff;
   --color-accent-hover: color-mix(in oklab, var(--color-accent), white 12%);
   --color-live: #eb0400;
-  /* the same red, readable as text */
+  /* the live red, readable as text */
   --color-live-hi: #ff8280;
 
-  /* for floating surfaces. Tailwind's shadows vanish on dark */
+  /* Tailwind's shadows vanish on dark */
   --shadow-float: 0 1px 2px rgb(0 0 0 / var(--shade-near)), 0 8px 24px rgb(0 0 0 / var(--shade-far));
 
-  /* depth: outer ring, shadow, inner light on top and a soft glow from the edge. violet for
-     buttons, grey for fields */
   --shadow-depth:
     0 0 0 1px var(--color-accent), 0 3px 6px rgb(0 0 0 / var(--shade-lift)),
     inset 0 1px 0 rgb(255 255 255 / 0.25), inset 0 0 0 1px rgb(255 255 255 / 0.2),
@@ -50,7 +47,7 @@
   --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 
-  /* same speed as the player's spinner, which follows it */
+  /* same speed as the player's spinner (player-base.css) */
   --animate-spin: spin 0.8s linear infinite;
 }
 
@@ -66,24 +63,21 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
-  /* no focus marks. in tv mode they stay: there they are the cursor (tv.css) */
+  /* back in tv mode, where they are the cursor (tv.css) */
   :focus-visible { outline: none; }
   button, a, [role="button"] { cursor: pointer; }
   input, textarea { cursor: text; }
-  /* dragging over the page selects nothing. fields work as usual */
   html, dialog { -webkit-user-select: none; user-select: none; }
   input, textarea { -webkit-user-select: text; user-select: text; }
   /* what is left to copy by hand if the browser refuses */
   pre, .toast { -webkit-user-select: text; user-select: text; }
 }
 
-/* press feedback */
 .press {
   transition: transform 160ms var(--ease-out-strong), color 150ms ease, background-color 150ms ease, opacity 150ms ease;
 }
 .press:active { transform: scale(0.96); }
 
-/* subtle edge, so dark images do not melt into the background */
 .img-edge { outline: 1px solid rgb(var(--tint) / 0.1); outline-offset: -1px; }
 
 @media (prefers-reduced-motion: reduce) {
