@@ -3,6 +3,7 @@ import { t, ui } from '../i18n'
 import { cn } from '../lib/cn'
 import { PATHS } from '../router'
 import { Avatar } from './Avatar'
+import { LiveBadge } from './Badge'
 import { Spinner } from './Spinner'
 
 export const ACTION = 'press inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-full bg-surface px-4 text-sm font-medium shadow-field hover:bg-raised'
@@ -64,7 +65,7 @@ export function WatchHeader({ channel: c, isLive, title, meta, actions, stats }:
       <header className={COLUMNS}>
         <a data-glide href={href} tabIndex={-1} aria-hidden="true" className="press relative h-fit shrink-0">
           <span className="channel-photo block rounded-full"><Avatar src={c.avatar} name={c.name} className="size-16 text-2xl" /></span>
-          {isLive && <span className="absolute -bottom-1 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-live px-1.5 text-xs font-medium text-white ring-2 ring-bg">{t('live_now')}</span>}
+          {isLive && <LiveBadge className="-bottom-1 left-1/2 -translate-x-1/2 py-0 ring-2 ring-bg" />}
         </a>
         <div data-glide className="min-w-0 flex-1">
           <h1 title={c.name} className="flex font-medium">

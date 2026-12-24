@@ -7,7 +7,7 @@ import type { Async } from '../lib/useAsync'
 import { PATHS } from '../router'
 import { Icon } from './Icon'
 import { SkeletonReveal } from './SkeletonReveal'
-import { PILL } from './VideoGrid'
+import { PILL } from './Badge'
 
 type Props = { collection: Async<Collection | null>; videoId: string }
 

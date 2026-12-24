@@ -6,6 +6,7 @@ import { iconSwap } from '../lib/iconSwap'
 import { useViewers } from '../lib/viewers'
 import { PATHS } from '../router'
 import { Avatar } from './Avatar'
+import { LiveBadge } from './Badge'
 import { Icon } from './Icon'
 import { Viewers } from './Viewers'
 import './hero-carousel.css'
@@ -131,7 +132,7 @@ function Slide({ stream: s, place, onPick }: { stream: Stream; place: number; on
         draggable={false}
         className="hero-link outline-none"
       >
-        <span className="hero-badge absolute left-3 top-3 rounded-md bg-live px-1.5 py-0.5 text-xs font-medium text-white">{t('live_now')}</span>
+        <LiveBadge className="hero-badge left-3 top-3" />
         <span className="hero-panel">
           <StreamInfo stream={s} />
         </span>

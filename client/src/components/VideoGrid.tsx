@@ -5,6 +5,7 @@ import { cardEntrance } from '../lib/cardEntrance'
 import { dateLabel, viewersShort } from '../lib/format'
 import { useAccountProgress } from '../progress-sync'
 import { PATHS } from '../router'
+import { PILL } from './Badge'
 import { VideoPreview } from './CardPreview'
 import { Icon } from './Icon'
 import { SkeletonReveal } from './SkeletonReveal'
@@ -26,7 +27,6 @@ export function VideoGrid({ isLoading, videos, empty, footer }: Props) {
   )
 }
 
-export const PILL = 'absolute rounded-md bg-black/70 px-1.5 py-0.5 text-xs tabular-nums text-white'
 
 type CardProps = {
   href: string

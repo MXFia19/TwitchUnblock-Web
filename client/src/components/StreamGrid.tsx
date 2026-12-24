@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react'
 import type { Stream } from '../engine'
-import { t, ui } from '../i18n'
+import { ui } from '../i18n'
 import { cardEntrance } from '../lib/cardEntrance'
 import { cn } from '../lib/cn'
 import { viewersLabel } from '../lib/format'
 import { useViewers } from '../lib/viewers'
 import { PATHS } from '../router'
 import { Avatar } from './Avatar'
+import { LiveBadge, PILL } from './Badge'
 import { LivePreview } from './CardPreview'
 import { LiveNumber } from './LiveNumber'
 import { SkeletonReveal } from './SkeletonReveal'
@@ -70,8 +71,8 @@ export function StreamCard({ stream: s, button, className }: { stream: Stream; b
         <span className="relative block aspect-video overflow-hidden rounded-xl bg-surface ring-2 ring-transparent transition-[box-shadow] duration-150 group-hover:ring-accent">
           {s.thumb && <img src={s.thumb} alt="" loading="lazy" decoding="async" className="img-edge size-full rounded-xl object-cover" />}
           {s.thumb && <LivePreview thumb={s.thumb} />}
-          <span className="absolute left-2 top-2 rounded-md bg-live px-1.5 py-0.5 text-xs font-medium text-white">{t('live_now')}</span>
-          <span className="absolute bottom-2 left-2 rounded-md bg-black/70 px-1.5 py-0.5 text-xs tabular-nums text-white">
+          <LiveBadge className="left-2 top-2" />
+          <span className={`${PILL} bottom-2 left-2`}>
             <LiveNumber value={viewers} />
             <span className="sr-only">{viewersLabel(viewers)}</span>
           </span>

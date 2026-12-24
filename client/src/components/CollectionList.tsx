@@ -4,11 +4,12 @@ import { t, ui } from '../i18n'
 import { cardEntrance } from '../lib/cardEntrance'
 import { useAsync } from '../lib/useAsync'
 import { PATHS } from '../router'
+import { PILL } from './Badge'
 import { EmptyState } from './EmptyState'
 import { Icon } from './Icon'
 import { SkeletonReveal } from './SkeletonReveal'
 import { GRID, StreamSkeleton } from './StreamGrid'
-import { PILL, VideoCard } from './VideoGrid'
+import { VideoCard } from './VideoGrid'
 
 export function CollectionList({ login }: { login: string }) {
   const lists = useAsync(useCallback(() => getCollections(login), [login]))

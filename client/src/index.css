@@ -38,6 +38,15 @@
     0 0 0 1px var(--color-accent), 0 3px 6px rgb(0 0 0 / var(--shade-lift)),
     inset 0 1px 0 rgb(255 255 255 / 0.25), inset 0 0 0 1px rgb(255 255 255 / 0.2),
     inset 0 0 6px 2px rgb(255 255 255 / 0.24);
+  /* the same depth on what sits over a picture */
+  --shadow-depth-live:
+    0 0 0 1px var(--color-live), 0 2px 5px rgb(0 0 0 / 0.4),
+    inset 0 1px 0 rgb(255 255 255 / 0.3), inset 0 0 0 1px rgb(255 255 255 / 0.2),
+    inset 0 0 5px 1px rgb(255 255 255 / 0.28);
+  --shadow-depth-dark:
+    0 0 0 1px rgb(0 0 0 / 0.5), 0 2px 5px rgb(0 0 0 / 0.4),
+    inset 0 1px 0 rgb(255 255 255 / 0.2), inset 0 0 0 1px rgb(255 255 255 / 0.14),
+    inset 0 0 5px 1px rgb(255 255 255 / 0.12);
   --shadow-field:
     0 0 0 1px var(--field-edge), 0 3px 6px rgb(0 0 0 / var(--shade-lift)),
     inset 0 1px 0 rgb(255 255 255 / 0.1), inset 0 0 0 1px rgb(255 255 255 / 0.09),
