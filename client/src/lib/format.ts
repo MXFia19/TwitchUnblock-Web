@@ -2,11 +2,20 @@ import { lang, t } from '../i18n'
 
 export const COMPACT = { notation: 'compact', maximumFractionDigits: 1 } as const
 
+/** creating one is slow, and a page shows hundreds of counts */
+const formats = new Map<string, Intl.NumberFormat>()
+function format(n: number, options?: typeof COMPACT) {
+  const key = lang() + (options?.notation ?? '')
+  const known = formats.get(key) ?? new Intl.NumberFormat(lang(), options)
+  formats.set(key, known)
+  return known.format(n)
+}
+
 /** 14457 → 14.5K */
-export const viewersShort = (n: number) => new Intl.NumberFormat(lang(), COMPACT).format(n)
+export const viewersShort = (n: number) => format(n, COMPACT)
 
 /** 14,457 viewers, for screen readers */
-export const viewersLabel = (n: number) => t('raid_viewers', { n: new Intl.NumberFormat(lang()).format(n) })
+export const viewersLabel = (n: number) => t('raid_viewers', { n: format(n) })
 
 /** 1 Dec 2026 */
 export const dateLabel = (ms: number) => new Intl.DateTimeFormat(lang(), { day: 'numeric', month: 'short', year: 'numeric' }).format(ms)
