@@ -1,9 +1,7 @@
-import { useLayoutEffect, useRef } from 'react'
-import { cssEase, isStill } from '../chat/chat-motion'
-import { cssMs } from '../lib/cssMs'
 import type { IconName } from '../icons'
 import { ui } from '../i18n'
 import { cn } from '../lib/cn'
+import { useWidthOf } from '../lib/useWidthOf'
 import { replaceUrl, type Sort } from '../router'
 import { Icon } from './Icon'
 
@@ -38,25 +36,4 @@ export function SortButton({ sorts, value, hrefOf }: Props) {
       ))}
     </button>
   )
-}
-
-/** card resize (01): the width follows what it says */
-function useWidthOf(value: Sort) {
-  const button = useRef<HTMLButtonElement>(null)
-  const last = useRef({ value, width: '' })
-  const move = useRef<Animation>(null)
-  // every render: a new language changes it too, and has its own transition
-  useLayoutEffect(() => {
-    const el = button.current!
-    // halfway, when clicked in a row
-    const from = move.current?.playState === 'running' ? getComputedStyle(el).width : last.current.width
-    const isNew = value !== last.current.value
-    if (isNew) move.current?.cancel()
-    const { width } = getComputedStyle(el)
-    if (isNew && from !== width && !isStill()) {
-      move.current = el.animate([{ width: from }, { width }], { duration: cssMs('--resize-dur'), easing: cssEase('--resize-ease') })
-    }
-    last.current = { value, width }
-  })
-  return button
 }
