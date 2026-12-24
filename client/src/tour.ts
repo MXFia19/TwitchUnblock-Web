@@ -1,13 +1,11 @@
-// the guided tour: once for newcomers, and again from the settings
 import { useSyncExternalStore } from 'react'
 import { SITE_VERSION } from '../../public/assets/js/usage.js'
 import { navigate, PATHS } from './router'
 import { siteDefaults } from './site-defaults'
 import { isBusy, SEEN_KEY, showUnseen } from './whats-new'
 
-/** came through a link: it waits for the next visit to home */
+// the first visit was not to home, so the tour waits for one
 const PENDING_KEY = 'tu_tour_pending'
-/** home settles first */
 const START_MS = 900
 
 // read on load, before the site writes anything
@@ -35,7 +33,6 @@ export function openTour() {
 export const closeTour = () => set({ isOpen: false })
 export const goTo = (step: number) => set({ step, side: Math.sign(step - current.step) })
 
-/** the tour the first time, then what is new */
 function welcome() {
   try {
     if (isReturning && localStorage.getItem(PENDING_KEY) !== '1') return void showUnseen()

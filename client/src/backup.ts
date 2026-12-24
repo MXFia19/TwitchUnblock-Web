@@ -1,5 +1,4 @@
-// follows, hidden and pinned lists, videos left halfway and settings in a file, in the format the
-// apps read and write too. never the twitch token
+// the apps read and write this format too. never the Twitch token
 import { useSyncExternalStore } from 'react'
 import { LANGS } from '../../public/assets/js/i18n.js'
 import { validQualityPref } from '../../public/assets/js/player.js'
@@ -21,8 +20,7 @@ const MAX_BYTES = 2_000_000
 const MAX_LEFT = 50
 const MAX_SECONDS = 7 * 24 * 3600
 
-/** only what can be changed on this site: nothing gets stuck, and a file cannot point the site to
- *  another server. undefined: not valid here */
+/** only what this site lets you change, so a file cannot point it to another server */
 export const SETTINGS: typeof SHARED = {
   ...SHARED,
   lang: (v) => (v === null || LANGS.some((l) => l.id === v) ? v : undefined),
@@ -47,8 +45,6 @@ const fields = (v: unknown): Fields => (v && typeof v === 'object' && !Array.isA
 const rows = (v: unknown) => (Array.isArray(v) ? v.map(fields) : [])
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '')
 
-// ── export ──
-
 export function exportBackup() {
   const { prefs } = playerPrefs()
   const now = new Date().toISOString()
@@ -68,11 +64,8 @@ export function exportBackup() {
   saveFile(file, `twitchunblock-web-${SITE_VERSION}-${now.slice(0, 10)}.json`)
 }
 
-// ── import ──
-
 export type Added = { channels: number; videos: number }
 
-/** null when it is not a backup */
 export async function importBackup(file: File): Promise<Added | null> {
   const backup = await readBackup(file)
   if (!backup) return null
@@ -112,7 +105,7 @@ type Lists = {
   hiddenCategories?: HiddenCategory[]
 }
 
-/** nothing that is here is lost, and what is followed does not stay hidden */
+// nothing here is lost, and what is followed does not stay hidden
 function addLists(prefs: Lists, backup: Fields, settings: Fields) {
   prefs.pinned = mergePins(prefs.pinned ?? [], pins(settings.pinned) ?? [], null, MAX_PINNED)
 
@@ -147,8 +140,6 @@ function videosIn(backup: Fields): LeftVideo[] {
     }]
   })
 }
-
-// ── its window ──
 
 let isOpen = false
 const listeners = new Set<() => void>()

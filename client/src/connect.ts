@@ -1,5 +1,4 @@
-// the TwitchUnblock Connect extension. it acts with this browser's Twitch session, so the token
-// never gets here
+// the extension acts with this browser's Twitch session, so the token never gets here
 import { useCallback, useState, useSyncExternalStore } from 'react'
 import {
   canAccount, canIdentity, canRecap, connect as rawConnect, EVENTS_KEEP_EVERY, installUrlFor, proxySlots, updateFor,
@@ -18,7 +17,7 @@ import { isTv } from './tv/remote'
 type ConnectState = {
   availability: 'idle' | 'detecting' | 'absent' | 'on' | 'off'
   version: string | null
-  /** undefined until it says. null: no Twitch session in this browser */
+  /** undefined until known, null without a Twitch session in this browser */
   session: { login: string } | null | undefined
   settings: { autoClaim: boolean; allowSpend: boolean } | null
 }
@@ -33,13 +32,12 @@ export type ConnectError = Error & { code: string; detail?: string }
 type Connect = {
   start: () => void
   state: () => ConnectState
-  /** its account is not the site's */
   mismatch: () => { ext: string; site: string } | null
   setSiteLogin: (login: string | null) => void
   onChange: (fn: () => void) => () => void
   onEvent: (fn: (e: AccountEvent) => void) => () => void
   refreshStatus: () => Promise<unknown>
-  /** goes out at once: it needs the user's own click to spend, follow or clip */
+  /** spending, following and clipping only work right inside the user's click */
   request: <T>(op: string, args?: Record<string, unknown>) => Promise<T>
 }
 
@@ -48,12 +46,9 @@ type Raw = Parameters<typeof canAccount>[0]
 const raw = () => connect.state() as Raw
 export const hasRecap = () => canRecap(raw())
 
-/** spent: a late answer may have gone through, so it does not say to try again */
+/** isSpent: a late answer may have gone through, so it does not say to try again */
 export const connectError = (e: unknown, isSpent = false) => rawErrorText(e, '', isSpent) as string
 
-// ── state ──
-
-/** once it has answered, or after `ms`. no wait where it was never seen */
 export function connectReady(ms: number): Promise<void> {
   const isSettled = () => !['idle', 'detecting'].includes(connect.state().availability)
   if (isSettled() || !wasHere()) return Promise.resolve()
@@ -74,7 +69,7 @@ export function useConnect() {
   return {
     ...state,
     mismatch: ext && site ? { ext, site } : null,
-    /** version 0.3.0 on: drops, follows and clips */
+    /** drops, follows and clips, from version 0.3.0 */
     hasDrops: canAccount(s),
     hasBadge: canIdentity(s),
     hasRecap: canRecap(s),
@@ -83,25 +78,23 @@ export function useConnect() {
   }
 }
 
-/** the account to clip with. not when the site has another one */
 export function useActingLogin(): string | null {
   const { hasDrops, session, mismatch } = useConnect()
   return hasDrops && !mismatch ? session?.login ?? null : null
 }
 
-/** the account to follow with: only the site's, or the sidebar would not show it */
+/** only the site's account, or the sidebar would not show the follow */
 export function useFollowingLogin(): string | null {
   const acting = useActingLogin()
   const site = useSession()
   return site.status === 'in' && site.login?.toLowerCase() === acting ? acting : null
 }
 
-/** phones and TVs cannot install it */
 export const canInstall = !isTv && !/Android|iPhone|iPad|iPod/.test(navigator.userAgent)
 
 type Answer<T> = { data?: T; error?: string }
 
-/** what the extension answers. null asks nothing, and `stamp` asks again */
+/** a null op asks nothing, a new stamp asks again */
 export function useAnswer<T>(op: string | null, args: string, stamp: unknown = 0) {
   const [tries, setTries] = useState(0)
   const load = useCallback(
@@ -114,17 +107,13 @@ export function useAnswer<T>(op: string | null, args: string, stamp: unknown = 0
   return { data, error, reload: () => setTries((n) => n + 1) }
 }
 
-// ── the drawer ──
-
 export type ConnectView = 'home' | 'drops' | 'badge' | 'recap'
 type Drawer = {
   isOpen: boolean
-  /** goes up each time it opens */
   opened: number
   view: ConnectView
-  /** goes up when the drops changed on their own */
+  /** goes up when drops change on their own */
   drops: number
-  /** goes up after following or leaving a channel on Twitch */
   follows: number
 }
 
@@ -148,23 +137,21 @@ export const showConnect = (view: ConnectView) => set({ view })
 export const closeConnect = () => set({ isOpen: false })
 export const followsChanged = () => set({ follows: current.follows + 1 })
 
-// ── the account, live ──
-
 export type Drop = { id: string; name: string; imageUrl: string | null; currentMinutes: number; requiredMinutes: number; claimed: boolean; dropInstanceId: string | null }
 export type Campaign = { id: string; name: string; gameName: string | null; gameBoxArt: string | null; started: boolean; startsAt: number | null; endsAt: number | null; needsLink: boolean; linkUrl: string | null; drops: Drop[] }
 export type Inventory = { campaigns: Campaign[] }
 
-/** has to start inside the click. its error is ready to show */
+/** has to start inside the click */
 export async function claimDrop(drop: Drop) {
   const done = await connect.request<{ claimed: boolean }>('drops.claim', { dropInstanceId: drop.dropInstanceId }).catch((e: unknown) => { throw new Error(connectError(e)) })
   if (!done.claimed) throw new Error(t('drops_not_claimed'))
-  // the event that follows does not announce it again
+  // so the event that follows does not announce it again
   freshDrop(drop.name)
   chatDropsStale()
 }
 
 let keptAt = 0
-/** without this the extension stops sending events after a while */
+// without this the extension stops sending events after a while
 function keepEvents() {
   if (!canAccount(raw()) || (document.hidden && !isLivePlaying())) return
   if (Date.now() - keptAt < EVENTS_KEEP_EVERY - 1000) return
@@ -190,7 +177,7 @@ async function onEvent(e: AccountEvent) {
   toast(name ? t(`drops_${key}_toast`, { n: name }) : t(`drops_${key}_generic`), e.claimed ? 'success' : 'info')
 }
 
-/** remembered, so the next visit waits for it only where it is */
+// so the next visit only waits for the extension where it was seen
 const SEEN_KEY = 'unblock.hasConnect'
 export const wasHere = () => read(SEEN_KEY, false)
 
@@ -208,7 +195,7 @@ export function startConnect() {
     if (availability !== 'detecting') write(SEEN_KEY, availability === 'on')
   })
   connect.onEvent((e) => void onEvent(e))
-  // the engine's link on the drops card of the chat
+  // the engine's link on the chat's drops card
   document.addEventListener('click', (e) => {
     if (e.target instanceof Element && e.target.closest('[data-action="drops-page"]')) openConnect('drops')
   })

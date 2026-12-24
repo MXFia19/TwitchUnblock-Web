@@ -48,18 +48,17 @@ startRecap()
 startRemote()
 startWelcome()
 
-// installable. a stream notification opens its channel here (sw.js)
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(() => {})
   navigator.serviceWorker.addEventListener('message', (e) => {
     if (e.data?.type === 'open') openNotification(e.data.url)
   })
 }
-// no context menu, except in fields, to paste
+// fields keep theirs, to paste
 document.addEventListener('contextmenu', (e) => {
   if (!(e.target instanceof Element && e.target.closest('input, textarea'))) e.preventDefault()
 })
-// sign-in denied on Twitch without a popup: index.html leaves the note
+// sign-in denied without a popup: index.html leaves this note
 try {
   if (sessionStorage.getItem('tu_login_cancelled')) {
     sessionStorage.removeItem('tu_login_cancelled')

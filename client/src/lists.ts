@@ -1,4 +1,3 @@
-// channels pinned on top, and what stays out of the lists. same format as the previous interface
 import { useSyncExternalStore } from 'react'
 import { playerPrefs, subscribePrefs, type Category, type Channel, type Stream } from './engine'
 import type { Async } from './lib/useAsync'
@@ -10,7 +9,7 @@ export const MAX_PINNED = 300
 export const MAX_CHANNELS = 500
 export const MAX_CATEGORIES = 200
 
-/** kept as plain words. people and words only hide in the chat, and emotes show as their name */
+// all but the tags only hide in the chat
 type Words = 'hiddenTags' | 'blockedUsers' | 'hiddenEmotes' | 'mutedWords'
 type Lists = { pinned: string[]; hiddenChannels: HiddenChannel[]; hiddenCategories: HiddenCategory[] } & Record<Words, string[]>
 
@@ -39,7 +38,6 @@ export function togglePin(login: string) {
   save('pinned', pins.includes(login) ? pins.filter((l) => l !== login) : [...pins, login].slice(-MAX_PINNED))
 }
 
-/** live channels stay before offline ones, each part with its pinned channels first */
 export function pinnedFirst(channels: Channel[], pins: string[]) {
   const rank = (c: Channel) => (c.stream ? 0 : 2) + (pins.includes(c.login) ? 0 : 1)
   return pins.length ? channels.toSorted((a, b) => rank(a) - rank(b)) : channels
@@ -51,7 +49,6 @@ export const showWord = (key: Words, word: string) => save(key, read(key).filter
 
 export const hasTag = (s: Stream, tags: string[]) => tags.length > 0 && s.tags.some((tag) => tags.includes(tag.toLowerCase()))
 
-/** without the hidden ones. a followed channel always shows */
 export function useVisibleStreams(streams: Stream[], followed: Async<Channel[]>) {
   const hidden = new Set(useHiddenChannels().map((c) => c.login))
   const tags = useHiddenTags()
@@ -64,8 +61,6 @@ export function useVisibleCategories(categories: Category[]) {
   const hidden = new Set(useHiddenCategories().map((c) => c.id))
   return categories.filter((c) => !hidden.has(c.id))
 }
-
-// ── window with what is hidden ──
 
 let isOpen = false
 const openListeners = new Set<() => void>()

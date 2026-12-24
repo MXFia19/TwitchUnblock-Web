@@ -1,4 +1,4 @@
-// the author's announcement and poll, the same ones as in the apps
+// the author's announcement and poll, shared with the apps
 import { useSyncExternalStore } from 'react'
 import * as api from '../../public/assets/js/api.js'
 import { installId } from '../../public/assets/js/usage.js'
@@ -8,26 +8,25 @@ import { read, write } from './lib/storage'
 
 const AGAIN_MS = 30 * 60_000
 const KEPT_KEY = 'tu_notices'
-/** a longer timer would go off at once */
+// a much longer timer would overflow setTimeout and go off at once
 const MAX_WAIT_MS = 24 * 60 * 60_000
-/** the worker takes a poll down this long after it ends */
+// the worker takes a poll down this long after it ends
 const POLL_STAYS_MS = 24 * 60 * 60_000
 const CLOSED_KEYS = { announcement: 'tu_ann_dismissed', poll: 'tu_poll_dismissed' }
 const MAX_CLOSED = 20
 
 export type Announcement = { id: string; title: string; message: string; link: string | null; action?: 'bug' | 'idea' | 'feedback'; until: number }
 export type Poll = { id: string; question: string; options: string[]; multi: boolean; until: number; ended: boolean }
-/** results: only once you voted, or for everyone when it ends */
+/** results come once you vote, or for everyone when it ends */
 type PollState = { poll: Poll | null; mine: number[] | null; results: { voters: number; counts: number[] } | null }
 
 type News = PollState & {
   announcement: Announcement | null
   closed: string[]
-  /** picked, not sent yet. null: your vote */
+  /** picked but not sent. null falls back to mine */
   picks: number[] | null
   isEditing: boolean
   isSending: boolean
-  /** error, next to the buttons */
   pollNote: string
 }
 
@@ -50,7 +49,6 @@ export const isOver = ({ until }: { until: number }) => until <= Date.now()
 
 export const reportKinds = ({ action }: Announcement): Kind[] => (action === 'feedback' ? ['bug', 'idea'] : action ? [action] : [])
 
-/** for good. a new one still shows */
 export function closeNews(what: 'announcement' | 'poll', id: string) {
   write(CLOSED_KEYS[what], [...read<string[]>(CLOSED_KEYS[what], []), id].slice(-MAX_CLOSED))
   set({ closed: [...current.closed, id] })
@@ -69,8 +67,6 @@ class Refused extends Error {
   constructor(status: number) { super(String(status)); this.status = status }
 }
 
-// ── announcement and poll, in one request ──
-
 type Notices = { announcement: Announcement | null; poll: PollState | null }
 
 async function load(): Promise<Notices> {
@@ -79,7 +75,7 @@ async function load(): Promise<Notices> {
     return await ask<Notices>(`/api/notices?p=web&device=${encodeURIComponent(device)}`)
   } catch (e) {
     if (!(e instanceof Refused) || e.status !== 404) throw e
-    // a worker from before that route
+    // older workers lack that route
     const [{ announcement }, poll] = await Promise.all([ask<Notices>('/api/announcement?p=web'), ask<PollState>('/api/poll', { device })])
     return { announcement, poll }
   }
@@ -94,11 +90,9 @@ function show({ announcement, poll }: Notices) {
   const state = poll ?? { poll: null, mine: null, results: null }
   set({ ...state, ...(state.poll?.id !== current.poll?.id && { picks: null, isEditing: false, pollNote: '' }) })
   clearTimeout(endTimer)
-  // the results come out when it ends
   if (state.poll && !isOver(state.poll)) endTimer = window.setTimeout(() => void refresh(true), Math.min(state.poll.until - Date.now() + 1000, MAX_WAIT_MS))
 }
 
-/** the last answer, for the other tabs and the next visit */
 type Kept = Notices & { at: number; api: string }
 
 function keep() {
@@ -110,8 +104,6 @@ function readKept() {
   const kept = read<Partial<Kept>>(KEPT_KEY, {})
   return kept.api === api.API_URL && kept.at ? (kept as Kept) : null
 }
-
-// ── vote ──
 
 export function pick(option: number) {
   const { poll, picks, mine } = current
@@ -138,26 +130,23 @@ export async function vote(choices: number[]) {
   }
 }
 
-// ── when to ask ──
-
-/** date of the answer on screen */
 let shownAt = 0
 let isAsking = false
 
 async function refresh(isForced = false) {
   const kept = readKept()
-  // the same date too: a vote in another tab keeps it
+  // equal too: a vote in another tab keeps the date
   if (kept && kept.at >= shownAt) {
     shownAt = kept.at
     const last = kept.poll?.poll
     show(last && last.until + POLL_STAYS_MS <= Date.now() ? { ...kept, poll: null } : kept)
   }
   const { poll } = current
-  // it ended while the site was closed. once per poll, even if this clock runs ahead
+  // ended while the site was closed. asked once per poll, even if this clock runs ahead
   const isMissingResults = poll && isOver(poll) && !poll.ended && shownAt < poll.until
   const age = Date.now() - shownAt
   const isFresh = !isForced && !isMissingResults && age >= 0 && age < AGAIN_MS
-  // the worker is running out for the day: what is here stays
+  // near the worker's daily quota, what is here stays
   if (isAsking || isFresh || api.quotaPaused()) return set({})
   isAsking = true
   try {

@@ -1,4 +1,4 @@
-// bridge to the engine (../public/assets/js). the ui only talks to this file
+// the ui only talks to the engine through this file
 import * as api from '../../public/assets/js/api.js'
 import { timeLabel as rawTimeLabel } from '../../public/assets/js/chat/view.js'
 import { startChannelPreview, stopChannelPreview } from '../../public/assets/js/chanpreview.js'
@@ -42,9 +42,7 @@ type Store = {
   prefs: { localFollows?: string[] } & Record<string, unknown>
   savePrefs: () => void
   onPrefsSaved: (() => void) | null
-  /** rereads that localStorage key. false when it is not one of its own */
   reloadFrom: (key: string | null) => boolean
-  /** saved in localStorage, used by the engine's Helix calls */
   token: string | null
   getProgress: (id: string) => number
   setProgress: (id: string, seconds: number) => void
@@ -54,7 +52,7 @@ type Store = {
 }
 const store = rawStore as unknown as Store
 
-// before the first render: the chosen language, or the device's
+// before the first render
 initLang(store.prefs.lang as string)
 
 const NONE: string[] = []
@@ -66,13 +64,11 @@ export function subscribeFollows(fn: () => void) {
   return () => { followListeners.delete(fn) }
 }
 
-/** follows without an account, on this device */
 export function toggleFollow(login: string) {
   const list = followedLogins()
   setFollows(list.includes(login) ? list.filter((l) => l !== login) : [login, ...list])
 }
 
-/** after the ones already here. returns how many fit */
 export function addFollows(logins: string[]) {
   const before = followedLogins().length
   setFollows([...new Set([...followedLogins(), ...logins])])
@@ -89,28 +85,26 @@ const prefListeners = new Set<(isMine: boolean) => void>()
 const notifyPrefs = (isMine: boolean) => { for (const fn of prefListeners) fn(isMine) }
 store.onPrefsSaved = () => notifyPrefs(true)
 
-/** after every change. `isMine`: made in this tab */
+/** `isMine`: changed in this tab */
 export function subscribePrefs(fn: (isMine: boolean) => void) {
   prefListeners.add(fn)
   return () => { prefListeners.delete(fn) }
 }
 
-/** each save writes every setting, so an old copy here would undo the changes of another tab */
+// each save writes every setting, so an old copy here would undo another tab's changes
 export function followOtherTabs() {
   window.addEventListener('storage', (e) => {
     const before = followedLogins()
     if (e.storageArea !== localStorage || !store.reloadFrom(e.key) || e.key !== 'tu_prefs') return
-    // same list, same array: a new one would ask Twitch again
+    // a new array would ask Twitch again
     if (String(before) === String(followedLogins())) store.prefs.localFollows = before
     else for (const fn of followListeners) fn()
     notifyPrefs(false)
   })
 }
 
-/** channels with their stream, photo and last stream end */
 export const getChannels = (logins: string[]) => api.getChannelsByLogins(logins) as Promise<Channel[]>
 
-/** most watched streams in a language ('es', 'en'…) */
 export async function getTopStreams(language: string | null): Promise<Stream[]> {
   const page = (await api.getTopStreams(language)) as { items?: Stream[] }
   return page.items ?? []
@@ -118,32 +112,28 @@ export async function getTopStreams(language: string | null): Promise<Stream[]> 
 
 export type StreamSort = 'VIEWER_COUNT' | 'VIEWER_COUNT_ASC' | 'RECENT'
 
-/** every language, 30 per page */
 export async function getLiveStreams(sort: StreamSort, cursor: unknown = null): Promise<Page<Stream>> {
   const page = (await api.getTopStreams(null, cursor as null, [], sort)) as { items?: Stream[]; cursor?: unknown }
   return { items: page.items ?? [], cursor: page.cursor ?? null }
 }
 
-/** 40 per page. the engine's opaque cursor asks for the next, null at the end */
 export async function getTopCategories(cursor: unknown = null): Promise<Page<Category>> {
   const page = (await api.getTopCategories(cursor as null)) as { items?: Category[]; cursor?: unknown }
   return { items: page.items ?? [], cursor: page.cursor ?? null }
 }
 
-// ── stream ──
+// stream
 
 export type LiveInfo = {
   id: string
   login: string
   name: string
   avatar: string
-  /** a partner or an affiliate */
   hasSubs?: boolean
   /** recordingId: the video Twitch is saving it to, or '' */
   stream: { title: string; viewers: number; startedAt: string; game: string; gameSlug: string; tags: string[]; recordingId: string } | null
 }
 
-/** channels already seen, to draw their name and photo before the answer arrives */
 const known = new Map<string, LiveInfo>()
 export const knownChannel = (login: string) => known.get(login) ?? null
 const knownListeners = new Set<() => void>()
@@ -152,7 +142,6 @@ export function subscribeKnown(fn: () => void) {
   return () => { knownListeners.delete(fn) }
 }
 
-/** null when the channel does not exist */
 export async function getChannelInfo(login: string): Promise<LiveInfo | null> {
   type Raw = {
     id: string; login: string; displayName: string; profileImageURL: string; roles: { isPartner: boolean; isAffiliate: boolean } | null
@@ -190,7 +179,6 @@ export type TextPanel = {
 
 export type ExtensionPanel = { type: 'EXTENSION'; id: string; name: string; summary: string; icon: string; screenshots: string[]; url: string }
 
-/** bio, followers, social links and panels, as listed under Twitch's own player */
 export async function getChannelAbout(login: string): Promise<About | null> {
   type Raw = Omit<About, 'panels'> & { panels: TextPanel[] }
   const [about, extensions] = await Promise.all([
@@ -202,7 +190,7 @@ export async function getChannelAbout(login: string): Promise<About | null> {
   return { ...about, panels: extensions.order.flatMap((id) => texts.get(id) ?? extensions.panels.get(id) ?? []) }
 }
 
-/** the engine only reads text panels. this adds the extensions, and the order of both */
+// the engine only reads text panels: this adds the extensions, and the order of both
 async function getExtensionPanels(login: string) {
   type Raw = {
     panels: { id: string; slotID?: string }[] | null
@@ -232,8 +220,6 @@ async function getExtensionPanels(login: string) {
 
 export type LiveLinks = { links: Record<string, string>; variants?: Record<string, unknown>; source?: string; error?: string }
 
-/** the worker tries each source in order. `avoid`: a worker that just failed */
-/** no source has a live that Twitch shows: is it only for some countries? */
 export const isGeoBlocked = async (login: string, error: unknown) => {
   const { code, status } = (error ?? {}) as { code?: string; status?: number }
   if (code === 'geo_blocked') return true
@@ -243,14 +229,14 @@ export const isGeoBlocked = async (login: string, error: unknown) => {
 export const getLive = (login: string, avoid: string | null = null) => api.getLive(login, { avoid: avoid as null }) as Promise<LiveLinks>
 export const isCustomSource = (id: string) => api.isCustomSource(id) as boolean
 
-/** muted stream inside a box with a <video>. only one plays at a time */
+/** the box needs a <video>. only one preview plays at a time */
 export const startPreview = (box: HTMLElement | null, login: string) => startChannelPreview(box, login)
 export const stopPreview = () => stopChannelPreview()
 
 export const playerPrefs = () => ({ prefs: store.prefs, savePrefs: () => store.savePrefs() })
 
-/** marks a dead relay and returns links that avoid it, or null. a relay that is the source itself has no stand-in */
 export function linksAvoiding(base: string, { links, source }: LiveLinks): Record<string, string> | null {
+  // a relay that is the source itself has no stand-in
   if (base === api.SOFIA_BASE && api.isRelaySource(source)) return null
   const without = base === api.RELAY_BASE ? api.withoutRelay : base === api.SOFIA_BASE ? api.withoutSofia : null
   if (!without || !api.markWorkerDown(base)) return null
@@ -258,10 +244,10 @@ export function linksAvoiding(base: string, { links, source }: LiveLinks): Recor
   return without(links) as Record<string, string>
 }
 
-/** more than this and the main relay is not really back */
+// more than this and the main relay is not really back
 const MAX_RETURNS = 2
 
-/** the main relay is back: `move` gets the links through it, so the backups rest. returns the cleanup */
+/** back to the main relay once it returns, so the backups rest */
 export function followMainRelay(kind: 'live' | 'vod', current: LiveLinks, move: (links: Record<string, string>) => void) {
   let returns = 0
   const onBack = () => {
@@ -276,22 +262,22 @@ export function followMainRelay(kind: 'live' | 'vod', current: LiveLinks, move: 
   return () => removeEventListener('tu-relay-back', onBack)
 }
 
-// ── recorded videos ──
+// recorded videos
 
+/** `length` in seconds, `date` in ms */
 export type Video = {
   /** Twitch's number, or `<stream>-<start>` for an unlisted one */
   id: string
   login: string
   title: string
   length: number
-  /** ms */
   date: number
   thumb: string
   views: number | null
   game: string
 }
 
-/** deleted or hidden videos, rebuilt from the stream itself */
+/** deleted or hidden, rebuilt from the stream itself */
 export const isUnlisted = (id: string) => id.includes('-')
 
 type RawVideo = { id: string; title: string; publishedAt: string; lengthSeconds: number; viewCount: number; previewThumbnailURL: string }
@@ -301,7 +287,6 @@ const toVideo = (login: string) => (v: RawVideo): Video => ({
   thumb: v.previewThumbnailURL, views: v.viewCount ?? null, game: '',
 })
 
-/** 100 per page, newest first */
 export async function getVideos(login: string, cursor: unknown = null): Promise<Page<Video>> {
   type Raw = { videos?: RawVideo[]; after: string | null; more: boolean; refused?: boolean } | null
   const page = (cursor ? await api.getChannelVideosAfter(login, cursor as string) : await api.getChannelVideos(login)) as Raw
@@ -314,7 +299,6 @@ export async function getHighlights(login: string): Promise<Page<Video>> {
   return { items: ((await api.getHighlights(login)) as RawVideo[]).map(toVideo(login)), cursor: null }
 }
 
-/** past streams, listed or not. see lib/unlisted.ts */
 export async function getPastStreams(login: string): Promise<Video[]> {
   type Raw = { streams?: { login: string; streamID: string; epoch: number; title: string; game: string; duration: number }[] }
   const { streams = [] } = (await api.getRecoverableStreams(login)) as Raw
@@ -327,9 +311,8 @@ export type Collection = {
   id: string
   title: string
   description: string
-  /** can be more than `videos` has: that stops at 100 */
+  /** can be more than `videos`, which stops at 100 */
   total: number
-  /** in the channel's order */
   videos: Video[]
 }
 
@@ -338,19 +321,17 @@ type RawCollection = {
   items: { totalCount: number; edges: { node: (RawVideo & { owner: { login: string } | null }) | null }[] } | null
 }
 
-/** deleted videos count too, so asking for fewer can bring none. 100 is Twitch's limit without an
- *  account */
+// 100 is the limit without an account. deleted videos count too, so fewer can bring none
 const COLLECTION = `id title description items(first: 100) { totalCount edges { node { ... on Video {
   id title publishedAt lengthSeconds viewCount previewThumbnailURL(width: 320, height: 180) owner { login }
 } } } }`
 
 function toCollection(c: RawCollection): Collection {
-  // deleted videos come empty. a repeated one would play in a loop, so it stays once
+  // deleted videos come empty, and a repeated one would play in a loop
   const videos = new Map((c.items?.edges ?? []).flatMap(({ node: v }) => (v?.id ? [[v.id, toVideo(v.owner?.login ?? '')(v)] as const] : [])))
   return { id: c.id, title: c.title, description: c.description ?? '', total: c.items?.totalCount ?? 0, videos: [...videos.values()] }
 }
 
-/** a channel's collections, without the empty ones */
 export async function getCollections(login: string): Promise<Collection[]> {
   type Raw = { user: { collections: { edges: { node: RawCollection }[] } | null } | null } | null
   const data = (await api.gql(`query($l: String!) { user(login: $l) { collections(first: 100) { edges { node { ${COLLECTION} } } } } }`, { l: login })) as Raw
@@ -358,7 +339,6 @@ export async function getCollections(login: string): Promise<Collection[]> {
   return (data.user?.collections?.edges ?? []).map((e) => toCollection(e.node)).filter((c) => c.videos.length)
 }
 
-/** null when it is gone */
 export async function getCollection(id: string): Promise<Collection | null> {
   const data = (await api.gql(`query($i: ID!) { collection(id: $i) { ${COLLECTION} } }`, { i: id })) as { collection: RawCollection | null } | null
   return data?.collection ? toCollection(data.collection) : null
@@ -366,7 +346,6 @@ export async function getCollection(id: string): Promise<Collection | null> {
 
 export type VideoInfo = Video & { channel: { id: string; login: string; name: string; avatar: string } }
 
-/** null when Twitch no longer has it */
 export async function getVideoInfo(id: string, login: string): Promise<VideoInfo | null> {
   if (isUnlisted(id)) {
     const [channel, streams] = await Promise.all([getChannelInfo(login), getPastStreams(login).catch(() => [])])
@@ -389,7 +368,7 @@ export async function getVideoInfo(id: string, login: string): Promise<VideoInfo
   }
 }
 
-/** `avoid`: a worker that just failed. throws with `status` when the video is gone */
+/** throws with `status` when the video is gone */
 export function getVideoLinks(id: string, login: string, avoid: string | null = null): Promise<LiveLinks> {
   const [stream = '', epoch = ''] = id.split('-')
   return (isUnlisted(id) ? api.resolveRecovery(login, stream, epoch) : api.getVodLinks(id, { avoid: avoid as null })) as Promise<LiveLinks>
@@ -399,23 +378,20 @@ export const hasOtherWorker = (base: string) => Boolean(api.hasOtherWorker(base)
 
 export type VideoMarkers = { chapters: { title: string; start: number }[]; muted: unknown[]; broadcastStart: number | null }
 export const getVideoMarkers = (id: string) => api.getVodMarkers(id) as Promise<VideoMarkers>
-/** pictures of the whole video, in sheets */
 export type Storyboard = { sheets: string[]; count: number; interval: number }
 export const getVideoStoryboard = (id: string) => api.getVodStoryboard(id) as Promise<Storyboard | null>
 type EngineStoryboard = Parameters<typeof api.paintStoryboard>[1]
 export const storyboardSheet = (sb: Storyboard, at: number) => api.storyboardFrame(sb as EngineStoryboard, at, 1).url as string
 export const paintStoryboard = (el: HTMLElement, sb: Storyboard, at: number, width: number) => { api.paintStoryboard(el, sb as EngineStoryboard, at, width) }
 
-/** same keys as the engine, so both pages share the progress */
+// same keys as the engine
 const progressKey = (id: string) => (isUnlisted(id) ? `recovered-${id.split('-')[0]}` : id)
 
-/** 0 to 1 */
 export function watchedRatio(id: string, length = 0) {
   const total = length || store.getLength(progressKey(id))
   return total ? Math.min(1, store.getProgress(progressKey(id)) / total) : 0
 }
 
-/** where to pick it up, in seconds. just started or almost finished: from the start */
 export function resumePoint(id: string, length: number) {
   const at = store.getProgress(progressKey(id))
   const total = length || store.getLength(progressKey(id))
@@ -424,7 +400,6 @@ export function resumePoint(id: string, length: number) {
 
 export type UnfinishedVideo = { id: string; title: string; thumb: string; streamer: string; at: number; length: number }
 
-/** left halfway, last watched first */
 export function unfinishedVideos(): UnfinishedVideo[] {
   return store.history.flatMap(({ term: id, type, display, thumb = '', streamer = '' }) => {
     const length = store.getLength(id)
@@ -440,7 +415,6 @@ export const savedLength = (id: string) => store.getLength(progressKey(id))
 const watchListeners = new Set<() => void>()
 const notifyWatched = () => { for (const fn of watchListeners) fn() }
 
-/** after each point saved and each video added to the history */
 export function subscribeWatched(fn: () => void) {
   watchListeners.add(fn)
   return () => { watchListeners.delete(fn) }
@@ -452,13 +426,12 @@ export function saveProgress(id: string, seconds: number, length: number) {
   notifyWatched()
 }
 
-/** for the history */
 export function rememberVideo(v: Pick<VideoInfo, 'id' | 'title' | 'thumb'> & { channel: { name: string } }) {
   store.addHistory(v.id, 'vod', v.title, { thumb: v.thumb, streamer: v.channel.name })
   notifyWatched()
 }
 
-// ── schedule ──
+// schedule
 
 /** ms */
 export type ScheduledStream = {
@@ -468,32 +441,27 @@ export type ScheduledStream = {
 export type Schedule = {
   /** four weeks, in order. the first ones may be over */
   segments: ScheduledStream[]
-  /** now or later */
   vacation: { start: number; end: number } | null
 }
 
-/** empty when the channel has none */
 export async function getSchedule(login: string, channelId: string): Promise<Schedule> {
   const schedule = (await api.getChannelSchedule(login, channelId as unknown as null)) as Schedule | null
   if (!schedule) throw new Error('refused')
   return schedule
 }
 
-/** 12 or 24 hours, like the chat */
 export const timeLabel = (ms: number) => rawTimeLabel(ms, store.prefs.timeFormat as string)
 
-// ── clips ──
+// clips
 
-/** ?range=, as Twitch writes it */
 export const CLIP_RANGES = { '24hr': 'LAST_DAY', '7d': 'LAST_WEEK', '30d': 'LAST_MONTH', all: 'ALL_TIME' } as const
 export type ClipRange = keyof typeof CLIP_RANGES
 
+/** `length` in seconds, `date` in ms */
 export type Clip = {
   slug: string
   title: string
-  /** seconds */
   length: number
-  /** ms */
   date: number
   thumb: string
   views: number
@@ -504,7 +472,6 @@ type RawClip = { slug: string; title: string; viewCount: number; durationSeconds
 
 const toClip = (c: RawClip) => ({ slug: c.slug, title: c.title, length: c.durationSeconds, date: Date.parse(c.createdAt), views: c.viewCount })
 
-/** 24 per page, most watched first */
 export async function getClips(login: string, range: ClipRange, cursor: unknown = null): Promise<Page<Clip>> {
   type Raw = { items: (RawClip & { thumbnailURL: string; curator: { displayName: string } | null })[]; cursor: unknown }
   // with an account, the last pages need the channel's id
@@ -518,11 +485,10 @@ export type ClipInfo = Omit<Clip, 'thumb' | 'author'> & {
   game: string
   links: Record<string, string>
   channel: { id: string; login: string; name: string; avatar: string }
-  /** the video it was cut from, and where, in seconds. null once it is gone */
+  /** where it was cut from, `offset` in seconds. null once that video is gone */
   video: { id: string; offset: number } | null
 }
 
-/** null when Twitch no longer has it */
 export async function getClip(slug: string): Promise<ClipInfo | null> {
   type Raw = RawClip & {
     links: Record<string, string>; game: { displayName: string } | null; video: { id: string } | null; videoOffsetSeconds: number | null
@@ -536,7 +502,6 @@ export async function getClip(slug: string): Promise<ClipInfo | null> {
   return { ...toClip(c), links: c.links, game: c.game?.displayName ?? '', channel, video: c.video && offset !== null ? { id: c.video.id, offset } : null }
 }
 
-/** saves the best quality, named after the clip */
 export async function saveClipFile({ links, title }: ClipInfo) {
   const [best] = Object.entries(links).sort(([a], [b]) => parseInt(b) - parseInt(a))
   if (!best) return
@@ -546,22 +511,22 @@ export async function saveClipFile({ links, title }: ClipInfo) {
   saveFile(new Blob([await res.blob()], { type: 'video/mp4' }), `${name}.mp4`)
 }
 
-// ── twitch account ──
+// Twitch account
 
 export type TokenCheck = { userId: string | null; login: string | null; scopes: string[]; offline?: boolean }
 
 export type LoginOptions = { chooseAccount?: boolean; mod?: boolean }
 
-/** stores the `state` checked on return */
+/** stores the `state` to check on return */
 export const loginUrl = (opts?: LoginOptions) => api.loginUrl(opts) as string
 
-/** moderators are asked for their permissions again next time */
+// so the next sign-in asks for the moderator permissions again
 export function rememberModTools(scopes: string[]) {
   if (!api.hasModScopes(scopes)) return
   try { localStorage.setItem(api.MOD_TOOLS_KEY, '1') } catch { /* no storage */ }
 }
 
-/** next sign-in goes through Twitch's screen, or it would silently reconnect */
+// without this, the next sign-in would silently reconnect
 export function markSignedOut() {
   try {
     localStorage.setItem(api.FORCE_VERIFY_KEY, '1')
@@ -585,7 +550,6 @@ export async function getAvatar(login: string): Promise<string | null> {
   return map[login] ?? null
 }
 
-/** revokes it on Twitch, not just here */
 export function revokeToken(token: string) {
   return fetch('https://id.twitch.tv/oauth2/revoke', {
     method: 'POST',
@@ -593,7 +557,7 @@ export function revokeToken(token: string) {
   }).catch(() => {})
 }
 
-// ── search and directory ──
+// search and directory
 
 export type Page<T> = { items: T[]; cursor: unknown }
 
@@ -601,7 +565,6 @@ export type ChannelHit = { login: string; name: string; avatar: string; viewers:
 
 type RawUser = { login: string; displayName?: string; profileImageURL?: string; stream?: { viewersCount?: number } | null }
 
-/** up to 6, no account needed */
 export async function searchChannels(q: string): Promise<ChannelHit[]> {
   const users = (await api.searchChannels(q)) as RawUser[]
   return users.map((u) => ({
@@ -612,13 +575,10 @@ export async function searchChannels(q: string): Promise<ChannelHit[]> {
   }))
 }
 
-/** up to 30 */
 export const searchCategories = (q: string) => api.searchCategories(q) as Promise<Category[]>
 
-/** by url name ('just-chatting') */
 export const getCategoryBySlug = (slug: string) => api.getCategoryBySlug(slug) as Promise<Category | null>
 
-/** 30 per page */
 export async function getCategoryStreams(id: string, cursor: unknown = null): Promise<Page<Stream>> {
   const page = (await api.getCategoryStreams(id, cursor as null)) as { items?: Stream[]; cursor?: unknown }
   return { items: page.items ?? [], cursor: page.cursor ?? null }

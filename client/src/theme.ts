@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { playerPrefs, subscribePrefs } from './engine'
 import { crossfade } from './lib/crossfade'
 
-/** names in i18n.js: accent_… and bg_… colors in themes.css */
+/** names in i18n.js (accent_…, bg_…), colors in themes.css */
 export const ACCENTS = ['twitch', 'blue', 'green', 'pink', 'orange', 'red', 'teal'] as const
 export const BACKGROUNDS = ['auto', 'dark', 'oled', 'slate', 'light'] as const
 export type Accent = (typeof ACCENTS)[number]
@@ -13,7 +13,6 @@ const deviceIsLight = matchMedia('(prefers-color-scheme: light)')
 const accent = () => ACCENTS.find((a) => a === playerPrefs().prefs.themeAccent) ?? 'twitch'
 const background = () => BACKGROUNDS.find((b) => b === playerPrefs().prefs.themeBg) ?? 'dark'
 
-/** what auto means on this device right now */
 function shownBackground() {
   const picked = background()
   if (picked !== 'auto') return picked
@@ -31,7 +30,6 @@ function paint(nextAccent: string, nextBg: string) {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', getComputedStyle(root).getPropertyValue('--color-bg').trim())
 }
 
-/** the whole page crossfades to its new colors */
 function applyTheme() {
   const { accent: shownAccent, bg: shownBg } = document.documentElement.dataset
   const nextAccent = accent()
@@ -40,7 +38,7 @@ function applyTheme() {
   crossfade(() => paint(nextAccent, nextBg))
 }
 
-/** index.html already painted the saved one. a backup or another tab can change it too */
+/** index.html already painted the saved theme, before anything shows */
 export function startTheme() {
   paint(accent(), shownBackground())
   subscribePrefs(applyTheme)

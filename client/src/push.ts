@@ -1,5 +1,4 @@
-// live notifications (web push). the worker keeps this browser's subscription with the followed
-// channels, and sw.js shows what it sends
+// the worker keeps this browser's subscription, and sw.js shows what it sends
 import { useSyncExternalStore } from 'react'
 import * as api from '../../public/assets/js/api.js'
 import { followedLogins, playerPrefs } from './engine'
@@ -8,24 +7,20 @@ import { read, write } from './lib/storage'
 import { navigate, PATHS, routeOf } from './router'
 import { getSession } from './session'
 
-/** the worker takes no more */
+// worker limit
 export const MAX_CHANNELS = 500
 const DAY_MS = 86_400_000
 const HOUR_MS = 3_600_000
 const READY_MS = 10_000
-/** the worker limits how often the list is sent */
+// the worker limits how often the list is sent
 const PICK_MS = 1500
-
-// ── this browser ──
 
 export const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1)
 const isInstalled = matchMedia('(display-mode: standalone)').matches || Boolean((navigator as { standalone?: boolean }).standalone)
 const isSupported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
 
-/** install: an iPhone only notifies from the home screen */
+// an iPhone only notifies from the home screen
 export const support = isIos && !isInstalled ? 'install' : isSupported ? 'ready' : 'none'
-
-// ── saved. the previous interface used the same keys ──
 
 type Saved = { on: boolean; hash?: string; at?: number; ep?: string; n?: number }
 
@@ -35,9 +30,6 @@ const MUTED_KEY = 'tu_push_muted'
 const saved = () => read<Saved>(STATE_KEY, { on: false })
 const isOn = () => support === 'ready' && Notification.permission === 'granted' && saved().on
 
-// ── what the window shows ──
-
-/** i18n.js keys */
 type Note = { key: 'push_denied' | 'push_failed' | 'push_failed_brave' | 'push_test_sent'; isError: boolean }
 
 type Push = {
@@ -48,7 +40,6 @@ type Push = {
   isLost: boolean
   /** channels the worker kept */
   count: number
-  /** followed channels, notified or not */
   followed: string[]
   muted: ReadonlySet<string>
   note: Note | null
@@ -72,31 +63,27 @@ export const usePush = () => useSyncExternalStore(subscribe, () => current)
 export const openNotifications = () => set({ isOpen: true, isOn: isOn(), note: null })
 export const closeNotifications = () => set({ isOpen: false })
 
-// ── channels ──
-
 let account: { userId: string; logins: string[] } | null = null
 
-/** with an account, wait for its follows: the worker replaces the whole list */
+// the worker replaces the whole list, so wait for the account's follows
 function isListReady() {
   const { status, userId } = getSession()
   return status === 'out' || (status === 'in' && account?.userId === userId)
 }
 
-/** followed on Twitch, as last read */
 export function accountFollows(): string[] {
   const { status, userId } = getSession()
   return status === 'in' && account?.userId === userId ? account?.logins ?? [] : []
 }
 
-/** the ones of this device first, so the limit never drops them */
+// this device's first, so the limit never drops them
 const followed = () => [...new Set([...followedLogins(), ...accountFollows()])]
 
 const wanted = () => followed().filter((l) => !current.muted.has(l)).slice(0, MAX_CHANNELS)
 
-/** the language too: the notifications are written in it */
+// the language too: the notifications are written in it
 const hashOf = (channels: string[]) => `${lang()}:${channels.toSorted().join(',')}`
 
-/** after every read of the follows. null when Twitch did not answer */
 export function followsRead(userId: string | null, logins: string[] | null) {
   if (!logins) return
   if (userId) account = { userId, logins }
@@ -112,8 +99,6 @@ export function setMuted(muted: ReadonlySet<string>) {
   pickTimer = window.setTimeout(sync, PICK_MS)
 }
 
-// ── subscription ──
-
 function keyBytes(base64url: string) {
   const text = atob(base64url.replace(/-/g, '+').replace(/_/g, '/'))
   return Uint8Array.from(text, (c) => c.charCodeAt(0))
@@ -126,7 +111,6 @@ async function subscription() {
 
 class PushServiceError extends Error {}
 
-/** the current one, or a new one. needs the permission */
 async function subscribeBrowser() {
   const late = new Promise<never>((_, reject) => { setTimeout(() => reject(new Error('no service worker')), READY_MS) })
   const worker = await Promise.race([navigator.serviceWorker.ready, late])
@@ -153,7 +137,7 @@ async function send(sub: PushSubscription) {
 export async function turnOn() {
   set({ isBusy: true, note: null })
   try {
-    // first thing in the click: Safari asks for it
+    // Safari only allows it first thing in the click
     if (await Notification.requestPermission() !== 'granted') return set({ note: { key: 'push_denied', isError: true } })
     await send(await subscribeBrowser())
   } catch (e) {
@@ -184,7 +168,6 @@ export async function turnOff() {
 
 let failedAt = 0
 
-/** sends the list again when it, the language or the subscription changed, or once a day */
 const sync = () => inTurn(async () => {
   if (!isOn() || !isListReady()) return
   let sub = await subscription().catch(() => null)
@@ -214,20 +197,18 @@ export async function sendTest() {
   }
 }
 
-// ── the iPhone app ──
-
 const APP_SCHEMES: Record<string, string> = { app: 'twitchunblock', test: 'twitchunblock-test' }
 
-/** a notification was tapped. its channel can open in the app, and then no stream starts here */
 export function openNotification(href: string) {
   const route = routeOf(new URL(href, location.origin))
   const scheme = isIos && APP_SCHEMES[playerPrefs().prefs.notifApp as string]
   if (!scheme || route?.page !== 'channel') return navigate(href)
+  // the live opens in the app, so no stream starts here
   navigate(PATHS.videos(route.login))
   location.href = `${scheme}://live/${route.login}`
 }
 
-/** the site opened by a notification (?notif, from sw.js) or by the apps (?install) */
+/** ?notif comes from sw.js, ?install from the apps */
 export function startPush() {
   subscribeLang(() => void sync())
   const url = new URL(location.href)

@@ -1,5 +1,4 @@
-// where each recorded video was left follows the twitch account, here and in the apps. the worker
-// keeps the furthest point of each one, and the list of the last ones watched
+// watch progress by Twitch account: the worker keeps the furthest point of each video
 import { useSyncExternalStore } from 'react'
 import * as api from '../../public/assets/js/api.js'
 import { store } from '../../public/assets/js/store.js'
@@ -9,26 +8,24 @@ import { forget, read, write } from './lib/storage'
 import { getSession, subscribeSession } from './session'
 
 type Watched = { term: string; type: string; addedAt?: number }
-/** by video id. it goes up when one is removed on some device, and older points stop counting */
+/** by video id: goes up on each removal, and older points stop counting */
 type Removals = Record<string, number>
 type Copy = { history?: Watched[]; progress?: Record<string, number>; gens?: Removals }
 
 const CHECK_MS = 60_000
-/** the worker's database has few writes a day */
+// the worker's database has few writes a day
 const SEND_EVERY_MS = 10 * 60_000
 const PAUSE_EVERY_MS = 60_000
-/** back and forth between tabs */
 const HIDDEN_EVERY_MS = 2 * 60_000
-/** a video does not wait longer than this for the account */
 const READY_MS = 3000
-/** the tab may have been open while the video went on in another device */
+// the video may have gone on in another device
 const FRESH_MS = 60_000
-/** as the engine's own list */
+// same as the engine's list
 const HISTORY_MAX = 30
-/** the worker takes no more */
+// the worker takes no more
 const REMOVALS_PER_SEND = 50
 
-// ── what this browser remembers. the previous interface used the same keys ──
+// saved state, under the keys browsers already have
 
 const OWNER_KEY = 'tu_history_owner'
 const REMOVALS_KEY = 'tu_sync_gens'
@@ -41,7 +38,7 @@ function removalsOf(userId: string): Removals {
   return (saved.userId === userId && saved.gens) || {}
 }
 
-/** removed here and not sent yet */
+// removed here and not sent yet
 function pendingOf(userId: string): string[] {
   const saved = read<{ userId?: string; ids?: string[] }>(PENDING_KEY, {})
   return (saved.userId === userId && saved.ids) || []
@@ -52,7 +49,7 @@ function historyOwner() {
   return owner === null ? null : String(owner)
 }
 
-/** what an account watched waits under its name: the next person here does not see it or send it */
+// the next person here must not see or send what this account watched
 function putAway(owner: string) {
   const progress = store.allProgress() as Record<string, number>
   write(historyStash(owner), store.history)
@@ -71,7 +68,7 @@ function takeBack(userId: string) {
   store.history = merged(store.history, read<Watched[]>(historyStash(userId), []))
   store.saveHistory()
   takeFurthest(read<Record<string, number>>(progressStash(userId), {}))
-  // as the previous page wrote it, without quotes
+  // without quotes, unlike write(): the format browsers already have
   try { localStorage.setItem(OWNER_KEY, userId) } catch { /* no storage */ }
   forget(historyStash(userId))
   forget(progressStash(userId))
@@ -83,7 +80,6 @@ function takeFurthest(progress: Record<string, number>) {
   }
 }
 
-/** newest first, each one once */
 function merged(...lists: Watched[][]) {
   const byTerm = new Map<string, Watched>()
   for (const item of lists.flat()) {
@@ -93,13 +89,12 @@ function merged(...lists: Watched[][]) {
   return [...byTerm.values()].sort((a, b) => (b.addedAt ?? 0) - (a.addedAt ?? 0)).slice(0, HISTORY_MAX)
 }
 
-// ── reading ──
+// reading
 
-/** the part of the account's list this browser is set not to keep. sent back as it came */
+// what this browser is set not to keep, sent back as it came
 let unkept: Watched[] = []
-/** account already asked for, answered or not */
 let askedFor: string | null = null
-/** account that did answer. nothing is sent before: the worker replaces the whole list */
+// account that did answer. nothing is sent before: the worker replaces the whole list
 let readFor: string | null = null
 
 let lastRead = 0
@@ -110,7 +105,6 @@ const subscribe = (fn: () => void) => {
   return () => { listeners.delete(fn) }
 }
 
-/** redraws the caller when the account's progress arrives, or a video is removed */
 export const useAccountProgress = () => useSyncExternalStore(subscribe, () => reads)
 
 function redraw() {
@@ -125,7 +119,6 @@ async function pull() {
   reading = true
   const copy = (await api.syncPull(userId)) as Copy | null
   reading = false
-  // another account signed in meanwhile
   if (getSession().userId !== userId) return void pull()
   if (copy) {
     takeCopy(userId, copy)
@@ -157,16 +150,14 @@ function takeCopy(userId: string, { history, progress = {}, gens = {} }: Copy) {
   store.saveHistory()
 }
 
-/** watched or removed here without an account, or a last send that never arrived */
+// watched or removed here without an account, or a last send that never arrived
 function isAhead({ history = [], progress = {} }: Copy) {
   const { history: list, progress: mine } = outgoing()
   return list.some((h) => !history.some((x) => x.term === h.term)) || Object.entries(mine).some(([id, s]) => s > (progress[id] ?? 0))
 }
 
-/** videos waiting for the account */
 let waiting = 0
 
-/** before choosing where a video starts */
 export function progressReady(): Promise<void> {
   if (Date.now() - lastRead > FRESH_MS) {
     askedFor = null
@@ -191,20 +182,19 @@ export function progressReady(): Promise<void> {
   })
 }
 
-// ── sending ──
+// sending
 
 let isDirty = false
 let lastBody = ''
 let lastSend = 0
 
-/** only the videos in the list: the worker already has the rest */
+// only the videos in the list: the worker already has the rest
 function outgoing() {
   const history = merged(store.history, unkept)
   const videos = history.filter((h) => h.type === 'vod').map((h) => [h.term, Math.round(store.getProgress(h.term))] as const)
   return { history, progress: Object.fromEntries(videos.filter(([, seconds]) => seconds > 0)) }
 }
 
-/** `after`: at least this long since the last one */
 export async function flushProgress(after = 0) {
   const { userId } = getSession()
   if (!isDirty || !userId || !storedToken() || Date.now() - lastSend < after) return
@@ -226,7 +216,7 @@ export async function flushProgress(after = 0) {
   isDirty = true
 }
 
-/** only these: one removed elsewhere waits for the next read, which also corrects the point here */
+// one removed elsewhere waits for the next read, which also corrects the point here
 function settleRemovals(userId: string, sent: string[], gens: Removals = {}) {
   if (!sent.length) return
   const counts = Object.fromEntries(sent.flatMap((id) => (gens[id] ? [[id, gens[id]]] : [])))
@@ -234,7 +224,6 @@ function settleRemovals(userId: string, sent: string[], gens: Removals = {}) {
   write(PENDING_KEY, { userId, ids: pendingOf(userId).filter((id) => !sent.includes(id)) })
 }
 
-/** out of the list, here and in the account. opened again, it starts over */
 export function removeWatched(id: string) {
   store.removeHistory(id)
   store.forgetProgress(id)
@@ -247,7 +236,7 @@ export function removeWatched(id: string) {
   void flushProgress()
 }
 
-/** as the apps keep them in a backup. `length` is ours, for the bar under the picture */
+/** as the apps keep them in a backup. `length` is only ours */
 export type LeftVideo = { id: string; title: string; position: number; addedAt: number; length?: number; thumb?: string; streamer?: string }
 
 type WatchedVideo = Watched & { display: string; thumb?: string; streamer?: string }
@@ -259,7 +248,6 @@ export function leftVideos(): LeftVideo[] {
   })
 }
 
-/** from a backup. the furthest point stays. returns how many moved forward */
 export function addLeftVideos(videos: LeftVideo[]) {
   if (store.hiddenTypes().has('vod')) return 0
   const ahead = videos.filter((v) => v.position > savedProgress(v.id))
@@ -271,7 +259,6 @@ export function addLeftVideos(videos: LeftVideo[]) {
   return ahead.length
 }
 
-/** a pause is a good moment: the video may go on in another device */
 export const flushOnPause = () => void flushProgress(PAUSE_EVERY_MS)
 
 export function startProgressSync() {

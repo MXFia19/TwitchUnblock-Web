@@ -1,4 +1,4 @@
-// where the live comes from: the sources are tried in this order until one answers
+// sources are tried in order until one answers
 import { useSyncExternalStore } from 'react'
 import * as api from '../../public/assets/js/api.js'
 import { connect } from './connect'
@@ -7,7 +7,6 @@ import { playerPrefs, subscribePrefs } from './engine'
 export const sourceOrder = (): string[] => api.liveSourceOrder()
 export const isProxyFirst = () => Boolean(api.isProxySource(sourceOrder()[0]))
 
-/** the live on screen */
 type Player = { restart: () => void; source: () => string | null | undefined }
 let onScreen: Player | null = null
 
@@ -23,7 +22,6 @@ function save(order: string[]) {
   savePrefs()
 }
 
-/** the live only restarts when the first one changes */
 export function moveSource(id: string, by: 1 | -1) {
   const order = sourceOrder()
   const at = order.indexOf(id)
@@ -34,15 +32,13 @@ export function moveSource(id: string, by: 1 | -1) {
   if (order[0] !== first) onScreen?.restart()
 }
 
-/** from the player: it goes first. chosen again, it gets another try if a different one plays */
+/** picking the first one again retries it when another is playing */
 export function pickSource(id: string) {
   save([id, ...sourceOrder().filter((x) => x !== id)])
   if (id !== onScreen?.source()) onScreen?.restart()
 }
 
-// ── your own servers, up to five ──
-
-/** null for the site's sources, and with no address */
+/** null for the site's sources and for empty slots */
 export const ownAddress = (id: string): string | null => api.customSourceFor(id)
 export const hasRoom = () => api.CUSTOM_SOURCE_IDS.some((id) => !ownAddress(id))
 
@@ -53,7 +49,6 @@ function setAddress(id: string, address: string | null) {
   prefs.customSources = others
 }
 
-/** goes first. false: not an address the site can ask */
 export function addSource(text: string) {
   const address: string | null = api.customSourceBase(text)
   if (!address) return false
@@ -86,8 +81,6 @@ export function startSources() {
   void api.refreshSources()
   document.addEventListener('visibilitychange', () => { if (!document.hidden) void api.refreshSources() })
 }
-
-// ── window ──
 
 let isOpen = false
 const openListeners = new Set<() => void>()

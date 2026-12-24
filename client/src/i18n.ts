@@ -1,11 +1,11 @@
-// engine texts first (i18n.js). only what it lacks lives here, in the same languages
+// only what the engine's i18n.js lacks, in the same languages
 import { useSyncExternalStore } from 'react'
 import { deviceLang, lang, setLang, t as engineT } from '../../public/assets/js/i18n.js'
 import { resizeBoxes } from './lib/resizeBoxes'
 
 const LANG_ORDER = ['en', 'fr', 'es', 'it', 'ru', 'zh-Hant', 'ar']
 
-/** one per language, in LANG_ORDER */
+// in LANG_ORDER
 const UI = {
   reconnect: ['Reconnect', 'Reconnecter', 'Reconectar', 'Riconnetti', 'Подключиться снова', '重新連線', 'إعادة الاتصال'],
   raidFollowing: ['Raiding {u}', 'Raid vers {u}', 'Raid a {u}', 'Raid verso {u}', 'Рейд на {u}', '揪團前往 {u}', 'غارة إلى {u}'],
@@ -49,7 +49,7 @@ const UI = {
   noFollowed: ['No followed channels', 'Aucune chaîne suivie', 'No sigues ningún canal', 'Nessun canale seguito', 'Нет отслеживаемых каналов', '沒有追隨的頻道', 'لا توجد قنوات متابَعة'],
   removeWatched: ['Remove', 'Retirer', 'Quitar', 'Rimuovi', 'Убрать', '移除', 'إزالة'],
   previous: ['Previous', 'Précédent', 'Anterior', 'Precedente', 'Назад', '上一個', 'السابق'],
-  /** the engine calls it teal, for the apps */
+  // the engine calls it teal, for the apps
   accentCyan: ['Cyan', 'Cyan', 'Cian', 'Ciano', 'Голубой', '青色', 'سماوي'],
   retry: ['Try again', 'Réessayer', 'Reintentar', 'Riprova', 'Повторить', '重試', 'إعادة المحاولة'],
   trending: ['Trending', 'Tendances', 'Tendencias', 'Tendenze', 'В тренде', '熱門', 'الرائج'],
@@ -299,14 +299,12 @@ const UI = {
 
 type UiKey = keyof typeof UI
 
-/** our own texts */
 export function ui(key: UiKey, params: Record<string, string> = {}) {
   const i = LANG_ORDER.indexOf(lang())
   const text = UI[key][i] ?? UI[key][0]
   return Object.entries(params).reduce((s, [k, v]) => s.replaceAll(`{${k}}`, () => v), text)
 }
 
-/** engine texts, by i18n.js key */
 export const t = engineT as (key: string, params?: Record<string, string | number>) => string
 export { lang }
 
@@ -316,16 +314,15 @@ export function subscribeLang(fn: () => void) {
   return () => { listeners.delete(fn) }
 }
 
-// counts changes: from "device" to that same language, lang() stays equal
+// lang() stays equal when going from "device" to that same language
 let changes = 0
 
-/** redraws the caller when the language changes */
 export function useLang() {
   useSyncExternalStore(subscribeLang, () => changes)
   return lang()
 }
 
-/** switches everything without a reload. '' is the device language */
+/** '' is the device language */
 export function changeLang(id: string) {
   resizeBoxes(() => {
     setLang(id || deviceLang())

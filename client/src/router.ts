@@ -1,9 +1,8 @@
-// the site's own urls, same as Twitch's
+// same urls as Twitch's
 import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { CLIP_RANGES, isUnlisted, twitchTime, type ClipRange, type StreamSort } from './engine'
 
-/** in Twitch's words, but by name */
 export type Sort = StreamSort | 'NAME'
 /** the first one is the default. Twitch only orders categories by viewers */
 export const EXPLORE_SORTS = {
@@ -23,10 +22,8 @@ export type Route =
   | { page: 'videos'; login: string; filter: VideoFilter }
   | { page: 'schedule'; login: string }
   | { page: 'clips'; login: string; range: ClipRange }
-  /** `login` is '' in short links */
   | { page: 'clip'; slug: string; login: string }
-  /** `at`: seconds, from ?t=1h2m3s. `login` is only known for unlisted videos.
-   *  `collection`: the one it plays from, or '' */
+  /** `at` in seconds. `login` only for unlisted videos. `collection` can be '' */
   | { page: 'video'; id: string; login: string; at: number | null; collection: string }
 
 const VIDEO_FILTERS = ['archives', 'highlights', 'collections'] as const
@@ -46,13 +43,12 @@ export const PATHS = {
   videos: (login: string, filter: VideoFilter = 'archives') => `/${login}/videos${filter === 'archives' ? '' : `?filter=${filter}`}`,
   video: (id: string, login: string, at = 0) => (isUnlisted(id) ? `/${login}/videos/${id}` : `/videos/${id}`) + (at ? `?t=${Math.floor(at)}s` : ''),
   schedule: (login: string) => `/${login}/schedule`,
-  /** ?collection= is Twitch's own */
   inCollection: (id: string, collection: string) => `/videos/${id}?collection=${collection}`,
   clips: (login: string, range: ClipRange = '7d') => `/${login}/clips${range === '7d' ? '' : `?range=${range}`}`,
   clip: (slug: string, login = '') => `${login && `/${login}`}/clip/${slug}`,
 }
 
-/** site pages, never a channel name */
+// site pages, never a channel name
 const OTHER_PAGES = ['apps', 'stats', 'dashboard', 'move', 'videos', 'clip']
 
 const VIDEO_ID = /^\d{6,}$/
@@ -108,14 +104,11 @@ export function routeOf(url: URL): Route | null {
 const listeners = new Set<() => void>()
 const draw = () => { for (const fn of listeners) fn() }
 
-/** what looks the same on screen counts as one page */
 const LAYOUTS: Partial<Record<Route['page'], string>> = { channel: 'watch', video: 'recording', clip: 'recording', videos: 'channel', clips: 'channel', schedule: 'channel' }
 const here = () => LAYOUTS[routeOf(new URL(location.href))?.page ?? 'home'] ?? ''
 let shown = here()
 let running: ViewTransition | null = null
 
-/** between a channel's pages, its photo and name travel to their new place. from one stream to
- *  another, the page slides (transitions.css) */
 function notify() {
   const from = shown
   shown = here()
@@ -138,7 +131,6 @@ const subscribe = (fn: () => void) => {
 
 export const useHref = () => useSyncExternalStore(subscribe, () => location.pathname + location.search)
 
-/** without a reload when the page is ours */
 export function navigate(href: string) {
   const url = new URL(href, location.origin)
   if (url.origin !== location.origin || !routeOf(url)) return location.assign(url)
@@ -147,13 +139,11 @@ export function navigate(href: string) {
   notify()
 }
 
-/** the same page under another address */
 export function replaceUrl(href: string) {
   history.replaceState(history.state, '', href)
   notify()
 }
 
-/** plain links navigate without a reload */
 export function startRouter() {
   window.addEventListener('popstate', notify)
   document.addEventListener('click', (e) => {

@@ -1,6 +1,4 @@
-// the chat settings, the vod speed and the pinned and hidden channels follow the twitch account, here
-// and in the iphone app. the worker keeps three sections, each with the date of its last change: the
-// newest settings win, and the lists of both sides are merged
+// shared with the iPhone app through the worker: the newest settings win, the lists merge
 import * as api from '../../public/assets/js/api.js'
 import { CHAT_ALT_COLORS, FAVORITE_EMOTES_MAX, HIDDEN_EMOTES_MAX, validEmoteCode } from '../../public/assets/js/chat/view.js'
 import { validSpeed } from '../../public/assets/js/player.js'
@@ -16,14 +14,12 @@ import { getSession, subscribeSession } from './session'
 type Settings = Record<string, unknown>
 
 const DEFAULTS = DEFAULT_PREFS as Settings
-/** after the last change, so several go together */
 const SEND_AFTER_MS = 4000
 
-// ── what is shared. undefined: a value this site does not know ──
+// validators. undefined: a value this site does not know
 
 export const bool = (v: unknown) => (typeof v === 'boolean' ? v : undefined)
 
-/** `clean` returns null for what it rejects */
 export const list = (max: number, clean: (s: string) => string | null, keep: 'first' | 'last' = 'first') => (v: unknown) => {
   if (!Array.isArray(v)) return undefined
   const all = [...new Set(v.flatMap((x) => (typeof x === 'string' ? clean(x) ?? [] : [])))]
@@ -38,7 +34,7 @@ const tag = (s: string) => {
   return /^[\p{L}\p{N}]{1,25}$/u.test(name) ? name : null
 }
 
-/** the order matters: the fingerprint is taken from it, and the saved ones already use it */
+// the fingerprint depends on this order, and the saved ones already use it
 export const SHARED: Record<string, (v: unknown) => unknown> = {
   topLang: (v) => (v === null || (typeof v === 'string' && /^[a-z]{2}(_[a-z]{2})?$/.test(v)) ? v : undefined),
   showRecent: bool,
@@ -62,13 +58,13 @@ export const SHARED: Record<string, (v: unknown) => unknown> = {
 }
 const KEYS = Object.keys(SHARED)
 const LISTS = ['mutedWords', 'highlightWords', 'blockedUsers', 'hiddenEmotes', 'favoriteEmotes', 'hiddenTags']
-/** the ones that joined later, at the end of the list */
+// new keys go at the end, here and in SHARED
 const ADDED_LATER = ['hiddenEmotes', 'favoriteEmotes', 'hideGiftSubs', 'hiddenTags', 'chatAltBg', 'hideWatchStreaks', 'plainHighlights']
 
 const shared = (from: Settings = playerPrefs().prefs): Settings =>
   Object.fromEntries(KEYS.map((k) => [k, from[k] ?? DEFAULTS[k] ?? null]))
 
-/** fnv-1a, as the previous interface: another one would read as a change on every browser */
+// fnv-1a: another hash would read as a change on every browser
 function sumOf(value: unknown) {
   const text = JSON.stringify(value) ?? ''
   let h = 0x811c9dc5
@@ -76,7 +72,7 @@ function sumOf(value: unknown) {
   return `${(h >>> 0).toString(36)}.${text.length}`
 }
 
-// ── sections ──
+// sections
 
 export const pins = list(MAX_PINNED, login)
 
@@ -102,12 +98,9 @@ export function hidden(v: unknown): Hidden {
 }
 
 type Section = {
-  /** as the worker keeps it */
   from: (prefs: Settings) => unknown
-  /** back to this browser's settings, only what it knows */
   toPrefs: (data: unknown) => Settings
   merge: (mine: unknown, theirs: unknown, base: unknown) => unknown
-  /** what the next merge needs to remember */
   baseOf: (data: unknown) => unknown
 }
 
@@ -156,20 +149,18 @@ const NAMES = Object.keys(SECTIONS) as Name[]
 const section = (n: Name): Section => SECTIONS[n]
 const mineOf = (n: Name) => section(n).from(playerPrefs().prefs)
 
-// ── what this browser remembers. the previous interface used the same keys ──
+// saved state, under the keys browsers already have
 
 type SectionState = {
   /** last change here, in ms. 0: none yet for this account */
   at: number
   /** the server's date at the last exchange */
   server: number
-  /** fingerprint at `at` */
   sum: string | null
-  /** the server's list at the last exchange */
   base: unknown
 }
 
-type State = { /** the account the dates belong to */ owner: string | null; sections: Record<Name, SectionState> }
+type State = { owner: string | null; sections: Record<Name, SectionState> }
 
 const STATE_KEY = 'tu_prefs_sync'
 const stashKey = (userId: string) => `tu_prefs_acct_${userId}`
@@ -190,7 +181,7 @@ function readState(): State {
 const writeState = ({ owner, sections }: State) =>
   write(STATE_KEY, { owner, sec: perSection((n) => ({ at: sections[n].at, srv: sections[n].server, sum: sections[n].sum, base: sections[n].base })) })
 
-/** a setting that joined the list is not a change made here */
+// a setting that joined the list is not a change made here
 function onlyGrew(sum: string) {
   const settings = shared()
   for (const k of ADDED_LATER.toReversed()) {
@@ -201,7 +192,6 @@ function onlyGrew(sum: string) {
   return false
 }
 
-/** dates what changed since the last fingerprint. the first one is only a starting point */
 function noteChanges({ sections }: State) {
   for (const n of NAMES) {
     const s = sections[n]
@@ -212,7 +202,7 @@ function noteChanges({ sections }: State) {
   }
 }
 
-/** another account signed in: each one keeps its own settings, or they would end up in the other */
+// each account keeps its own settings, or they would end up in the other one
 function adopt(state: State, userId: string) {
   if (state.owner === userId) return
   if (state.owner) swapAccount(state.owner, userId)
@@ -220,7 +210,6 @@ function adopt(state: State, userId: string) {
   state.sections = perSection((n) => ({ at: 0, server: 0, sum: sumOf(mineOf(n)), base: null }))
 }
 
-/** flat, as the previous interface kept them */
 const LIST_KEYS = ['pinned', 'hiddenChannels', 'hiddenCategories']
 
 function swapAccount(from: string, to: string) {
@@ -238,7 +227,7 @@ function apply(data: Partial<Record<Name, unknown>>) {
   if ('common' in data) applyChatPrefs()
 }
 
-// ── exchange with the worker ──
+// exchange with the worker
 
 type Copy = { at: number; data: unknown }
 type Copies = Partial<Record<Name, Copy>>
@@ -248,14 +237,13 @@ function validCopy(answer: { sections?: Copies } | null, n: Name) {
   return copy && copy.at > 0 && copy.data && typeof copy.data === 'object' && Array.isArray(copy.data) === (n === 'pinned') ? copy : null
 }
 
-/** first time on this account: what it has, plus the lists of this browser */
 function withMyLists(theirs: Settings): Settings {
   const mine = shared()
   const both = (k: string) => [...(Array.isArray(theirs[k]) ? theirs[k] : []), ...(mine[k] as string[])]
   return { ...theirs, ...Object.fromEntries(LISTS.map((k) => [k, SHARED[k]?.(both(k))])) }
 }
 
-/** takes the server's copy when it wins. returns the date to send ours with, or null */
+/** the date to send ours with. null: nothing to send */
 function settle(n: Name, s: SectionState, copy: Copy | null): number | null {
   const { from, merge, baseOf } = section(n)
   // the defaults are never sent. date 1: any change made elsewhere wins
@@ -277,10 +265,10 @@ function settle(n: Name, s: SectionState, copy: Copy | null): number | null {
   return isSame ? null : s.at
 }
 
-/** the worker takes 64 KB */
+// the worker takes 64 KB
 const MAX_SENT = 60_000
 
-/** the oldest hidden ones stay only here when they do not fit */
+// what does not fit stays only here, oldest first
 function fit(copies: Copies): Copies {
   const { hidden: h } = copies
   if (!h || JSON.stringify(copies).length <= MAX_SENT) return copies
@@ -290,7 +278,6 @@ function fit(copies: Copies): Copies {
   return fit({ ...copies, hidden: { at: h.at, data: { channels: most(channels), categories: most(categories) } } })
 }
 
-/** true when the server had something newer */
 async function send(userId: string, copies: Copies): Promise<boolean> {
   const before = readState().sections
   const answer = await api.prefsPush(userId, fit(copies))
@@ -309,9 +296,9 @@ async function send(userId: string, copies: Copies): Promise<boolean> {
   return isRefused
 }
 
-type Options = { /** read even with nothing to send */ isPull?: boolean; isRetry?: boolean }
+type Options = { isPull?: boolean; isRetry?: boolean }
 
-/** no token: signed out in another tab */
+// no token: signed out in another tab
 const isOn = () => Boolean(storedToken()) && playerPrefs().prefs.syncSettings !== false
 
 const isWaiting = (s: SectionState) => s.at > s.server
@@ -345,7 +332,6 @@ async function exchange({ isPull = false, isRetry = false }: Options) {
 let running: Promise<void> | null = null
 let queued: Options | null = null
 
-/** one at a time */
 export function syncSettings(options: Options = {}) {
   if (running) {
     queued = { isPull: queued?.isPull || options.isPull, isRetry: queued?.isRetry && options.isRetry }
@@ -361,8 +347,7 @@ export function syncSettings(options: Options = {}) {
 
 let timer = 0
 
-/** sends what was waiting: the tab may be closing. the settings go without reading first, but the lists
- *  would erase what another device changed */
+// the tab may be closing. lists still read first, or they would erase other devices' changes
 export async function flushSettings() {
   if (!timer) return
   clearTimeout(timer)

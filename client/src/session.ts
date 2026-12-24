@@ -46,7 +46,7 @@ export const useSession = () => useSyncExternalStore(subscribeSession, getSessio
 const RETRY_MS = 30_000
 const LAST_SEND_MS = 5000
 let retryTimer = 0
-/** goes up on every attempt, so a late answer cannot reopen a session */
+// a late answer cannot reopen a session
 let attempt = 0
 
 async function adopt(token: string) {
@@ -60,7 +60,6 @@ async function adopt(token: string) {
     return
   }
   setStoredToken(token)
-  // Twitch is down and the token is still saved: do not say signed out, retry
   if (v.offline) {
     retryTimer = window.setTimeout(retrySession, RETRY_MS)
     return update({ ...SIGNED_OUT, status: 'offline' })
@@ -77,7 +76,6 @@ export function retrySession() {
   if (token && current.status === 'offline') void adopt(token)
 }
 
-/** in a popup, or in the page on phones and when it is blocked */
 export function signIn(opts?: LoginOptions) {
   const url = loginUrl(opts)
   const isTouch = matchMedia('(pointer: coarse)').matches
@@ -92,7 +90,7 @@ export function signIn(opts?: LoginOptions) {
 export function signOut() {
   // read before clearing: if Twitch never answered, it is only in storage
   const token = current.token ?? storedToken()
-  // needs the token, so it goes before clearing it and Twitch waits for it
+  // the last send needs the token, so it goes before clearing it
   const sent = Promise.race([Promise.allSettled([flushSettings(), flushProgress()]), new Promise((done) => setTimeout(done, LAST_SEND_MS))])
   attempt++
   clearTimeout(retryTimer)

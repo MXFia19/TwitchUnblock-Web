@@ -1,4 +1,4 @@
-// a self-hosted site picks the settings its visitors start with: SITE_DEFAULTS, in config.js
+// SITE_DEFAULTS in config.js: what visitors of a self-hosted site start with
 import * as api from '../../public/assets/js/api.js'
 import { setLang } from '../../public/assets/js/i18n.js'
 import { store } from '../../public/assets/js/store.js'
@@ -12,7 +12,6 @@ export const siteDefaults: Defaults = given && typeof given === 'object' && !Arr
 
 const address = (v: unknown): string | null => api.customSourceBase(v)
 
-/** the ones of a backup, and what only the owner of the site decides */
 const ALLOWED: typeof SETTINGS = {
   ...SETTINGS,
   pinned: pins,
@@ -27,7 +26,7 @@ const ALLOWED: typeof SETTINGS = {
   customSources: (v) => (Array.isArray(v) ? v.slice(0, 4).map(address) : undefined),
 }
 
-/** only for what this browser never saved: each one's choice wins. before the first render */
+/** before the first render. what this browser already saved wins */
 export function applySiteDefaults() {
   store.applyDefaults(siteDefaults, ALLOWED)
   if (store.prefs.lang) setLang(store.prefs.lang)

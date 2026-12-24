@@ -1,5 +1,4 @@
-// Twitch brings out the yearly recap in December. home says so once this account has one, and
-// still in January
+// Twitch brings out the yearly recap in December, and home announces it through January
 import { useSyncExternalStore } from 'react'
 import { connect, hasRecap } from './connect'
 import { read, write } from './lib/storage'
@@ -24,13 +23,11 @@ export type Recap = {
 
 export const hasAny = (part: object | null | undefined) => Boolean(part) && Object.values(part!).some((v) => (Array.isArray(v) ? v.length > 0 : Boolean(v)))
 
-/** years. the same keys as the previous page */
 const SEEN_KEY = 'tu_recap_seen'
 const READY_KEY = 'tu_recap_ready'
 const CHECKED_KEY = 'tu_recap_checked'
 const CHECK_EVERY_MS = 6 * 60 * 60_000
 
-/** the year to announce now. null from February to November */
 function season() {
   const now = new Date()
   const month = now.getUTCMonth()
@@ -50,10 +47,8 @@ const subscribe = (fn: () => void) => {
   const off = connect.onChange(fn)
   return () => { listeners.delete(fn); off() }
 }
-/** null: nothing to say */
 export const useRecapYear = () => useSyncExternalStore(subscribe, announced)
 
-/** closed or opened: that year is not announced again */
 export function seeRecap(year: number) {
   if (year <= read(SEEN_KEY, 0)) return
   write(SEEN_KEY, year)

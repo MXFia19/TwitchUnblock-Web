@@ -32,17 +32,14 @@ import { followsRead } from './push'
 import { PATHS, routeOf, useHref, type Route } from './router'
 import { useSession } from './session'
 
-/** how often streams and viewer counts refresh */
 const CHANNELS_EVERY_MS = 60_000
 
 const SIDEBAR_KEY = 'unblock.sidebarCollapsed'
 
 const NAV_OF: Partial<Record<Route['page'], string>> = { home: PATHS.home, following: PATHS.following, explore: PATHS.explore, multi: PATHS.multi() }
 
-/** the player and chat take the whole height */
 const WATCH_PAGES: Route['page'][] = ['channel', 'video', 'clip', 'multi']
 
-/** channels followed on Twitch first, then the ones followed on this device */
 async function loadFollowed(userId: string | null, local: string[]) {
   const account = userId ? await getAccountFollows(userId).catch(() => null) : []
   followsRead(userId, account)
@@ -55,10 +52,9 @@ export default function App() {
   useLang()
   const href = useHref()
   const session = useSession()
-  // no list until the saved token is checked
   const userId = session.status === 'in' ? session.userId : null
   const local = useSyncExternalStore(subscribeFollows, followedLogins)
-  // the extension can follow on Twitch
+  // the extension can follow on Twitch, and then the list loads again
   const { follows } = useConnectDrawer()
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const load = useCallback(() => loadFollowed(userId, local), [userId, local, follows])
@@ -81,7 +77,7 @@ export default function App() {
       <TopBar current={NAV_OF[route.page] ?? ''} />
       <div className="flex min-h-0 flex-1">
         <Sidebar channels={channels} login={login} isCollapsed={isCollapsed} onToggle={toggleSidebar} />
-        {/* it reaches under the sidebar, so nothing is cut on its way */}
+        {/* reaches under the sidebar, so nothing is cut on its way */}
         <main key={pageKey(route, href)} className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden md:-ms-[276px] md:ps-[276px]">
           <Page route={route} channels={channels} />
         </main>
@@ -100,13 +96,12 @@ export default function App() {
   )
 }
 
-/** every page starts at the top. a channel's lists are one page, so its tabs slide, and so is a
- *  collection, so full screen stays on from one video to the next */
+// a channel's tabs share a key to slide, and a collection to stay in full screen
 function pageKey(route: Route, href: string) {
   if (route.page === 'clips' || route.page === 'schedule') return PATHS.videos(route.login)
   if (route.page === 'explore') return PATHS.explore
   if (route.page === 'video' && route.collection) return route.collection
-  // on the home page's own path
+  // multi lives on the home page's path
   if (route.page === 'multi') return 'multi'
   return href.split('?')[0]
 }

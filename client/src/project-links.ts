@@ -1,4 +1,4 @@
-// discord, github and ko-fi. each one can be hidden, on this device only
+// each one can be hidden, on this device only
 import { useSyncExternalStore } from 'react'
 import { playerPrefs, subscribePrefs } from './engine'
 

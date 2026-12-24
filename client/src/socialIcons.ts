@@ -29,7 +29,7 @@ const HOSTS: Record<string, string> = {
   'threads.com': 'threads', 'paypal.me': 'paypal',
 }
 
-/** by address, since the title is free text. undefined for any other site */
+/** by address, since the title is free text */
 export function socialIcon(url: string): string | undefined {
   if (!URL.canParse(url)) return undefined
   const host = new URL(url).hostname.split('.').slice(-2).join('.')
