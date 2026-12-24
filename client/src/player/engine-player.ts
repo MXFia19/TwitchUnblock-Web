@@ -29,6 +29,8 @@ export type EnginePlayer = {
   setStoryboard: (sb: unknown) => void
   /** how far behind the video is, in seconds. the chat syncs to it */
   chatDelay: () => number
+  /** seconds behind the broadcast */
+  liveDelay: () => number
   togglePlay: () => void
   seekBy: (seconds: number) => void
   togglePiP: () => void
@@ -162,6 +164,9 @@ function mediaKeys(player: EnginePlayer) {
   // the heading comes before the video, still with the previous one's kind
   video.addEventListener('loadedmetadata', show)
 }
+
+/** ms: when the frame on screen went out */
+export const frameTime = () => Math.round(Date.now() - (shared?.player.liveDelay() ?? 0) * 1000)
 
 export const isLivePlaying = () => Boolean(active && shared?.player.kind === 'live' && !shared.player.video.paused)
 

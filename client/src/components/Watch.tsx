@@ -12,6 +12,7 @@ import { countLive, countPlay } from '../usage'
 import { ChannelAbout } from './ChannelAbout'
 import { Viewers } from './Viewers'
 import { WatchFrame, type FrameControls, type Hosts } from './WatchFrame'
+import { ClipButton } from './ClipButton'
 import { FollowButton } from './FollowButton'
 import { WatchHeader, WatchMessage } from './WatchParts'
 
@@ -189,7 +190,7 @@ function LiveHeader({ info, followed }: { info: LiveInfo; followed: Async<Channe
           <Viewers value={s.viewers} className="text-muted" />
         </>
       )}
-      actions={<FollowButton key={info.login} login={info.login} followed={followed} />}
+      actions={<><FollowButton key={info.login} login={info.login} followed={followed} />{s && <ClipButton login={info.login} />}</>}
     />
   )
 }
