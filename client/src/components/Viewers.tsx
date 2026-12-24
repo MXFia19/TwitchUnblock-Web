@@ -10,7 +10,8 @@ export function Viewers({ value, className }: Props) {
   return (
     <span className={cn('inline-flex items-center gap-1.5 text-xs tabular-nums', className)}>
       <span className="size-2 shrink-0 rounded-full bg-live" aria-hidden="true" />
-      <NumberFlow value={value} locales={lang()} format={COMPACT} aria-hidden="true" />
+      {/* the key: a new language only rewrites it. rolling them all at once froze the page */}
+      <NumberFlow key={lang()} value={value} locales={lang()} format={COMPACT} aria-hidden="true" />
       <span className="sr-only">{viewersLabel(value)}</span>
     </span>
   )
