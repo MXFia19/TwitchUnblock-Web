@@ -34,6 +34,7 @@ export const SETTINGS: typeof SHARED = {
   chatSync: bool,
   multiChat: bool,
   audioCompressor: bool,
+  liveProgress: bool,
   showRecommendations: bool,
   themeAccent: (v) => ACCENTS.find((a) => a === v),
   hiddenHeader: list(LINKS.length, (s) => LINKS.find((l) => l.id === s)?.id ?? null),

@@ -1,7 +1,9 @@
 // splits the engine's flat panel into pages, keeping its buttons
 import { ICONS, type IconName } from '../icons'
+import { ui } from '../i18n'
 import { hoverBackground } from '../lib/hoverBackground'
 import type { EnginePlayer } from './engine-player'
+import { isLiveBarOn, setLiveBar } from './live-bar'
 
 type Section = { kind: string; label: string; value: string; hint: string; nodes: Element[] }
 
@@ -70,7 +72,10 @@ function build(menu: HTMLElement, player?: EnginePlayer) {
   }
 
   const rows = sections.map((s) => {
-    if (s.kind === 'comp' && player) return compressorRow(s, player)
+    if (s.kind === 'comp' && player) {
+      const isOn = s.nodes.some((n) => n.matches('[data-comp="1"].on'))
+      return switchRow('audio-lines', s.label, isOn, (next) => player.setCompressor(next), s.hint)
+    }
     const row = button('menuitem', svg(SECTION_ICONS[s.kind] ?? 'sliders-horizontal', 'size-[18px] text-muted'))
     row.setAttribute('aria-haspopup', 'menu')
     row.append(span('grow whitespace-nowrap', s.label), span('min-w-0 truncate text-muted tabular-nums', s.value))
@@ -83,8 +88,10 @@ function build(menu: HTMLElement, player?: EnginePlayer) {
     })
     return row
   })
-  const hasSwitch = sections.at(-1)?.kind === 'comp'
-  if (report) rows.splice(hasSwitch ? -1 : rows.length, 0, reportRow(report.textContent ?? ''))
+  const toggles = sections.at(-1)?.kind === 'comp' ? rows.splice(-1) : []
+  if (report) rows.push(reportRow(report.textContent ?? ''))
+  if (player?.kind === 'live' && !document.documentElement.matches('.tv')) rows.push(liveBarRow(menu))
+  rows.push(...toggles)
   root.append(listOf(rows))
   menu.replaceChildren(pages)
   show(root)
@@ -115,11 +122,23 @@ function reportRow(label: string) {
   return row
 }
 
-function compressorRow(s: Section, player: EnginePlayer) {
-  let isOn = s.nodes.some((n) => n.matches('[data-comp="1"].on'))
-  const row = button('menuitemcheckbox', svg(SECTION_ICONS.comp, 'size-[18px] text-muted'))
-  row.title = s.hint
-  row.append(span('flex-1 truncate', s.label))
+function liveBarRow(menu: HTMLElement) {
+  const row = switchRow('slider-horizontal', ui('progressBar'), isLiveBarOn(), setLiveBar)
+  if (menu.closest('.live-timeline')) return row
+  // Twitch keeps no video of this live to go back to
+  row.disabled = true
+  row.classList.replace('h-10', 'py-2')
+  const text = span('grid min-w-0 flex-1 gap-0.5', '')
+  text.append(span('truncate text-subtle', ui('progressBar')), span('text-xs text-muted', ui('notRecorded')))
+  row.replaceChildren(row.children[0], text)
+  return row
+}
+
+function switchRow(icon: IconName, label: string, wasOn: boolean, onChange: (isOn: boolean) => void, hint = '') {
+  let isOn = wasOn
+  const row = button('menuitemcheckbox', svg(icon, 'size-[18px] text-muted'))
+  row.title = hint
+  row.append(span('flex-1 truncate', label))
   const track = span('t-toggle block h-5 w-9 shrink-0 rounded-full p-0.5', '')
   track.append(span('t-toggle-thumb block size-4 rounded-full bg-white shadow-sm', ''))
   row.append(track)
@@ -133,7 +152,7 @@ function compressorRow(s: Section, player: EnginePlayer) {
   row.addEventListener('click', (e) => {
     e.stopPropagation()
     isOn = !isOn
-    player.setCompressor(isOn)
+    onChange(isOn)
     track.classList.add('is-init')
     paint()
   })

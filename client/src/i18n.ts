@@ -10,6 +10,8 @@ const UI = {
   reconnect: ['Reconnect', 'Reconnecter', 'Reconectar', 'Riconnetti', 'Подключиться снова', '重新連線', 'إعادة الاتصال'],
   raidFollowing: ['Raiding {u}', 'Raid vers {u}', 'Raid a {u}', 'Raid verso {u}', 'Рейд на {u}', '揪團前往 {u}', 'غارة إلى {u}'],
   watchTarget: ['Watch {u}', 'Voir {u}', 'Ver a {u}', 'Guarda {u}', 'Смотреть {u}', '觀看 {u}', 'مشاهدة {u}'],
+  progressBar: ['Progress bar', 'Barre de progression', 'Barra de progreso', 'Barra di avanzamento', 'Шкала времени', '進度列', 'شريط التقدم'],
+  notRecorded: ['This live isn’t recorded', 'Ce direct n’est pas enregistré', 'Este directo no se graba', 'Questa diretta non viene registrata', 'Эфир не записывается', '這場直播沒有錄影', 'هذا البث غير مسجّل'],
   remove: ['Remove', 'Retirer', 'Quitar', 'Rimuovi', 'Удалить', '移除', 'إزالة'],
   openLink: ['Open link', 'Ouvrir le lien', 'Abrir enlace', 'Apri link', 'Открыть ссылку', '開啟連結', 'فتح الرابط'],
   hiddenTagsN: ['Tags ({n})', 'Tags ({n})', 'Etiquetas ({n})', 'Tag ({n})', 'Теги ({n})', '標籤（{n}）', 'العلامات ({n})'],

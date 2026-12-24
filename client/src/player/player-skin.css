@@ -12,7 +12,14 @@
 .player .p-shade { background: linear-gradient(to top, rgb(0 0 0 / 0.88), rgb(0 0 0 / 0.7) 52px, rgb(0 0 0 / 0.28) 100px, transparent 150px); }
 .player .p-bottom { left: 12px; right: 12px; bottom: 6px; padding: 0; }
 /* live: skipping stays on the arrows and double tap */
-.player[data-kind='live'] :is(.p-back, .p-fwd, .p-latency, .p-progress) { display: none; }
+.player[data-kind='live'] :is(.p-back, .p-fwd, .p-latency) { display: none; }
+/* out of the flow, so the space it leaves while off still pauses on click */
+.player[data-kind='live'] .p-progress {
+  position: absolute; inset: auto 0 100%;
+  opacity: 0; visibility: hidden; translate: 0 4px;
+  transition: opacity 200ms ease-out, translate 200ms ease-out, visibility 200ms;
+}
+.player.has-live-bar[data-kind='live'] .p-progress { opacity: 1; visibility: inherit; translate: none; }
 .player .p-bar { height: 44px; gap: 2px; padding: 0; }
 .player .p-btn {
   width: 36px; height: 36px; border-radius: 999px; color: rgb(255 255 255 / 0.86);
@@ -176,6 +183,7 @@
   .player .p-vol, .player .p-volume:hover .p-vol { transition: opacity 150ms ease-out, visibility 150ms; }
   .player .p-btn:active, .player .p-live:is(.behind, *):active { transform: none; }
   .player .p-progress:hover .p-track { transform: none; }
+  .player[data-kind='live'] .p-progress { translate: none; }
   .player .p-big, .player:not(.paused) .p-big { transition: opacity 200ms ease-out, visibility 200ms; transform: translate(-50%, -50%); }
   @keyframes pop { from { opacity: 0; } }
   @keyframes flash {

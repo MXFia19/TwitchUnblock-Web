@@ -10,6 +10,7 @@ import { pickSource } from '../sources'
 import { subscribeLang } from '../i18n'
 import { countAdBreak } from '../usage'
 import { liveBadge } from './live-badge'
+import { liveBar } from './live-bar'
 import { clearMedia, showMedia, type Heading } from './media-keys'
 import type { QualityNote } from './quality-note'
 import { settingsMenu } from './settings-menu'
@@ -129,6 +130,7 @@ function createShared() {
   spinnerPatience(root, player.video)
   volumeSlider(root)
   liveBadge(root, player)
+  liveBar(root)
   mediaKeys(player)
   for (const el of root.querySelectorAll<HTMLElement>('.p-play, .p-big, .p-mute')) iconSwap(el)
   return { root, player }
