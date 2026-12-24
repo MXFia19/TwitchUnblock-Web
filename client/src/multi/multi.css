@@ -159,6 +159,8 @@
   .mt-top { gap: 8px; padding: 2px 8px 24px; }
   .mt-photo { width: 24px; height: 24px; font-size: 12px; }
   .mt-title { display: none; }
+  .mt-state { padding: 38px 8px 4px; gap: 4px; font-size: 12px; line-height: 14px; }
+  .mt-state .btn { height: 28px; }
 }
 @container player-bar (max-width: 400px) { .mtile .player .p-time { font-size: 12px; } }
 @container player-bar (max-width: 330px) { .mtile .player .p-pip { display: none; } }
