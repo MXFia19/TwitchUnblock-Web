@@ -1,9 +1,10 @@
+import NumberFlow from '@number-flow/react'
 import type { ReactNode } from 'react'
 import type { Stream } from '../engine'
-import { t, ui } from '../i18n'
+import { lang, t, ui } from '../i18n'
 import { cardEntrance } from '../lib/cardEntrance'
 import { cn } from '../lib/cn'
-import { viewersLabel, viewersShort } from '../lib/format'
+import { COMPACT, viewersLabel, viewersShort } from '../lib/format'
 import { PATHS } from '../router'
 import { Avatar } from './Avatar'
 import { LivePreview } from './CardPreview'
@@ -14,15 +15,15 @@ export const GRID = 'card-grid grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 l
 /** a button level with the card's title */
 export const ON_TITLE = '-right-1.5 bottom-[26px]'
 
-type Props = { isLoading: boolean; streams: Stream[]; empty: ReactNode; footer?: ReactNode; /** over each card */ button?: (s: Stream) => ReactNode }
+type Props = { isLoading: boolean; streams: Stream[]; empty: ReactNode; footer?: ReactNode; /** over each card */ button?: (s: Stream) => ReactNode; /** the list refreshes: its counts roll */ isLive?: boolean }
 
-export function StreamGrid({ isLoading, streams, empty, footer, button }: Props) {
+export function StreamGrid({ isLoading, streams, empty, footer, button, isLive }: Props) {
   return (
     <SkeletonReveal isLoading={isLoading} skeleton={<StreamSkeleton />}>
       {streams.length ? (
         <>
           <ul ref={cardEntrance} data-moves className={GRID}>
-            {streams.map((s) => <StreamCard key={s.login} stream={s} button={button?.(s)} />)}
+            {streams.map((s) => <StreamCard key={s.login} stream={s} button={button?.(s)} isLive={isLive} />)}
           </ul>
           {footer}
         </>
@@ -55,7 +56,7 @@ export function StreamSkeleton({ hasPhoto = true }: { hasPhoto?: boolean }) {
   )
 }
 
-function StreamCard({ stream: s, button }: { stream: Stream; button?: ReactNode }) {
+function StreamCard({ stream: s, button, isLive }: { stream: Stream; button?: ReactNode; isLive?: boolean }) {
   return (
     <li className="group/item relative">
       <a href={PATHS.channel(s.login)} className="group block focus-visible:outline-none">
@@ -64,7 +65,9 @@ function StreamCard({ stream: s, button }: { stream: Stream; button?: ReactNode 
           {s.thumb && <LivePreview thumb={s.thumb} />}
           <span className="absolute left-2 top-2 rounded-md bg-live px-1.5 py-0.5 text-xs font-medium text-white">{t('live_now')}</span>
           <span className="absolute bottom-2 left-2 rounded-md bg-black/70 px-1.5 py-0.5 text-xs tabular-nums text-white">
-            <span aria-hidden="true">{viewersShort(s.viewers)}</span>
+            {isLive
+              ? <NumberFlow key={lang()} value={s.viewers} locales={lang()} format={COMPACT} aria-hidden="true" />
+              : <span aria-hidden="true">{viewersShort(s.viewers)}</span>}
             <span className="sr-only">{viewersLabel(s.viewers)}</span>
           </span>
         </span>
