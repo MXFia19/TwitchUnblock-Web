@@ -141,7 +141,7 @@ function placeTour(veil: HTMLElement, bubble: HTMLElement, name: string, isPoint
   }
   const radius = Math.max(parseFloat(getComputedStyle(target).borderRadius) || 0, 8) + PAD
   // the bottom bar reaches the edge: around it only the page would show
-  const pad = r.bottom < innerHeight ? PAD : 0
+  const pad = Math.ceil(r.bottom) < innerHeight ? PAD : 0
   veil.style.clipPath = hole(r.x - pad, r.y - pad, r.width + pad * 2, r.height + pad * 2, radius)
 
   const isTall = r.height > innerHeight / 2
@@ -156,7 +156,8 @@ const keep = (at: number, end: number) => Math.max(EDGE, Math.min(at, end - EDGE
 
 /** all the screen but a rounded box. always the same commands, so it can animate */
 function hole(x: number, y: number, w: number, h: number, radius: number) {
-  const r = Math.min(radius, w / 2, h / 2)
+  // safari turns an arc of 0 into a line, another command
+  const r = Math.max(0.01, Math.min(radius, w / 2, h / 2))
   const corner = (dx: number, dy: number) => `a${r} ${r} 0 0 1 ${dx} ${dy}`
   return `path(evenodd, "M0 0H${innerWidth}V${innerHeight}H0Z M${x + r} ${y}h${w - 2 * r}${corner(r, r)}v${h - 2 * r}${corner(-r, r)}h${2 * r - w}${corner(-r, -r)}v${2 * r - h}${corner(r, -r)}Z")`
 }
