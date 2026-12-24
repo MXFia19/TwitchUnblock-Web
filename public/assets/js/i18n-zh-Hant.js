@@ -542,6 +542,7 @@ export const ZH_HANT = {
   pts_named: '{name}：{n}',
   pts_streak: '連續觀賞：{n}',
   pts_claim: '領取獎勵寶箱',
+  chat_connecting: '正在連線聊天室…',
   pts_gain: '+{n} 點',
   pred_pending: '等待結果',
   pred_bet_tag: '預測',

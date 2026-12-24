@@ -549,6 +549,7 @@ export const IT = {
   pts_named: '{name}: {n}',
   pts_streak: 'Trasmissioni consecutive · {n}',
   pts_claim: 'Riscatta il forziere bonus',
+  chat_connecting: 'Connessione alla chat…',
   pts_gain: '+{n} punti',
   pred_pending: 'Risultato in sospeso',
   pred_bet_tag: 'Fai un pronostico',

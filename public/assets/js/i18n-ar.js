@@ -580,6 +580,7 @@ export const AR = {
   pts_named: "{name}: {n}",
   pts_streak: "سلسلة المشاهدة: {n}",
   pts_claim: "المطالبة بصندوق المكافأة",
+  chat_connecting: "جارٍ الاتصال بالدردشة…",
   pts_gain: "+{n} نقطة",
   pred_pending: "في انتظار النتيجة",
   pred_bet_tag: "التوقع",

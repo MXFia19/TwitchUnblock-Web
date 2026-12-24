@@ -511,6 +511,7 @@ export const RU = {
   pts_named: '{name}: {n}',
   pts_streak: 'Серия просмотров: {n}',
   pts_claim: 'Получить сундук',
+  chat_connecting: 'Подключение к чату…',
   pts_gain: 'Баллы: +{n}',
   pred_pending: 'Ожидание результата',
   pred_bet_tag: 'Ставка',
