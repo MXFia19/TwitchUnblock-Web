@@ -56,11 +56,12 @@ export const SHARED: Record<string, (v: unknown) => unknown> = {
   hideGiftSubs: bool,
   hiddenTags: list(100, tag),
   chatAltBg: (v) => (v === null || v === '' ? null : CHAT_ALT_COLORS.includes(v as string) ? v : undefined),
+  hideWatchStreaks: bool,
 }
 const KEYS = Object.keys(SHARED)
 const LISTS = ['mutedWords', 'highlightWords', 'blockedUsers', 'hiddenEmotes', 'favoriteEmotes', 'hiddenTags']
 /** the ones that joined later, at the end of the list */
-const ADDED_LATER = ['hiddenEmotes', 'favoriteEmotes', 'hideGiftSubs', 'hiddenTags', 'chatAltBg']
+const ADDED_LATER = ['hiddenEmotes', 'favoriteEmotes', 'hideGiftSubs', 'hiddenTags', 'chatAltBg', 'hideWatchStreaks']
 
 const shared = (from: Settings = playerPrefs().prefs): Settings =>
   Object.fromEntries(KEYS.map((k) => [k, from[k] ?? DEFAULTS[k] ?? null]))

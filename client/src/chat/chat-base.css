@@ -361,8 +361,8 @@
 .msg.notice-raid svg { color: var(--purple); flex: none; }
 .btn.xs { height: 26px; padding: 0 10px; font-size: 12px; }
 .msg.notice-sub { color: var(--purple); }
-/* Subs offerts masqués (réglage) : ceux déjà affichés aussi. */
-.chat.hide-gifts .msg.gift { display: none; }
+/* Subs offerts et séries de visionnage masqués (réglages) : ceux déjà affichés aussi. */
+.chat.hide-gifts .msg.gift, .chat.hide-streaks .msg.streak { display: none; }
 .msg.msg-announce { margin: 4px 8px; padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, var(--announce) 16%, transparent); }
 
 /* Chat : modes du salon et règles à accepter */

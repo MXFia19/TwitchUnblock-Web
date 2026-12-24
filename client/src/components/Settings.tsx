@@ -22,7 +22,7 @@ import { ThemeMenu } from './ThemeMenu'
 import { Toggle } from './Toggle'
 
 /** engine preferences (store.js) that can change here */
-type PrefKey = 'lowLatency' | 'clickPause' | 'bgDataSaver' | 'adBackup' | 'chatSync' | 'timestamps' | 'hideBots' | 'hideGiftSubs' | 'showRecommendations' | 'syncSettings' | 'shareUsage' | 'higherQualities' | 'subAdFree'
+type PrefKey = 'lowLatency' | 'clickPause' | 'bgDataSaver' | 'adBackup' | 'chatSync' | 'timestamps' | 'hideBots' | 'hideGiftSubs' | 'hideWatchStreaks' | 'showRecommendations' | 'syncSettings' | 'shareUsage' | 'higherQualities' | 'subAdFree'
 
 /** label is an i18n.js key */
 type Row = { key: PrefKey; label: string; icon: IconName }
@@ -37,6 +37,7 @@ const SWITCHES: Row[] = [
   { key: 'timestamps', label: 'timestamps', icon: 'clock' },
   { key: 'hideBots', label: 'hide_bots', icon: 'bot-off' },
   { key: 'hideGiftSubs', label: 'hide_gift_subs', icon: 'gift' },
+  { key: 'hideWatchStreaks', label: 'hide_watch_streaks', icon: 'flame-off' },
   { key: 'showRecommendations', label: 'recs_setting', icon: 'compass' },
 ]
 const SYNC: Row = { key: 'syncSettings', label: 'sync_settings', icon: 'cloud-check' }
