@@ -246,6 +246,11 @@ const UI = {
   higherQualitiesSub: ['With your Twitch account, from the next live', 'Avec ton compte Twitch, dès le prochain direct', 'Con tu cuenta de Twitch, desde el próximo directo', 'Con il tuo account Twitch, dalla prossima diretta', 'Через твой аккаунт Twitch, со следующего эфира', '使用你的 Twitch 帳號，下一場直播起生效', 'بحسابك على Twitch، بدءًا من البث التالي'],
   subAdFreeSub: ['On channels you subscribe to, or with Turbo', 'Sur les chaînes où tu es abonné, ou avec Turbo', 'En los canales a los que te suscribes, o con Turbo', 'Nei canali a cui sei abbonato, o con Turbo', 'На каналах с твоей подпиской или с Turbo', '適用於你已訂閱的頻道或 Turbo', 'في القنوات التي تشترك فيها، أو مع Turbo'],
   sourcesSub: ['If one fails, the next takes over', 'Si l’une échoue, la suivante prend le relais', 'Si una falla, sigue la próxima', 'Se una non risponde, passa alla successiva', 'Если один не отвечает, включается следующий', '若其中一個失敗，改用下一個', 'إذا تعطّل أحدها، يعمل التالي'],
+  moveSub: ['{host} keeps its own data. What arrives replaces what was there.', '{host} garde ses propres données. Celles qui arrivent remplacent celles en place.', '{host} guarda sus propios datos. Los que llegan reemplazan a los que había.', '{host} conserva i propri dati. Quelli in arrivo sostituiscono quelli presenti.', '{host} хранит свои данные. Перенесённые заменяют прежние.', '{host} 有自己的資料。移入的資料會取代原有的。', 'يحتفظ {host} ببياناته الخاصة. البيانات الواردة تحل محل الموجودة.'],
+  moveBring: ['Bring my data here', 'Récupérer ici', 'Traer mis datos aquí', 'Porta qui i miei dati', 'Перенести сюда', '把資料移到這裡', 'جلب بياناتي إلى هنا'],
+  moveTake: ['Take my data there', 'Emporter là-bas', 'Llevar mis datos allá', 'Porta lì i miei dati', 'Перенести туда', '把資料移到那裡', 'نقل بياناتي إلى هناك'],
+  moving: ['Moving your data…', 'Transfert de tes données…', 'Pasando tus datos…', 'Trasferimento dei dati…', 'Переносим данные…', '正在轉移資料…', 'جارٍ نقل بياناتك…'],
+  moveDone: ['Data moved', 'Données transférées', 'Datos pasados', 'Dati trasferiti', 'Данные перенесены', '資料已轉移', 'تم نقل البيانات'],
 } satisfies Record<string, string[]>
 
 type UiKey = keyof typeof UI

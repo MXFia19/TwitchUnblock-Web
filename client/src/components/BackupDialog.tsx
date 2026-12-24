@@ -4,6 +4,7 @@ import { t, ui } from '../i18n'
 import { cn } from '../lib/cn'
 import { Dialog } from './Dialog'
 import { Button } from './DownloadSetup'
+import { MoveData } from './MoveData'
 
 type Note = 'exported' | 'unreadable' | Added
 
@@ -54,6 +55,7 @@ export function BackupDialog() {
       />
       {note && <p role={note === 'unreadable' ? 'alert' : 'status'} className={cn('mt-3 text-pretty rounded-lg px-3 py-2 text-sm tabular-nums', note === 'unreadable' ? 'bg-live/15' : 'bg-surface')}>{noteText(note)}</p>}
       <p className="mt-3 text-pretty text-sm text-muted">{ui('backupReplaces')}</p>
+      <MoveData />
     </Dialog>
   )
 }
