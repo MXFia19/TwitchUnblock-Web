@@ -585,7 +585,9 @@ export const searchCategories = (q: string) => api.searchCategories(q) as Promis
 
 export const getCategoryBySlug = (slug: string) => api.getCategoryBySlug(slug) as Promise<Category | null>
 
-export async function getCategoryStreams(id: string, cursor: unknown = null): Promise<Page<Stream>> {
-  const page = (await api.getCategoryStreams(id, cursor as null)) as { items?: Stream[]; cursor?: unknown }
+export const getCategoriesByIds = (ids: string[]) => api.getCategoriesByIds(ids) as Promise<Category[]>
+
+export async function getCategoryStreams(id: string, cursor: unknown = null, language: string | null = null): Promise<Page<Stream>> {
+  const page = (await api.getCategoryStreams(id, cursor as null, language as null)) as { items?: Stream[]; cursor?: unknown }
   return { items: page.items ?? [], cursor: page.cursor ?? null }
 }

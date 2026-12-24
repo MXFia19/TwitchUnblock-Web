@@ -59,9 +59,9 @@ function CategoryContent({ categories }: { categories: Pages<Category> }) {
   )
 }
 
-function CategoryCard({ category: c }: { category: Category }) {
+export function CategoryCard({ category: c, className }: { category: Category; className?: string }) {
   return (
-    <li>
+    <li className={className}>
       <a href={PATHS.category(c.slug)} className="group block">
         <span className="block overflow-hidden rounded-xl bg-surface ring-2 ring-transparent transition-[box-shadow] duration-150 group-hover:ring-accent">
           <Cover src={c.box} />

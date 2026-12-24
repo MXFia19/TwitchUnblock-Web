@@ -26,6 +26,8 @@ const engine = createRecs({
   onUpdate: () => { for (const fn of listeners) fn() },
 })
 
+export const deviceId = () => engine.deviceId()
+
 type Recs = { /** the channel similar is about */ login: string; similar: Stream[]; forYou: Stream[] }
 const NONE: Recs = { login: '', similar: [], forYou: [] }
 // whole rows of 1, 2, 3 and 4 cards
@@ -33,8 +35,10 @@ const CARDS = 12
 
 const isOn = () => playerPrefs().prefs.showRecommendations !== false
 
+export const useRecsOn = () => useSyncExternalStore(subscribePrefs, isOn)
+
 export function useRecs(followed: Async<Channel[]>, login: string | null, isShown = true): Recs {
-  const isAsked = useSyncExternalStore(subscribePrefs, isOn) && isShown && followed.status === 'ready'
+  const isAsked = useRecsOn() && isShown && followed.status === 'ready'
   const [recs, setRecs] = useState(NONE)
   useEffect(() => {
     if (!isAsked) return
