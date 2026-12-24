@@ -70,10 +70,10 @@
 .chat .chat-drops strong { font-weight: 600; }
 .chat .chat-drops .drops-meta a { color: var(--color-accent-hi); font-weight: 500; }
 /* they enter from the top and leave in chat-motion.ts */
-.chat :is(.chat-drops, .chat-hype, .chat-raid, .chat-pred, .chat-tpoll, .chat-pinned) {
+.chat :is(.chat-drops, .chat-hype, .chat-raid, .chat-pred, .chat-tpoll, .chat-pinned, .cx-note) {
   --toast-distance: -8px;
 }
-.chat :is(.chat-drops, .chat-hype, .chat-raid, .chat-pred, .chat-tpoll, .chat-pinned):not(.t-toast) {
+.chat :is(.chat-drops, .chat-hype, .chat-raid, .chat-pred, .chat-tpoll, .chat-pinned, .cx-note):not(.t-toast) {
   transition: opacity var(--toast-open) var(--toast-ease), transform var(--toast-open) var(--toast-ease);
   @starting-style { opacity: 0; transform: translateY(var(--toast-distance)) scale(var(--toast-scale)); }
 }

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import '../chat/chat-base.css'
 import '../chat/chat-skin.css'
+import '../chat/chat-connect.css'
 import { cn } from '../lib/cn'
 import { useTheatre } from '../lib/useTheatre'
 import '../player/player-base.css'

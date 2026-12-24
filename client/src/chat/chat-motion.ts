@@ -13,7 +13,7 @@ type Internals = EngineChat & {
   renderSync: (known: boolean, on: boolean, delay: number) => void
 }
 
-const CARDS = '.chat-raid, .chat-hype, .chat-pred, .chat-tpoll'
+const CARDS = '.chat-raid, .chat-hype, .chat-pred, .chat-tpoll, .cx-note'
 
 export const cssMs = (name: string) => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || 250
 export const cssEase = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim() || 'ease-out'

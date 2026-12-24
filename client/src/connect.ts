@@ -196,6 +196,10 @@ export function startConnect() {
     if (availability !== 'detecting') write(SEEN_KEY, availability === 'on')
   })
   connect.onEvent((e) => void onEvent(e))
+  // the engine's link on the drops card of the chat
+  document.addEventListener('click', (e) => {
+    if (e.target instanceof Element && e.target.closest('[data-action="drops-page"]')) openConnect('drops')
+  })
   document.addEventListener('visibilitychange', keepEvents)
   setInterval(keepEvents, EVENTS_KEEP_EVERY)
   connect.start()

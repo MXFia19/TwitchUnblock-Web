@@ -243,6 +243,7 @@ const UI = {
   linkGame: ['Link your game account', 'Lie ton compte de jeu', 'Vincula tu cuenta del juego', 'Collega l’account del gioco', 'Привяжите игровой аккаунт', '連結你的遊戲帳號', 'اربط حساب اللعبة'],
   unfollowSub: ['On Twitch too.', 'Sur Twitch aussi.', 'También en Twitch.', 'Anche su Twitch.', 'И на Twitch тоже.', '在 Twitch 上也會取消。', 'على Twitch أيضًا.'],
   makeClip: ['Create a clip', 'Créer un clip', 'Crear un clip', 'Crea una clip', 'Создать клип', '製作剪輯', 'إنشاء مقطع'],
+  pointsNeedLogin: ['Log in to Twitch to earn points', 'Connecte-toi à Twitch pour gagner des points', 'Entra a Twitch para ganar puntos', 'Accedi a Twitch per ottenere punti', 'Войдите в Twitch, чтобы копить баллы', '登入 Twitch 以賺取點數', 'سجّل الدخول إلى Twitch لكسب النقاط'],
 } satisfies Record<string, string[]>
 
 type UiKey = keyof typeof UI

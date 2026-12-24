@@ -1,11 +1,13 @@
 // the engine's chat (chat/view.js), minimally typed
 import { ChatView } from '../../../public/assets/js/chat/view.js'
 import { applyStatic as rawApplyStatic } from '../../../public/assets/js/i18n.js'
+import { connect } from '../../../public/assets/js/connect.js'
 import { playerPrefs, subscribePrefs } from '../engine'
 import { followHidden } from '../lib/surface'
 import { navigate, PATHS } from '../router'
 import { subscribeLang, ui } from '../i18n'
 import { getSession, signIn, subscribeSession } from '../session'
+import { connectMotion } from './chat-connect'
 import { chatLoading } from './chat-loading'
 import { chatMotion } from './chat-motion'
 
@@ -45,6 +47,7 @@ function createShared() {
     prefs,
     onPrefsChange: savePrefs,
     session: getSession,
+    connect,
     onLogin: signIn,
     onOpenClip: (slug: string) => { navigate(PATHS.clip(slug)) },
     getDelay: () => active?.getDelay() ?? 0,
@@ -59,6 +62,7 @@ function createShared() {
   followHidden(q('.chat-resume'), 'toast')
   shortLogin(chat, q('.chat-login')!)
   chatMotion(root, chat)
+  connectMotion(chat, q('.cx-rewards')!, q('.chat-events')!, q('.chat-drops')!)
   subscribePrefs((isMine) => { if (!isMine) chat.applyPrefs() })
   subscribeLang(() => { applyStatic(root); translateOpen(chat, q('.chat-status')) })
   return { root, chat, startLoading: chatLoading(root) }
