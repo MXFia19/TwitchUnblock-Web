@@ -19,7 +19,7 @@ export function FilterField({ value, onChange, className }: Props) {
         placeholder={t('search')}
         aria-label={t('search')}
         autoComplete="off"
-        className="min-w-0 flex-1 cursor-text bg-transparent text-fg outline-none placeholder:text-subtle [&::-webkit-search-cancel-button]:hidden"
+        className="min-w-0 flex-1 cursor-text pointer-coarse:text-base bg-transparent text-fg outline-none placeholder:text-subtle [&::-webkit-search-cancel-button]:hidden"
       />
       <button
         type="button"

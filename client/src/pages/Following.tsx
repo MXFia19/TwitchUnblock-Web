@@ -35,11 +35,11 @@ export function Following({ channels }: { channels: Async<Channel[]> }) {
   const live = list.flatMap((c): Stream[] => (c.stream ? [c.stream] : []))
   const offline = list.filter((c) => !c.stream)
   return (
-    <div className="mx-auto flex max-w-[1600px] flex-col gap-10 px-4 pb-10 pt-4 md:px-14 md:pt-6">
+    <div className="relative mx-auto flex max-w-[1600px] flex-col gap-10 px-4 pb-10 pt-4 md:px-14 md:pt-6">
       <section aria-labelledby="following-live">
-        <div className="mb-6 flex min-h-10 flex-wrap items-center gap-3">
-          <h1 id="following-live" className="min-w-0 flex-1 text-balance text-2xl font-medium">{t('home_followed')}</h1>
-          {hasSearch && <FilterField value={search} onChange={(value) => moveItems(() => setSearch(value))} className="w-64 max-sm:order-1 max-sm:w-full" />}
+        <div className="mb-6 flex min-h-10 items-center gap-3 max-sm:flex-wrap">
+          <h1 id="following-live" className="flex-1 text-balance text-2xl font-medium">{t('home_followed')}</h1>
+          {hasSearch && <FilterField value={search} onChange={(value) => moveItems(() => setSearch(value))} className="w-64 min-w-0 max-sm:order-1 max-sm:w-full" />}
           {all.length > 1 && <SortButton options={sorts()} value={sort} onPick={(next) => moveItems(() => setFollowSort(next))} />}
         </div>
         {channels.status === 'error' ? (
@@ -55,7 +55,7 @@ export function Following({ channels }: { channels: Async<Channel[]> }) {
           />
         )}
       </section>
-      <AnimatePresence initial={false}>
+      <AnimatePresence initial={false} mode="popLayout">
         {!q && forYou.length > 0 && (
           <motion.section key="for-you" aria-labelledby="following-for-you" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
             <h2 id="following-for-you" className="mb-4 text-balance text-lg font-medium">{t('recs_for_you')}</h2>
