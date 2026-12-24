@@ -15,7 +15,7 @@
 .player[data-kind='live'] :is(.p-back, .p-fwd, .p-latency, .p-progress) { display: none; }
 .player .p-bar { height: 44px; gap: 2px; padding: 0; }
 .player .p-btn {
-  width: 36px; height: 36px; border-radius: 10px; color: rgb(255 255 255 / 0.86);
+  width: 36px; height: 36px; border-radius: 999px; color: rgb(255 255 255 / 0.86);
   transition: background-color 150ms ease, color 150ms ease, transform 160ms var(--ease-out-strong);
 }
 .player .p-btn:active { transform: scale(0.96); }

@@ -111,7 +111,7 @@
 /* same as the player's .p-btn, under them */
 .mt-btns { display: flex; gap: 2px; }
 .mtile .icon-btn {
-  display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 10px; color: rgb(255 255 255 / 0.86);
+  display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 999px; color: rgb(255 255 255 / 0.86);
   transition: background-color 150ms ease, color 150ms ease, transform 160ms var(--ease-out-strong);
 }
 .mtile .icon-btn:active { transform: scale(0.96); }
@@ -125,7 +125,7 @@
 .mt-state[hidden] { display: none; }
 .mt-state:has(p) { background: var(--color-panel); }
 .mt-state .btn {
-  display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border-radius: 8px;
+  display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 16px; border-radius: 999px;
   background: var(--color-surface); box-shadow: var(--shadow-field); color: var(--color-fg); font-weight: 500;
 }
 .mt-state .spinner {
