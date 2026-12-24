@@ -1,6 +1,7 @@
 // engine texts first (i18n.js). only what it lacks lives here, in the same languages
 import { useSyncExternalStore } from 'react'
 import { deviceLang, lang, setLang, t as engineT } from '../../public/assets/js/i18n.js'
+import { resizeBoxes } from './lib/resizeBoxes'
 
 const LANG_ORDER = ['en', 'fr', 'es', 'it', 'ru', 'zh-Hant', 'ar']
 
@@ -297,7 +298,9 @@ export function useLang() {
 
 /** switches everything without a reload. '' is the device language */
 export function changeLang(id: string) {
-  setLang(id || deviceLang())
-  changes++
-  for (const fn of listeners) fn()
+  resizeBoxes(() => {
+    setLang(id || deviceLang())
+    changes++
+    for (const fn of listeners) fn()
+  })
 }
