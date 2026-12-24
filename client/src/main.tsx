@@ -19,10 +19,12 @@ import { openNotification, startPush } from './push'
 import { startRouter } from './router'
 import { startSession } from './session'
 import { startSettingsSync } from './settings-sync'
+import { applySiteDefaults } from './site-defaults'
 import { startWelcome } from './tour'
 import { startRemote } from './tv/remote'
 import { startUsage } from './usage'
 
+applySiteDefaults()
 startJournal()
 adoptEngineToast()
 startTooltips()

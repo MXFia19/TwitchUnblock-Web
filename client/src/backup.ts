@@ -21,7 +21,7 @@ const MAX_SECONDS = 7 * 24 * 3600
 
 /** only what can be changed on this site: nothing gets stuck, and a file cannot point the site to
  *  another server. undefined: not valid here */
-const SETTINGS: typeof SHARED = {
+export const SETTINGS: typeof SHARED = {
   ...SHARED,
   lang: (v) => (v === null || LANGS.some((l) => l.id === v) ? v : undefined),
   qualityPref: (v) => (validQualityPref(v) ? v : undefined),

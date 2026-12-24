@@ -2,6 +2,7 @@
 import { useSyncExternalStore } from 'react'
 import { SITE_VERSION } from '../../public/assets/js/usage.js'
 import { navigate, PATHS } from './router'
+import { siteDefaults } from './site-defaults'
 import { isBusy, SEEN_KEY, showUnseen } from './whats-new'
 
 /** came through a link: it waits for the next visit to home */
@@ -34,16 +35,13 @@ export function openTour() {
 export const closeTour = () => set({ isOpen: false })
 export const goTo = (step: number) => set({ step, side: Math.sign(step - current.step) })
 
-/** a self-hosted site can turn it off (SITE_DEFAULTS) */
-const isOff = () => (window as { TU_CONFIG?: { defaultPrefs?: { tour?: boolean } } }).TU_CONFIG?.defaultPrefs?.tour === false
-
 /** the tour the first time, then what is new */
 function welcome() {
   try {
     if (isReturning && localStorage.getItem(PENDING_KEY) !== '1') return void showUnseen()
     localStorage.setItem(SEEN_KEY, SITE_VERSION)
     localStorage.removeItem(PENDING_KEY)
-    if (isOff()) return
+    if (siteDefaults.tour === false) return
     if (location.pathname + location.search !== PATHS.home || isBusy()) localStorage.setItem(PENDING_KEY, '1')
     else openTour()
   } catch { /* no storage */ }
