@@ -1,5 +1,6 @@
 import { useUnread } from '../feedback'
 import { t, ui } from '../i18n'
+import { cn } from '../lib/cn'
 import { popoverDropdown } from '../lib/surface'
 import { retrySession, signIn, signOut, useSession } from '../session'
 import { Avatar } from './Avatar'
@@ -25,7 +26,10 @@ export function AccountButton() {
         <button type="button" onClick={retrySession} title={t('session_unverified')} className={TEXT_BUTTON}>{ui('reconnect')}</button>
       )}
       {session.status !== 'offline' && !login && (
-        <button type="button" onClick={() => signIn()} className={TEXT_BUTTON}>{ui('signIn')}</button>
+        <button type="button" onClick={() => signIn()} className={cn(TEXT_BUTTON, 'flex items-center gap-2 pl-2.5')}>
+          <Icon name="door-open" className="size-[18px] text-muted" />
+          {ui('signIn')}
+        </button>
       )}
       <button
         type="button"
@@ -33,7 +37,7 @@ export function AccountButton() {
         aria-label={[login ? `${t('account')}: ${login}` : t('settings'), unread > 0 && t('fb_unread', { n: unread })].filter(Boolean).join(', ')}
         className="press relative grid size-10 place-items-center rounded-full text-muted hover:text-fg"
       >
-        {login ? <Avatar src={session.avatar ?? ''} name={login} className="size-8 text-sm" /> : <Icon name="user" />}
+        {login ? <Avatar src={session.avatar ?? ''} name={login} className="size-8 text-sm" /> : <Icon name="settings" />}
         <CountBadge count={unread} />
       </button>
       <AccountMenu login={login} avatar={session.avatar ?? ''} />
