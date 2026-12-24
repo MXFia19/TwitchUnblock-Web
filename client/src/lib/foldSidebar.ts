@@ -2,6 +2,9 @@ import { cssEase } from '../chat/chat-motion'
 import { cssMs } from './cssMs'
 import { glide } from './glide'
 
+/** the section titles fold too, and bring in rows from below */
+const BELOW_PX = 200
+
 let running: Animation[] = []
 
 /** the sidebar opens or closes: its edge slides, what is inside stays still, and the photos take the
@@ -20,7 +23,7 @@ export function foldSidebar(change: () => void) {
   const rows: { row: Element; y: number }[] = []
   for (const link of aside.querySelectorAll('li > a')) {
     const y = topOf(link)
-    if (y > view.bottom) break
+    if (y > view.bottom + BELOW_PX) break
     if (y > view.top - 60) rows.push({ row: link.parentElement!, y })
   }
 
