@@ -1865,7 +1865,11 @@ export class Player {
         await this.video.play()
         $('span', this.el.unmute).textContent = t('unmute')
         this.el.unmute.hidden = false
-      } catch { this.syncPlay() }
+      } catch {
+        // Refusé même en muet : le clic sur lecture démarrera avec le son.
+        if (this.autoMuted) { this.autoMuted = false; this.video.muted = false }
+        this.syncPlay()
+      }
     }
   }
 
