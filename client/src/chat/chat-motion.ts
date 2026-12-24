@@ -3,7 +3,7 @@ import { ICONS } from '../icons'
 import { cssMs } from '../lib/cssMs'
 import { followHidden } from '../lib/surface'
 import { flatten, rollNumbers } from './chat-numbers'
-import { cleanCommands, refreshSpin } from './chat-panels'
+import { cleanCommands, closeOutside, refreshSpin } from './chat-panels'
 import { smoothResume } from './chat-scroll'
 import type { EngineChat } from './engine-chat'
 
@@ -37,6 +37,8 @@ export function chatMotion(root: HTMLElement, view: EngineChat) {
   rollNumbers(root, chat)
   refreshSpin(q('.chat-users'), chat)
   cleanCommands(q('.bot-cmds'))
+  closeOutside(q('.bot-cmds'), q('.chat-cmds-btn'))
+  closeOutside(q('.chat-users'), q('.chat-users-btn'))
   // panels that rise from the composer stay within the list
   const list = q('.chat-list')
   new ResizeObserver(() => root.style.setProperty('--list-h', `${list.offsetHeight}px`)).observe(list)

@@ -31,6 +31,14 @@ async function spin(icon: Element, done: Promise<void>) {
   run.effect?.updateTiming({ iterations: Math.floor(Number(run.currentTime ?? 0) / TURN_MS) + 1 })
 }
 
+/** a click outside closes it. someone's card, opened from the list, is not outside */
+export function closeOutside(box: HTMLElement, button: HTMLElement) {
+  document.addEventListener('pointerdown', (e) => {
+    if (box.hidden || !(e.target instanceof Element) || box.contains(e.target) || button.contains(e.target)) return
+    if (!e.target.closest('.user-card, .chat-info')) box.hidden = true
+  }, true)
+}
+
 /** what each bot fills in when it answers: $(user), ${sender}, [touser]… */
 const VARIABLES = /\$\([^()]*\)|\$\{[^{}]*\}|\[(?:touser|user|sender|query|urlfetch|count|channel)\]/gi
 

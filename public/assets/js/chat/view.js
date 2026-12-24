@@ -616,6 +616,8 @@ export class ChatView {
       if (!this.el.rewards.hidden) { this.cx?.closeRewards(); e.preventDefault(); return }
       // Liste des présents : la fiche ouverte depuis elle se ferme d'abord.
       if (this.el.card.hidden && !this.el.users.hidden) { this.el.users.hidden = true; e.preventDefault(); return }
+      const cmds = $('.bot-cmds', this.root)
+      if (this.el.card.hidden && !cmds.hidden) { cmds.hidden = true; e.preventDefault(); return }
       if (!this.el.card.hidden) e.preventDefault()
       this.hideCard()
       this.hidePicker()
