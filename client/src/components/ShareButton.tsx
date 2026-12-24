@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { formatClock, toast } from '../engine'
 import { t } from '../i18n'
 import { cn } from '../lib/cn'
+import { cssMs } from '../lib/cssMs'
 import { popoverDropdown } from '../lib/surface'
 import { isTv } from '../tv/remote'
 import { Icon } from './Icon'
@@ -54,8 +55,10 @@ export function ShareButton({ path, position }: Props) {
 
   useEffect(() => {
     if (!copied) return
-    const timer = setTimeout(() => menu.current?.hidePopover(), CLOSE_MS)
-    return () => clearTimeout(timer)
+    const close = setTimeout(() => menu.current?.hidePopover(), CLOSE_MS)
+    // out of sight, so the check is not seen leaving the next time
+    const reset = setTimeout(() => setCopied(''), CLOSE_MS + cssMs('--dropdown-close-dur'))
+    return () => { clearTimeout(close); clearTimeout(reset) }
   }, [copied])
 
   // the button would move away from the menu
