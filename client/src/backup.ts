@@ -11,6 +11,7 @@ import { mergeHidden, mergePins } from './lib/mergeLists'
 import { saveFile } from './lib/saveFile'
 import { MAX_CATEGORIES, MAX_CHANNELS, MAX_PINNED, type HiddenCategory, type HiddenChannel } from './lists'
 import { addLeftVideos, leftVideos, type LeftVideo } from './progress-sync'
+import { LINKS } from './project-links'
 import { accountFollows } from './push'
 import { bool, hidden, list, login, pins, SHARED } from './settings-sync'
 import { ACCENTS, BACKGROUNDS } from './theme'
@@ -37,6 +38,7 @@ export const SETTINGS: typeof SHARED = {
   audioCompressor: bool,
   showRecommendations: bool,
   themeAccent: (v) => ACCENTS.find((a) => a === v),
+  hiddenHeader: list(LINKS.length, (s) => LINKS.find((l) => l.id === s)?.id ?? null),
   themeBg: (v) => BACKGROUNDS.find((b) => b === v),
 }
 

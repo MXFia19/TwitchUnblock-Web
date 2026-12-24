@@ -168,6 +168,15 @@ test('réglages : au menu, masqués par la feuille de style, partagés avec l’
   assert.match(sync, /ADDED_LATER = \[.*'chatAltBg', 'hideWatchStreaks', 'plainHighlights'\]/)
 })
 
+test('barre du haut : chaque lien se masque, et le choix suit la sauvegarde', () => {
+  assert.deepEqual(DEFAULT_PREFS.hiddenHeader, [])
+  const ids = [...read('client/src/project-links.ts').matchAll(/\{ id: '(\w+)'/g)].map((m) => m[1])
+  assert.deepEqual(ids, ['discord', 'github', 'kofi'])
+  assert.match(read('client/src/backup.ts'), /hiddenHeader: list\(LINKS\.length/)
+  // Propre à l'appareil : jamais envoyé avec les réglages du compte.
+  assert.ok(!read('client/src/settings-sync.ts').includes('hiddenHeader'))
+})
+
 // ── Textes ──────────────────────────────────────────────────────────────
 test('textes : les 7 langues du site', () => {
   const keys = ['hide_watch_streaks', 'plain_highlights', 'header_buttons']

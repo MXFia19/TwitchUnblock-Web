@@ -36,7 +36,7 @@ export function TopBar({ current }: { current: string }) {
 
       <div className="flex shrink-0 items-center justify-end gap-1">
         <DownloadStatus />
-        {!isTv && <ProjectLinks className="mr-1 flex max-lg:hidden" />}
+        {!isTv && <ProjectLinks className="mr-1 max-lg:hidden" />}
         <div data-tour="account" className="flex items-center gap-1"><AccountButton /></div>
       </div>
     </header>

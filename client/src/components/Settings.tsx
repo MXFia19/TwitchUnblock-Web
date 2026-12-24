@@ -16,6 +16,7 @@ import { openChangelog } from '../whats-new'
 import type { IconName } from '../icons'
 import { Icon } from './Icon'
 import { openSources } from '../sources'
+import { HeaderMenu } from './HeaderMenu'
 import { LanguageMenu } from './LanguageMenu'
 import { SharedLayoutBg } from './SharedLayoutBg'
 import { ThemeMenu } from './ThemeMenu'
@@ -61,6 +62,7 @@ export function Settings() {
       <div key="usage"><PrefSwitch row={USAGE} onChange={onShareUsage} /></div>
       {line('menus')}
       <div key="theme"><ThemeMenu /></div>
+      {!isTv && <div key="header"><HeaderMenu /></div>}
       <div key="language"><LanguageMenu /></div>
       {line('windows')}
       <div key="sources"><WindowRow icon="radio" label={t('live_source')} onOpen={openSources} /></div>

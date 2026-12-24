@@ -58,11 +58,15 @@ export function SubMenu({ id, icon, label, value, fullHeight, className, childre
   // if the settings scroll, the menu would drift from its button
   useEffect(() => {
     const onScroll = (e: Event) => {
-      if (e.target instanceof Node && e.target.contains(trigger.current) && menu.current?.matches(':popover-open')) menu.current.hidePopover()
+      const list = e.target
+      if (!(list instanceof Element) || !trigger.current || !list.contains(trigger.current) || !menu.current?.matches(':popover-open')) return
+      // the list grew while at its end (a row under it left): the menu follows its button
+      if (list.scrollTop > 0 && list.scrollTop + list.clientHeight >= list.scrollHeight - 1) place(menu.current, trigger.current, fullHeight)
+      else menu.current.hidePopover()
     }
     document.addEventListener('scroll', onScroll, true)
     return () => document.removeEventListener('scroll', onScroll, true)
-  }, [])
+  }, [fullHeight])
 
   return (
     <>

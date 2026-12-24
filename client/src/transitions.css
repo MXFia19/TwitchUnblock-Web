@@ -340,6 +340,22 @@
   .t-chat-tab { transition: color 150ms ease !important; }
 }
 
+/* ── card resize (01) for the project links: the others make room, or close the gap ── */
+.t-fold {
+  grid-template: 1fr / 1fr;
+  transition:
+    grid-template-rows var(--resize-dur) var(--resize-ease),
+    margin var(--resize-dur) var(--resize-ease),
+    flex-grow var(--resize-dur) var(--resize-ease),
+    opacity var(--resize-dur) var(--resize-ease),
+    visibility var(--resize-dur);
+}
+.t-fold > * { min-width: 0; min-height: 0; overflow: clip; }
+.t-fold[data-open="false"] { opacity: 0; visibility: hidden; }
+li.t-fold[data-open="false"] { margin-inline-end: -2.5rem; flex-grow: 0; }
+div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
+@media (prefers-reduced-motion: reduce) { .t-fold { transition: none !important; } }
+
 /* ── Notification badge (03-notification-badge.md) ── */
 :root {
   --badge-slide-dur: 260ms;
