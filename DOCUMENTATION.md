@@ -255,7 +255,7 @@ Without the extension, with its connection to the site turned off, or on a phone
 - The account's events (0.3.0) come from Twitch's Hermes, to which only the extension connects, with the session; the page gets a closed list of numbers and ids (balance, gain, chest claimed, prediction result, drop progress), checked by the content script and again by the site.
 - Higher qualities (0.2.0) are the one thing more that reaches the page: the account's live playlists, **rewritten** by the extension — playback tags, ad breaks without Twitch's tracking attributes, and the addresses of the video segments on Twitch's CDN. The playback token, the usher address and the playlists' own addresses stay in the extension; the page only gets a random id per quality, valid for that Twitch session (6 h at most). A segment address gives a few seconds of that live and nothing about the account. No `declarativeNetRequest`: the page gets no right to read Twitch by itself.
 
-Messages, operations, error codes and limits: [`extension/PROTOCOL.md`](extension/PROTOCOL.md). On the site's side, `public/assets/js/connect.js` is the bridge (detection, requests, time limits, answers checked), `public/assets/js/chat/connect-live.js` the player and chat part, `public/assets/js/hq.js` the higher qualities and `public/assets/js/connect-update.js` the update line; `node tools/connect-check.mjs` checks the bridge — the update line and what the usage count gets included — and `node tools/hq-check.mjs` the higher qualities, with a fake window, a fake extension and a fake player (no browser, no network).
+Messages, operations, error codes and limits: [`extension/PROTOCOL.md`](extension/PROTOCOL.md). On the site's side, `public/assets/js/connect.js` is the bridge (detection, requests, time limits, answers checked), `public/assets/js/chat/connect-live.js` the player and chat part and `public/assets/js/hq.js` the higher qualities; `node tools/connect-check.mjs` checks the bridge — what the usage count gets included — and `node tools/hq-check.mjs` the higher qualities, with a fake window, a fake extension and a fake player (no browser, no network).
 
 ---
 
@@ -573,7 +573,6 @@ public/              The website, served as-is by Cloudflare Pages (no build ste
       journal.js     Detailed log (setting), page requests, “Page frozen” watch, “Page stopped on screen” heartbeat
       silence.js     VODs with no sound on Twitch (empty audio track): the probe
       slowrelay.js   Video relay too slow for a VOD: the detection (two segments in a row slower than their length), noted in the error log
-      connect-update.js  Its “new version available” line
       tv.js          TV mode: remote control, focus, player keys (what is open on screen: client/src/tv/)
       chat/          Chat: IRC, emotes, badges, pinned message, hype train, VOD replay,
                      the extension's points, rewards, bets, polls, raids and drops (connect-live.js)
