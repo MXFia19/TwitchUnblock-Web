@@ -10,7 +10,6 @@ import type { Async } from '../lib/useAsync'
 import { useForYou } from '../recs'
 import { PATHS } from '../router'
 
-/** live ones as cards, the ones Twitch recommends, then offline */
 export function Following({ channels }: { channels: Async<Channel[]> }) {
   const list = channels.status === 'ready' ? channels.data : []
   const live = list.flatMap((c): Stream[] => (c.stream ? [c.stream] : []))

@@ -21,7 +21,6 @@ type Props = {
   followed: Async<Channel[]>
 }
 
-/** up to nine streams and videos at once, with the chat of the one that sounds */
 export function MultiLive({ videos, followed }: Props) {
   const { tiles, audible } = useMulti()
   const host = useRef<HTMLDivElement>(null)
@@ -32,7 +31,7 @@ export function MultiLive({ videos, followed }: Props) {
   const isEmpty = !tiles.length
   const wanted = videos.join()
 
-  // layout: its cleanup runs while the tiles are still in the page, where the engine looks for them
+  // layout: its cleanup must run while the tiles are still in the page
   useLayoutEffect(() => (host.current ? mountMulti(host.current) : undefined), [])
   // also with the first video added
   useEffect(() => showMulti(wanted ? wanted.split(',') : []), [wanted, isEmpty])

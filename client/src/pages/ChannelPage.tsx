@@ -26,7 +26,6 @@ type Props = { login: string; filter: VideoFilter | 'clips' | 'schedule'; range?
 
 const RANGE_LABELS: [ClipRange, string][] = [['24hr', 'period_day'], ['7d', 'period_week'], ['30d', 'period_month'], ['all', 'period_all']]
 
-/** /login/videos, /login/clips and /login/schedule: the channel, its videos and what it says about itself */
 export function ChannelPage({ login, filter, range = '7d', followed }: Props) {
   const channel = useAsync(useCallback(() => getChannelInfo(login), [login]))
   const id = channel.status === 'ready' ? channel.data?.id : undefined
@@ -69,7 +68,6 @@ type HeaderProps = {
   login: string
   info: LiveInfo | null
   followed: Async<Channel[]>
-  /** when it is offline */
   next: string | null
 }
 

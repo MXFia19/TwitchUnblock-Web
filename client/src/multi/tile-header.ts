@@ -1,11 +1,10 @@
-// who each tile belongs to: the channel's photo and name, and what it is showing
 import { getChannelInfo, getVideoInfo, knownChannel } from '../engine'
 import { initial } from '../lib/format'
 
 export type TileOwner = { name: string; avatar: string }
 type Entry = { vod?: string; login?: string; channel?: string; name: string }
 
-/** draws what is already known, then the rest. `onOwner` gets the channel and the title each time */
+/** calls onOwner with what is already known, then with the rest */
 export async function tileHeader(el: HTMLElement, entry: Entry, onOwner: (owner: TileOwner, title: string) => void) {
   const login = entry.login ?? entry.channel ?? ''
   const draw = (owner: TileOwner, title = '') => {
@@ -32,7 +31,7 @@ function setText(el: HTMLElement, text: string) {
   el.title = text
 }
 
-/** the initial stays underneath in case the photo fails */
+// the initial stays underneath in case the photo fails
 function drawPhoto(host: HTMLElement, { name, avatar }: TileOwner) {
   host.textContent = initial(name)
   if (!avatar) return

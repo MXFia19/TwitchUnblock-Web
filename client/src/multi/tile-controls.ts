@@ -1,5 +1,4 @@
-// the player's controls over each tile. same markup and styles as the player (player-base.css,
-// player-skin.css), on a video that the engine's multi-live loads and keeps going
+// same markup and styles as the player (player-base.css, player-skin.css)
 import * as multi from '../../../public/assets/js/multi.js'
 import { qualityText } from '../../../public/assets/js/player.js'
 import { esc, icon } from '../../../public/assets/js/util.js'
@@ -85,10 +84,10 @@ export function tileControls(engineTile: EngineTile) {
   $('.p-fwd').addEventListener('click', () => multi.seekBy(key, 10))
   $('.p-pip').addEventListener('click', () => void togglePiP(video))
   $('.p-fs').addEventListener('click', () => void toggleFullscreen(el, video))
-  // the engine takes a click on the tile as asking for its sound, and a double one for fullscreen
+  // the engine takes a click on the tile as asking for its sound, a double one for fullscreen
   for (const event of ['click', 'dblclick']) root.addEventListener(event, (e) => e.stopPropagation())
 
-  // the first click gives the sound, then it pauses like the player
+  // the first click only gives the sound
   el.addEventListener('click', (e) => {
     if (e.target instanceof Element && e.target.closest('[data-mt]')) return
     if (isTouch()) return
@@ -125,7 +124,6 @@ function name(button: HTMLElement, label: string) {
   button.setAttribute('aria-label', t(label))
 }
 
-// one listener for every tile: removed ones drop out by themselves
 const retranslate = new Map<HTMLElement, () => void>()
 subscribeLang(() => {
   for (const [el, run] of retranslate) {
@@ -134,7 +132,6 @@ subscribeLang(() => {
   }
 })
 
-/** shown while the pointer moves, like the player. on touch a tap shows or hides them */
 function visibility({ root, video, isAudible, $ }: Tile, el: HTMLElement) {
   let timer = 0
   const hide = () => {
@@ -161,7 +158,6 @@ function visibility({ root, video, isAudible, $ }: Tile, el: HTMLElement) {
   return show
 }
 
-/** one level for all of them, the player's. raising it on a silent tile gives it the sound */
 function volume({ key, video, isAudible, $ }: Tile) {
   const { prefs, savePrefs } = playerPrefs()
   const slider = $<HTMLInputElement>('.p-vol')
@@ -193,7 +189,7 @@ function volume({ key, video, isAudible, $ }: Tile) {
   }
 }
 
-/** the video only jumps on release: a jump per move would keep reloading */
+// jumps only on release: a jump per move would keep reloading
 function progress({ key, video, root, length, $ }: Tile, showUI: () => void) {
   const bar = $('.p-progress')
   const tip = $('.p-tip')
@@ -259,7 +255,7 @@ function progress({ key, video, root, length, $ }: Tile, showUI: () => void) {
   })
 }
 
-/** quality, and speed for recorded videos. in the top layer: a small tile would clip it */
+// in the top layer: a small tile would clip it
 function gear({ key, video, isVod, $ }: Tile) {
   const menu = $('.p-menu')
   const button = $('.p-quality')
@@ -275,7 +271,7 @@ function gear({ key, video, isVod, $ }: Tile) {
       + (isVod ? `<div class="p-menu-title">${esc(t('speed'))}</div>${SPEEDS.map((s) => option(`data-s="${s}"`, speed(s), s === video.playbackRate)).join('')}` : '')
   }
   button.addEventListener('click', (e) => {
-    // ours instead of the browser's: the pages are measured right after filling, once visible
+    // opened by hand: the pages are measured right after filling, once visible
     e.preventDefault()
     if (menu.matches(':popover-open')) return menu.hidePopover()
     fill()
@@ -295,7 +291,6 @@ function gear({ key, video, isVod, $ }: Tile) {
   })
 }
 
-/** over the gear, or under it when there is more room */
 function place(menu: HTMLElement, button: HTMLElement) {
   const r = button.getBoundingClientRect()
   const { clientWidth: width, clientHeight: height } = document.documentElement
@@ -309,7 +304,7 @@ function place(menu: HTMLElement, button: HTMLElement) {
   })
 }
 
-/** safari on iPhone has its own names for these two */
+// Safari on iPhone has its own names for these two
 type AppleVideo = HTMLVideoElement & {
   webkitPresentationMode?: string
   webkitSetPresentationMode?: (mode: string) => void

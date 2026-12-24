@@ -12,7 +12,6 @@ import { PATHS } from '../router'
 
 const streamId = (s: Stream) => s.login
 
-/** /directory/category/just-chatting */
 export function CategoryPage({ slug, followed }: { slug: string; followed: Async<Channel[]> }) {
   const findCategory = useCallback(() => getCategoryBySlug(slug), [slug])
   const category = useAsync(findCategory)

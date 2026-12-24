@@ -1,4 +1,3 @@
-// the engine's multi-live (multi.js): it plays the tiles. the page around them is ours
 import { useSyncExternalStore } from 'react'
 import * as multi from '../../../public/assets/js/multi.js'
 import { rememberVideo, savedProgress, saveProgress } from '../engine'
@@ -13,12 +12,11 @@ import { tileHeader, type TileOwner } from './tile-header'
 
 export const MAX_TILES = multi.MULTI_MAX as number
 
-/** a stream, or a recorded video when `vod` is set */
 export type Tile = {
-  /** what the address says: the login, or v:<video> */
+  /** as in the address: the login, or v:<video> */
   key: string
   vod: string
-  /** '' for a video whose channel is not known yet */
+  /** empty while the channel of a video is not known */
   login: string
   name: string
   avatar?: string
@@ -28,7 +26,6 @@ export type Tile = {
 type Entry = { vod?: string; login?: string; channel?: string; name: string; title?: string }
 type Meta = { title: string; lengthSeconds: number; previewThumbnailURL: string; owner: { displayName: string } | null } | null
 
-/** by key. the engine only knows the names */
 const owners = new Map<string, TileOwner & { title: string }>()
 const videos = new Map<string, HTMLVideoElement>()
 
@@ -54,7 +51,6 @@ function update(next: Partial<MultiState>) {
   mediaKeys()
 }
 
-/** they go to the one that sounds */
 function mediaKeys() {
   const tile = state.tiles.find((x) => x.key === state.audible)
   const video = videos.get(state.audible)
@@ -70,7 +66,7 @@ function mediaKeys() {
 
 export const useMulti = () => useSyncExternalStore(subscribe, () => state)
 
-/** one for the whole visit, like the player. the engine looks for it by id, so it never leaves the page */
+// the engine looks for it by id, so it never leaves the page
 const root = document.createElement('div')
 root.id = 'multi'
 root.hidden = true
@@ -81,7 +77,6 @@ const SAVE_EVERY_S = 5
 const lastSave = new Map<string, number>()
 const timeListeners = new Set<(key: string, seconds: number) => void>()
 
-/** each second a recorded video plays, for its chat */
 export function onTileTime(fn: (key: string, seconds: number) => void) {
   timeListeners.add(fn)
   return () => { timeListeners.delete(fn) }
@@ -124,7 +119,6 @@ export function startMulti() {
   new ResizeObserver(remember).observe(grid)
 }
 
-/** puts the tiles in host and returns its cleanup */
 export function mountMulti(host: HTMLElement) {
   host.append(root)
   return () => {
@@ -134,7 +128,7 @@ export function mountMulti(host: HTMLElement) {
   }
 }
 
-/** plays the videos of an address, or the saved ones when it has none */
+/** without videos it plays the saved ones */
 export function showMulti(videos: string[]) {
   const wanted = videos.map((v) => v.replace(/~.*/, '')).join()
   if (multi.isOpen() && (!wanted || wanted === state.tiles.map((x) => x.key).join())) return
@@ -142,22 +136,19 @@ export function showMulti(videos: string[]) {
   else multi.open()
 }
 
-/** adds a live channel, or takes it out */
 export const toggleChannel = multi.toggle as (login: string, name: string) => void
-/** a channel, or a video's link or number. false when it is neither */
+/** takes a channel, or a video's link or number. false when it is neither */
 export const addToMulti = multi.addInput as (text: string) => boolean
-/** gives a tile the sound */
 export const listenTo = multi.setAudible as (key: string) => void
 /** with the time of each recorded video */
 export const multiLink = multi.shareUrl as () => string
-/** where a recorded video is, in seconds */
+/** in seconds */
 export const tilePosition = (tile: Tile) => multi.positionOf({ vod: tile.vod }) as number
 
 const LABELS = { sound: 'unmute', earlier: 'multi_earlier', watch: 'multi_open', remove: 'multi_remove' }
 
 const isStill = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
-/** names and animates what the engine draws */
 function dress() {
   for (const [action, label] of Object.entries(LABELS)) {
     for (const button of grid.querySelectorAll<HTMLElement>(`[data-mt="${action}"]`)) {
@@ -177,12 +168,11 @@ function dress() {
 }
 
 let places = new Map<Element, DOMRect>()
-/** its place in the layout: another animation may still be moving it (lib/glide.ts) */
+// not the rect: another animation may still be moving it (lib/glide.ts)
 const placeOf = (el: HTMLElement) => new DOMRect(el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight)
 const measure = () => new Map([...grid.children].map((el) => [el, placeOf(el as HTMLElement)] as const))
 function remember() { places = measure() }
 
-/** tiles travel from where they were to their new place */
 function glide() {
   const before = places
   remember()

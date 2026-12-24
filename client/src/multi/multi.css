@@ -1,18 +1,16 @@
-/* our look for the engine's mosaic. its tiles are drawn by multi.js */
+/* our look for the tiles multi.js draws */
 
-/* ── mosaic ── */
-/* the grid takes the shape its 16:9 tiles need, as large as it fits */
+/* mosaic */
+/* --shape is the one its 16:9 tiles need */
 #multi { display: grid; place-content: center; height: 100%; }
 #multi[hidden] { display: none; }
 .multi-grid { --shape: 16 / 9; display: grid; gap: 8px; aspect-ratio: var(--shape); grid-auto-rows: minmax(0, 1fr); }
 .multi-grid.n3, .multi-grid.n4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 
-/* one column of two, or a large one over two */
 .multi-grid.n2 { --shape: 8 / 9; }
 .multi-grid.n3 { --shape: 32 / 27; grid-template-rows: minmax(0, 2fr) minmax(0, 1fr); }
 .multi-grid.n3 .mtile:first-child { grid-column: span 2; }
 
-/* 5 and 7: a column of large ones beside one of small ones. the rest are even */
 .multi-grid:is(.n5, .n7, .n8) { grid-auto-flow: dense; }
 .multi-grid.n5 { --shape: 40 / 27; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 .multi-grid.n5 .mtile { grid-area: auto / 2 / span 2; }
@@ -27,7 +25,6 @@
 @media (max-width: 63.98rem) {
   #multi { grid-template-columns: 100%; justify-items: center; }
   .multi-grid { width: min(100%, 70dvh * var(--shape)); gap: 4px; }
-  /* without the chat there is room for one under the other */
   .multi-host[data-chat='false'] #multi { height: auto; }
   .multi-host[data-chat='false'] .multi-grid { width: 100%; aspect-ratio: auto; grid-template: none; }
   .multi-host[data-chat='false'] .mtile:nth-child(n) { grid-area: auto; aspect-ratio: 16 / 9; }
@@ -35,7 +32,6 @@
 @media (min-width: 64rem) {
   .multi-host { flex: 1; container-type: size; }
   .multi-grid { width: min(100cqw, 100cqh * var(--shape)); }
-  /* wide: side by side, or a large one beside two */
   @container (min-aspect-ratio: 16 / 9) {
     .multi-grid.n2 { --shape: 32 / 9; grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .multi-grid.n3 { --shape: 8 / 3; grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 2fr) minmax(0, 1fr); }
@@ -45,7 +41,7 @@
     .multi-grid.n5 .mtile:nth-child(-n + 2) { grid-area: auto / span 3; }
     .multi-grid.n6 { --shape: 8 / 3; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
-  /* these fill less than half of a window like most when stacked in two columns */
+  /* in two columns these fill less than half of a common window */
   @container (min-aspect-ratio: 3 / 2) {
     .multi-grid.n7 { --shape: 64 / 27; grid-template-columns: minmax(0, 3fr) minmax(0, 3fr) minmax(0, 2fr); }
     .multi-grid.n7 .mtile { grid-area: auto / 3 / span 2; }
@@ -57,20 +53,19 @@
   }
 }
 
-/* ── bar ── */
+/* bar */
 .slot-in { animation: slot-in 200ms var(--ease-out-strong); }
 @keyframes slot-in { from { opacity: 0; scale: 0.8; } }
 @media (prefers-reduced-motion: reduce) { .slot-in { animation: none; } }
 
-/* ── with no videos ── */
-/* the pieces settle one after another, then the one that sounds hovers over its place */
+/* with no videos */
 .iso-in { animation: iso-in 500ms var(--resize-ease) calc(var(--i) * 70ms) backwards; }
 .iso-float { animation: iso-float 4s ease-in-out 700ms infinite alternate; translate: 0 -14px; }
 @keyframes iso-in { from { opacity: 0; translate: 0 -24px; } }
 @keyframes iso-float { to { translate: 0 -22px; } }
 @media (prefers-reduced-motion: reduce) { .iso-in, .iso-float { animation: none; } }
 
-/* ── tile ── */
+/* tile */
 .mtile {
   position: relative; min-width: 0; min-height: 0; overflow: hidden; container-type: inline-size;
   border-radius: 12px; background: #000; color: #fff; cursor: pointer;
@@ -91,14 +86,13 @@
   transition: box-shadow 150ms ease;
 }
 .mt-photo img { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
-/* the violet one is the one you hear */
 .mtile.audible:not(:only-child) .mt-photo { box-shadow: 0 0 0 2px rgb(0 0 0 / 0.6), 0 0 0 4px var(--color-accent-hi); }
 .mt-who { display: grid; min-width: 0; max-width: 440px; text-shadow: 0 1px 2px rgb(0 0 0 / 0.6); }
 .mt-who > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mt-name { font-weight: 500; }
 .mt-title { font-size: 12px; line-height: 16px; color: rgb(255 255 255 / 0.8); }
 .mt-title:empty { display: none; }
-/* only on the tv, which has no volume of its own: tv.css */
+/* only on the tv, which has no volume of its own (tv.css) */
 .mt-sound {
   display: none; place-items: center; flex: none; width: 56px; height: 56px; border-radius: 10px;
   transition: color 150ms ease;
@@ -108,14 +102,13 @@
 .mt-top .pill { flex: none; padding: 2px 6px; border-radius: 6px; background: rgb(0 0 0 / 0.5); font-size: 12px; }
 /* as tall as the buttons, so nothing moves when they go */
 .mt-gap { flex: 1; height: 36px; }
-/* same as the player's .p-btn, under them */
+/* same as the player's .p-btn */
 .mt-btns { display: flex; gap: 2px; }
 .mtile .icon-btn {
   display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 999px; color: rgb(255 255 255 / 0.86);
   transition: background-color 150ms ease, color 150ms ease, transform 160ms var(--ease-out-strong);
 }
 .mtile .icon-btn:active { transform: scale(0.96); }
-/* the first one is already in front */
 .mtile:first-child [data-mt='earlier'] { display: none; }
 
 .mt-state {
@@ -133,26 +126,25 @@
   animation: var(--animate-spin);
 }
 
-/* ── controls ── */
-/* the player's own, drawn over the engine's video. clicks elsewhere are for the tile */
+/* controls */
+/* clicks elsewhere are for the tile */
 .mtile .player { z-index: 1; background: none; user-select: none; }
 .mtile .player, .mtile .player .p-ui { pointer-events: none; }
 .mtile .player:is(.ui, .paused) :is(.p-bottom, .p-big) { pointer-events: auto; }
 .mtile .player .p-bottom { left: 8px; right: 8px; bottom: 2px; }
 .mtile .player .p-big { width: 52px; height: 52px; }
 .mtile:has(> .player:not(.ui, .paused)) { cursor: none; }
-/* nothing to control behind an error. over a finished video, the bar still goes back */
+/* a finished video keeps its bar, to go back */
 .mt-state:has([data-mt='retry']) ~ .player { display: none; }
 .mt-state:not([hidden]) ~ .player .p-big { display: none; }
 .mtile .player .p-menu {
   position: fixed; inset: auto; margin: 0; width: min(312px, 100vw - 24px); color: var(--color-fg); animation: none;
 }
 
-/* whose it is stays in view, the buttons come with the controls */
 .mt-btns { transition: opacity 150ms ease; }
 .mtile:has(> .player:not(.ui, .paused)) .mt-btns { position: absolute; right: 8px; opacity: 0; pointer-events: none; }
 
-/* narrow tiles: first out go what the keys and the double click already do */
+/* narrow tiles */
 .mtile .player .p-bar { height: 40px; }
 @container (max-width: 456px) { .mtile .icon-btn { width: 34px; margin-inline: -1px; } }
 @container (max-width: 280px) {

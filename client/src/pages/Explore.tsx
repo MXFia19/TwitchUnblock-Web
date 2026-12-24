@@ -15,7 +15,6 @@ import { EXPLORE_SORTS, PATHS, type ExploreRoute } from '../router'
 
 type Props = { route: ExploreRoute; followed: Async<Channel[]> }
 
-/** /directory: categories. /directory/all: live channels */
 export function Explore({ route, followed }: Props) {
   const { tab, sort } = route
   const tabs = [
@@ -30,7 +29,6 @@ export function Explore({ route, followed }: Props) {
         <div className="min-w-0 flex-1"><Tabs tabs={tabs} label={ui('explore')} /></div>
         <SortButton sorts={EXPLORE_SORTS[tab]} value={sort} hrefOf={tab === 'live' ? PATHS.live : PATHS.categories} />
       </div>
-      {/* another order is another list */}
       {tab === 'live'
         ? <LiveChannels key={sort} sort={sort as StreamSort} followed={followed} />
         : <Categories key={sort} isByName={sort === 'NAME'} />}
