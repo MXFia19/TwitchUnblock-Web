@@ -1,12 +1,10 @@
-// gear menu, one row per setting. the engine writes a flat panel each time it opens: this
-// splits it into pages and keeps its buttons
+// splits the engine's flat panel into pages, keeping its buttons
 import { ICONS, type IconName } from '../icons'
 import { hoverBackground } from '../lib/hoverBackground'
 import type { EnginePlayer } from './engine-player'
 
 type Section = { kind: string; label: string; value: string; hint: string; nodes: Element[] }
 
-/** each section, by the data-* of its buttons */
 const SECTION_ICONS: Record<string, IconName> = {
   q: 'sliders-horizontal', comp: 'audio-lines', sleep: 'moon', s: 'gauge', src: 'radio', goto: 'clock',
 }
@@ -40,7 +38,6 @@ export function settingsMenu(menu: HTMLElement, player: EnginePlayer) {
   }, true)
 }
 
-/** splits the panel every time it is filled. without a player it has no compressor */
 export function pagedMenu(menu: HTMLElement, player?: EnginePlayer) {
   const observer = new MutationObserver(() => {
     // chapters share the panel but are a single list
@@ -51,7 +48,6 @@ export function pagedMenu(menu: HTMLElement, player?: EnginePlayer) {
 }
 
 function build(menu: HTMLElement, player?: EnginePlayer) {
-  // rows that open a list first, the switch last
   const sections = readSections(menu).sort((a, b) => Number(a.kind === 'comp') - Number(b.kind === 'comp'))
   const report = menu.querySelector('[data-report]')
   const pages = document.createElement('div')
@@ -94,7 +90,6 @@ function build(menu: HTMLElement, player?: EnginePlayer) {
   show(root)
 }
 
-/** the rows of a page, with the gliding background */
 function listOf(rows: Element[]) {
   const list = document.createElement('div')
   list.className = 'relative isolate'
@@ -111,7 +106,7 @@ function backRow(label: string, onBack: (byKeyboard: boolean) => void) {
   return row
 }
 
-/** the engine listens to its data-report */
+// the engine listens to its data-report
 function reportRow(label: string) {
   const row = button('menuitem', svg('bug', 'size-[18px] text-muted'))
   row.dataset.report = '1'
@@ -120,7 +115,6 @@ function reportRow(label: string) {
   return row
 }
 
-/** does not close the menu */
 function compressorRow(s: Section, player: EnginePlayer) {
   let isOn = s.nodes.some((n) => n.matches('[data-comp="1"].on'))
   const row = button('menuitemcheckbox', svg(SECTION_ICONS.comp, 'size-[18px] text-muted'))
@@ -146,14 +140,13 @@ function compressorRow(s: Section, player: EnginePlayer) {
   return row
 }
 
-/** a title, and what follows until the next one */
 function readSections(menu: HTMLElement): Section[] {
   const sections: Section[] = []
   for (const el of [...menu.children]) {
-    // settings are elsewhere here, and the report gets its own row
+    // its settings are elsewhere here, and the report gets its own row
     if (el.matches('.p-menu-report')) continue
     if (el.matches('.p-menu-title')) {
-      // "Sleep timer · 25 min": name and what is left
+      // "Sleep timer · 25 min"
       const [label = '', value = ''] = (el.textContent ?? '').split(' · ')
       sections.push({ kind: '', label, value, hint: el.getAttribute('title') ?? '', nodes: [] })
       continue
@@ -175,7 +168,6 @@ function readSections(menu: HTMLElement): Section[] {
   return sections
 }
 
-/** a quality this live lacks, with the reason under it. pressing it goes to the fix, if there is one */
 function missingRow(quality: Element, note: Element) {
   const fix = note.querySelector('button')
   const row = button('menuitem', '')
@@ -189,7 +181,6 @@ function missingRow(quality: Element, note: Element) {
   return row
 }
 
-/** an engine button, styled like the language options */
 function asOption(b: HTMLButtonElement) {
   const isOn = b.matches('.on')
   const label = b.textContent?.trim() ?? ''

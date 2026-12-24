@@ -2,11 +2,10 @@ import { cssEase, isStill } from '../chat/chat-motion'
 import { cssMs } from '../lib/cssMs'
 import type { EnginePlayer } from './engine-player'
 
-/** as long as letting go of the button takes */
+// as long as the release of .p-live in player-skin.css
 const RELEASE_MS = 160
 
-/** the live badge. at the live edge it only says so. behind, it goes back once the press is over:
- *  jumping can hold the page for a moment, and the button would freeze halfway */
+// goes back once the press is over: jumping can hold the page and freeze the button halfway
 export function liveBadge(root: HTMLElement, player: EnginePlayer) {
   const badge = root.querySelector<HTMLElement>('.p-live.live-only')
   if (!badge) return
@@ -23,7 +22,7 @@ export function liveBadge(root: HTMLElement, player: EnginePlayer) {
     timer = window.setTimeout(() => { if (player.video.src === src) engine.goLive() }, isStill() ? 0 : RELEASE_MS)
   }, { capture: true })
 
-  // card resize (01): the time comes and goes with the width
+  // card resize (01)
   const onTime = engine.onTime.bind(player)
   engine.onTime = () => {
     const wasBehind = badge.classList.contains('behind')

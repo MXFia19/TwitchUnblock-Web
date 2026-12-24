@@ -3,7 +3,6 @@ import { navigate, PATHS } from '../router'
 import type { LiveInfo } from '../engine'
 import type { EnginePlayer } from './engine-player'
 
-/** the live each recording was opened from */
 let left = { id: '', login: '' }
 
 export function rewindTo(player: EnginePlayer, { login, stream }: LiveInfo) {

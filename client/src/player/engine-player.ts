@@ -1,4 +1,3 @@
-// the engine's player (player.js), minimally typed
 import { applyStatic as rawApplyStatic } from '../../../public/assets/js/i18n.js'
 import { Player as RawPlayer } from '../../../public/assets/js/player.js'
 import { blurIn } from '../lib/blurIn'
@@ -22,44 +21,36 @@ export type EnginePlayer = {
   links: Record<string, string>
   load: (o: { links: Record<string, string>; variants?: Record<string, unknown>; kind: 'live' | 'vod'; startAt?: number; clip?: boolean }) => void
   swapLinks: (links: Record<string, string>, variants?: Record<string, unknown>, o?: { quality?: string | null }) => void
-  /** which one serves the stream, for the ad count */
   setLiveSource: (id: string | null | undefined) => void
   liveSource: string | null
-  /** at the top of the quality menu, until the next video */
   setQualityNote: (note: QualityNote | null) => void
-  /** before another source takes over */
+  /** call it before another source takes over */
   forgetAdBreaks: () => void
-  /** over the video, and in the system's media controls */
   setHeading: (o: Heading & { game?: string }) => void
   setChapters: (list: unknown[]) => void
   setMuted: (list: unknown[]) => void
-  /** the recording of this live, once it is loaded. onRewind: seconds behind, true when it takes over */
+  /** onRewind: seconds behind, true when it takes over */
   setLiveTimeline: (o: { startedAt: number; onRewind: (behind: number) => boolean } | null) => void
-  /** a button on a video opened from its live. null hides it */
   setBackToLive: (fn: (() => void) | null) => void
-  /** real time of day, ms */
+  /** real time of day, in ms */
   setBroadcastStart: (ms: number | null) => void
   setStoryboard: (sb: unknown) => void
-  /** how far behind the video is, in seconds. the chat syncs to it */
+  /** seconds, for the chat to sync to */
   chatDelay: () => number
   /** seconds behind the broadcast */
   liveDelay: () => number
   togglePlay: () => void
   seekBy: (seconds: number) => void
   togglePiP: () => void
-  /** saves it and applies it */
   setCompressor: (on: boolean) => void
   closeMenu: () => void
-  /** engine, quality, source and how playback is going, in one line */
   debugInfo: () => string
-  /** writes how playback is going to the error log */
+  /** writes to the error log */
   flushHealth: () => void
-  /** short message over the video */
   flash: (text: string) => void
   showUI: () => void
-  /** stops loading, once the stream ends */
   stop: () => void
-  /** the engine can load another video later */
+  /** it can load another video later */
   destroy: () => void
 }
 
@@ -69,19 +60,17 @@ type Hooks = {
   onTime?: (seconds: number, duration: number) => void
   /** true when another source took over */
   onWorkerDown: (base: string) => boolean
-  /** seconds left of an ad break in the stream, 0 once it ends */
+  /** seconds left, 0 once it ends */
   onAdState?: (left: number) => void
-  /** playlist of an address that only the extension can read (hq.js) */
+  /** for addresses that only the extension can read (hq.js) */
   accountText?: (url: string) => Promise<string>
-  /** that stream failed. true when the usual source took over */
+  /** true when the usual source took over */
   onAccountFatal?: () => boolean
   /** no new segments. true when another source took over */
   onHalted?: () => boolean
-  /** the stream has to start over */
   onReload?: () => void
   isChatOpen: () => boolean
   onToggleChat: () => void
-  /** button and the t key */
   onTheatre: () => void
 }
 
@@ -93,23 +82,20 @@ const applyStatic = rawApplyStatic as (root: ParentNode) => void
 
 const noop = () => {}
 
-// the player never drops its document listeners, so one instance moves between pages. `active`
-// is who holds it now
+// the engine never drops its document listeners, so one player moves between pages
 let shared: { root: HTMLElement; player: EnginePlayer } | null = null
 let active: Hooks | null = null
 
-/** with a button focused, Space presses it and does not pause */
 const isSpaceForControl = () => {
   const key = (window.event as KeyboardEvent | undefined)?.key
   return key === ' ' && Boolean(document.activeElement?.matches(':is(a[href], button, select, summary, [role="button"]):focus-visible'))
 }
 
-/** in a menu, a list or a dialog, the keys are its own */
 const isInMenu = () => Boolean(document.activeElement?.closest('select, [popover]') || document.querySelector('dialog[open]'))
 
 const areKeysActive = () => active !== null && !isSpaceForControl() && !isInMenu()
 
-/** callbacks the engine calls without `?.` get a safe default */
+// the engine calls some of these without `?.`: they need a default
 function createShared() {
   const root = document.createElement('div')
   const player = new Player(root, {
@@ -117,7 +103,6 @@ function createShared() {
     get fullscreenTarget() { return active?.fullscreenTarget },
     keysActive: areKeysActive,
     isChatOpen: () => active?.isChatOpen() ?? false,
-    // full screen shows the video alone
     onToggleChat: () => { if (!document.fullscreenElement) active?.onToggleChat() },
     onTheatre: () => active?.onTheatre(),
     hqText: (url: string) => active?.accountText?.(url) ?? Promise.reject(new Error('hq: none')),
@@ -149,7 +134,7 @@ function createShared() {
   return { root, player }
 }
 
-/** texts the engine writes by state: quality, pause and sound */
+// texts the engine writes by state, which applyStatic cannot reach
 function translateControls(player: EnginePlayer) {
   const engine = player as EnginePlayer & Record<'updateQualityLabel' | 'syncPlay' | 'syncVolume', () => void>
   engine.updateQualityLabel()
@@ -157,13 +142,13 @@ function translateControls(player: EnginePlayer) {
   engine.syncVolume()
 }
 
-/** once playing, a short drop shows no spinner. a new stream shows it at once */
+// once playing, a short drop shows no spinner
 function spinnerPatience(root: HTMLElement, video: HTMLVideoElement) {
   video.addEventListener('playing', () => root.classList.add('has-played'))
   video.addEventListener('emptied', () => root.classList.remove('has-played'))
 }
 
-/** it opens over the speaker, where the tooltip would be. letting go gives the keys back */
+// it opens where the tooltip would be. letting go gives the keys back
 function volumeSlider(root: HTMLElement) {
   const slider = root.querySelector<HTMLInputElement>('.p-vol')
   if (!slider?.parentElement) return
@@ -171,7 +156,6 @@ function volumeSlider(root: HTMLElement) {
   slider.addEventListener('pointerup', () => slider.blur())
 }
 
-/** what is playing goes where its heading goes */
 function mediaKeys(player: EnginePlayer) {
   const { video } = player
   const setHeading = player.setHeading.bind(player)
@@ -190,16 +174,14 @@ function mediaKeys(player: EnginePlayer) {
   video.addEventListener('loadedmetadata', show)
 }
 
-/** ms: when the frame on screen went out */
+/** when the frame on screen went out, in ms */
 export const frameTime = () => Math.round(Date.now() - (shared?.player.liveDelay() ?? 0) * 1000)
 
 export const isLivePlaying = () => Boolean(active && shared?.player.kind === 'live' && !shared.player.video.paused)
 
-/** for the reports. null with no player on screen */
 export const playerReport = () => (active && shared ? shared.player.debugInfo() : null)
 export const noteHealth = () => { if (active) shared?.player.flushHealth() }
 
-/** moves the player into host and returns its cleanup */
 export function mountPlayer(host: HTMLElement, hooks: Hooks): { player: EnginePlayer; release: () => void } {
   shared ??= createShared()
   const { root, player } = shared

@@ -1,4 +1,4 @@
-// quality menu: why the live does not play as high as the channel streams it
+// why the live does not play as high as the channel streams it
 import { getStreamFormat } from '../../../public/assets/js/api.js'
 import { browserCodecs, hqMissing } from '../../../public/assets/js/hq.js'
 import { segmentProxyOn } from '../../../public/assets/js/player.js'
@@ -8,7 +8,7 @@ import { ui } from '../i18n'
 
 type Missing = { reason: string; action: string | null; q: string; codec: string }
 
-/** `label` is the quality it lacks. `action`: what fixes it, by the engine's names */
+/** `label` is the missing quality, `action` the engine's name for its fix */
 export type QualityNote = { label?: string; text: string; action?: string | null }
 
 const TEXTS = {
@@ -19,20 +19,19 @@ const TEXTS = {
 const isSourceOnly = (links: LiveLinks['links']) =>
   Object.keys(links ?? {}).filter((k) => !/^(auto|audio_only|audio)$/i.test(k)).length === 1
 
-/** `isOffered`: whether the account gets it. null when it never answered */
+/** `isOffered` is null when the account never answered */
 export async function qualityNote(login: string, links: LiveLinks['links'], isOffered: () => boolean | null): Promise<QualityNote | null> {
   const [format, codecs] = await Promise.all([getStreamFormat(login).catch(() => null), browserCodecs()])
   const missing = () => {
     const m = hqMissing({ format, hq: true, relay: segmentProxyOn(), conn: connect.state(), codecs, got: null }) as Missing | null
     if (m?.reason !== 'not_offered') return m
-    // nothing in the way but the setting, or an answer that came late
     if (!playerPrefs().prefs.higherQualities) return { ...m, reason: 'setting', action: 'player' }
     // the engine's relay action also starts the live over
     return isOffered() === false ? m : { ...m, reason: 'reload', action: 'relay' }
   }
   const first = missing()
   if (!first) return isSourceOnly(links) ? { get text() { return ui('sourceOnly') } } : null
-  // read each time the menu opens: the setting, the extension or the language may have changed
+  // getters: the setting, the extension or the language may change between openings
   return {
     label: `${first.q} (Source)`,
     get text() {

@@ -1,5 +1,4 @@
-// the live stream through the Connect extension: with your Twitch account (above 1080p, or
-// ad-free with a sub) or with your own proxies (hq.js)
+// the live through the Connect extension, with the account or the user's own proxies
 import * as api from '../../../public/assets/js/api.js'
 import { ACCOUNT_MIN_VERSION, canProxy, compareVersions, extBrowser } from '../../../public/assets/js/connect.js'
 import { browserCodecs, buildHq, HqLive, hqCanAsk } from '../../../public/assets/js/hq.js'
@@ -18,12 +17,10 @@ type Answer = Partial<Master> & { error?: string }
 type LiveOptions = ConstructorParameters<typeof HqLive>[0] & { onResume: () => void; log: (m: string) => void }
 type Ask = { deadline: number; result: Promise<Answer> }
 
-/** past this, the usual source plays */
 const ACCOUNT_WAIT_MS = 6000
 const PROXY_WAIT_MS = 8000
-/** nothing else answered: worth a longer wait */
 const LAST_RESORT_MS = 10_000
-/** the extension may still be starting along with the page */
+// the extension may still be starting
 const READY_WAIT_MS = 2500
 
 const codeOf = (e: unknown) => (e as { code?: string } | null)?.code || 'error'
@@ -32,7 +29,6 @@ const wantsAdFree = () => playerPrefs().prefs.subAdFree !== false
 const wantsHigher = () => playerPrefs().prefs.higherQualities === true
 const extension = () => connect.state() as Parameters<typeof hqCanAsk>[0]
 
-/** never fails: an error is an answer too */
 const within = (ms: number, work: Promise<Answer>): Ask => ({
   deadline: Date.now() + ms,
   result: Promise.race([
@@ -55,7 +51,6 @@ function askAccount(login: string): Ask | null {
   })())
 }
 
-/** the first one that answers. `before`: only those ahead of that source in the order */
 function askProxies(login: string, before: string | null): Ask & { slot: () => string | null } {
   let slot: string | null = null
   const ask = within(PROXY_WAIT_MS, (async () => {
@@ -79,14 +74,13 @@ function askProxies(login: string, before: string | null): Ask & { slot: () => s
   return { ...ask, slot: () => slot }
 }
 
-/** `current` is the usual source: it plays during ads, and takes over if this one fails */
+/** `current` is the usual source: it plays during ads and takes over if this one fails */
 export function accountStream(player: EnginePlayer, login: string, current: LiveLinks, isCurrent: () => boolean) {
   let live: HqLive | null = null
   let created: HqLive | null = null
   let account: Ask | null = null
-  // whether its list goes above 1080p. null: it never came
   let isHigherOffered: boolean | null = null
-  // choosing a source again drops what was still being asked
+  // a new choice drops what was still being asked
   let turn = 0
   let isLatest = isCurrent
   const startTurn = () => {
@@ -111,7 +105,7 @@ export function accountStream(player: EnginePlayer, login: string, current: Live
       player,
       playlist: (id: string) => connect.request<{ playlist: string }>('hq.playlist', { id }).then((d) => d.playlist),
       renew: () => o.again().then((m) => buildHq(m.variants, codecs, o.opts)),
-      // an ad break long after the start: those links may have expired
+      // by a late ad break those links may have expired
       refreshAdFree: () => getLive(login).then((l) => {
         if (!hasLinks(l) || !isCurrent()) return null
         return { ...Object.assign(current, { variants: {} }, l) }
@@ -156,7 +150,6 @@ export function accountStream(player: EnginePlayer, login: string, current: Live
     return play({ master: got as Master, opts: { any: true, maxHeight: 0 }, source: id, again, deadline: ask.deadline })
   }
 
-  /** with its ads, unless the account has none */
   const playLastResort = async () => {
     await connectReady(READY_WAIT_MS)
     if (!hqCanAsk(extension())) return false
@@ -173,16 +166,13 @@ export function accountStream(player: EnginePlayer, login: string, current: Live
   player.video.addEventListener('play', onPlay)
 
   return {
-    /** what it plays, if anything. null: the usual source does */
     get live() { return live },
     isHigherOffered: () => isHigherOffered,
-    /** at once, while the usual source is found */
     ask: () => { account = askAccount(login) },
-    /** ad-free account, own proxy, account above 1080p. with no usual source, whatever answers */
     async choose() {
       startTurn()
       const isAlone = !hasLinks(current)
-      // in chrome a proxy serves the whole browser, the account's playlists too: that one first
+      // in Chrome a proxy also catches the account's playlists: the account goes first
       const isFirefox = extBrowser(extension()) === 'firefox'
       const proxies = isFirefox ? askProxies(login, current.source ?? null) : null
       if (await playAccount(true)) return
@@ -191,14 +181,13 @@ export function accountStream(player: EnginePlayer, login: string, current: Live
       if (isAlone) await playLastResort()
       else await playAccount(false)
     },
-    /** a source was chosen by hand: it wins over the account. false: the usual one plays, or a later choice does */
+    /** false when the usual source plays, or a later choice does */
     async restart(isProxyWanted: boolean) {
       const isWanted = startTurn()
       const isProxied = isProxyWanted && (await playProxy(askProxies(login, null)))
       if (isWanted() && !isProxied) leave()
       return isProxied
     },
-    /** the usual links changed. true when it deals with it */
     update: () => {
       live?.updateAdFree({ ...current })
       return live !== null
@@ -207,7 +196,7 @@ export function accountStream(player: EnginePlayer, login: string, current: Live
     onFatal: () => {
       if (!live) return false
       if (live.onFatal()) return true
-      // hq.js stays put when the usual source is twitch, which has ads too: better than nothing
+      // hq.js stays put when the usual source is Twitch, which has ads too: better than nothing
       if (!hasLinks(current)) return false
       leave()
       player.swapLinks(current.links, current.variants)

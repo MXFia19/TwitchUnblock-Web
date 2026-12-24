@@ -1,13 +1,10 @@
-// media keys, headphones, the lock screen and the system's media controls
-
 export type Heading = { name?: string; title?: string; avatar?: string }
 
 type Controls = {
   video: HTMLVideoElement
-  /** through the engine: it tells a pause you asked for from a stall */
+  /** through the engine, which tells a wanted pause from a stall */
   toggle: () => void
   seekBy?: (seconds: number) => void
-  /** not in a stream: there is nowhere to drag it to */
   seekTo?: (seconds: number) => void
 }
 

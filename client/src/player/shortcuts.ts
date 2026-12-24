@@ -1,14 +1,11 @@
-// keys the engine's player lacks, after Emil Kowalski's list: chained 5 s skips, volume level,
-// i for picture in picture
+// keys the engine's player lacks, after Emil Kowalski's list
 import { icon } from '../../../public/assets/js/util.js'
 import type { EnginePlayer } from './engine-player'
 
 const SKIP_S = 5
-/** closer than this, presses add up to one skip */
 const CHAIN_MS = 800
 const LEVEL_MS = 900
 
-/** isActive: the same check the engine uses for its keys */
 export function addShortcuts(root: HTMLElement, player: EnginePlayer, isActive: () => boolean) {
   const skip = chainedSkip(player)
   const showLevel = volumeLevel(root, player.video)
@@ -37,7 +34,6 @@ export function addShortcuts(root: HTMLElement, player: EnginePlayer, isActive: 
   })
 }
 
-/** in the same direction the message adds up: 5, 10, 15… */
 function chainedSkip(player: EnginePlayer) {
   let total = 0
   let lastAt = 0

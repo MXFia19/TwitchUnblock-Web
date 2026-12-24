@@ -1,4 +1,4 @@
-/* our look for the engine's player. loads after player-base.css */
+/* loads after player-base.css */
 
 .player { font-family: var(--font-sans); }
 
@@ -7,11 +7,11 @@
 /* theatre needs the chat beside it (lg) */
 @media (max-width: 63.99rem) { .player .p-theatre { display: none; } }
 
-/* ── controls ── */
-/* straight on the video. the gradient ends near black, so they read on bright scenes */
+/* controls */
+/* ends near black, so the controls read on bright scenes */
 .player .p-shade { background: linear-gradient(to top, rgb(0 0 0 / 0.88), rgb(0 0 0 / 0.7) 52px, rgb(0 0 0 / 0.28) 100px, transparent 150px); }
 .player .p-bottom { left: 12px; right: 12px; bottom: 6px; padding: 0; }
-/* live: pause, volume and the badge. skipping stays on the arrows and double tap */
+/* live: skipping stays on the arrows and double tap */
 .player[data-kind='live'] :is(.p-back, .p-fwd, .p-latency, .p-progress) { display: none; }
 .player .p-bar { height: 44px; gap: 2px; padding: 0; }
 .player .p-btn {
@@ -25,25 +25,22 @@
 }
 .player .p-play { color: #fff; }
 
-/* played in white: violet is for what is active */
 :fullscreen .p-chat { display: none; }
 .player .p-progress { height: 16px; margin: 4px 6px 0; }
 .player .p-played { background: #fff; }
 .player .p-knob { background: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.2); }
 
-/* scaleY instead of height: no layout */
 .player .p-track { transition: transform 150ms var(--ease-out-strong); }
 .player .p-progress:hover .p-track { height: 4px; }
 @media (hover: hover) and (pointer: fine) {
   .player .p-progress:hover .p-track { transform: scaleY(1.5); }
 }
 
-/* fixed-width digits */
 .player :is(.p-time, .p-latency, .p-q-speed) {
   font-variant-numeric: tabular-nums;
 }
 
-/* live badge: raised, with half a pixel of light on top. behind live it dims */
+/* live badge */
 .player .p-live {
   height: 28px; margin-left: 6px; padding: 0 12px; border-radius: 999px;
   background: linear-gradient(to bottom, var(--color-raised), var(--color-bg));
@@ -52,7 +49,6 @@
   font-size: 12px; font-weight: 500;
   overflow: hidden; transition: color 150ms ease, transform 160ms var(--ease-out-strong);
 }
-/* a button only when there is a live to go back to */
 .player:not(.paused) .p-live:not(.behind) { cursor: default; }
 .player.paused .p-live:active, .player .p-live.behind:active { transform: scale(0.96); }
 .player .p-live .dot { flex-shrink: 0; width: 7px; height: 7px; background: var(--color-live); transition: background-color 150ms ease; }
@@ -63,10 +59,9 @@
 }
 .player .p-latency { margin-left: 8px; font-size: 12px; color: rgb(255 255 255 / 0.5); }
 
-/* chapters: the list and its arrow */
 .player .p-chapters:not([hidden]) { display: flex; width: auto; gap: 4px; padding: 0 8px; }
 
-/* the gear alone: the quality is in its menu. only a changed speed shows beside it */
+/* the quality is in the menu: only a changed speed shows beside the gear */
 .player .p-q-label { display: none; }
 .player .p-quality { gap: 6px; padding: 0; justify-content: center; }
 .player .p-quality:has(.p-q-speed:not(:empty)) { width: auto; padding: 0 8px; }
@@ -79,13 +74,11 @@
   transition: opacity 200ms ease-out, transform 200ms var(--ease-out-strong), visibility 200ms, background-color 150ms ease;
 }
 .player .p-big:active { transform: translate(-50%, -50%) scale(0.96); }
-/* grows in on pause and shrinks away on play */
 @media (pointer: fine) {
   .player:not(.paused) .p-big { display: grid; visibility: hidden; opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
 }
 
-/* the bar follows the width of the video, not the window's: next to the sidebar and
-   the chat it can be as narrow as on a phone */
+/* the video's width, not the window's: the sidebar and the chat can leave it narrow */
 .player .p-bar { container: player-bar / inline-size; }
 /* room for the way back to the live: the arrow keys still skip */
 @container player-bar (max-width: 700px) {
@@ -103,9 +96,8 @@
   .player .p-btn:not(.p-chapters) { width: 34px; margin-inline: -1px; }
 }
 
-/* ── volume ── */
-/* rises from the speaker. a normal range on its side: vertical ones need newer browsers, so
-   here right is up */
+/* volume */
+/* a range on its side, since vertical ones need newer browsers: right is up */
 .player .p-vol { display: none; }
 @media (hover: hover) and (pointer: fine) {
   .player .p-volume { position: relative; }
@@ -131,12 +123,10 @@
   .player .p-vol::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #fff; }
 }
 
-/* icon swap: both icons share the spot */
 .player :is(.p-play, .p-big, .p-mute) { display: grid; place-items: center; }
 .player .p-btn > svg, .player .p-big > svg { grid-area: 1 / 1; }
 
-/* ── gear menu and chapters ── */
-/* same surface as the account menu */
+/* gear menu and chapters */
 .player .p-menu {
   right: 12px; bottom: 60px;
   width: 312px; max-height: calc(100% - 84px);
@@ -147,7 +137,6 @@
   backdrop-filter: none; -webkit-backdrop-filter: none;
   overscroll-behavior: contain;
 }
-/* the box follows the height of the page in view */
 .player .p-pages { overflow: hidden; border-radius: 10px; }
 .player .p-pages .p-page { inset: 0 0 auto; }
 
@@ -159,7 +148,7 @@
 .player .p-menu > button.on { font-weight: 500; }
 .player .p-menu > button.on .ic { color: var(--color-accent-hi); }
 
-/* on phones the video is too short: the menu opens at the bottom of the screen */
+/* on phones the video is too short for the menu */
 @media (max-width: 520px) {
   .player .p-menu, .player .p-menu[data-kind='chapters'] {
     position: fixed; z-index: 50; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom));
@@ -173,7 +162,6 @@
 }
 .player .p-q-why > .ic { color: var(--color-accent-hi); }
 
-/* the engine's toast */
 .toast {
   font-family: var(--font-sans);
   background: var(--color-surface);
@@ -194,8 +182,8 @@
   }
 }
 
-/* ── keyboard feedback and loading ── */
-/* appears at once and only fades out: it repeats with every key */
+/* keyboard feedback and loading */
+/* only fades out: it repeats with every key */
 .player .p-flash { font-weight: 600; font-variant-numeric: tabular-nums; }
 .player .p-flash.show { animation: p-flash-out 800ms ease-out; }
 @keyframes p-flash-out { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
@@ -217,7 +205,7 @@
 .player.has-played .p-spinner { animation: p-spinner-in 150ms ease 300ms backwards; }
 @keyframes p-spinner-in { from { opacity: 0; } }
 
-/* ── ad break ── */
+/* ad break */
 .player .p-adbreak {
   gap: 2px; padding: 10px 14px; border: 0; border-radius: 12px;
   background: var(--color-panel); box-shadow: var(--shadow-float);
