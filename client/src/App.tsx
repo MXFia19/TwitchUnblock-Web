@@ -12,6 +12,7 @@ import { Tour } from './components/Tour'
 import { Watch } from './components/Watch'
 import { WatchClip } from './components/WatchClip'
 import { WatchVideo } from './components/WatchVideo'
+import { WhatsNewDialog } from './components/WhatsNewDialog'
 import { CategoryPage } from './pages/CategoryPage'
 import { ChannelPage } from './pages/ChannelPage'
 import { Explore } from './pages/Explore'
@@ -84,6 +85,7 @@ export default function App() {
       <HiddenDialog />
       <BackupDialog />
       <Tour />
+      <WhatsNewDialog />
     </div>
   )
 }

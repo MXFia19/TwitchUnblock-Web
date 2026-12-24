@@ -18,7 +18,7 @@ import { openNotification, startPush } from './push'
 import { startRouter } from './router'
 import { startSession } from './session'
 import { startSettingsSync } from './settings-sync'
-import { startTour } from './tour'
+import { startWelcome } from './tour'
 import { startRemote } from './tv/remote'
 import { startUsage } from './usage'
 
@@ -36,7 +36,7 @@ startPush()
 startFeedback()
 startNews()
 startRemote()
-startTour()
+startWelcome()
 
 // installable. a stream notification opens its channel here (sw.js)
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

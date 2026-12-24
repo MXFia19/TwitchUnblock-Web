@@ -2,8 +2,8 @@
 import { useSyncExternalStore } from 'react'
 import { SITE_VERSION } from '../../public/assets/js/usage.js'
 import { navigate, PATHS } from './router'
+import { isBusy, SEEN_KEY, showUnseen } from './whats-new'
 
-const SEEN_KEY = 'tu_seen_version'
 /** came through a link: it waits for the next visit to home */
 const PENDING_KEY = 'tu_tour_pending'
 /** home settles first */
@@ -37,16 +37,16 @@ export const goTo = (step: number) => set({ step, side: Math.sign(step - current
 /** a self-hosted site can turn it off (SITE_DEFAULTS) */
 const isOff = () => (window as { TU_CONFIG?: { defaultPrefs?: { tour?: boolean } } }).TU_CONFIG?.defaultPrefs?.tour === false
 
+/** the tour the first time, then what is new */
 function welcome() {
   try {
-    if (isReturning && localStorage.getItem(PENDING_KEY) !== '1') return
+    if (isReturning && localStorage.getItem(PENDING_KEY) !== '1') return void showUnseen()
     localStorage.setItem(SEEN_KEY, SITE_VERSION)
     localStorage.removeItem(PENDING_KEY)
     if (isOff()) return
-    const isBusy = location.pathname + location.search !== PATHS.home || document.querySelector('dialog[open], :popover-open:not(.t-tt)')
-    if (isBusy) localStorage.setItem(PENDING_KEY, '1')
+    if (location.pathname + location.search !== PATHS.home || isBusy()) localStorage.setItem(PENDING_KEY, '1')
     else openTour()
   } catch { /* no storage */ }
 }
 
-export const startTour = () => { setTimeout(welcome, START_MS) }
+export const startWelcome = () => { setTimeout(welcome, START_MS) }
