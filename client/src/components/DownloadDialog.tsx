@@ -1,7 +1,9 @@
+import NumberFlow from '@number-flow/react'
 import { closeDownload, control, formatBytes, openDownload, useDownload, useDownloadWindow, type Download } from '../download'
 import { formatClock } from '../engine'
-import { t, ui } from '../i18n'
+import { lang, t, ui } from '../i18n'
 import { cn } from '../lib/cn'
+import { PERCENT } from '../lib/format'
 import { Dialog } from './Dialog'
 import { Button, DownloadSetup } from './DownloadSetup'
 
@@ -35,7 +37,7 @@ function Progress({ job }: { job: Download }) {
 const times = (j: Download) => ({ d: formatClock(j.received), t: formatClock(j.length) })
 
 function stateText(j: Download) {
-  if (j.state === 'running') return `${Math.round(j.ratio * 100)} % · ${formatBytes(j.bytes)}`
+  if (j.state === 'running') return <><NumberFlow key={lang()} value={Math.round(j.ratio * 100) / 100} locales={lang()} format={PERCENT} /> · {formatBytes(j.bytes)}</>
   if (j.state === 'stopped') return [j.error && ui('downloadTooBig'), t('dl_stopped', times(j))].filter(Boolean).join(' ')
   if (j.state === 'saving') return t('dl_saving')
   if (j.state === 'done') return t(j.partial ? 'dl_done_part' : 'dl_done_notif', times(j))
