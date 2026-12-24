@@ -150,8 +150,8 @@ function Recommended({ channels, login }: Pick<Props, 'channels' | 'login'>) {
   return (
     <MotionConfig reducedMotion="user" transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}>
       <AnimatePresence initial={false}>
-        {recs.similar.length > 0 && <Section key="similar" id={recs.login} title={t('recs_similar', { c: name })} streams={recs.similar} />}
         {recs.forYou.length > 0 && <Section key="for-you" title={t('recs_for_you')} streams={recs.forYou} />}
+        {recs.similar.length > 0 && <Section key="similar" id={recs.login} title={t('recs_similar', { c: name })} streams={recs.similar} />}
       </AnimatePresence>
     </MotionConfig>
   )

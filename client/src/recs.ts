@@ -57,12 +57,14 @@ export function useRecs(followed: Async<Channel[]>, login: string | null, isShow
   if (!isAsked) return NONE
   const out = new Set([...channels.map((c) => c.login), ...categories.map((c) => c.id)])
   const isVisible = (s: Stream) => !out.has(s.login) && !out.has(s.gameId)
-  const similar = recs.similar.filter((s) => isVisible(s) && s.login !== login)
   // the engine leaves the size open. this is the one of the other lives
   const sized = (s: Stream) => ({ ...s, thumb: thumb(s.thumb, 440, 248) })
-  const above = new Set([...followed.data, ...similar].map((c) => c.login))
+  const isFollowed = new Set(followed.data.map((c) => c.login))
   // the channel on screen stays in it: its row would vanish under the pointer
-  return { login: recs.login, similar, forYou: recs.forYou.filter((s) => isVisible(s) && !above.has(s.login)).map(sized) }
+  const forYou = recs.forYou.filter((s) => isVisible(s) && !isFollowed.has(s.login)).map(sized)
+  // it goes below, so it is the one that skips what is already there
+  const above = new Set([login, ...forYou.map((s) => s.login)])
+  return { login: recs.login, similar: recs.similar.filter((s) => isVisible(s) && !above.has(s.login)), forYou }
 }
 
 /** Twitch recommends 10 at most: the most watched in the language complete the rows */
