@@ -82,8 +82,13 @@ export function SubMenu({ id, icon, label, value, fullHeight, className, childre
         ref={(el) => { menu.current = el; return popoverDropdown(el) }}
         popover="auto"
         onBeforeToggle={(e) => {
-          if (e.newState === 'closed') holdPlace(e.currentTarget)
-          else if (trigger.current) place(e.currentTarget, trigger.current, fullHeight)
+          if (e.newState !== 'closed') {
+            if (trigger.current) place(e.currentTarget, trigger.current, fullHeight)
+            return
+          }
+          // a nested popover does not give the focus back by itself
+          if (e.currentTarget.contains(document.activeElement)) trigger.current?.focus({ preventScroll: true })
+          holdPlace(e.currentTarget)
         }}
         className={cn('t-dropdown fixed inset-auto m-0 overflow-hidden rounded-xl border border-line-strong bg-surface p-0 text-fg shadow-float', className)}
       >
