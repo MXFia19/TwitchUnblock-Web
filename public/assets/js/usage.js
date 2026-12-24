@@ -244,10 +244,3 @@ async function retryForget(waitPing = true) {
   } catch {}
 }
 window.addEventListener('online', () => { retryForget() })
-
-/** Chiffres agrégés. `null` si le Worker n'a pas encore les routes. */
-export async function fetchStats() {
-  const res = await fetch(`${API_URL}/api/stats`, { cache: 'no-store' })
-  if (!res.ok) return null
-  return res.json()
-}

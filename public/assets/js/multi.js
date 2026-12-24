@@ -56,8 +56,6 @@ function save() { try { localStorage.setItem(KEY, JSON.stringify(list)) } catch 
 
 export const has = (login) => list.some((x) => !x.vod && x.login === login)
 export const hasVod = (id) => list.some((x) => x.vod === String(id))
-/** Entrée qui a le son (son chat), la première à défaut. */
-export const audibleEntry = () => find(audible) ?? list[0] ?? null
 /** Vidéos de la mosaïque, dans l'ordre (onglets du chat). */
 export const entries = () => list.slice()
 export const isOpen = () => !$('#multi').hidden

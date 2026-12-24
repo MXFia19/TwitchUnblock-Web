@@ -35,18 +35,6 @@ export function normalizeWorker(raw) {
   } catch { return null }
 }
 
-/** Un Worker TwitchUnblock répond à un nom de chaîne vide par une erreur
- *  JSON (400 « Nom invalide ») : c'est ce qu'on vérifie avant de s'en servir. */
-export async function checkWorker(base) {
-  const ctrl = new AbortController()
-  const timer = setTimeout(() => ctrl.abort(), 10_000)
-  try {
-    const res = await fetch(`${base}/api/get-live?name=`, { cache: 'no-store', signal: ctrl.signal })
-    const data = await res.json()
-    return (res.status === 400 || res.ok) && Boolean(data && (data.error || data.links))
-  } catch { return false } finally { clearTimeout(timer) }
-}
-
 const CUSTOM = normalizeWorker(store.prefs.customWorker)
 const CUSTOM_ALL = Boolean(CUSTOM && store.prefs.customWorkerAll)
 export const CUSTOM_WORKER = CUSTOM
@@ -474,15 +462,6 @@ export async function workerJson(path, { timeout = 0, avoid = null } = {}) {
   logError('worker', `${path.split('?')[0]} : aucun Worker joignable (${failed.length} essayés)`)
   throw new Error('Worker injoignable')
 }
-/** Liens donnés aux applis externes (VLC, Outplayer, Infuse) : par le proxy
- *  (`true`) ou en direct depuis Twitch (`false`, ne charge pas le Worker).
- *  Décidé ici plutôt que par chaque visiteur. La lecture sur le site, elle,
- *  passe toujours par le proxy : le CDN des VODs n'accepte que twitch.tv. */
-export const EXTERNAL_LINKS_VIA_PROXY = true
-export const GITHUB_URL = 'https://github.com/MXFia19/TwitchUnblock-Web'
-export const APP_GITHUB_URL = 'https://github.com/MXFia19/TwitchUnblock'
-export const DISCORD_URL = 'https://discord.gg/cEsMRdxsVq'
-export const KOFI_URL = 'https://ko-fi.com/mxfia19'
 export const HELIX_CLIENT_ID = CFG.twitchClientId || 'uyvqdqrz614y5wx5l4kev6c4ln7u9a'
 export const GQL_CLIENT_ID = 'kimne78kx3ncx6brgo4mv6wki5h1ko'
 /** Client-ID public de l'app Android de Twitch (la technique d'Xtra). Twitch
@@ -631,13 +610,6 @@ export async function getChannelInfo(login) {
     }
   }`, { l: login })
   return data?.user ?? null
-}
-
-/** En direct ou pas, en une petite requête (chat d'une chaîne hors ligne
- *  qui attend son live) : son nom affiché si elle est en direct, sinon null. */
-export async function liveName(login) {
-  const data = await gql(`query($l: String!) { user(login: $l) { displayName stream { id } } }`, { l: login })
-  return data?.user?.stream?.id ? (data.user.displayName || login) : null
 }
 
 /** Résolution, cadence et codec de ce que la chaîne envoie à Twitch (pas
@@ -848,16 +820,6 @@ export async function getCategoriesByIds(ids) {
   return parts.flatMap((p) => (p.status === 'fulfilled' ? p.value : []))
 }
 
-/** Catégories suivies par un compte sur Twitch, 100 au plus. Publiques : lues
- *  par son pseudo, sans session (Helix n'a rien pour ça ; l'app iPhone les lit
- *  avec la session web, ou ainsi sans elle). → [catégorie] */
-export async function getUserFollowedCategories(login) {
-  const l = String(login || '').toLowerCase()
-  if (!/^[a-z0-9_]{1,25}$/.test(l)) return []
-  const data = await gql(`query($l: String!) { user(login: $l) { followedGames(first: 100, type: ALL) { nodes { ${CAT_FIELDS} } } } }`, { l })
-  return (data?.user?.followedGames?.nodes ?? []).filter((n) => n?.id).map(catFrom)
-}
-
 /** Lives d'une catégorie, par tranches de 30, d'une seule langue si
  *  `language` (« fr », « zh_hk »), et seulement ceux qui portent tous les
  *  `tags` (freeformTags de Twitch, sans la casse ; demande fb_mxcjo3rd,
@@ -1042,23 +1004,6 @@ export async function getLive(login, { avoid = null } = {}) {
     // s'affichait pour primevideo le 10/12 (fb_mxigciz4).
     if (bgGeo && e?.status === 404 && !e.code) e.code = 'geo_blocked'
     throw e
-  }
-}
-
-/** Direct réservé à certains pays ? Demandé d'ici, avec l'adresse de la
- *  personne (GQL répond à toutes les origines) : `geoblock_reason` (son pays
- *  n'y a pas accès) ou `ci_gb` (vrai pour un direct à règles par pays, faux
- *  ailleurs — sondé le 19/12). Pour quand nos sources ne disent que « rien »
- *  alors que la chaîne est en live : un match réservé aux États-Unis,
- *  regardé depuis les États-Unis, affichait « aucune source ne répond »
- *  (fb_mxs8ajqc) — le Worker y avait un jeton sans blocage, refusé ensuite. */
-export async function liveCountryRules(login) {
-  try {
-    const data = await gql('query($login: String!) { streamPlaybackAccessToken(channelName: $login, params: {platform: "web", playerBackend: "mediaplayer", playerType: "embed"}) { value } }', { login })
-    const v = JSON.parse(data?.streamPlaybackAccessToken?.value || '{}')
-    return Boolean(v.geoblock_reason) || v.ci_gb === true
-  } catch {
-    return false
   }
 }
 
@@ -1523,53 +1468,6 @@ export async function getChannelVideosAfter(login, after) {
   const r = await gqlNext(CHANNEL_VODS_Q, { l: login, after })
   const page = vodsFrom(r.data?.user?.videos)
   return { ...page, more: page.more || r.refused, refused: r.refused }
-}
-
-// Jeux de chaque VOD, chapitres compris (filtre par jeu de la page d'une
-// chaîne). Le champ `game` d'une VOD n'est que sa première catégorie : une
-// VOD lancée sur « Just Chatting » puis passée sur un jeu n'y montre que
-// « Just Chatting » (sur 100 VODs d'une chaîne, 16 jeux par `game`, 91 par
-// les chapitres, 18/11). Ses chapitres (moments VIDEO_CHAPTER_MARKERS) les
-// donnent tous, comme le filtre de Twitch (`options: { gameIDs }`, qui
-// garde aussi une VOD où le jeu ne passe qu'en cours de route). À part de
-// CHANNEL_VODS_Q, qui reste aussi léger qu'avant (+50 % de poids avec les
-// chapitres) : même liste, même curseur, demandée à côté.
-const CHANNEL_VOD_GAMES_Q = `query($l: String!, $after: Cursor) { user(login: $l) {
-  videos(first: 100, type: ARCHIVE, sort: TIME, after: $after) {
-    edges { node { id game { id displayName }
-      moments(first: 25, momentRequestType: VIDEO_CHAPTER_MARKERS) { edges { node { details { ... on GameChangeMomentDetails { game { id displayName } } } } } } } }
-  } } }`
-
-/** Jeux de chaque VOD d'une page de la liste (même `after` que
- *  getChannelVideos / getChannelVideosAfter) : Map id de VOD → [{ id, name }],
- *  dans l'ordre où ils passent. Page 1 avec le Client-ID web, la suite sans
- *  compte (gqlNext). null si Twitch ne les donne pas (refus, requête en
- *  erreur : pas de jeux à moitié). Lève sur une panne réseau. */
-export async function getChannelVideoGames(login, after = null) {
-  let data
-  if (after) {
-    const r = await gqlNext(CHANNEL_VOD_GAMES_Q, { l: login, after })
-    if (r.refused) return null
-    data = r.data
-  } else {
-    const r = await gqlRaw(CHANNEL_VOD_GAMES_Q, { l: login, after: null })
-    if (r?.errors?.length) return null
-    data = r?.data
-  }
-  const edges = data?.user?.videos?.edges
-  if (!Array.isArray(edges)) return null
-  const out = new Map()
-  for (const e of edges) {
-    const v = e?.node
-    if (!v?.id) continue
-    const games = new Map()
-    for (const g of [v.game, ...(v.moments?.edges ?? []).map((m) => m?.node?.details?.game)]) {
-      const id = g?.id ? String(g.id) : ''
-      if (id && !games.has(id)) games.set(id, { id, name: String(g.displayName || id) })
-    }
-    out.set(String(v.id), [...games.values()])
-  }
-  return out
 }
 
 // ── Récupération de VODs supprimées ──────────────────────────────────────────
