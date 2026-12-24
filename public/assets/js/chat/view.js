@@ -1663,7 +1663,8 @@ export class ChatView {
     this.past = []
     this.queue = []
     this.el.list.replaceChildren()
-    this.redrawCard()
+    if (this.conv) this.hideCard()
+    else this.redrawCard()
     this.stick = true
     this.pending = 0
     this.el.resume.hidden = true
@@ -1958,7 +1959,7 @@ export class ChatView {
     }
     const hit = [...this.past, ...this.messages].filter((m) => (id ? m.id === id : m.userName === user))
     for (const m of hit) m.isDeleted = true
-    if (hit.some((m) => m.userName === this.cardList()?.login)) this.redrawCard()
+    if (hit.length && (this.conv || hit.some((m) => m.userName === this.cardList()?.login))) this.redrawCard()
   }
 
   // ── Défilement ─────────────────────────────────────────────────────────
@@ -2533,7 +2534,7 @@ export class ChatView {
     if (reply) return this.showConversation(reply)
     const row = e.target.closest('.msg:not(.sys)')
     if (!row || e.target.closest('a')) return
-    const msg = this.messages.find((m) => m.id === row.dataset.id)
+    const msg = this.findMessage(row.dataset.id)
     this.showCard(row.dataset.user, msg)
   }
 
@@ -2637,8 +2638,14 @@ export class ChatView {
     if (atBottom) list.scrollTop = list.scrollHeight
   }
 
+  /** Un message encore à l'écran peut déjà être parmi les anciens. */
+  findMessage(id) {
+    return this.messages.find((m) => m.id === id) ?? this.past.find((m) => m.id === id)
+  }
+
   /** Fiche ouverte : sa liste refaite, sans bouger par rapport au bas. */
   redrawCard() {
+    if (this.conv && !this.el.card.hidden) return this.renderConversation()
     const open = this.cardList()
     if (!open) return
     const { login, list } = open
@@ -2785,7 +2792,7 @@ export class ChatView {
       this.hideCard()
     }
     if (act === 'reply') {
-      const m = this.messages.find((x) => x.id === card.dataset.msg)
+      const m = this.findMessage(card.dataset.msg)
       if (m) this.setReply(m)
       this.hideCard()
     }
