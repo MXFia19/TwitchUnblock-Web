@@ -62,6 +62,8 @@ const CLIP_SLUG = /^[\w-]{3,100}$/
 
 const clipRoute = (slug: string, login = ''): Route | null => (CLIP_SLUG.test(slug) ? { page: 'clip', slug, login } : null)
 
+const decoded = (s: string) => { try { return decodeURIComponent(s) } catch { return s } }
+
 /** null: not ours, load it as a separate page */
 export function routeOf(url: URL): Route | null {
   const multi = url.searchParams.get('multi')
@@ -82,7 +84,7 @@ export function routeOf(url: URL): Route | null {
   if (!first || first === 'discover' || first === 'discovery') return { page: 'home' }
   if (first === 'following') return { page: 'following' }
   if (first === 'directory') {
-    if ((b === 'category' || b === 'game') && c) return { page: 'category', slug: decodeURIComponent(c).toLowerCase() }
+    if ((b === 'category' || b === 'game') && c) return { page: 'category', slug: decoded(c).toLowerCase() }
     if (b === 'following') return { page: 'following' }
     const tab = b === 'all' ? 'live' : 'categories'
     const asked = url.searchParams.get('sort')
@@ -91,9 +93,8 @@ export function routeOf(url: URL): Route | null {
   if (OTHER_PAGES.includes(first) || !/^[a-z0-9_]{1,25}$/.test(first)) return null
   if (b.toLowerCase() === 'videos') {
     if (c) return VIDEO_ID.test(c) || UNLISTED_ID.test(c) ? { page: 'video', id: c, login: first, at, collection } : null
-    const asked = url.searchParams.get('filter') ?? 'archives'
-    const filter = VIDEO_FILTERS.find((f) => f === asked)
-    return filter ? { page: 'videos', login: first, filter } : null
+    const asked = url.searchParams.get('filter')
+    return { page: 'videos', login: first, filter: VIDEO_FILTERS.find((f) => f === asked) ?? 'archives' }
   }
   if (b.toLowerCase() === 'clip') return clipRoute(c, first)
   if (b.toLowerCase() === 'clips' && !c) {
