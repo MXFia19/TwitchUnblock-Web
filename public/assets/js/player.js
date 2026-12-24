@@ -2907,10 +2907,11 @@ export class Player {
       // (scrubTo) : les réécrire ici avec la position courante effaçait
       // aussitôt l'instant visé.
       if (!this.dragging) {
+        const at = this.resumeAt()
         if (Number.isFinite(d) && d > 0) {
-          this.el.time.textContent = `${formatClock(cur)} / ${formatClock(d)}${this.clockSuffix(cur)}`
-          this.drawPosition(cur / d)
-        } else this.el.time.textContent = formatClock(cur)
+          this.el.time.textContent = `${formatClock(at)} / ${formatClock(d)}${this.clockSuffix(at)}`
+          this.drawPosition(at / d)
+        } else this.el.time.textContent = formatClock(at)
       }
     } else {
       // Direct : à quelle distance du bord est-on ?
