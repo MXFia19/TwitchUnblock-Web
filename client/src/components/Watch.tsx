@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { sourceName } from '../../../public/assets/js/i18n.js'
 import { followSession, mountChat } from '../chat/engine-chat'
-import { getChannelInfo, getLive, getSchedule, hasOtherWorker, knownChannel, linksAvoiding, playerPrefs, toast, type Channel, type LiveInfo, type LiveLinks } from '../engine'
+import { followMainRelay, getChannelInfo, getLive, getSchedule, hasOtherWorker, knownChannel, linksAvoiding, playerPrefs, toast, type Channel, type LiveInfo, type LiveLinks } from '../engine'
 import { t, ui } from '../i18n'
 import { logError, logPlaybackStop } from '../journal'
 import { nextStreamLabel } from '../lib/schedule'
@@ -116,6 +116,11 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     onOpenChannel: (l) => { navigate(PATHS.channel(l)) },
   })
   const stopSession = followSession(chat)
+  const stopRelay = followMainRelay('live', current, (links) => {
+    current.links = links
+    // an ad break on another source goes on: it reads these when it ends
+    if (isPlaying && !account.update() && !ads.isAway()) swapLinks()
+  })
 
   /** nothing to say while the extension plays it with higher qualities on */
   const noteQuality = async () => {
@@ -194,6 +199,7 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     account.stop()
     stopSources()
     stopSession()
+    stopRelay()
     releasePlayer()
     releaseChat()
   }

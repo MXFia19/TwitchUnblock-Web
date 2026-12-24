@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import { mountChat, type EngineChat } from '../chat/engine-chat'
 import { openDownload, type DownloadSource } from '../download'
 import {
-  formatClock, formatDuration, getCollection, getVideoInfo, getVideoLinks, getVideoMarkers, getVideoStoryboard, hasOtherWorker, isUnlisted, linksAvoiding,
+  followMainRelay, formatClock, formatDuration, getCollection, getVideoInfo, getVideoLinks, getVideoMarkers, getVideoStoryboard, hasOtherWorker, isUnlisted, linksAvoiding,
   rememberVideo, resumePoint, saveProgress, type Channel, type LiveLinks, type VideoInfo, type VideoMarkers,
 } from '../engine'
 import { t, ui } from '../i18n'
@@ -107,9 +107,11 @@ function mountVideo(hosts: Hosts, source: Source, cb: Callbacks): () => void {
     return true
   }
 
+  let hasFailed = false
   const { player, release: releasePlayer } = mountPlayer(hosts.player, {
     fullscreenTarget: hosts.frame,
     onError: () => {
+      hasFailed = true
       countPlay('vod_play_fail')
       logPlaybackStop()
       cb.setStatus('error')
@@ -140,6 +142,11 @@ function mountVideo(hosts: Hosts, source: Source, cb: Callbacks): () => void {
     onHide: () => cb.setChat(false),
     onOpenChannel: (l) => { navigate(PATHS.channel(l)) },
   })
+  const stopRelay = followMainRelay('vod', current, (links) => {
+    if (hasFailed) return
+    current.links = links
+    player.swapLinks(links, current.variants)
+  })
   player.video.addEventListener('ended', cb.onEnded)
   player.video.addEventListener('pause', flushOnPause)
   // Twitch keeps no chat for these
@@ -148,6 +155,7 @@ function mountVideo(hosts: Hosts, source: Source, cb: Callbacks): () => void {
   void startVideo(source, { player, chat, current, cb, isCurrent: () => isCurrent })
   return () => {
     isCurrent = false
+    stopRelay()
     player.video.removeEventListener('ended', cb.onEnded)
     player.video.removeEventListener('pause', flushOnPause)
     void flushProgress()

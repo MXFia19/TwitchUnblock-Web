@@ -44,6 +44,8 @@ export function dodgeAds(player: EnginePlayer, login: string, current: LiveLinks
   player.video.addEventListener('play', onPlay)
   return {
     onAdState: (left: number) => backup.onAdState(left),
+    /** the other source is playing */
+    isAway: () => Boolean(backup.onBackup),
     /** true when the other source was playing and the usual one takes over */
     onFatal: () => backup.onFatal(),
     /** another source was chosen. returns the quality it had before the break */

@@ -244,6 +244,24 @@ export function linksAvoiding(base: string, { links, source }: LiveLinks): Recor
   return without(links) as Record<string, string>
 }
 
+/** more than this and the main relay is not really back */
+const MAX_RETURNS = 2
+
+/** the main relay is back: `move` gets the links through it, so the backups rest. returns the cleanup */
+export function followMainRelay(kind: 'live' | 'vod', current: LiveLinks, move: (links: Record<string, string>) => void) {
+  let returns = 0
+  const onBack = () => {
+    const next = api.backToRelay(current.links, { keepSofia: kind === 'live' && api.isRelaySource(current.source) }) as Record<string, string>
+    if (JSON.stringify(next) === JSON.stringify(current.links)) return
+    // Sofia's monthly traffic can't carry recorded videos: those always go back
+    const isVodOnSofia = kind === 'vod' && Object.values(current.links).some((url) => api.vpsRelayOf(url) === api.SOFIA_BASE)
+    if (++returns > MAX_RETURNS && !isVodOnSofia) return
+    move(next)
+  }
+  addEventListener('tu-relay-back', onBack)
+  return () => removeEventListener('tu-relay-back', onBack)
+}
+
 // ── recorded videos ──
 
 export type Video = {
