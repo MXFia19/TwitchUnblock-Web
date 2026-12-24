@@ -1,5 +1,4 @@
-// tv mode: the engine's remote control (tv.js) over this interface. it moves the focus, this
-// tells it what is open and where back leads
+// tv.js moves the focus, this tells it what is open and where back leads
 import {
   candidates, escape, exitApp, focusEl, historyBack, initTv as rawInitTv, later, lock, showControls, tvMode, visible,
 } from '../../../public/assets/js/tv.js'
@@ -16,14 +15,12 @@ const popover = () => last('[popover="auto"]:popover-open')
 const engineLayer = () => last(ENGINE_LAYERS)
 const active = () => document.activeElement as HTMLElement | null
 
-/** null when a message covers it. the tiles of the multi-live are chosen one by one instead */
+// multi-live tiles are chosen one by one instead
 const player = () => ($('main .watch-message') ? null : $('main .player:not(.mtile *)'))
 
-/** where the arrows move: what is on top, or the page */
 const scope = () =>
   $('dialog[open]') ?? popover() ?? engineLayer() ?? (document.fullscreenElement as HTMLElement | null) ?? document.body
 
-/** the video or the first card, before the buttons and the bars. null while it loads */
 function first(root: HTMLElement): HTMLElement | null {
   if (root !== document.body && !root.matches(':fullscreen')) return null
   const main = $('main')
@@ -39,8 +36,8 @@ function scroller(el: Element) {
   return $('main')
 }
 
-/** the gear menu goes back a page first */
 function closeEngineLayer(layer: HTMLElement) {
+  // the gear menu goes back a page first
   const backRow = $('.p-page[data-page-id="2"]:not([inert]) button', layer)
   if (backRow) return backRow.click()
   const opener = layer.matches('.p-menu') ? $(layer.dataset.kind === 'chapters' ? '.p-chapters' : '.p-quality') : null
@@ -57,7 +54,6 @@ function closePopover(el: HTMLElement) {
   later()
 }
 
-/** closes one thing per press, then leaves the page */
 function back() {
   const dialog = $('dialog[open]') as HTMLDialogElement | null
   const open = popover()
@@ -77,7 +73,6 @@ function back() {
   return true
 }
 
-/** to the top first, then out of the app */
 function leaveHome() {
   const main = $('main')
   const top = first(document.body)
