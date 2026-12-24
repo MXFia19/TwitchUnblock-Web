@@ -6,6 +6,7 @@ export function iconSwap(button: HTMLElement) {
   let shown = button.querySelector('svg')
   let drawn = shown?.outerHTML
   let leaving: SVGSVGElement | null = null
+  let exit: Animation | undefined
   new MutationObserver(() => {
     const next = button.querySelector<SVGSVGElement>('svg:not(.icon-leaving)')
     if (!next || next === shown) return
@@ -24,8 +25,9 @@ export function iconSwap(button: HTMLElement) {
     old.classList.add('icon-leaving')
     button.append(old)
     leaving = old
-    const exit = redraw(old, next) ?? old.animate([...ENTER].reverse(), TIMING)
-    if (!next.querySelector('[pathLength]')) next.animate(ENTER, TIMING)
+    const wipe = slash(old, next, exit)
+    exit = wipe ?? old.animate([...ENTER].reverse(), TIMING)
+    if (!wipe) next.animate(ENTER, TIMING)
     exit.onfinish = () => {
       old.remove()
       if (leaving === old) leaving = null
@@ -33,37 +35,19 @@ export function iconSwap(button: HTMLElement) {
   }).observe(button, { childList: true })
 }
 
-const strokes = (svg: SVGSVGElement) => [...svg.querySelectorAll('path')].flatMap((p) => p.getAttribute('d')?.match(/M[^M]+/g) ?? [])
+const SLASH = 'M2 2L22 22'
 
-// icons that share a body, like the speaker: only its waves or cross are drawn
-function redraw(old: SVGSVGElement, next: SVGSVGElement) {
-  const [body] = strokes(next)
-  if (!body || body !== strokes(old)[0]) return null
-  const split = (svg: SVGSVGElement) => {
-    const parts = strokes(svg).map((d) => {
-      const path = svg.querySelector('path')!.cloneNode() as SVGPathElement
-      path.setAttribute('d', d)
-      return path
-    })
-    svg.replaceChildren(...parts)
-    return parts
-  }
-  // a click halfway leaves it already split
-  const [oldBody, ...oldLines] = old.querySelector('[pathLength]') ? [...old.querySelectorAll('path')] : split(old)
-  oldBody.style.visibility = 'hidden'
-  const exits = oldLines.map((line) => {
-    const { strokeDashoffset, opacity } = getComputedStyle(line)
-    asLine(line)
-    return line.animate([{ strokeDashoffset, opacity }, { strokeDashoffset: 1, opacity: 0 }], { duration: 150, easing: 'ease-out', fill: 'forwards' })
-  })
-  split(next).slice(1).forEach((line, i) => {
-    asLine(line)
-    line.animate([{ strokeDashoffset: 1, opacity: 0 }, { opacity: 1, offset: 0.2 }, { strokeDashoffset: 0, opacity: 1 }], { duration: 300, delay: 60 + i * 60, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'backwards' })
-  })
-  return exits.at(-1) ?? null
-}
-
-function asLine(path: SVGPathElement) {
-  path.setAttribute('pathLength', '1')
-  path.style.strokeDasharray = '1 2'
+// both speakers share their lines, so a diagonal wipe draws the slash or takes it back
+function slash(old: SVGSVGElement, next: SVGSVGElement, running?: Animation) {
+  const isMuting = next.innerHTML.includes(SLASH)
+  if (isMuting === old.innerHTML.includes(SLASH)) return null
+  // a click halfway turns back from where it is
+  const done = running?.effect?.getComputedTiming().progress ?? 1
+  const from = 200 * (isMuting ? 1 - done : done)
+  const to = isMuting ? 200 : 0
+  const crossed = (k: number) => ({ clipPath: `polygon(0% 0%, ${k}% 0%, 0% ${k}%)` })
+  const clear = (k: number) => ({ clipPath: `polygon(${k}% 0%, 300% 0%, 0% 300%, 0% ${k}%)` })
+  const [muted, loud] = isMuting ? [next, old] : [old, next]
+  muted.animate([crossed(from), crossed(to)], TIMING)
+  return loud.animate([clear(from), clear(to)], TIMING)
 }
