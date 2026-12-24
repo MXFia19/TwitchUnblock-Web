@@ -15,7 +15,7 @@ const MAX_EMPTY_RUNS = 2
 
 type Loader<T> = (cursor: unknown) => Promise<Page<T>>
 
-/** paged list with the engine's opaque cursor. `load` must be stable, `idOf` drops repeats */
+/** `load` must be stable */
 export function usePages<T>(load: Loader<T> | null, idOf: (t: T) => string): Pages<T> {
   const firstLoad = useMemo(() => (load ? () => load(null) : null), [load])
   const first = useAsync(firstLoad)
@@ -40,7 +40,6 @@ export function usePages<T>(load: Loader<T> | null, idOf: (t: T) => string): Pag
     setHasMoreError(false)
     load(cursor)
       .then((p) => {
-        // two pages in a row with nothing new: that is the end
         const known = new Set(itemsRef.current.map(idOf))
         emptyRuns.current = p.items.some((t) => !known.has(idOf(t))) ? 0 : emptyRuns.current + 1
         const next = emptyRuns.current >= MAX_EMPTY_RUNS ? null : p.cursor

@@ -12,7 +12,7 @@ const timers = new WeakMap<Element, number>()
 export function openSurface(el: HTMLElement) {
   clearTimeout(timers.get(el))
   el.classList.remove('is-closing')
-  // reflow: gives .is-open a state to animate from
+  // reflow, so .is-open has a state to animate from
   void el.offsetWidth
   el.classList.add('is-open')
 }
@@ -25,13 +25,12 @@ export function closeSurface(el: HTMLElement, kind: Kind) {
   timers.set(el, window.setTimeout(() => el.classList.remove('is-closing'), cssMs(CLOSE_VAR[kind])))
 }
 
-/** engine panels toggled with `hidden` */
 export function followHidden(el: HTMLElement | null, kind: Kind, origin?: string) {
   if (!el) return
   el.classList.add(`t-${kind}`)
   if (origin) el.dataset.origin = origin
   if (!el.hidden) el.classList.add('is-open')
-  // the closing starts before it hides: once hidden, chrome can skip it
+  // close before it hides: once hidden, Chrome can skip the animation
   const { get, set } = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'hidden')!
   Object.defineProperty(el, 'hidden', {
     get: () => get!.call(el),
@@ -44,7 +43,6 @@ export function followHidden(el: HTMLElement | null, kind: Kind, origin?: string
   new MutationObserver(sync).observe(el, { attributes: true, attributeFilter: ['hidden'] })
 }
 
-/** the browser opens and closes it, this only adds the classes. use it as a ref */
 export function popoverDropdown(el: HTMLElement | null) {
   if (!el) return
   const onBefore = (e: Event) => {
@@ -61,7 +59,6 @@ export function popoverDropdown(el: HTMLElement | null) {
   }
 }
 
-/** false when it was already open */
 export function openDialog(el: HTMLDialogElement) {
   el.removeAttribute('data-closing')
   if (el.open) return false
@@ -69,7 +66,7 @@ export function openDialog(el: HTMLDialogElement) {
   return true
 }
 
-/** it leaves first and closes after: only chrome keeps a closed dialog on top while it fades */
+// fades before closing: only Chrome keeps a closed dialog on top meanwhile
 export async function closeDialog(el: HTMLDialogElement) {
   if (!el.open || el.hasAttribute('data-closing')) return
   el.setAttribute('data-closing', '')
@@ -77,19 +74,19 @@ export async function closeDialog(el: HTMLDialogElement) {
   if (el.hasAttribute('data-closing')) el.close()
 }
 
-/** card resize (01): the box follows its child's height. use it as a ref */
+/** card resize (01) */
 export function resizeToContent(el: HTMLElement | null) {
   const content = el?.firstElementChild
   if (!el || !(content instanceof HTMLElement)) return
   const observer = new ResizeObserver(() => {
-    // closed measures 0: back to auto for the next time
+    // closed measures 0
     el.style.height = content.offsetHeight ? `${content.offsetHeight}px` : ''
   })
   observer.observe(content)
   return () => observer.disconnect()
 }
 
-/** the engine rewrites the toast's className each time: turn its `show` into ours */
+// the engine rewrites the toast's className each time
 export function adoptEngineToast() {
   const el = document.createElement('div')
   el.id = 'toast'

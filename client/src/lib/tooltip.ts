@@ -1,8 +1,7 @@
-// transitions.dev tooltip (17), one bubble for the whole page. it takes over
-// native titles, the engine's included, so nothing has to opt in.
+// transitions.dev tooltip (17): one bubble for every title, the engine's included
 const GAP = 8
 const EDGE = 8
-/** crossing the gap between two buttons keeps the bubble open */
+// keeps the bubble open while crossing between two buttons
 const GRACE_MS = 100
 
 export function startTooltips() {
@@ -36,7 +35,7 @@ export function startTooltips() {
     tip.dataset.show = 'true'
   }
 
-  // the title comes off while hovered, or the browser would show its own
+  // without the title off, the browser shows its own
   const take = () => {
     label = trigger!.title
     trigger!.removeAttribute('title')
@@ -77,7 +76,6 @@ export function startTooltips() {
   })
   document.documentElement.addEventListener('pointerleave', leave)
   document.addEventListener('focusin', (e) => {
-    // with a remote, the focus is the pointer
     if (e.target instanceof HTMLElement && e.target.matches('html.tv [title]:focus-visible')) enter(e.target)
   })
   document.addEventListener('focusout', leave)
@@ -87,7 +85,6 @@ export function startTooltips() {
   }, true)
 }
 
-/** the collapsed sidebar adds who it is and how many watch, as on Twitch */
 function fill(text: HTMLElement, trigger: HTMLElement, label: string) {
   text.textContent = label
   const { tipHead, tipFoot } = trigger.dataset
@@ -103,7 +100,7 @@ function line(className: string, content: string) {
   return el
 }
 
-/** the label is already on screen, uncut: repeating it adds nothing */
+// the label is already on screen, uncut
 function isReadable(trigger: HTMLElement, label: string) {
   const own = [trigger, ...trigger.querySelectorAll<HTMLElement>('*')].find((el) => !el.childElementCount && el.textContent === label)
   if (!own) return false
@@ -111,15 +108,14 @@ function isReadable(trigger: HTMLElement, label: string) {
   return !isCut && own.getBoundingClientRect().right <= trigger.getBoundingClientRect().right + 1
 }
 
-/** above the trigger, or below without room. data-tip-side moves it beside, off the other rows, or
- *  drops it with none */
+// data-tip-side puts it beside the trigger, "none" turns it off
 function place(tip: HTMLElement, text: HTMLElement, trigger: HTMLElement) {
   const r = trigger.getBoundingClientRect()
   const css = getComputedStyle(tip)
   const width = Math.ceil(text.offsetWidth + parseFloat(css.paddingLeft) + parseFloat(css.paddingRight))
   const height = text.offsetHeight + parseFloat(css.paddingTop) + parseFloat(css.paddingBottom)
   const side = trigger.closest<HTMLElement>('[data-tip-side]')?.dataset.tipSide
-  // in arabic the sidebar is on the right
+  // in Arabic the sidebar is on the right
   const isFlipped = side === 'right' && r.right + GAP + width > innerWidth - EDGE
   const isLeft = (side === 'left' || isFlipped) && r.left - GAP - width >= EDGE
   const isBeside = isLeft || side === 'right'

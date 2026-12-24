@@ -1,7 +1,7 @@
 export const ENTER: Keyframe[] = [{ opacity: 0, transform: 'scale(0.25)', filter: 'blur(4px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }]
 export const TIMING: KeyframeAnimationOptions = { duration: 250, easing: 'cubic-bezier(0.2, 0, 0, 1)' }
 
-/** icon swap (09) for buttons whose svg the engine replaces: the old one fades under the new one */
+/** icon swap (09) for buttons whose svg the engine replaces */
 export function iconSwap(button: HTMLElement) {
   let shown = button.querySelector('svg')
   let drawn = shown?.outerHTML
@@ -10,7 +10,7 @@ export function iconSwap(button: HTMLElement) {
     const next = button.querySelector<SVGSVGElement>('svg:not(.icon-leaving)')
     if (!next || next === shown) return
     const old = shown
-    // the same icon again: what was moving goes on
+    // the same icon again: keep the one that may be moving
     if (old && drawn === next.outerHTML) {
       next.replaceWith(old)
       if (leaving) button.append(leaving)
@@ -35,7 +35,7 @@ export function iconSwap(button: HTMLElement) {
 
 const strokes = (svg: SVGSVGElement) => [...svg.querySelectorAll('path')].flatMap((p) => p.getAttribute('d')?.match(/M[^M]+/g) ?? [])
 
-/** two icons with the same body, like the speaker: it stays, and only its waves or its cross are drawn */
+// icons that share a body, like the speaker: only its waves or cross are drawn
 function redraw(old: SVGSVGElement, next: SVGSVGElement) {
   const [body] = strokes(next)
   if (!body || body !== strokes(old)[0]) return null

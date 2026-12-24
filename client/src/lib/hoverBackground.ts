@@ -1,11 +1,10 @@
-/** offsetTop alone stops at the first positioned or contained parent, which can be the row's own item */
+// offsetTop stops at the first positioned or contained parent, even the row's own item
 function topIn(list: HTMLElement, row: HTMLElement) {
   let top = 0
   for (let el: Element | null = row; el instanceof HTMLElement && el !== list; el = el.offsetParent) top += el.offsetTop
   return top
 }
 
-/** the row under an element: what matches, or else the list's own child */
 function rowOf(list: HTMLElement, target: EventTarget | null, rows?: string) {
   if (!(target instanceof Element) || target === list) return null
   if (rows) return target.closest<HTMLElement>(rows)
@@ -14,8 +13,8 @@ function rowOf(list: HTMLElement, target: EventTarget | null, rows?: string) {
   return row as HTMLElement | null
 }
 
-/** beUI's shared layout background with a single pill, moved by css (transitions.css): springs run on
- *  the page's thread in safari. needs `relative isolate`, returns its cleanup */
+/** beUI's shared layout background, moved by css: Safari runs springs on the page's thread.
+ *  the list needs `relative isolate` */
 export function hoverBackground(list: HTMLElement, className: string, rows?: string) {
   const pill = document.createElement(list.matches('ul') ? 'li' : 'div')
   pill.setAttribute('role', 'presentation')
@@ -39,7 +38,7 @@ export function hoverBackground(list: HTMLElement, className: string, rows?: str
   const on = { signal: events.signal }
   list.addEventListener('pointerover', (e) => { if (e.pointerType !== 'touch') moveTo(e.target) }, on)
   list.addEventListener('pointerleave', hide, on)
-  // the rows changed under the pointer: the pill goes to the one that is there now
+  // the rows can change under a still pointer
   const rowsChange = new MutationObserver(() => {
     if (!('shown' in pill.dataset)) return
     const target = [...list.querySelectorAll(':hover')].at(-1) ?? null

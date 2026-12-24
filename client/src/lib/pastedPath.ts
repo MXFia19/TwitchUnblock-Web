@@ -1,7 +1,6 @@
 import { clipSlugFrom } from '../../../public/assets/js/api.js'
 import { PATHS, routeOf } from '../router'
 
-/** our address for a twitch link or a video's number. null for anything else */
 export function pastedPath(text: string): string | null {
   const s = text.trim()
   if (/^\d{8,20}$/.test(s)) return PATHS.video(s, '')

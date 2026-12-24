@@ -3,7 +3,7 @@ import confetti from 'canvas-confetti'
 const LASTS_MS = 5000
 const EVERY_MS = 250
 
-/** the accent's own shades and two paler ones. confetti only takes hex */
+// confetti only takes hex
 function accentColors() {
   const css = getComputedStyle(document.documentElement)
   const [deep, accent, light] = ['--accent-deep', '--color-accent', '--accent-light'].map((name) => css.getPropertyValue(name).trim())
@@ -14,7 +14,7 @@ const paler = (hex: string, by: number) =>
 
 const between = (min: number, max: number) => Math.random() * (max - min) + min
 
-/** Fireworks from Magic UI: bursts on both sides of the page, fewer each time */
+/** Fireworks from Magic UI */
 export function fireworks() {
   const canvas = document.createElement('canvas')
   canvas.className = 'pointer-events-none fixed inset-0 z-50 size-full'

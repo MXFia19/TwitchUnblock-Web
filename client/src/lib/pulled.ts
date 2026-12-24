@@ -1,4 +1,4 @@
-// when the account's copies were last read in this browser: a page opened again soon after skips it
+// a page opened again soon after does not read the account's copies again
 import { forget, read, write } from './storage'
 
 const FRESH_MS = 10 * 60_000

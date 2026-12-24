@@ -2,7 +2,6 @@ type Box = { left: number; top: number; right: number; bottom: number }
 
 const overlaps = (a: Box, b: Box) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 
-/** what shows of an element, inside whatever scrolls or clips it */
 function visibleBox(el: Element) {
   const { left, top, right, bottom } = el.getBoundingClientRect()
   const box: Box = { left: Math.max(left, 0), top: Math.max(top, 0), right: Math.min(right, innerWidth), bottom: Math.min(bottom, innerHeight) }
@@ -29,7 +28,7 @@ function visibleVideos() {
 const clockwise = ({ left, top, right, bottom }: Box) => `M${left} ${top}H${right}V${bottom}H${left}Z`
 const counterclockwise = ({ left, top, right, bottom }: Box) => `M${left} ${top}V${bottom}H${right}V${top}Z`
 
-/** the page minus the videos, plus the menus open over them (opposite directions cancel out) */
+// opposite directions cancel out, so the menus over a video stay
 function pageWithoutVideos(videos: Box[]) {
   const page = { left: 0, top: 0, right: innerWidth, bottom: innerHeight }
   const menus = [...document.querySelectorAll(':popover-open')].map((el) => el.getBoundingClientRect())
@@ -38,18 +37,17 @@ function pageWithoutVideos(videos: Box[]) {
 
 let running: ViewTransition | null = null
 
-/** the whole page fades to how it looks after the change. a still copy of a playing video would show
-    twice, so it is cut out of the old picture (transitions.css) */
+/** playing videos are cut out of the old picture, or a still copy would show too */
 export function crossfade(change: () => void) {
   const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches
   if (isStill || !document.startViewTransition) return change()
   const videos = visibleVideos()
-  // on phones the picture also covers the browser's bars, so the cut would land off the video
+  // on phones the picture covers the browser's bars too, so the cut would miss the video
   if (videos.length && matchMedia('(pointer: coarse)').matches) return change()
   const root = document.documentElement
   root.style.setProperty('--fade-cut', videos.length ? pageWithoutVideos(videos) : 'none')
   const fade = document.startViewTransition(change)
   running = fade
-  // a quick second change ends the first one early, and has its own cut
+  // a quick second change ends this one early and has its own cut
   fade.finished.finally(() => { if (running === fade) root.style.removeProperty('--fade-cut') })
 }

@@ -5,8 +5,7 @@ export type Async<T> =
   | { status: 'error' }
   | { status: 'ready'; data: T }
 
-/** loads on mount, waits on null, and repeats every `everyMs` while the tab is visible.
- *  `load` must be stable */
+/** `load` must be stable, null waits */
 export function useAsync<T>(load: (() => Promise<T>) | null, everyMs?: number): Async<T> {
   const [state, setState] = useState<Async<T>>({ status: 'loading' })
   useEffect(() => {

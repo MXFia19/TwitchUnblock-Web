@@ -1,4 +1,3 @@
-/** into the downloads folder */
 export function saveFile(blob: Blob, name: string) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)

@@ -1,4 +1,4 @@
-// json in localStorage. private windows can refuse it
+// private windows can refuse localStorage
 export function read<T>(key: string, fallback: T): T {
   try { return (JSON.parse(localStorage.getItem(key) ?? 'null') as T | null) ?? fallback } catch { return fallback }
 }

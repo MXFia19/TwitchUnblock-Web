@@ -1,8 +1,8 @@
 const MAX_SIDE = 1600
-/** base64 characters, about 500 KB. the worker rejects bigger ones */
+// base64 characters, about 500 KB: the worker rejects bigger ones
 const MAX_LENGTH = 660_000
 
-/** a jpeg data url, smaller until it fits. throws when the browser cannot read the image */
+/** throws when the browser cannot read the image */
 export async function shrinkImage(file: File) {
   const image = await createImageBitmap(file)
   const canvas = document.createElement('canvas')

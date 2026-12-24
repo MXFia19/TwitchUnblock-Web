@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from 'react'
 
-// panels use a small slice of markdown: links, bold, headings and lists
+// Twitch panels only use links, bold, headings and lists from markdown
 const INLINE = /!?\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)|\*\*(.+?)\*\*|__(.+?)__|((?:https?:\/\/|www\.)[^\s<>]+[^\s<>.,!?;:)\]])/gi
 
 const Link = ({ href, children }: { href: string; children: ReactNode }) => (

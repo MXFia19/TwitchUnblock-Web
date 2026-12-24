@@ -2,17 +2,17 @@ import { useEffect, useState } from 'react'
 import { parseIRC as rawParseIRC } from '../../../public/assets/js/chat/irc.js'
 
 const IRC_URL = 'wss://irc-ws.chat.twitch.tv:443'
-/** Twitch updates its list this often */
+// how often Twitch updates its list
 const EVERY_MS = 120_000
 const WAIT_MS = 5000
-/** some of its servers send an empty list: another connection may get a full one */
+// some Twitch servers send an empty list, another connection may get a full one
 const TRIES = 4
-/** Twitch does not list chats of more than a thousand people */
+// Twitch does not list chats of more than a thousand people
 const MAX_VIEWERS = 5000
 
 const parseIRC = rawParseIRC as (line: string) => { command: string; params: string[] } | null
 
-/** enters the chat without an account, counts who is there and leaves. 0: there was no list */
+// justinfan needs no account. 0 when there was no list
 function countChatters(login: string) {
   return new Promise<number>((resolve) => {
     const me = `justinfan${Math.floor(10000 + Math.random() * 89999)}`
@@ -33,7 +33,7 @@ function countChatters(login: string) {
     socket.onmessage = ({ data }) => {
       for (const line of String(data).split('\r\n')) {
         const irc = line ? parseIRC(line) : null
-        // the names come in several lines, and 366 closes them
+        // 353 brings the names in several lines, 366 closes them
         if (irc?.command === '353') count += irc.params.at(-1)!.split(' ').filter((name) => name && name !== me).length
         if (irc?.command === '366') return finish()
       }

@@ -1,9 +1,8 @@
-/** a row that scrolls sideways. it fades at the end that hides something, and the mouse wheel moves it */
 export function sideScroll(row: HTMLElement) {
   row.classList.add('side-scroll')
   const room = () => row.scrollWidth - row.clientWidth
   const sync = () => {
-    // negative from right to left
+    // negative in rtl
     const x = Math.abs(row.scrollLeft)
     row.toggleAttribute('data-more-start', x > 1)
     row.toggleAttribute('data-more-end', x < room() - 1)

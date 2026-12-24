@@ -1,8 +1,7 @@
-/** same measures as Twitch's channel panels */
+// same measures as Twitch's channel panels
 const WIDTH = 320
 const GAP = 20
 
-/** places each child in the shortest column, centered, like Twitch. use it as a ref */
 export function masonry(list: HTMLElement | null) {
   if (!list) return
   const items = [...list.children].filter((el): el is HTMLElement => el instanceof HTMLElement)
@@ -21,7 +20,7 @@ export function masonry(list: HTMLElement | null) {
     }
     list.style.height = `${Math.max(0, Math.max(...heights) - GAP)}px`
   }
-  // images change the height of a panel as they load. on the next frame, or the browser logs a loop error
+  // on the next frame, or the browser logs a loop error
   let frame = 0
   const observer = new ResizeObserver(() => {
     cancelAnimationFrame(frame)
