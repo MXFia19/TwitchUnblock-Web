@@ -215,10 +215,9 @@
   gap: 2px; padding: 10px 14px; border: 0; border-radius: 12px;
   background: var(--color-panel); box-shadow: var(--shadow-float);
   font-size: 13px; text-align: center; text-wrap: pretty;
-  transition: margin-top 200ms ease, opacity 250ms var(--resize-ease), translate 250ms var(--resize-ease), display 250ms allow-discrete;
+  transition: margin-top 200ms ease, opacity 250ms var(--resize-ease), translate 250ms var(--resize-ease), visibility 250ms;
 }
-.player .p-adbreak[hidden] { opacity: 0; translate: 0 -8px; }
-@starting-style { .player .p-adbreak:not([hidden]) { opacity: 0; translate: 0 -8px; } }
+.player .p-adbreak[hidden] { visibility: hidden; opacity: 0; translate: 0 -8px; }
 .player .p-adbreak-title { font-weight: 600; }
 .player .p-adbreak-sub { color: var(--color-muted); }
 /* it offers the browser extension, which this page does not use */

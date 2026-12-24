@@ -485,6 +485,8 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
   :is(.t-dropdown, .t-toast).is-closing[hidden] {
     display: var(--surface-display, block) !important;
   }
+  /* hidden by visibility instead: firefox can't transition display */
+  .player .p-adbreak[hidden] { display: flex !important; }
 }
 /* the native popover leaves the top layer on close: keep it visible meanwhile */
 .t-dropdown[popover].is-closing { display: block; z-index: 50; }
