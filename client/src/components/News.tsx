@@ -1,11 +1,13 @@
 import NumberFlow from '@number-flow/react'
 import { AnimatePresence, motion, MotionConfig, type Transition } from 'motion/react'
 import { useId, type ReactNode } from 'react'
+import { openConnect } from '../connect'
 import { openFeedback } from '../feedback'
 import type { IconName } from '../icons'
 import { lang, t } from '../i18n'
 import { cn } from '../lib/cn'
 import { changeVote, closeNews, isOver, pick, reportKinds, useNews, vote, type Announcement, type Poll } from '../news'
+import { seeRecap, useRecapYear } from '../recap'
 import { Icon } from './Icon'
 
 /** transitions.dev: smooth out */
@@ -16,12 +18,14 @@ const MAIN = 'bg-accent text-accent-fg shadow-depth hover:bg-accent-hi'
 const OTHER = 'bg-surface shadow-field hover:bg-raised'
 const BUTTON = 'press inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium disabled:pointer-events-none disabled:opacity-50'
 
-/** what the author has to say, on top of home */
+/** on top of home: your yearly recap, and what the author has to say */
 export function News() {
   const { announcement, poll, closed } = useNews()
+  const recapYear = useRecapYear()
   return (
     <MotionConfig reducedMotion="user" transition={MOVE}>
       <AnimatePresence initial={false}>
+        {recapYear && <motion.div key="recap" {...FOLD}><RecapCard year={recapYear} /></motion.div>}
         {announcement && !isOver(announcement) && !closed.includes(announcement.id) && (
           <motion.div key={announcement.id} {...FOLD}><AnnouncementCard announcement={announcement} /></motion.div>
         )}
@@ -50,6 +54,12 @@ function Card({ icon, label, title, onClose, children }: CardProps) {
     </div>
   )
 }
+
+const RecapCard = ({ year }: { year: number }) => (
+  <Card icon="chart-column" label="" title={t('rc_ready_title', { y: year })} onClose={() => seeRecap(year)}>
+    <button type="button" onClick={() => openConnect('recap')} className={cn(BUTTON, MAIN, 'mt-1')}>{t('rc_ready_btn')}</button>
+  </Card>
+)
 
 function AnnouncementCard({ announcement: a }: { announcement: Announcement }) {
   const kinds = reportKinds(a)

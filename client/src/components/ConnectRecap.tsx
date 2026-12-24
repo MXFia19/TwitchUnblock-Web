@@ -1,38 +1,22 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { closeConnect, useAnswer, useConnect } from '../connect'
 import { lang, t } from '../i18n'
+import { hasAny, seeRecap, type Recap } from '../recap'
 import { PATHS } from '../router'
 import { Avatar } from './Avatar'
 import { ConnectAnswer, LongList } from './ConnectAnswer'
 import { RadioChips } from './RadioChips'
 
-type Category = { id: string | null; name: string; displayName: string; boxArt: string | null }
-type Recap = {
-  year: number | null
-  years: number[]
-  recap: {
-    viewer: {
-      hoursWatched: number; daysWatched: number; chats: number; subsGifted: number; hypeTrains: number; clips: number
-      channels: { login: string; name: string; avatar: string | null; hours: number }[]
-      categories: Category[]
-      emotes: { id: string; text: string; count: number }[]
-    } | null
-    creator: {
-      hoursStreamed: number; streams: number; peakViewers: number; hoursWatchedByViewers: number; newFollowers: number
-      newSubs: number; chatMessages: number; clips: number; hypeTrains: number; categories: Category[]
-    } | null
-  } | null
-}
-
 /** exact under 10, whole above */
 const amount = (n: number) => n.toLocaleString(lang(), { maximumFractionDigits: n < 10 ? 1 : 0 })
-const hasAny = (part: object | null | undefined) => Boolean(part) && Object.values(part!).some((v) => (Array.isArray(v) ? v.length > 0 : Boolean(v)))
 
 /** Twitch's yearly recap: what this account watched, and what it streamed */
 export function ConnectRecap() {
   const [year, setYear] = useState<number | null>(null)
   const { session } = useConnect()
   const { data, error, reload } = useAnswer<Recap>('recap.get', JSON.stringify({ year }), session?.login)
+  const shown = data?.year
+  useEffect(() => { if (shown) seeRecap(shown) }, [shown])
   const viewer = hasAny(data?.recap?.viewer) ? data!.recap!.viewer : null
   const creator = hasAny(data?.recap?.creator) ? data!.recap!.creator : null
   return (
@@ -109,7 +93,7 @@ function Numbers({ rows }: { rows: [key: string, n: number][] }) {
   )
 }
 
-function Categories({ title, rows }: { title: string; rows: Category[] }) {
+function Categories({ title, rows }: { title: string; rows: { name: string; displayName: string; boxArt: string | null }[] }) {
   if (!rows.length) return null
   return (
     <Section title={title}>

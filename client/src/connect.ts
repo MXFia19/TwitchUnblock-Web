@@ -46,6 +46,7 @@ type Connect = {
 export const connect = rawConnect as unknown as Connect
 type Raw = Parameters<typeof canAccount>[0]
 const raw = () => connect.state() as Raw
+export const hasRecap = () => canRecap(raw())
 
 /** spent: a late answer may have gone through, so it does not say to try again */
 export const connectError = (e: unknown, isSpent = false) => rawErrorText(e, '', isSpent) as string

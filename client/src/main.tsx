@@ -16,6 +16,7 @@ import { startTooltips } from './lib/tooltip'
 import { startNews } from './news'
 import { startProgressSync } from './progress-sync'
 import { openNotification, startPush } from './push'
+import { startRecap } from './recap'
 import { startRouter } from './router'
 import { startSession } from './session'
 import { startSettingsSync } from './settings-sync'
@@ -39,6 +40,7 @@ startUsage()
 startPush()
 startFeedback()
 startNews()
+startRecap()
 startRemote()
 startWelcome()
 
