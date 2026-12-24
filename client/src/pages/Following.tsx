@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { Avatar } from '../components/Avatar'
-import { HideChannelButton, PinButton } from '../components/CardButtons'
+import { PinButton } from '../components/CardButtons'
 import { ChannelsArt } from '../components/ChannelsArt'
 import { EmptyState } from '../components/EmptyState'
 import { ON_TITLE, StreamGrid } from '../components/StreamGrid'
@@ -35,7 +35,7 @@ export function Following({ channels }: { channels: Async<Channel[]> }) {
         {forYou.length > 0 && (
           <motion.section key="for-you" aria-labelledby="following-for-you" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
             <h2 id="following-for-you" className="mb-4 text-balance text-lg font-medium">{t('recs_for_you')}</h2>
-            <StreamGrid isLoading={false} streams={forYou} button={(s) => <HideChannelButton stream={s} className={ON_TITLE} />} empty={null} />
+            <StreamGrid isLoading={false} streams={forYou} empty={null} />
           </motion.section>
         )}
       </AnimatePresence>

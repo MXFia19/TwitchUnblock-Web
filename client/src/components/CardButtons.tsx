@@ -1,19 +1,16 @@
-import { useRef, type MouseEvent, type ReactNode, type Ref } from 'react'
+import { useRef, type ReactNode, type Ref } from 'react'
 import type { IconName } from '../icons'
-import type { Category, Stream } from '../engine'
 import { t } from '../i18n'
 import { cn } from '../lib/cn'
-import { hideCard } from '../lib/hideCard'
 import { TIMING } from '../lib/iconSwap'
 import { moveItems } from '../lib/moveItems'
-import { undoToast } from '../lib/undoToast'
 import { useSwitched } from '../lib/useSwitched'
-import { hideCategory, hideChannel, showCategory, showChannel, togglePin, usePinned } from '../lists'
+import { togglePin, usePinned } from '../lists'
 import { isTv } from '../tv/remote'
 import { Icon } from './Icon'
 import { PinMark } from './PinMark'
 
-type Props = { icon: IconName; label: string; name: string; isPressed?: boolean; ref?: Ref<HTMLButtonElement>; children?: ReactNode; className?: string; onClick: (e: MouseEvent<HTMLButtonElement>) => void }
+type Props = { icon: IconName; label: string; name: string; isPressed?: boolean; ref?: Ref<HTMLButtonElement>; children?: ReactNode; className?: string; onClick: () => void }
 
 /** over a card's link, shows up with the pointer or focus. always there on a touch screen */
 function CardButton({ icon, label, name, isPressed, ref, children, className, onClick }: Props) {
@@ -61,20 +58,4 @@ export function PinButton({ login, name, isQuiet, className }: PinProps) {
       <PinMark isOn={isPinned} className="absolute size-[18px] text-accent-hi pointer-coarse:size-4" />
     </CardButton>
   )
-}
-
-export function HideChannelButton({ stream: s, className }: { stream: Stream; className?: string }) {
-  const hide = async (e: MouseEvent<HTMLButtonElement>) => {
-    await hideCard(e.currentTarget, () => hideChannel(s))
-    undoToast(t('hidden_channel_done', { u: s.name }), () => moveItems(() => showChannel(s.login)))
-  }
-  return <CardButton icon="eye-off" label={t('hide_channel')} name={s.name} className={className} onClick={hide} />
-}
-
-export function HideCategoryButton({ category: c, className }: { category: Category; className?: string }) {
-  const hide = async (e: MouseEvent<HTMLButtonElement>) => {
-    await hideCard(e.currentTarget, () => hideCategory(c))
-    undoToast(t('hidden_category_done', { c: c.name }), () => moveItems(() => showCategory(c.id)))
-  }
-  return <CardButton icon="eye-off" label={t('hide_this_category')} name={c.name} className={className} onClick={hide} />
 }

@@ -5,7 +5,7 @@ import { playerPrefs, subscribePrefs } from '../engine'
 import { canInstall, openConnect, useConnect } from '../connect'
 import { openFeedback, useUnread } from '../feedback'
 import { t, ui } from '../i18n'
-import { openHidden } from '../lists'
+import { openHidden, useHiddenCategories, useHiddenChannels } from '../lists'
 import { openNotifications } from '../push'
 import { useSession } from '../session'
 import { syncSettings } from '../settings-sync'
@@ -54,6 +54,8 @@ const USAGE: Row = { key: 'shareUsage', label: 'share_usage', icon: 'chart-colum
 export function Settings() {
   const isSignedIn = useSession().status === 'in'
   const unread = useUnread()
+  // hidden before, in the apps or the previous page: the way to bring them back
+  const hasHidden = useHiddenChannels().length + useHiddenCategories().length > 0
   const { availability, update } = useConnect()
   const hasConnect = canInstall || availability === 'on' || availability === 'off'
   return (
@@ -65,7 +67,7 @@ export function Settings() {
       ])}
       {!isTv && <div key="notifications"><WindowRow icon="bell" label={t('push_title')} onOpen={openNotifications} /></div>}
       <div key="recs"><PrefSwitch row={RECS} /></div>
-      <div key="hidden"><WindowRow icon="eye-off" label={t('hidden_title')} onOpen={openHidden} /></div>
+      {hasHidden && <div key="hidden"><WindowRow icon="eye-off" label={t('hidden_title')} onOpen={openHidden} /></div>}
       <div key="language"><LanguageMenu /></div>
       {hasConnect && <div key="connect"><WindowRow icon="puzzle" label={ui('connectTitle')} isNew={Boolean(update)} onOpen={() => openConnect()} /></div>}
       {isSignedIn && <div key="sync"><PrefSwitch row={SYNC} onChange={(isOn) => { if (isOn) syncSettings({ isPull: true }) }} /></div>}

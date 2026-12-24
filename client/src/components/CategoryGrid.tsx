@@ -6,7 +6,6 @@ import { viewersLabel, viewersShort } from '../lib/format'
 import type { Pages } from '../lib/usePages'
 import { useVisibleCategories } from '../lists'
 import { PATHS } from '../router'
-import { HideCategoryButton } from './CardButtons'
 import { LoadMore } from './LoadMore'
 import { SkeletonReveal } from './SkeletonReveal'
 
@@ -63,7 +62,7 @@ function CategoryContent({ categories }: { categories: Pages<Category> }) {
 
 function CategoryCard({ category: c }: { category: Category }) {
   return (
-    <li className="group/item relative">
+    <li>
       <a href={PATHS.category(c.slug)} className="group block focus-visible:outline-none">
         <span className="block overflow-hidden rounded-xl bg-surface ring-2 ring-transparent transition-[box-shadow] duration-150 group-hover:ring-accent group-focus-visible:ring-accent">
           <Cover src={c.box} />
@@ -77,7 +76,6 @@ function CategoryCard({ category: c }: { category: Category }) {
           </span>
         )}
       </a>
-      <HideCategoryButton category={c} className="-bottom-2 -right-1.5" />
     </li>
   )
 }

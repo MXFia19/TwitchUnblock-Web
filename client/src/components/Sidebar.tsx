@@ -9,7 +9,7 @@ import { PATHS } from '../router'
 import { usePinned } from '../lists'
 import { useRecs } from '../recs'
 import { Avatar } from './Avatar'
-import { HideChannelButton, PinButton } from './CardButtons'
+import { PinButton } from './CardButtons'
 import { PinMark } from './PinMark'
 import { Viewers } from './Viewers'
 
@@ -162,14 +162,14 @@ function Section({ id, title, streams }: { id?: string; title: string; streams: 
   return (
     <motion.li
       initial={{ height: 0, opacity: 0, overflow: 'hidden' }}
-      // clipped only while it opens: hiding a channel slides the rows past the edge
+      // clipped only while it opens: a new list slides the rows past the edge
       animate={{ height: 'auto', opacity: 1, transitionEnd: { overflow: 'visible' } }}
       exit={{ height: 0, opacity: 0, overflow: 'hidden' }}
     >
       <motion.ul key={id} data-moves aria-label={title} initial={{ opacity: 0, filter: 'blur(3px)' }} animate={{ opacity: 1, filter: 'blur(0px)', transitionEnd: { filter: 'none' } }}>
         <Label>{title}</Label>
         {streams.map((s) => (
-          <ChannelRow key={s.login} channel={{ login: s.login, name: s.name, avatar: s.avatar, lastEnd: null, stream: s }} button={<HideChannelButton stream={s} className={ROW_BUTTON} />} />
+          <ChannelRow key={s.login} channel={{ login: s.login, name: s.name, avatar: s.avatar, lastEnd: null, stream: s }} />
         ))}
       </motion.ul>
     </motion.li>
@@ -195,7 +195,7 @@ function Note({ children }: { children: ReactNode }) {
 
 const ROW_BUTTON = cn('inset-y-0 right-2 my-auto pointer-coarse:hidden', WHEN_COLLAPSED_HIDE)
 
-function ChannelRow({ channel: c, button }: { channel: Channel; button: ReactNode }) {
+function ChannelRow({ channel: c, button }: { channel: Channel; button?: ReactNode }) {
   const isLive = Boolean(c.stream)
   return (
     // rows off screen are not painted, so hundreds of them can collapse at once
@@ -210,7 +210,7 @@ function ChannelRow({ channel: c, button }: { channel: Channel; button: ReactNod
           {isLive && <span className="side-dot absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full bg-live ring-2 ring-panel" aria-hidden="true" />}
         </span>
         <span className={cn('side-puff flex items-center gap-3', ROW_TEXT)}>
-          <RowText channel={c} />
+          <RowText channel={c} hasButton={Boolean(button)} />
         </span>
       </a>
       {button}
@@ -218,7 +218,7 @@ function ChannelRow({ channel: c, button }: { channel: Channel; button: ReactNod
   )
 }
 
-function RowText({ channel: c }: { channel: Channel }) {
+function RowText({ channel: c, hasButton }: { channel: Channel; hasButton: boolean }) {
   const s = c.stream
   const isPinned = usePinned().includes(c.login)
   return (
@@ -233,7 +233,7 @@ function RowText({ channel: c }: { channel: Channel }) {
       </span>
       {s && (
         // its place goes to the button
-        <Viewers value={s.viewers} className="shrink-0 text-muted transition-opacity duration-150 group-hover/item:opacity-0 group-has-[button:focus-visible]/item:opacity-0" />
+        <Viewers value={s.viewers} className={cn('shrink-0 text-muted transition-opacity duration-150', hasButton && 'group-hover/item:opacity-0 group-has-[button:focus-visible]/item:opacity-0')} />
       )}
     </>
   )

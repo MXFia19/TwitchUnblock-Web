@@ -1,14 +1,13 @@
 import { useCallback } from 'react'
-import { HideChannelButton } from '../components/CardButtons'
 import { EmptyState } from '../components/EmptyState'
 import { LoadMore } from '../components/LoadMore'
-import { ON_TITLE, StreamGrid } from '../components/StreamGrid'
+import { StreamGrid } from '../components/StreamGrid'
 import { getCategoryBySlug, getCategoryStreams, type Category, type Channel, type Stream } from '../engine'
 import { t, ui } from '../i18n'
 import { viewersLabel } from '../lib/format'
 import { useAsync, type Async } from '../lib/useAsync'
 import { usePages } from '../lib/usePages'
-import { isFollowed, useVisibleStreams } from '../lists'
+import { useVisibleStreams } from '../lists'
 import { PATHS } from '../router'
 
 const streamId = (s: Stream) => s.login
@@ -32,7 +31,6 @@ export function CategoryPage({ slug, followed }: { slug: string; followed: Async
       <StreamGrid
         isLoading={isLoading}
         streams={visible}
-        button={(s) => !isFollowed(followed, s.login) && <HideChannelButton stream={s} className={ON_TITLE} />}
         empty={streams.hasMore ? <LoadMore pages={streams} /> : <EmptyState icon="radio" title={streams.items.length ? ui('allHidden') : t('no_live')} link={{ href: PATHS.explore, label: ui('exploreCategories') }} />}
         footer={<LoadMore pages={streams} />}
       />
