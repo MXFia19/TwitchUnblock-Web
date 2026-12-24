@@ -77,7 +77,8 @@ export function startTooltips() {
   })
   document.documentElement.addEventListener('pointerleave', leave)
   document.addEventListener('focusin', (e) => {
-    if (e.target instanceof HTMLElement && e.target.matches('[title]:focus-visible')) enter(e.target)
+    // with a remote, the focus is the pointer
+    if (e.target instanceof HTMLElement && e.target.matches('html.tv [title]:focus-visible')) enter(e.target)
   })
   document.addEventListener('focusout', leave)
   document.addEventListener('pointerdown', () => { isMuted = true; hide() }, true)

@@ -24,7 +24,7 @@ function CardButton({ icon, label, name, isPressed, ref, children, className, on
       aria-pressed={isPressed}
       onClick={onClick}
       className={cn(
-        'press absolute grid size-8 place-items-center rounded-lg text-muted opacity-0 transition-opacity duration-150 before:absolute before:-inset-1 hover:text-fg focus-visible:opacity-100 group-hover/item:opacity-100 pointer-coarse:text-subtle pointer-coarse:opacity-100',
+        'press absolute grid size-8 place-items-center rounded-lg text-muted opacity-0 transition-opacity duration-150 before:absolute before:-inset-1 hover:text-fg tv:focus-visible:opacity-100 group-hover/item:opacity-100 pointer-coarse:text-subtle pointer-coarse:opacity-100',
         className,
       )}
     >

@@ -34,25 +34,15 @@ export function hoverBackground(list: HTMLElement, className: string, rows?: str
     pill.dataset.shown = ''
   }
   const hide = () => { delete pill.dataset.shown }
-  // a clicked row keeps the focus, but only tab lights it
-  let tabbed: Element | null = null
 
   const events = new AbortController()
   const on = { signal: events.signal }
   list.addEventListener('pointerover', (e) => { if (e.pointerType !== 'touch') moveTo(e.target) }, on)
-  list.addEventListener('pointerleave', () => { if (tabbed) moveTo(tabbed); else hide() }, on)
-  list.addEventListener('focusin', (e) => {
-    tabbed = list.querySelector(':focus-visible')
-    if (tabbed) moveTo(e.target)
-  }, on)
-  list.addEventListener('focusout', () => {
-    tabbed = null
-    if (!list.matches(':hover')) hide()
-  }, on)
+  list.addEventListener('pointerleave', hide, on)
   // the rows changed under the pointer: the pill goes to the one that is there now
   const rowsChange = new MutationObserver(() => {
     if (!('shown' in pill.dataset)) return
-    const target = tabbed ?? [...list.querySelectorAll(':hover')].at(-1) ?? null
+    const target = [...list.querySelectorAll(':hover')].at(-1) ?? null
     if (rowOf(list, target, rows)) moveTo(target)
     else hide()
   })

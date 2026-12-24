@@ -248,7 +248,7 @@ function RowText({ channel: c, hasButton }: { channel: Channel; hasButton: boole
       </span>
       {s && (
         // its place goes to the button
-        <Viewers value={s.viewers} className={cn('shrink-0 text-muted transition-opacity duration-150', hasButton && 'group-hover/item:opacity-0 group-has-[button:focus-visible]/item:opacity-0')} />
+        <Viewers value={s.viewers} className={cn('shrink-0 text-muted transition-opacity duration-150', hasButton && 'group-hover/item:opacity-0 tv:group-has-[button:focus-visible]/item:opacity-0')} />
       )}
     </>
   )
