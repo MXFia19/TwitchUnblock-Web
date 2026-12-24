@@ -537,6 +537,16 @@
   animation-timing-function: var(--text-soft-ease);
 }
 
+/* ── text swap soft (34) for texts that share a place ── */
+.t-soft {
+  transition:
+    opacity 200ms var(--text-soft-ease),
+    filter 200ms var(--text-soft-ease),
+    visibility 200ms;
+}
+.t-soft[aria-hidden="true"] { opacity: 0; filter: blur(2px); visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .t-soft { filter: none !important; transition: none !important; } }
+
 /* ── page slide (08) from one channel to another and between a channel's pages (router.ts) ── */
 /* within a channel the photo and name travel to their new place. the bars stay still */
 [data-channel-move] main { view-transition-name: channel-page; }

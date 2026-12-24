@@ -98,20 +98,12 @@ function submit(e: FormEvent<HTMLFormElement>, message: string) {
 
 function Form() {
   const { draft, isBusy, reports } = useFeedback()
-  const [last, setLast] = useState({ kind: draft.kind, side: 1 })
-  if (last.kind !== draft.kind) setLast({ kind: draft.kind, side: KINDS.indexOf(draft.kind) < KINDS.indexOf(last.kind) ? -1 : 1 })
   const unread = reports.filter(isUnread).length
   return (
     <>
       <form onSubmit={(e) => submit(e, draft.message)} className="grid gap-5">
         <PillRadios name="feedback-kind" label={t('feedback_short')} options={KINDS.map((kind) => ({ id: kind, label: kindLabel(kind), icon: ASK[kind].icon }))} value={draft.kind} onChange={(kind) => setDraft({ kind: kind as Kind })} />
-        <div className="relative">
-          <AnimatePresence initial={false} mode="popLayout" custom={last.side}>
-            <motion.div key={draft.kind} custom={last.side} variants={SLIDE} initial="from" animate="shown" exit="to" className="grid w-full gap-5">
-              <Fields kind={draft.kind} />
-            </motion.div>
-          </AnimatePresence>
-        </div>
+        <Fields />
         <Note />
         <Button isMain isSubmit isDisabled={isBusy}>{t('fb_send')}</Button>
       </form>
@@ -123,30 +115,42 @@ function Form() {
   )
 }
 
-/** `kind` comes from outside: the one that leaves keeps its own question */
-function Fields({ kind }: { kind: Kind }) {
+/** the text of each kind in the same place: the picked one fades in, and nothing around it moves */
+function PerKind({ text }: { text: (kind: Kind) => string }) {
+  const { draft } = useFeedback()
+  return (
+    <span className="grid">
+      {KINDS.map((kind) => <span key={kind} aria-hidden={kind !== draft.kind} className="t-soft [grid-area:1/1]">{text(kind)}</span>)}
+    </span>
+  )
+}
+
+function Fields() {
   const { draft, attached, isShort } = useFeedback()
   const id = useId()
-  const ask = ASK[kind]
   const session = useSession()
   const login = session.status === 'in' ? session.login : null
   return (
     <>
       <div>
-        <label htmlFor={`${id}-message`} className={LABEL}>{ui(ask.label)}</label>
-        <textarea
-          id={`${id}-message`}
-          value={draft.message}
-          onChange={(e) => setDraft({ message: e.target.value })}
-          onPaste={(e) => pastePhotos(e, 'draft')}
-          rows={4}
-          maxLength={MAX_LENGTH}
-          aria-invalid={isShort}
-          aria-describedby={`${id}-hint`}
-          placeholder={t(`fb_ph_${kind}`)}
-          className={cn(FIELD, 'resize-none py-2.5')}
-        />
-        <p id={`${id}-hint`} role={isShort ? 'alert' : undefined} className={cn('mb-3 mt-1.5 text-pretty text-xs text-muted', isShort && 'rounded-lg bg-live/15 px-3 py-2 text-sm text-fg')}>{isShort ? t('fb_short') : ui(ask.hint)}</p>
+        <label htmlFor={`${id}-message`} className={LABEL}><PerKind text={(kind) => ui(ASK[kind].label)} /></label>
+        <div className="relative">
+          <textarea
+            id={`${id}-message`}
+            value={draft.message}
+            onChange={(e) => setDraft({ message: e.target.value })}
+            onPaste={(e) => pastePhotos(e, 'draft')}
+            rows={4}
+            maxLength={MAX_LENGTH}
+            aria-invalid={isShort}
+            aria-describedby={`${id}-hint`}
+            aria-placeholder={t(`fb_ph_${draft.kind}`)}
+            className={cn(FIELD, 'resize-none py-2.5')}
+          />
+          {/* the browser's own placeholder cannot fade */}
+          {!draft.message && <div aria-hidden="true" className="pointer-events-none absolute inset-x-3 top-2.5 text-sm text-subtle pointer-coarse:text-base"><PerKind text={(kind) => t(`fb_ph_${kind}`)} /></div>}
+        </div>
+        <p id={`${id}-hint`} role={isShort ? 'alert' : undefined} className={cn('mb-3 mt-1.5 text-pretty text-xs text-muted', isShort && 'rounded-lg bg-live/15 px-3 py-2 text-sm text-fg')}>{isShort ? t('fb_short') : <PerKind text={(kind) => ui(ASK[kind].hint)} />}</p>
         <Photos where="draft" photos={draft.photos} />
       </div>
       {login && (
