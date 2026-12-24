@@ -10,7 +10,7 @@ import { t, ui } from '../i18n'
 import type { Async } from '../lib/useAsync'
 import { usePages } from '../lib/usePages'
 import { useTopCategories } from '../lib/useTopCategories'
-import { useVisibleStreams } from '../lists'
+import { useHiddenCategories, useVisibleStreams } from '../lists'
 import { EXPLORE_SORTS, PATHS, type ExploreRoute } from '../router'
 
 type Props = { route: ExploreRoute; followed: Async<Channel[]> }
@@ -44,7 +44,8 @@ const streamId = (s: Stream) => s.login
 
 function LiveChannels({ sort, followed }: { sort: StreamSort; followed: Async<Channel[]> }) {
   const streams = usePages(useCallback((cursor: unknown) => getLiveStreams(sort, cursor), [sort]), streamId)
-  const visible = useVisibleStreams(streams.items, followed)
+  const hidden = useHiddenCategories()
+  const visible = useVisibleStreams(streams.items, followed).filter((s) => !hidden.some((c) => c.id === s.gameId))
   if (streams.first.status === 'error') return <p className="text-pretty text-sm text-muted">{ui('loadFailed')}</p>
   return (
     <StreamGrid

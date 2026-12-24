@@ -10,7 +10,9 @@ export const MAX_PINNED = 300
 export const MAX_CHANNELS = 500
 export const MAX_CATEGORIES = 200
 
-type Lists = { pinned: string[]; hiddenChannels: HiddenChannel[]; hiddenCategories: HiddenCategory[] }
+/** kept as plain words. people and words only hide in the chat, and emotes show as their name */
+type Words = 'hiddenTags' | 'blockedUsers' | 'hiddenEmotes' | 'mutedWords'
+type Lists = { pinned: string[]; hiddenChannels: HiddenChannel[]; hiddenCategories: HiddenCategory[] } & Record<Words, string[]>
 
 const NONE: never[] = []
 const read = <K extends keyof Lists>(key: K): Lists[K] => (playerPrefs().prefs[key] as Lists[K] | undefined) ?? NONE
@@ -26,6 +28,11 @@ const useList = <K extends keyof Lists>(key: K) => useSyncExternalStore(subscrib
 export const usePinned = () => useList('pinned')
 export const useHiddenChannels = () => useList('hiddenChannels')
 export const useHiddenCategories = () => useList('hiddenCategories')
+export const useHiddenTags = () => useList('hiddenTags')
+export const useHiddenWords = (key: Words) => useList(key)
+
+const HIDING = ['hiddenChannels', 'hiddenCategories', 'hiddenTags', 'blockedUsers', 'hiddenEmotes', 'mutedWords'] as const
+export const useHasHidden = () => useSyncExternalStore(subscribePrefs, () => HIDING.some((key) => read(key).length > 0))
 
 export function togglePin(login: string) {
   const pins = read('pinned')
@@ -40,11 +47,15 @@ export function pinnedFirst(channels: Channel[], pins: string[]) {
 
 export const showChannel = (login: string) => save('hiddenChannels', read('hiddenChannels').filter((c) => c.login !== login))
 export const showCategory = (id: string) => save('hiddenCategories', read('hiddenCategories').filter((c) => c.id !== id))
+export const showWord = (key: Words, word: string) => save(key, read(key).filter((w) => w !== word))
+
+export const hasTag = (s: Stream, tags: string[]) => tags.length > 0 && s.tags.some((tag) => tags.includes(tag.toLowerCase()))
 
 /** without the hidden ones. a followed channel always shows */
 export function useVisibleStreams(streams: Stream[], followed: Async<Channel[]>) {
   const hidden = new Set(useHiddenChannels().map((c) => c.login))
-  return streams.filter((s) => !hidden.has(s.login) || isFollowed(followed, s.login))
+  const tags = useHiddenTags()
+  return streams.filter((s) => (!hidden.has(s.login) && !hasTag(s, tags)) || isFollowed(followed, s.login))
 }
 
 export const isFollowed = (followed: Async<Channel[]>, login: string) => followed.status === 'ready' && followed.data.some((c) => c.login === login)

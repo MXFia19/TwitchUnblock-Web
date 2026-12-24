@@ -1,20 +1,24 @@
 import { t, ui } from '../i18n'
-import { closeHidden, showCategory, showChannel, useHiddenCategories, useHiddenChannels, useHiddenOpen } from '../lists'
+import { closeHidden, showCategory, showChannel, showWord, useHasHidden, useHiddenCategories, useHiddenChannels, useHiddenOpen, useHiddenWords } from '../lists'
 import { PATHS } from '../router'
 import { Dialog } from './Dialog'
 import { EmptyState } from './EmptyState'
 
-/** the hidden channels and categories, to bring them back */
+/** what was hidden, to bring it back */
 export function HiddenDialog() {
   const channels = useHiddenChannels()
   const categories = useHiddenCategories()
   return (
     <Dialog isDrawer isOpen={useHiddenOpen()} onClose={closeHidden} title={t('hidden_title')}>
-      {channels.length || categories.length ? (
+      {useHasHidden() ? (
         <>
           <p className="mt-1 text-pretty text-sm text-muted">{ui('hiddenSub')}</p>
           <Group title={t('hidden_channels_n', { n: channels.length })} rows={channels.map((c) => ({ id: c.login, name: c.name }))} onShow={showChannel} />
           <Group title={t('hidden_categories_n', { n: categories.length })} rows={categories} onShow={showCategory} />
+          <Words of="hiddenTags" title="hiddenTagsN" />
+          <Words of="blockedUsers" title="hiddenPeopleN" />
+          <Words of="hiddenEmotes" title="hiddenEmotesN" />
+          <Words of="mutedWords" title="mutedWordsN" />
         </>
       ) : (
         <div onClick={closeHidden}>
@@ -23,6 +27,13 @@ export function HiddenDialog() {
       )}
     </Dialog>
   )
+}
+
+type WordsProps = { of: Parameters<typeof useHiddenWords>[0]; title: 'hiddenTagsN' | 'hiddenPeopleN' | 'hiddenEmotesN' | 'mutedWordsN' }
+
+function Words({ of, title }: WordsProps) {
+  const words = useHiddenWords(of)
+  return <Group title={ui(title, { n: String(words.length) })} rows={words.map((w) => ({ id: w, name: w }))} onShow={(w) => showWord(of, w)} />
 }
 
 type GroupProps = { title: string; rows: { id: string; name: string }[]; onShow: (id: string) => void }

@@ -7,7 +7,7 @@ import { getTopStreams, playerPrefs, subscribePrefs, type Channel, type Stream }
 import { lang } from './i18n'
 import { moveItems } from './lib/moveItems'
 import { useAsync, type Async } from './lib/useAsync'
-import { useHiddenCategories, useHiddenChannels } from './lists'
+import { hasTag, useHiddenCategories, useHiddenChannels, useHiddenTags } from './lists'
 
 /** the engine keeps each list 5 or 10 minutes: this only asks if it got old */
 const CHECK_EVERY_MS = 60_000
@@ -59,9 +59,10 @@ export function useRecs(followed: Async<Channel[]>, login: string | null, isShow
 
   const channels = useHiddenChannels()
   const categories = useHiddenCategories()
+  const tags = useHiddenTags()
   if (!isAsked) return NONE
   const out = new Set([...channels.map((c) => c.login), ...categories.map((c) => c.id)])
-  const isVisible = (s: Stream) => !out.has(s.login) && !out.has(s.gameId)
+  const isVisible = (s: Stream) => !out.has(s.login) && !out.has(s.gameId) && !hasTag(s, tags)
   // the engine leaves the size open. this is the one of the other lives
   const sized = (s: Stream) => ({ ...s, thumb: thumb(s.thumb, 440, 248) })
   const isFollowed = new Set(followed.data.map((c) => c.login))
@@ -82,9 +83,10 @@ export function useForYou(followed: Async<Channel[]>): Stream[] {
   const top = useAsync(hasSome ? load : null)
   const channels = useHiddenChannels()
   const categories = useHiddenCategories()
+  const tags = useHiddenTags()
   // together, so the cards below do not move twice
   if (!hasSome || top.status === 'loading') return []
   const out = new Set([...(followed.status === 'ready' ? followed.data : []), ...channels, ...forYou].map((c) => c.login))
-  const more = (top.status === 'ready' ? top.data : []).filter((s) => !out.has(s.login) && !categories.some((c) => c.id === s.gameId))
+  const more = (top.status === 'ready' ? top.data : []).filter((s) => !out.has(s.login) && !categories.some((c) => c.id === s.gameId) && !hasTag(s, tags))
   return [...forYou, ...more].slice(0, CARDS)
 }

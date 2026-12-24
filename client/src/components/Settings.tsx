@@ -5,7 +5,7 @@ import { playerPrefs, subscribePrefs } from '../engine'
 import { canInstall, openConnect, useConnect } from '../connect'
 import { openFeedback, useUnread } from '../feedback'
 import { t, ui } from '../i18n'
-import { openHidden, useHiddenCategories, useHiddenChannels } from '../lists'
+import { openHidden, useHasHidden } from '../lists'
 import { openNotifications } from '../push'
 import { useSession } from '../session'
 import { syncSettings } from '../settings-sync'
@@ -51,8 +51,8 @@ const line = (key: string) => <div key={key} className="pointer-events-none my-1
 export function Settings() {
   const isSignedIn = useSession().status === 'in'
   const unread = useUnread()
-  // hidden before, in the apps or the previous page: the way to bring them back
-  const hasHidden = useHiddenChannels().length + useHiddenCategories().length > 0
+  // from the chat, the apps or the previous page: the way to bring it back
+  const hasHidden = useHasHidden()
   const { availability, update } = useConnect()
   const hasConnect = canInstall || availability === 'on' || availability === 'off'
   return (
