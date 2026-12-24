@@ -132,7 +132,7 @@
 .chat-info .ci-close { position: absolute; top: 6px; right: 6px; }
 .chat-info .ci-img { height: 64px; max-width: 100%; object-fit: contain; }
 .chat-info .ci-badge { height: 44px; }
-.chat-info .ci-name { font: 700 18px/1.25 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; user-select: all; word-break: break-all; }
+.chat-info .ci-name { font: 700 18px/1.25 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all; }
 .chat-info .ci-title { font-size: 16px; }
 .chat-info .ci-src { margin: 0; font-size: 12px; color: var(--muted); }
 .chat-info .ci-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }

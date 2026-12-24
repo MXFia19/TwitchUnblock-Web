@@ -68,6 +68,9 @@
   :focus-visible { outline: none; }
   button, a, [role="button"] { cursor: pointer; }
   input, textarea { cursor: text; }
+  /* dragging over the page selects nothing. fields work as usual */
+  html { -webkit-user-select: none; user-select: none; }
+  input, textarea { -webkit-user-select: text; user-select: text; }
 }
 
 /* press feedback */
