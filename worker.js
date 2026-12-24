@@ -3340,10 +3340,10 @@ const DEFAULT_ANNOUNCE_TEMPLATES = [
     { id: 'star', name: '⭐ Star the repo', title: 'Enjoying TwitchUnblock?', message: 'A ⭐ on GitHub helps more people find the project, and it only takes a second.', link: 'https://github.com/MXFia19/TwitchUnblock' },
     { id: 'discord', name: '💬 Join the Discord', title: 'Join the Discord', message: 'News, help, test builds and polls: come and say hi!', link: 'https://discord.gg/cEsMRdxsVq' },
     // Signalements (01/12) : boutons vers le formulaire de l'app ou du site (action).
-    { id: 'bug', name: '🐞 Report a bug', title: 'Something not working?', message: 'A video that won’t load, a chat that freezes, something that looks wrong? Tell me in a few taps: your report includes the details I need to find the cause and fix it.', link: '', action: 'bug' },
-    { id: 'idea', name: '💡 Suggest an idea', title: 'Got an idea?', message: 'A feature you miss, or something that could work better? Send me your suggestion: I read every one, and plenty of them have already made it into the app.', link: '', action: 'idea' },
-    { id: 'update', name: '🆕 After an update', title: 'New version: anything broken?', message: 'If something stopped working since the last update, report it right from here and I’ll fix it as soon as I can.', link: '', action: 'bug' },
-    { id: 'feedback', name: '🙏 Bugs & ideas', title: 'Help me improve TwitchUnblock', message: 'I make TwitchUnblock on my own, so every report counts: a bug, an idea, anything. Send it from here and you’ll see my reply right there.', link: '', action: 'feedback' },
+    { id: 'bug', name: '🐞 Report a bug', title: 'Something not working?', message: 'A video that won’t load, a chat that freezes, something that looks wrong? Tell us in a few taps: your report includes the details we need to find the cause and fix it.', link: '', action: 'bug' },
+    { id: 'idea', name: '💡 Suggest an idea', title: 'Got an idea?', message: 'A feature you miss, or something that could work better? Send us your suggestion: we read every one, and plenty of them have already made it into the app.', link: '', action: 'idea' },
+    { id: 'update', name: '🆕 After an update', title: 'New version: anything broken?', message: 'If something stopped working since the last update, report it right from here and we’ll fix it as soon as we can.', link: '', action: 'bug' },
+    { id: 'feedback', name: '🙏 Bugs & ideas', title: 'Help us improve TwitchUnblock', message: 'Every report counts: a bug, an idea, anything. Send it from here and you’ll see our reply right there.', link: '', action: 'feedback' },
 ];
 // Modèles par défaut d'avant le 01/12 : une liste enregistrée avant les connaissait.
 const FIRST_ANNOUNCE_TEMPLATES = ['star', 'discord'];
