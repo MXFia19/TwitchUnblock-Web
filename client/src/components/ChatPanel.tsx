@@ -23,6 +23,7 @@ export function ChatPanel({ isOpen, isTheatre, host, children }: Props) {
     <div ref={keepHeight} inert={!isOpen} data-open={isOpen} className="chat-slide flex min-h-0 lg:shrink-0">
       <aside
         ref={host}
+        data-glide
         aria-label="Chat"
         className={cn(
           'flex min-h-0 flex-col overflow-hidden border-t border-line bg-panel max-lg:w-full lg:ml-3 lg:w-[340px] lg:shrink-0 lg:rounded-2xl lg:border-t-0 lg:shadow-float lg:ring-1 lg:ring-line',

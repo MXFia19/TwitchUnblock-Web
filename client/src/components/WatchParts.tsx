@@ -61,15 +61,15 @@ export function WatchHeader({ channel: c, title, meta, actions }: HeaderProps) {
   const href = PATHS.videos(c.login)
   return (
     <header className={HEADER}>
-      <a href={href} tabIndex={-1} aria-hidden="true" className="press channel-photo h-fit shrink-0 rounded-full"><Avatar src={c.avatar} name={c.name} className="size-12 text-lg" /></a>
-      <div className="min-w-0 flex-1">
+      <a data-glide href={href} tabIndex={-1} aria-hidden="true" className="press channel-photo h-fit shrink-0 rounded-full"><Avatar src={c.avatar} name={c.name} className="size-12 text-lg" /></a>
+      <div data-glide className="min-w-0 flex-1">
         <h1 title={c.name} className="flex font-medium">
           <a href={href} className="channel-name truncate transition-colors duration-150 hover:text-accent-hi">{c.name}</a>
         </h1>
         {title && <p title={title} className="line-clamp-2 text-pretty text-sm text-muted [overflow-wrap:anywhere]">{title}</p>}
         {meta && <p className="mt-1 flex flex-wrap items-center gap-x-3 text-sm">{meta}</p>}
       </div>
-      <div className="flex shrink-0 items-start gap-2 max-sm:w-full max-sm:flex-wrap">{actions}</div>
+      <div data-glide className="flex shrink-0 items-start gap-2 max-sm:w-full max-sm:flex-wrap">{actions}</div>
     </header>
   )
 }

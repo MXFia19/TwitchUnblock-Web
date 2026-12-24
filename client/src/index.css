@@ -83,8 +83,4 @@
   .press:active { transform: none; }
 }
 
-/* theatre mode, set by Watch.tsx: video and chat take the window. only on lg */
-@media (min-width: 64rem) {
-  html[data-theatre] [data-chrome] { display: none !important; }
-}
 html[data-theatre] .player .p-theatre { color: var(--color-accent-hi); }

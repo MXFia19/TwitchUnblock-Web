@@ -27,6 +27,7 @@ export function MultiBar({ followed, isChatOn, onChat, isTheatre, onTheatre }: P
   const isFull = tiles.length >= MAX_TILES
   return (
     <header
+      data-glide
       className={cn(
         'multi-bar flex h-12 shrink-0 items-center gap-4 px-4',
         !isEmpty && 'lg:mb-2 lg:rounded-2xl lg:bg-panel lg:pr-1.5 lg:ring-1 lg:ring-inset lg:ring-line',
@@ -55,7 +56,7 @@ export function MultiBar({ followed, isChatOn, onChat, isTheatre, onTheatre }: P
       </div>
       <span className="flex-1" />
       {!isEmpty && (
-        <div className="flex shrink-0 items-center max-lg:-mr-2">
+        <div data-glide className="flex shrink-0 items-center max-lg:-mr-2">
           <CopyButton icon="link" text={multiLink} label={t('multi_share')} done={t('copied')} onFail={(url) => toast(url)} className={BAR_BUTTON} />
           <BarButton icon="message-square" label={t('multi_chat')} isOn={isChatOn} onClick={onChat} />
           <BarButton icon="theatre" label={t('theatre')} isOn={isTheatre} onClick={onTheatre} className="max-lg:hidden" />

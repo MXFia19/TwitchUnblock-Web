@@ -7,6 +7,7 @@ import { MultiBar } from '../components/MultiBar'
 import { getChannelInfo, getVideoInfo, playerPrefs, type Channel } from '../engine'
 import { ui } from '../i18n'
 import { cn } from '../lib/cn'
+import { glide, WIDE } from '../lib/glide'
 import type { Async } from '../lib/useAsync'
 import { useTheatre } from '../lib/useTheatre'
 import { ChatTabs } from '../multi/ChatTabs'
@@ -48,14 +49,15 @@ export function MultiLive({ videos, followed }: Props) {
     const { prefs, savePrefs } = playerPrefs()
     prefs.multiChat = isOn
     savePrefs()
-    setIsChatOn(isOn)
+    if (WIDE.matches) glide(() => setIsChatOn(isOn))
+    else setIsChatOn(isOn)
   }
   const shownKey = picked.audible === audible && tiles.some((x) => x.key === picked.key) ? picked.key : audible
   const shown = tiles.find((x) => x.key === shownKey)
   const isChatOpen = isChatOn && !isEmpty
 
   return (
-    <div className={cn('multi-page relative flex h-full flex-col overflow-hidden lg:flex-row lg:p-3 lg:pt-0', isTheatre && 'lg:p-0')}>
+    <div className={cn('multi-page relative flex h-full flex-col overflow-clip md:-ms-[276px] md:ps-[276px] lg:flex-row lg:pb-3 lg:pe-3 lg:ps-[288px]', isTheatre && 'lg:pb-0 lg:pe-0 lg:ps-[276px]')}>
       <div className={cn('flex min-w-0 flex-col lg:flex-1', isChatOpen ? 'max-lg:shrink-0' : 'min-h-0 flex-1')}>
         <MultiBar followed={followed} isChatOn={isChatOn} onChat={() => setChat(!isChatOn)} isTheatre={isTheatre} onTheatre={toggleTheatre} />
         <div ref={host} data-chat={isChatOpen} className={cn('multi-host', isEmpty ? 'hidden' : 'min-h-0', !isEmpty && !isChatOpen && 'max-lg:flex-1 max-lg:overflow-y-auto')} />
@@ -72,8 +74,8 @@ export function MultiLive({ videos, followed }: Props) {
 function Empty() {
   return (
     <div className="grid flex-1 place-content-center justify-items-center px-6 text-center">
-      <MosaicArt className="w-72 max-w-full md:w-88" />
-      <button type="button" popoverTarget={ADD_ID} className="press mt-6 inline-flex h-10 items-center rounded-lg bg-accent px-4 text-sm font-medium text-accent-fg shadow-depth hover:bg-accent-hover">{ui('chooseChannels')}</button>
+      <div data-glide><MosaicArt className="w-72 max-w-full md:w-88" /></div>
+      <button type="button" data-glide popoverTarget={ADD_ID} className="press mt-6 inline-flex h-10 items-center rounded-lg bg-accent px-4 text-sm font-medium text-accent-fg shadow-depth hover:bg-accent-hover">{ui('chooseChannels')}</button>
     </div>
   )
 }

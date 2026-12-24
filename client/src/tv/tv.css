@@ -17,8 +17,11 @@ html.tv :is(label input, .player):focus-visible { outline: none; }
 html.tv :is(main, main *, aside *) { scroll-margin-block: 1.5rem; }
 
 /* ── bars and chat ── */
-html.tv aside[data-collapsed='false'] { width: 19rem; }
-html.tv aside[data-collapsed='true'] { width: 6rem; }
+html.tv :is(.side-slot, aside)[data-collapsed='false'] { width: 19rem; }
+html.tv :is(.side-slot, aside)[data-collapsed='true'] { width: 6rem; }
+html.tv .side-start { width: 6rem; }
+html.tv .side-end { width: 19rem; }
+html.tv [data-collapsed='true'] > .side-end > div { transform: translateX(-13rem); }
 html.tv aside[data-collapsed] ul > li > a > span:last-child { width: 13.5rem; }
 html.tv .t-badge-dot { font-size: 15px; }
 /* the slot counts the chat's margin, which theatre mode takes away */

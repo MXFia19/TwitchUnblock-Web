@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { flushSync } from 'react-dom'
+import { glide } from './glide'
 
 /** panels the engine opens over the player and the chat */
 export const ENGINE_LAYERS = ['.p-menu:not([popover])', '.emote-picker', '.user-card', '.bot-cmds', '.chat-users', '.chat-info', '.chat-rewards']
@@ -10,23 +10,10 @@ const OPEN_LAYER = `${ENGINE_LAYERS}, .chat-suggest:not([hidden]), dialog[open],
 const THEATRE_KEY = 'tu_theatre'
 const storedTheatre = () => { try { return localStorage.getItem(THEATRE_KEY) === '1' } catch { return false } }
 
-let latest: ViewTransition | undefined
+// in full screen it changes out of sight
+const move = (change: () => void) => (document.fullscreenElement ? change() : glide(change))
 
-/** each piece travels to its new place, and both bars leave by their edge (transitions.css) */
-function move(change: () => void) {
-  const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches
-  // in full screen it changes out of sight
-  if (isStill || document.hidden || document.fullscreenElement || !document.startViewTransition) return change()
-  const root = document.documentElement
-  root.setAttribute('data-theatre-move', '')
-  const transition = document.startViewTransition(() => flushSync(change))
-  latest = transition
-  // rejects when another one interrupts it, which then needs the attribute
-  transition.ready.catch(() => {})
-  void transition.finished.finally(() => { if (latest === transition) root.removeAttribute('data-theatre-move') })
-}
-
-/** theatre mode lives on <html>, so css can hide both bars */
+/** theatre mode lives on <html>, so css can take both bars out (transitions.css) */
 export function useTheatre() {
   const [isTheatre, setIsTheatre] = useState(storedTheatre)
   const change = useCallback((next: (v: boolean) => boolean) => move(() => setIsTheatre(next)), [])

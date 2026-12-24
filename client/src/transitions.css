@@ -539,52 +539,16 @@
 ::view-transition-new(channel-page) { animation: channel-page-in var(--page-slide-dur) var(--page-slide-ease) both; }
 @keyframes channel-page-in { from { opacity: 0; transform: translateY(var(--page-slide-distance)); } }
 
-/* ── card resize (01) for theatre mode (lib/useTheatre.ts) ── */
-[data-theatre-move] header[data-chrome] { view-transition-name: top-bar; }
-[data-theatre-move] aside[data-chrome] { view-transition-name: side-bar; }
-[data-theatre-move] .chat-slide > aside { view-transition-name: chat; }
-[data-theatre-move] .watch-frame { view-transition-name: player; }
-[data-theatre-move] .multi-bar { view-transition-name: multi-bar; }
-[data-theatre-move] .multi-bar > h1 { view-transition-name: multi-name; }
-[data-theatre-move] .multi-bar > [role='group'] { view-transition-name: multi-places; }
-[data-theatre-move] .multi-bar > :last-child { view-transition-name: multi-buttons; }
-[data-theatre-move] .mtile:nth-child(1) { view-transition-name: tile-1; }
-[data-theatre-move] .mtile:nth-child(2) { view-transition-name: tile-2; }
-[data-theatre-move] .mtile:nth-child(3) { view-transition-name: tile-3; }
-[data-theatre-move] .mtile:nth-child(4) { view-transition-name: tile-4; }
-[data-theatre-move] .mtile:nth-child(5) { view-transition-name: tile-5; }
-[data-theatre-move] .mtile:nth-child(6) { view-transition-name: tile-6; }
-[data-theatre-move] .mtile:nth-child(7) { view-transition-name: tile-7; }
-[data-theatre-move] .mtile:nth-child(8) { view-transition-name: tile-8; }
-[data-theatre-move] .mtile:nth-child(9) { view-transition-name: tile-9; }
-[data-theatre-move] .mtile { view-transition-class: tile; }
-[data-theatre-move]::view-transition-group(*) {
-  animation-duration: var(--resize-dur);
-  animation-timing-function: var(--resize-ease);
+/* ── theatre mode: the two bars leave by their edge. lib/glide.ts moves the rest ── */
+@media (min-width: 64rem) {
+  [data-chrome] { transition: transform var(--resize-dur) var(--resize-ease), visibility var(--resize-dur); }
+  html[data-theatre] [data-chrome] { position: absolute; z-index: 10; visibility: hidden; }
+  html[data-theatre] header[data-chrome] { width: 100%; transform: translateY(-100%); }
+  html[data-theatre] .side-slot { inset-block: 4rem 0; transform: translateX(-110%); }
 }
-[data-theatre-move]::view-transition-old(multi-bar),
-[data-theatre-move]::view-transition-new(multi-bar) { width: 100%; height: 100%; }
-/* only their live copy: videos keep playing while they grow, and the chat is not seen twice */
-[data-theatre-move]::view-transition-old(chat),
-[data-theatre-move]::view-transition-old(player),
-[data-theatre-move]::view-transition-old(.tile) { display: none; }
-[data-theatre-move]::view-transition-new(chat),
-[data-theatre-move]::view-transition-new(player),
-[data-theatre-move]::view-transition-new(.tile) { animation: none; }
-/* its shape changes, the picture's does not: going in the black bands start cropped, and going
-   out they are the background */
-[data-theatre-move]::view-transition-group(player) { background: #000; }
-[data-theatre-move]::view-transition-new(player) { width: 100%; height: 100%; object-fit: contain; overflow: clip; }
-[data-theatre-move][data-theatre]::view-transition-new(player) { object-fit: cover; }
-/* the two bars exist only outside it */
-[data-theatre-move]::view-transition-old(top-bar) { animation: leave-up var(--resize-dur) var(--resize-ease) both; }
-[data-theatre-move]::view-transition-new(top-bar) { animation: enter-down var(--resize-dur) var(--resize-ease) both; }
-[data-theatre-move]::view-transition-old(side-bar) { animation: leave-left var(--resize-dur) var(--resize-ease) both; }
-[data-theatre-move]::view-transition-new(side-bar) { animation: enter-right var(--resize-dur) var(--resize-ease) both; }
-@keyframes leave-up { to { transform: translateY(-100%); } }
-@keyframes enter-down { from { transform: translateY(-100%); } }
-@keyframes leave-left { to { transform: translateX(-110%); } }
-@keyframes enter-right { from { transform: translateX(-110%); } }
+@media (prefers-reduced-motion: reduce) {
+  [data-chrome] { transition: none; }
+}
 
 /* ── the background that follows the pointer in lists (lib/hoverBackground.ts) ── */
 .t-hover-bg {
@@ -606,6 +570,12 @@
 }
 
 /* ── the sidebar's collapse ── */
+/* the panel in two parts, cut where the narrow one has its middle */
+.side-slot { --side-cut: 36px; }
+.side-start, .side-end { position: absolute; inset-block: 0; inset-inline-start: 0; pointer-events: none; }
+.side-start { width: 72px; clip-path: inset(-4rem calc(100% - var(--side-cut) - 1px) -4rem -4rem); }
+.side-end { width: 264px; clip-path: inset(-4rem -4rem -4rem var(--side-cut)); }
+[data-collapsed="true"] > .side-end > div { transform: translateX(-192px); }
 /* texts dissolve like a puff of smoke and condense back once there is room */
 .side-puff {
   transform-origin: left center;
@@ -614,19 +584,18 @@
     filter    var(--reveal-dur) var(--resize-ease),
     transform var(--reveal-dur) var(--resize-ease);
 }
+/* once the photos have left its place */
+[data-collapsed="false"] .side-fold .side-puff { transition-delay: 120ms; }
 [data-collapsed="true"] .side-puff {
   opacity: 0;
   filter: blur(6px);
   transform: scale(1.06);
   transition-duration: 200ms;
 }
-/* accordion (21): the lines of text fold, so the photos take their room */
-.side-fold {
-  display: grid;
-  grid-template-rows: 1fr;
-  transition: grid-template-rows var(--resize-dur) var(--resize-ease), padding-top var(--resize-dur) var(--resize-ease);
-}
-.side-fold > div { min-height: 0; overflow: hidden; }
+/* accordion (21): the lines of text fold at once, dissolving in place, and the photos glide to their
+   room (lib/foldSidebar.ts) */
+.side-fold { display: grid; grid-template-rows: 1fr; }
+.side-fold > div { min-height: 0; }
 [data-collapsed="true"] .side-fold { grid-template-rows: 0fr; padding-top: 12px; }
 /* no gap on top of the first photos */
 [data-collapsed="true"] :is(.side-note, .t-skel-content > .side-fold:nth-child(-n+2), .t-skel-content > li:nth-child(-n+2) .side-fold, .side-note + li .side-fold) { padding-top: 0; }
@@ -651,22 +620,23 @@ html:not(.tv) .t-side :focus-visible { outline: none; }
     opacity   var(--badge-fade-dur) var(--badge-pop-ease) 100ms,
     filter    var(--badge-pop-dur)  var(--badge-pop-ease) 100ms;
 }
+/* safari blurs each row on its own and loses half the frames. only it knows this property */
+@supports (hanging-punctuation: first) {
+  .side-puff, .side-dot { filter: none !important; }
+}
 @media (prefers-reduced-motion: reduce) {
   .side-puff, .side-dot { filter: none !important; transform: none !important; transition: opacity 150ms ease !important; }
-  .side-fold { transition: none; }
 }
 
 /* ── card resize (01): the chat slides out of the window ── */
-/* its slot shrinks and the chat keeps its width, so it leaves by the right edge while the
-   video takes the space */
+/* its slot closes at once and the chat keeps its width, past the right edge. lib/glide.ts brings
+   both it and the video from where they were */
 .chat-slide { visibility: visible; }
 .chat-slide[data-open="false"] { visibility: hidden; }
 @media (min-width: 64rem) {
   .chat-slide {
     width: 352px;
-    transition:
-      width      var(--resize-dur) var(--resize-ease),
-      visibility var(--resize-dur);
+    transition: visibility var(--resize-dur);
   }
   .chat-slide[data-open="false"] { width: 0; }
 }
@@ -684,6 +654,10 @@ html:not(.tv) .t-side :focus-visible { outline: none; }
     height: var(--chat-h);
     transform: translateY(100%);
   }
+}
+/* beside the sidebar: the page reaches under it */
+@media (min-width: 48rem) and (max-width: 63.98rem) {
+  .chat-slide[data-open="false"] { inset-inline-start: 276px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .chat-slide { transition: none !important; }

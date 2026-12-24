@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, MotionConfig } from 'motion/react'
-import { memo, useSyncExternalStore, type ReactNode } from 'react'
+import { memo, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { knownChannel, subscribeKnown, type Channel, type Stream } from '../engine'
 import type { Async } from '../lib/useAsync'
 import { cn } from '../lib/cn'
@@ -21,55 +21,66 @@ type Props = {
   onToggle: () => void
 }
 
-/** only the width changes and it clips the text, so photos never move */
+/** it changes at once and lib/foldSidebar.ts slides the panel's edge over what was there. the panel is
+ *  drawn in two parts: the left one stays and the right one moves */
 export function Sidebar({ channels, login, isCollapsed, onToggle }: Props) {
   const isLoading = channels.status === 'loading'
   return (
-    <aside
+    <div
       data-chrome
-      data-tour="following"
-      aria-label={t('rail_title')}
       data-collapsed={isCollapsed}
-      data-tip-side={isCollapsed ? 'right' : undefined}
       className={cn(
-        'group/side t-side',
+        'side-slot relative z-10 hidden shrink-0 md:block',
         'mb-[max(0.75rem,env(safe-area-inset-bottom))] ml-[max(0.75rem,env(safe-area-inset-left))]',
-        't-resize hidden shrink-0 flex-col overflow-hidden rounded-2xl bg-panel shadow-float ring-1 ring-line md:flex',
         isCollapsed ? 'w-[72px]' : 'w-[264px]',
       )}
     >
-      <div className="relative flex h-12 shrink-0 items-center overflow-hidden">
-        <h2 className="side-puff whitespace-nowrap pl-5 text-sm font-semibold">{t('rail_title')}</h2>
-        {/* 6 px left when collapsed: centered over the photos */}
-        <span className="absolute right-3 transition-transform duration-[var(--resize-dur)] ease-[var(--resize-ease)] motion-reduce:transition-none group-data-[collapsed=true]/side:-translate-x-1.5">
-          <button
-            type="button"
-            onClick={onToggle}
-            aria-label={isCollapsed ? ui('expandList') : ui('collapseList')}
-            title={isCollapsed ? ui('expandList') : ui('collapseList')}
-            aria-expanded={!isCollapsed}
-            className="grid size-9 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface hover:text-fg focus-visible:text-fg"
-          >
-            <PanelIcon />
-          </button>
-        </span>
-      </div>
+      <div aria-hidden="true" className="side-start"><div className={PANEL} /></div>
+      <div aria-hidden="true" className="side-end"><div className={PANEL} /></div>
+      <aside
+        data-tour="following"
+        aria-label={t('rail_title')}
+        data-collapsed={isCollapsed}
+        data-tip-side={isCollapsed ? 'right' : undefined}
+        className={cn(
+          'group/side t-side absolute inset-y-0 start-0 flex flex-col overflow-hidden rounded-2xl',
+          isCollapsed ? 'w-[72px]' : 'w-[264px]',
+        )}
+      >
+        <div className="relative flex h-12 shrink-0 items-center overflow-hidden">
+          <div data-still><h2 className="side-puff whitespace-nowrap pl-5 text-sm font-semibold">{t('rail_title')}</h2></div>
+          {/* 6 px left when collapsed: centered over the photos */}
+          <span className="absolute right-3 transition-transform duration-[var(--resize-dur)] ease-[var(--resize-ease)] motion-reduce:transition-none group-data-[collapsed=true]/side:-translate-x-1.5">
+            <button
+              type="button"
+              onClick={onToggle}
+              aria-label={isCollapsed ? ui('expandList') : ui('collapseList')}
+              title={isCollapsed ? ui('expandList') : ui('collapseList')}
+              aria-expanded={!isCollapsed}
+              className="grid size-9 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface hover:text-fg focus-visible:text-fg"
+            >
+              <PanelIcon />
+            </button>
+          </span>
+        </div>
 
-      {/* skeleton reveal (14): both lists share the space and crossfade */}
-      <div className={cn('t-skel is-long relative min-h-0 flex-1', !isLoading && 'is-revealed')}>
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-4 bg-panel [-webkit-mask-image:linear-gradient(to_bottom,black,transparent)]" />
-        <ul aria-hidden="true" className={cn('t-skel-skeleton overflow-hidden px-2 pt-1', isLoading && 'is-pulsing')}>
-          <SkeletonRows />
-        </ul>
-        <ul ref={slideBackground} data-moves aria-busy={isLoading} className="t-skel-content isolate overflow-y-auto overscroll-contain px-2 pb-4 pt-1">
-          {!isLoading && <SidebarBody channels={channels} login={login} />}
-        </ul>
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-4 bg-panel [-webkit-mask-image:linear-gradient(to_top,black,transparent)]" />
-      </div>
-    </aside>
+        {/* skeleton reveal (14): both lists share the space and crossfade */}
+        <div data-still className={cn('t-skel is-long relative min-h-0 flex-1', !isLoading && 'is-revealed')}>
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-4 bg-panel [-webkit-mask-image:linear-gradient(to_bottom,black,transparent)]" />
+          <ul aria-hidden="true" className={cn('t-skel-skeleton overflow-hidden px-2 pt-1', isLoading && 'is-pulsing')}>
+            <SkeletonRows />
+          </ul>
+          <ul ref={slideBackground} data-moves aria-busy={isLoading} className="t-skel-content isolate overflow-x-clip overflow-y-auto overscroll-contain px-2 pb-4 pt-1">
+            {!isLoading && <SidebarBody channels={channels} login={login} />}
+          </ul>
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-4 bg-panel [-webkit-mask-image:linear-gradient(to_top,black,transparent)]" />
+        </div>
+      </aside>
+    </div>
   )
 }
 
+const PANEL = 'size-full rounded-2xl bg-panel shadow-float ring-1 ring-line'
 // collapsing lives in css, not React: no repaint of hundreds of rows
 const WHEN_COLLAPSED_HIDE = 'group-data-[collapsed=true]/side:hidden'
 const slideBackground = (list: HTMLUListElement | null) => (list ? hoverBackground(list, 'inset-x-2 rounded-lg bg-surface', 'li:has(> a)') : undefined)
@@ -159,12 +170,16 @@ function Recommended({ channels, login }: Pick<Props, 'channels' | 'login'>) {
 
 /** opens and closes by its height. another `id` swaps what is inside */
 function Section({ id, title, streams }: { id?: string; title: string; streams: Stream[] }) {
+  // clipped only while it opens or closes: at other times its rows slide past the edge
+  const [isMoving, setMoving] = useState(false)
   return (
     <motion.li
-      initial={{ height: 0, opacity: 0, overflow: 'hidden' }}
-      // clipped only while it opens: a new list slides the rows past the edge
-      animate={{ height: 'auto', opacity: 1, transitionEnd: { overflow: 'visible' } }}
-      exit={{ height: 0, opacity: 0, overflow: 'hidden' }}
+      className={isMoving ? 'overflow-hidden' : undefined}
+      initial={{ height: 0, opacity: 0 }}
+      animate={{ height: 'auto', opacity: 1 }}
+      exit={{ height: 0, opacity: 0 }}
+      onAnimationStart={() => setMoving(true)}
+      onAnimationComplete={() => setMoving(false)}
     >
       <motion.ul key={id} data-moves aria-label={title} initial={{ opacity: 0, filter: 'blur(3px)' }} animate={{ opacity: 1, filter: 'blur(0px)', transitionEnd: { filter: 'none' } }}>
         <Label>{title}</Label>

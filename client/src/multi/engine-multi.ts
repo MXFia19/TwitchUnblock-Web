@@ -177,7 +177,9 @@ function dress() {
 }
 
 let places = new Map<Element, DOMRect>()
-const measure = () => new Map([...grid.children].map((el) => [el, el.getBoundingClientRect()] as const))
+/** its place in the layout: another animation may still be moving it (lib/glide.ts) */
+const placeOf = (el: HTMLElement) => new DOMRect(el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight)
+const measure = () => new Map([...grid.children].map((el) => [el, placeOf(el as HTMLElement)] as const))
 function remember() { places = measure() }
 
 /** tiles travel from where they were to their new place */

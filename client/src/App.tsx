@@ -22,6 +22,7 @@ import { Following } from './pages/Following'
 import { MultiLive } from './pages/MultiLive'
 import { useConnectDrawer } from './connect'
 import { followedLogins, getAccountFollows, getChannels, subscribeFollows, type Channel } from './engine'
+import { foldSidebar } from './lib/foldSidebar'
 import { sortFollowed } from './lib/sortFollowed'
 import { t, useLang } from './i18n'
 import { useAsync, type Async } from './lib/useAsync'
@@ -70,10 +71,8 @@ export default function App() {
   const [isCollapsed, setIsCollapsed] = useState(() => localStorage.getItem(SIDEBAR_KEY) === '1')
 
   const toggleSidebar = () => {
-    setIsCollapsed((v) => {
-      localStorage.setItem(SIDEBAR_KEY, v ? '0' : '1')
-      return !v
-    })
+    localStorage.setItem(SIDEBAR_KEY, isCollapsed ? '0' : '1')
+    foldSidebar(() => setIsCollapsed(!isCollapsed))
   }
 
   return (
@@ -81,7 +80,8 @@ export default function App() {
       <TopBar current={NAV_OF[route.page] ?? ''} />
       <div className="flex min-h-0 flex-1">
         <Sidebar channels={channels} login={login} isCollapsed={isCollapsed} onToggle={toggleSidebar} />
-        <main key={pageKey(route, href)} className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
+        {/* it reaches under the sidebar, so nothing is cut on its way */}
+        <main key={pageKey(route, href)} className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden md:-ms-[276px] md:ps-[276px]">
           <Page route={route} channels={channels} />
         </main>
       </div>
