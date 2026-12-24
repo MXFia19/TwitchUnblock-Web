@@ -172,7 +172,6 @@
 }
 .chat-sync:hover { background: var(--card); color: var(--text); }
 .chat-sync.off { opacity: 0.6; text-decoration: line-through; }
-.lang-hint { margin-top: 8px; }
 .chat-list { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 0 12px; overscroll-behavior: contain; scrollbar-width: thin; }
 
 .msg { padding: 3px 12px; line-height: 1.6; overflow-wrap: anywhere; cursor: pointer; }
@@ -293,11 +292,6 @@
 .bot-cmd span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .bot-cmd.copied code::after { content: ' ✓'; color: var(--success, #4ade80); }
 .bot-cmd a { color: var(--purple); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
-/* Page d'une chaîne hors ligne : la même liste dans une feuille ; le filtre
-   reste en haut, la liste défile. */
-.bot-cmds-sheet { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
-.bot-cmds-sheet .bot-cmds-list { flex: none; max-height: min(520px, 60dvh); overscroll-behavior: contain; }
-.bot-cmds-sheet .bot-cmds-list h4 { background: var(--card); }
 .user-card {
   position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 6;
   display: flex; flex-direction: column; max-height: 72%;
@@ -373,8 +367,6 @@
 /* Subs offerts masqués (réglage) : ceux déjà affichés aussi. */
 .chat.hide-gifts .msg.gift { display: none; }
 .msg.msg-announce { margin: 4px 8px; padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, var(--announce) 16%, transparent); box-shadow: inset 3px 0 var(--announce); }
-.setting.setting-col { flex-direction: column; align-items: stretch; gap: 8px; }
-.feedback-form { display: flex; flex-direction: column; gap: 10px; }
 
 /* Chat : modes du salon et règles à accepter */
 .chat-modes { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 2px 6px; }

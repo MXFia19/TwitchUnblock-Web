@@ -53,31 +53,7 @@
   --modal-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.t-modal {
-  transform-origin: center;
-  transform: scale(var(--modal-scale));
-  opacity: 0;
-  pointer-events: none;
-  transition:
-    transform var(--modal-open-dur) var(--modal-ease),
-    opacity   var(--modal-open-dur) var(--modal-ease);
-  will-change: transform, opacity;
-}
-.t-modal.is-open {
-  transform: scale(1);
-  opacity: 1;
-  pointer-events: auto;
-}
-.t-modal.is-closing {
-  transform: scale(var(--modal-scale-close));
-  opacity: 0;
-  pointer-events: none;
-  transition:
-    transform var(--modal-close-dur) var(--modal-ease),
-    opacity   var(--modal-close-dur) var(--modal-ease);
-}
-
-/* same, for a native dialog: the browser keeps it on screen while it closes */
+/* on a native dialog: the browser keeps it on screen while it closes */
 .t-dialog, .t-dialog::backdrop {
   opacity: 0;
   transition: opacity var(--modal-close-dur) var(--modal-ease), transform var(--modal-close-dur) var(--modal-ease), display var(--modal-close-dur) allow-discrete, overlay var(--modal-close-dur) allow-discrete;
@@ -108,7 +84,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .t-tour-veil, .t-tour-bubble, .t-tour-panel { transition: none !important; }
-  .t-modal, .t-dialog, .t-dialog::backdrop { transition: none !important; }
+  .t-dialog, .t-dialog::backdrop { transition: none !important; }
 }
 
 /* ── Toast open / close (22-toast.md) ── */
@@ -493,7 +469,7 @@
 /* while closing, keep painting what the engine already hid. !important in the earliest layer
    beats Tailwind's [hidden] */
 @layer surface-keep {
-  :is(.t-dropdown, .t-modal, .t-toast).is-closing[hidden] {
+  :is(.t-dropdown, .t-toast).is-closing[hidden] {
     display: var(--surface-display, block) !important;
   }
 }
@@ -504,7 +480,7 @@
 .emote-picker, .bot-cmds, .user-card, .chat-resume, .chat-info { --surface-display: flex; }
 
 /* they came with their own `pop` */
-:is(.t-dropdown, .t-modal) { animation: none; }
+.t-dropdown { animation: none; }
 
 /* chapters open from the left button */
 .p-menu[data-kind='chapters'] { transform-origin: bottom left; }
