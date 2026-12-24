@@ -19,6 +19,7 @@ import { navigate, PATHS } from '../router'
 import { followSources, isProxyFirst } from '../sources'
 import { isTv } from '../tv/remote'
 import { countLive, countPlay } from '../usage'
+import { countWatching } from '../watch-time'
 import { ChannelAbout } from './ChannelAbout'
 import { WatchFrame, type FrameControls, type Hosts } from './WatchFrame'
 import { ClipButton } from './ClipButton'
@@ -125,6 +126,7 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     onHide: () => cb.setChat(false),
     onOpenChannel: (l) => { navigate(PATHS.channel(l)) },
   })
+  const stopCounting = countWatching(() => [[player.video, login]])
   const stopSession = followSession(chat)
   const stopRelay = followMainRelay('live', current, (links) => {
     current.links = links
@@ -229,6 +231,7 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     ads.stop()
     account.stop()
     stopSources()
+    stopCounting()
     stopSession()
     stopRelay()
     releasePlayer()

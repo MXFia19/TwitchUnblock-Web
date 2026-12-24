@@ -18,6 +18,8 @@ export const viewersLabel = (n: number) => t('raid_viewers', { n: formatNumber(n
 
 export const dateLabel = (ms: number) => new Intl.DateTimeFormat(lang(), { day: 'numeric', month: 'short', year: 'numeric' }).format(ms)
 
+export const hoursLabel = (minutes: number) => (minutes < 60 ? '' : `${Math.floor(minutes / 60)} h `) + `${minutes % 60} min`
+
 const UNITS = [['year', 31_536_000], ['month', 2_592_000], ['week', 604_800], ['day', 86_400], ['hour', 3600], ['minute', 60]] as const
 const agoFormats = new Map<string, Intl.RelativeTimeFormat>()
 

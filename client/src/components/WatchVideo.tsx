@@ -15,6 +15,7 @@ import { flushOnPause, flushProgress, progressReady } from '../progress-sync'
 import { navigate, PATHS } from '../router'
 import { isTv } from '../tv/remote'
 import { countPlay } from '../usage'
+import { countWatching } from '../watch-time'
 import { ChannelAbout } from './ChannelAbout'
 import { CollectionQueue } from './CollectionQueue'
 import { WatchFrame, type FrameControls, type Hosts } from './WatchFrame'
@@ -152,9 +153,13 @@ function mountVideo(hosts: Hosts, source: Source, cb: Callbacks): () => void {
   // Twitch keeps no chat for these
   if (isUnlisted(source.id)) cb.setChat(false)
 
-  void startVideo(source, { player, chat, current, cb, isCurrent: () => isCurrent })
+  // the address may come without the channel
+  let owner = source.login
+  const stopCounting = countWatching(() => [[player.video, owner]])
+  void startVideo(source, { player, chat, current, cb: { ...cb, setInfo: (info) => { owner = info?.channel.login ?? owner; cb.setInfo(info) } }, isCurrent: () => isCurrent })
   return () => {
     isCurrent = false
+    stopCounting()
     stopRelay()
     player.video.removeEventListener('ended', cb.onEnded)
     player.video.removeEventListener('pause', flushOnPause)

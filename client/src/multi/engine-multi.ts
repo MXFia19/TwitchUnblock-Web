@@ -9,6 +9,7 @@ import { iconSwap } from '../lib/iconSwap'
 import { clearMedia, showMedia } from '../player/media-keys'
 import { navigate, PATHS, replaceUrl } from '../router'
 import { countPlay } from '../usage'
+import { countWatching } from '../watch-time'
 import { tileControls, type EngineTile } from './tile-controls'
 import { tileHeader, type TileOwner } from './tile-header'
 
@@ -126,6 +127,7 @@ export function startMulti() {
       saveProgress(id, seconds, length)
     },
   } as unknown as Parameters<typeof multi.init>[0])
+  countWatching(() => (multi.isOpen() ? state.tiles.map((tile) => [videos.get(tile.key), tile.login]) : []))
   subscribeLang(dress)
   new ResizeObserver(remember).observe(grid)
 }

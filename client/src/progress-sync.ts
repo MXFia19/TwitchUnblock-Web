@@ -44,7 +44,7 @@ function pendingOf(userId: string): string[] {
   return (saved.userId === userId && saved.ids) || []
 }
 
-function historyOwner() {
+export function historyOwner() {
   const owner = read<string | number | null>(OWNER_KEY, null)
   return owner === null ? null : String(owner)
 }

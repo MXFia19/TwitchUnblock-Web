@@ -26,6 +26,7 @@ import { startTheme } from './theme'
 import { startWelcome } from './tour'
 import { startRemote } from './tv/remote'
 import { startUsage } from './usage'
+import { startWatchTime } from './watch-time'
 
 applySiteDefaults()
 startTheme()
@@ -37,6 +38,7 @@ followOtherTabs()
 startMulti()
 startSettingsSync()
 startProgressSync()
+startWatchTime()
 startSession()
 startConnect()
 startSources()

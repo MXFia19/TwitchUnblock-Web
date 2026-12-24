@@ -1,12 +1,14 @@
 import { useCallback, useState } from 'react'
 import { getChannelAbout, type About, type EmoteGroup, type ExtensionPanel, type TextPanel } from '../engine'
 import { t, ui } from '../i18n'
-import { viewersShort } from '../lib/format'
+import { hoursLabel, viewersShort } from '../lib/format'
 import { masonry } from '../lib/masonry'
 import { PanelText } from '../lib/panelText'
 import { useAsync } from '../lib/useAsync'
 import { socialIcon } from '../socialIcons'
+import { useWatchedMinutes } from '../watch-time'
 import { Icon } from './Icon'
+import { RollingText } from './RollingText'
 import { SkeletonReveal } from './SkeletonReveal'
 
 const isWeb = (url: string | null): url is string => /^https?:\/\//i.test(url ?? '')
@@ -21,7 +23,7 @@ export function ChannelAbout({ login, name }: { login: string | null; name: stri
       <SkeletonReveal isLoading={!data} skeleton={<div className="t-skel-bar h-36 rounded-2xl bg-surface" />}>
         {data && (
           <>
-            <Bio about={data} name={name} />
+            <Bio about={data} login={login!} name={name} />
             {data.panels.length > 0 && (
               <ul ref={masonry} className="relative mt-6">
                 {data.panels.map((p) => {
@@ -37,14 +39,16 @@ export function ChannelAbout({ login, name }: { login: string | null; name: stri
   )
 }
 
-function Bio({ about, name }: { about: About; name: string }) {
+function Bio({ about, login, name }: { about: About; login: string; name: string }) {
+  const minutes = useWatchedMinutes(login)
   return (
     <div className="flex flex-col gap-x-8 gap-y-5 rounded-2xl bg-panel p-5 ring-1 ring-inset ring-line sm:flex-row">
       <div className="min-w-0 flex-1">
         <h2 className="text-balance font-medium">{t('about_channel', { u: name })}</h2>
-        {about.followers != null && (
-          <p className="mt-1 text-sm text-muted"><span className="font-medium tabular-nums text-fg">{viewersShort(about.followers)}</span> {t('followers')}</p>
-        )}
+        <p className="mt-1 flex flex-wrap items-baseline gap-x-4 text-sm text-muted">
+          {about.followers != null && <span><span className="font-medium tabular-nums text-fg">{viewersShort(about.followers)}</span> {t('followers')}</span>}
+          {minutes > 0 && <span title={ui('watchTimeNote')}><span className="font-medium tabular-nums text-fg"><RollingText text={hoursLabel(minutes)} /></span> {ui('watchTime')}</span>}
+        </p>
         <p className="mt-3 max-w-prose text-pretty text-sm text-muted [overflow-wrap:anywhere]">
           {about.description ? <PanelText text={about.description} /> : t('about_empty')}
         </p>
