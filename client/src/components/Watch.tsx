@@ -21,7 +21,7 @@ import { ChannelAbout } from './ChannelAbout'
 import { WatchFrame, type FrameControls, type Hosts } from './WatchFrame'
 import { ClipButton } from './ClipButton'
 import { FollowButton } from './FollowButton'
-import { Viewers } from './Viewers'
+import { LiveStats } from './LiveStats'
 import { ShareButton } from './ShareButton'
 import { SubscribeLink } from './SubscribeLink'
 import { WatchHeader, WatchMessage } from './WatchParts'
@@ -348,7 +348,7 @@ function LiveHeader({ info, followed }: { info: LiveInfo; followed: Async<Channe
           <ShareButton path={PATHS.channel(info.login)} />
         </>
       )}
-      stats={s && <Viewers value={s.viewers} className="text-sm text-muted" />}
+      stats={s && <LiveStats key={info.login} viewers={s.viewers} startedAt={s.startedAt} />}
     />
   )
 }
