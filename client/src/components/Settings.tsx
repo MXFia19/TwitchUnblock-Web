@@ -20,7 +20,7 @@ import { SharedLayoutBg } from './SharedLayoutBg'
 import { Toggle } from './Toggle'
 
 /** engine preferences (store.js) that can change here */
-type PrefKey = 'lowLatency' | 'clickPause' | 'bgDataSaver' | 'adBackup' | 'chatSync' | 'timestamps' | 'hideBots' | 'hideGiftSubs' | 'showRecommendations' | 'syncSettings' | 'shareUsage'
+type PrefKey = 'lowLatency' | 'clickPause' | 'bgDataSaver' | 'adBackup' | 'chatSync' | 'timestamps' | 'hideBots' | 'hideGiftSubs' | 'showRecommendations' | 'syncSettings' | 'shareUsage' | 'higherQualities' | 'subAdFree'
 
 /** label is an i18n.js key */
 type Row = { key: PrefKey; label: string; icon: IconName }
@@ -76,11 +76,11 @@ export function Settings() {
   )
 }
 
-const HINTS = { lowLatency: 'lowLatencySub', bgDataSaver: 'bgSaverSub', adBackup: 'adBackupSub', chatSync: 'chatSyncSub', syncSettings: 'syncSettingsSub', shareUsage: 'shareUsageSub' } as const
+const HINTS = { lowLatency: 'lowLatencySub', bgDataSaver: 'bgSaverSub', adBackup: 'adBackupSub', chatSync: 'chatSyncSub', syncSettings: 'syncSettingsSub', shareUsage: 'shareUsageSub', higherQualities: 'higherQualitiesSub', subAdFree: 'subAdFreeSub' } as const
 /** what leaves the device has to be readable without a mouse too */
 const LEAVES_DEVICE: PrefKey[] = ['syncSettings', 'shareUsage']
 
-function PrefSwitch({ row, onChange }: { row: Row; onChange?: (isOn: boolean) => void }) {
+export function PrefSwitch({ row, onChange }: { row: Row; onChange?: (isOn: boolean) => void }) {
   const { prefs, savePrefs } = playerPrefs()
   const isOn = useSyncExternalStore(subscribePrefs, () => Boolean(prefs[row.key]))
 

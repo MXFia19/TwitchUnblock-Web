@@ -29,6 +29,8 @@ const SETTINGS: typeof SHARED = {
   clickPause: bool,
   bgDataSaver: bool,
   adBackup: bool,
+  subAdFree: bool,
+  higherQualities: bool,
   chatSync: bool,
   multiChat: bool,
   audioCompressor: bool,

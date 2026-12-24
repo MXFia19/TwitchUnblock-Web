@@ -5,6 +5,7 @@ import { t, ui } from '../i18n'
 import { logError, logPlaybackStop } from '../journal'
 import { nextStreamLabel } from '../lib/schedule'
 import { useAsync, type Async } from '../lib/useAsync'
+import { accountStream } from '../player/account-stream'
 import { dodgeAds } from '../player/ad-backup'
 import { mountPlayer, playerReport, type EnginePlayer } from '../player/engine-player'
 import { navigate, PATHS } from '../router'
@@ -65,11 +66,14 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     fullscreenTarget: hosts.frame,
     onError: () => { if (!ads.onFatal()) void onPlaybackError() },
     onHalted: () => ads.onFatal(),
-    onAdState: (left) => ads.onAdState(left),
+    onAdState: (left) => (account.live ?? ads).onAdState(left),
+    accountText: (url) => account.live?.text(url) ?? Promise.reject(new Error('hq: none')),
+    onAccountFatal: () => account.onFatal(),
     onWorkerDown: (base) => {
       const next = linksAvoiding(base, current.links)
       if (!next) return false
       current.links = next
+      if (account.update()) return true
       // the relay that fell was serving the other source: back to this one
       if (!ads.onFatal()) player.swapLinks(next, current.variants)
       return true
@@ -78,7 +82,8 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     onToggleChat: () => cb.setChat((v) => !v),
     onTheatre: cb.toggleTheatre,
   })
-  const ads = dodgeAds(player, login, current)
+  const account = accountStream(player, login, current, () => isCurrent)
+  const ads = dodgeAds(player, login, current, () => account.live !== null)
   const { chat, release: releaseChat } = mountChat(hosts.chat, {
     getDelay: () => player.chatDelay(),
     isPlaying: () => isCurrent && !player.video.paused,
@@ -90,6 +95,7 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
   const endLive = (info: LiveInfo) => {
     clearInterval(infoTimer)
     ads.stop()
+    account.stop()
     player.stop()
     cb.setPhase({ kind: 'ended', info })
   }
@@ -114,7 +120,7 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     if (++misses >= 2) endLive(info)
   }
 
-  startLive(login, player, current, () => isCurrent).then((p) => {
+  startLive(login, player, current, account, () => isCurrent).then((p) => {
     if (!isCurrent || !p) return
     cb.setPhase(p)
     if (p.kind === 'playing') infoTimer = window.setInterval(refreshInfo, INFO_EVERY_MS)
@@ -125,6 +131,7 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     isCurrent = false
     clearInterval(infoTimer)
     ads.stop()
+    account.stop()
     stopSession()
     releasePlayer()
     releaseChat()
@@ -136,23 +143,28 @@ const setHeading = (player: EnginePlayer, { name, avatar, stream }: LiveInfo) =>
   player.setHeading({ name, title: stream?.title, game: stream?.game, avatar })
 
 /** fills `current` with the links, so a dead relay can be swapped. null if the page is gone */
-async function startLive(login: string, player: EnginePlayer, current: LiveLinks, isCurrent: () => boolean): Promise<Phase | null> {
+async function startLive(login: string, player: EnginePlayer, current: LiveLinks, account: ReturnType<typeof accountStream>, isCurrent: () => boolean): Promise<Phase | null> {
   try {
     const info = await getChannelInfo(login)
     if (!info) return { kind: 'missing' }
     if (!info.stream) return { kind: 'offline', info }
+    account.ask()
     const live = await getLive(login).catch(() => null)
     if (!isCurrent()) return null
-    if (!live?.links || !Object.keys(live.links).length) {
+    if (live?.links && Object.keys(live.links).length) Object.assign(current, live)
+    await account.choose()
+    if (!isCurrent()) return null
+    const stream = account.live?.current() ?? current
+    if (!Object.keys(stream.links).length) {
       countPlay('live_fail')
       logError('direct', `${login} : ${live?.error || 'aucun lien'}`)
       return { kind: 'error' }
     }
-    countLive(live.source)
-    Object.assign(current, live)
+    const source = account.live?.sourceId() ?? current.source
+    countLive(source)
     setHeading(player, info)
-    player.load({ links: live.links, variants: live.variants, kind: 'live' })
-    player.setLiveSource(live.source)
+    player.load({ links: stream.links, variants: stream.variants, kind: 'live' })
+    player.setLiveSource(source)
     return { kind: 'playing', info }
   } catch (e) {
     logError('direct', e)

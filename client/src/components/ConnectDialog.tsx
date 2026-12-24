@@ -7,6 +7,7 @@ import { ConnectDrops } from './ConnectDrops'
 import { ConnectRecap } from './ConnectRecap'
 import { Dialog } from './Dialog'
 import { Icon } from './Icon'
+import { PrefSwitch } from './Settings'
 import { SlidePages } from './SlidePages'
 import { Spinner } from './Spinner'
 
@@ -59,6 +60,12 @@ function Home() {
           <PageRow icon="gift" label={t('dp_title')} view="drops" />
           {hasBadge && <PageRow icon="award" label={ui('chatBadge')} view="badge" />}
           {hasRecap && <PageRow icon="chart-column" label={t('rc_title')} view="recap" />}
+        </div>
+      )}
+      {hasDrops && session && (
+        <div ref={lightRows} className="relative isolate rounded-xl bg-surface p-1.5 shadow-field">
+          <PrefSwitch row={{ key: 'subAdFree', label: 'sub_adfree', icon: 'megaphone-off' }} />
+          <PrefSwitch row={{ key: 'higherQualities', label: 'hq_setting', icon: 'sliders-horizontal' }} />
         </div>
       )}
       {update && (

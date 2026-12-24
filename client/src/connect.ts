@@ -52,6 +52,17 @@ export const connectError = (e: unknown, isSpent = false) => rawErrorText(e, '',
 
 // ── state ──
 
+/** once it has answered, or after `ms`. no wait where it was never seen */
+export function connectReady(ms: number): Promise<void> {
+  const isSettled = () => !['idle', 'detecting'].includes(connect.state().availability)
+  if (isSettled() || !wasHere()) return Promise.resolve()
+  return new Promise((resolve) => {
+    const done = () => { off(); clearTimeout(timer); resolve() }
+    const off = connect.onChange(() => { if (isSettled()) done() })
+    const timer = setTimeout(done, ms)
+  })
+}
+
 const subscribe = (fn: () => void) => connect.onChange(fn)
 const mismatchKey = () => { const m = connect.mismatch(); return m ? `${m.ext} ${m.site}` : '' }
 

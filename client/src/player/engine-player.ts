@@ -58,6 +58,10 @@ type Hooks = {
   onWorkerDown: (base: string) => boolean
   /** seconds left of an ad break in the stream, 0 once it ends */
   onAdState?: (left: number) => void
+  /** playlist of an address that only the extension can read (hq.js) */
+  accountText?: (url: string) => Promise<string>
+  /** that stream failed. true when the usual source took over */
+  onAccountFatal?: () => boolean
   /** no new segments. true when another source took over */
   onHalted?: () => boolean
   isChatOpen: () => boolean
@@ -73,7 +77,6 @@ const Player = RawPlayer as unknown as new (root: HTMLElement, o: Record<string,
 const applyStatic = rawApplyStatic as (root: ParentNode) => void
 
 const noop = () => {}
-const no = () => false
 
 // the player never drops its document listeners, so one instance moves between pages. `active`
 // is who holds it now
@@ -101,7 +104,8 @@ function createShared() {
     isChatOpen: () => active?.isChatOpen() ?? false,
     onToggleChat: () => active?.onToggleChat(),
     onTheatre: () => active?.onTheatre(),
-    onFatal: no,
+    hqText: (url: string) => active?.accountText?.(url) ?? Promise.reject(new Error('hq: none')),
+    onFatal: () => active?.onAccountFatal?.() ?? false,
     onHalted: () => active?.onHalted?.() ?? false,
     onSlowRelay: noop,
     onTime: (seconds: number, duration: number) => active?.onTime?.(seconds, duration),

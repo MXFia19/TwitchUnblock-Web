@@ -10,7 +10,7 @@ import type { EnginePlayer } from './engine-player'
 const SEEN_KEY = 'tu_seen_notices'
 
 /** once per browser: after that, people know what it does */
-function noticeOnce(text: string, key: string) {
+export function noticeOnce(text: string, key: string) {
   const seen = read<string[]>(SEEN_KEY, [])
   if (seen.includes(key)) return
   toast(text)
@@ -23,8 +23,8 @@ function qualityName(player: EnginePlayer, key: string) {
   return qualityText(Object.keys(player.links).find((k) => k !== 'Auto' && k !== 'audio_only') ?? key)
 }
 
-/** `current` is the usual source. its links can change along the way */
-export function dodgeAds(player: EnginePlayer, login: string, current: LiveLinks) {
+/** `current` is the usual source. its links can change along the way. off while another stream plays */
+export function dodgeAds(player: EnginePlayer, login: string, current: LiveLinks, isOff: () => boolean) {
   const backup = new AdBackup({
     player,
     // a copy: it compares the links to know whether they changed
@@ -33,7 +33,7 @@ export function dodgeAds(player: EnginePlayer, login: string, current: LiveLinks
     fetchBackup: () => api.autoplayLive(login),
     // the relay's pass may have expired since the stream opened
     playlist: (url: string) => fetchPlaylist(api.withProxyToken(url)),
-    enabled: () => playerPrefs().prefs.adBackup !== false,
+    enabled: () => !isOff() && playerPrefs().prefs.adBackup !== false,
     onSource: (id: string | null) => player.setLiveSource(id),
     sourceText: sourceName,
     qualityText: (key: string) => qualityName(player, key),
