@@ -19,7 +19,8 @@ export function Dialog({ isOpen, onClose, title, subtitle, onBack, isDrawer, chi
       ref={dialog}
       aria-labelledby={titleId}
       onClose={onClose}
-      onCancel={(e) => { e.preventDefault(); onClose() }}
+      // a dismissed file picker sends its own cancel up here
+      onCancel={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); onClose() } }}
       // the backdrop belongs to the dialog itself
       onPointerDown={(e) => { if (e.target === e.currentTarget) onClose() }}
       className={cn(
