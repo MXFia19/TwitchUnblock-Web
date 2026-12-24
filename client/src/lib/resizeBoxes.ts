@@ -5,9 +5,11 @@ import { cssEase, cssMs, isStill } from '../chat/chat-motion'
 const BOXES = 'button, a.press, header nav a, .hero-badge'
 const ID = 'resize-box'
 
+// skipped rows (content-visibility) go first: measuring one lays it out, and there can be hundreds
 const isSeen = (el: Element) => {
+  if (!el.checkVisibility({ contentVisibilityAuto: true, opacityProperty: true, visibilityProperty: true })) return false
   const { top, bottom } = el.getBoundingClientRect()
-  return bottom > 0 && top < innerHeight && el.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+  return bottom > 0 && top < innerHeight
 }
 
 /** unlike getBoundingClientRect, transforms do not count here */
@@ -37,6 +39,6 @@ export function resizeBoxes(change: () => void) {
     const held = { overflow: 'clip', ...(isSameHeight && { whiteSpace: 'nowrap' }) }
     el.animate([{ ...from, ...held }, { ...to, ...held }], timing)
     // the text shows as its box opens, so it is not seen cut
-    el.animate([{ color: 'transparent' }, {}], { ...timing, easing: 'ease-in-out' })
+    el.animate([{ color: 'transparent' }, {}], { ...timing, duration: timing.duration / 2, easing: 'ease-out' })
   })
 }
