@@ -619,23 +619,36 @@
     opacity   var(--badge-fade-dur) var(--badge-pop-ease) 100ms,
     filter    var(--badge-pop-dur)  var(--badge-pop-ease) 100ms;
 }
-/* safari makes a layer for each row that fades and starts late. there a single veil, of the panel's
-   color, covers all the texts. only safari knows this property */
+/* safari makes a layer for each row that fades and starts late. there a single veil blurs and
+   covers the texts of the rows. only safari knows this property */
 @supports (hanging-punctuation: first) {
-  .side-puff, .side-dot { filter: none !important; }
-  .t-side li > a > .side-puff { opacity: 1; transform: none; transition: none; }
-  .t-side .t-skel::after {
+  .side-dot { filter: none !important; }
+  .t-side li > a > .side-puff { opacity: 1; filter: none; transform: none; transition: none; }
+  /* titles and notes are few: they dissolve on their own, over the veil */
+  .t-side .t-skel { isolation: isolate; }
+  .t-side .t-skel.is-revealed .t-skel-content { z-index: auto; isolation: auto; }
+  .t-side .t-skel-content .side-fold { position: relative; z-index: 3; }
+  .t-side .t-skel::before, .t-side .t-skel::after {
     content: '';
     position: absolute;
     inset: 0;
     /* where the texts start */
     inset-inline-start: 4rem;
     z-index: 2;
-    background: var(--color-panel);
     pointer-events: none;
+  }
+  /* blurs what is behind it: all the texts in one layer */
+  .t-side .t-skel::before {
+    -webkit-backdrop-filter: blur(0);
+    backdrop-filter: blur(0);
+    transition: -webkit-backdrop-filter var(--reveal-dur) var(--resize-ease), backdrop-filter var(--reveal-dur) var(--resize-ease);
+  }
+  .t-side .t-skel::after {
+    background: var(--color-panel);
     opacity: 0;
     transition: opacity var(--reveal-dur) var(--resize-ease);
   }
+  .t-side[data-collapsed="true"] .t-skel::before { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); transition-duration: 200ms; }
   .t-side[data-collapsed="true"] .t-skel::after { opacity: 1; transition-duration: 200ms; }
 }
 @media (prefers-reduced-motion: reduce) {
