@@ -11,10 +11,8 @@ import {
 import { DEVICE_KEY, RECS_QUERY, RETRY_AFTER, RECS_TTL, SIMILAR_QUERY, acceptLanguage, createRecs, sectionStreams } from '../public/assets/js/recs.js'
 import { ConnectLive, errorText, freshDrop, isRepeatClick } from '../public/assets/js/chat/connect-live.js'
 import { t } from '../public/assets/js/i18n.js'
-// Version publiée : bandeau de mise à jour et comptage d'usage.
+// Version publiée : mise à jour et comptage d'usage.
 import { AMO_URL, CONNECT_LATEST, INSTALL_URL, compareVersions, installUrlFor, updateFor, usageFields } from '../public/assets/js/connect.js'
-import { updateBannerHtml } from '../public/assets/js/connect-update.js'
-import { esc } from '../public/assets/js/util.js'
 
 const ORIGIN = 'https://twitchunblock-web.pages.dev'
 const flush = () => new Promise((resolve) => setImmediate(resolve))
@@ -589,23 +587,6 @@ test('lien d’installation : Firefox Add-ons sur Firefox, la release GitHub ail
   assert.equal(installUrlFor(cxState('absent', null, null), UA_FIREFOX), AMO_URL, 'sans extension : navigateur de la page')
   assert.equal(installUrlFor(cxState('absent', null, null), UA_EDGE), INSTALL_URL)
   assert.match(AMO_URL, /^https:\/\/addons\.mozilla\.org\/firefox\/addon\/twitchunblock-connect\/$/)
-})
-
-test('bandeau : versions, lien de téléchargement, étapes du navigateur, texte échappé', () => {
-  const upd = { latest: '0.2.0', current: '0.1.0' }
-  const has = (html, key, params) => html.includes(esc(t(key, params)))
-  const chrome = updateBannerHtml(upd, 'chrome')
-  assert.ok(has(chrome, 'connect_update', { v: '0.2.0', cur: '0.1.0' }))
-  assert.ok(chrome.includes(`href="${esc(INSTALL_URL)}"`) && chrome.includes('rel="noopener"'))
-  assert.ok(has(chrome, 'connect_update_chrome') && !has(chrome, 'connect_update_firefox'))
-  const firefox = updateBannerHtml(upd, 'firefox')
-  assert.ok(has(firefox, 'connect_update_firefox') && !has(firefox, 'connect_update_chrome'))
-  assert.ok(firefox.includes(`href="${esc(AMO_URL)}"`), 'Firefox : Firefox Add-ons')
-  const unknown = updateBannerHtml(upd, null)
-  assert.ok(has(unknown, 'connect_update_chrome') && has(unknown, 'connect_update_firefox'), 'navigateur inconnu : les deux')
-  assert.ok(unknown.includes(`href="${esc(INSTALL_URL)}"`))
-  assert.ok(chrome.includes('data-cxu-close'), 'fermable')
-  assert.ok(!updateBannerHtml({ latest: '<img src=x>', current: '"><b>' }).includes('<img'), 'échappé')
 })
 
 test('comptage d’usage : version et navigateur de l’extension, ou son absence, rien d’autre', () => {
