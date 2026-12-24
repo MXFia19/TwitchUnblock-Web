@@ -3436,7 +3436,9 @@ export class Player {
     if (target === null) return
     const rect = this.el.progress.getBoundingClientRect()
     const chap = this.chapters?.length > 1 ? this.chapters.findLast((c) => c.start <= target) : null
-    const time = `${formatClock(target)}${this.clockSuffix(target)}`
+    // Direct : le recul, comme l'indicateur de retard.
+    const behind = this.kind === 'live' ? this.liveElapsed() - target : NaN
+    const time = behind < 1 ? t('live_now') : `${behind >= 1 ? `−${formatClock(behind)}` : formatClock(target)}${this.clockSuffix(target)}`
     this.el.tip.textContent = chap ? `${time} · ${chap.title}` : time
     this.el.tip.hidden = false
     // Bornée par sa propre largeur, mesurée une fois le texte posé : avec un
