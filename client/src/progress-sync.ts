@@ -17,6 +17,8 @@ const CHECK_MS = 60_000
 /** the worker's database has few writes a day */
 const SEND_EVERY_MS = 10 * 60_000
 const PAUSE_EVERY_MS = 60_000
+/** back and forth between tabs */
+const HIDDEN_EVERY_MS = 2 * 60_000
 /** a video does not wait longer than this for the account */
 const READY_MS = 3000
 /** the tab may have been open while the video went on in another device */
@@ -303,6 +305,6 @@ export function startProgressSync() {
   // after the engine read it again (followOtherTabs)
   window.addEventListener('storage', (e) => { if (e.key === 'twitch_vod_history') redraw() })
   setInterval(() => void flushProgress(SEND_EVERY_MS), CHECK_MS)
-  document.addEventListener('visibilitychange', () => { if (document.hidden) void flushProgress() })
+  document.addEventListener('visibilitychange', () => { if (document.hidden) void flushProgress(HIDDEN_EVERY_MS) })
   window.addEventListener('pagehide', () => void flushProgress())
 }
