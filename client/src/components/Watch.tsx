@@ -13,7 +13,7 @@ import { accountStream } from '../player/account-stream'
 import { dodgeAds } from '../player/ad-backup'
 import { mountPlayer, playerReport, type EnginePlayer } from '../player/engine-player'
 import { qualityNote } from '../player/quality-note'
-import { rewindTo } from '../player/rewind'
+import { restoreView, rewindTo } from '../player/rewind'
 import { navigate, PATHS } from '../router'
 import { followSources, isProxyFirst } from '../sources'
 import { isTv } from '../tv/remote'
@@ -69,6 +69,7 @@ export function Watch({ login, followed }: Props) {
 type Callbacks = FrameControls & { setPhase: (p: Phase) => void; retry: () => void }
 
 function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
+  restoreView(hosts, cb)
   let isCurrent = true
   const current: LiveLinks = { links: {} }
   let infoTimer = 0
@@ -183,7 +184,7 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
   let misses = 0
   const showInfo = (info: LiveInfo) => {
     setHeading(player, info)
-    rewindTo(player, info)
+    rewindTo(player, info, cb.isChatOpen)
     cb.setPhase({ kind: 'playing', info })
   }
   const refreshInfo = async () => {
@@ -208,7 +209,7 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     if (isPlaying) void noteQuality()
     if (p.kind === 'playing') infoTimer = window.setInterval(refreshInfo, INFO_EVERY_MS)
     if (p.kind === 'playing') {
-      rewindTo(player, p.info)
+      rewindTo(player, p.info, cb.isChatOpen)
       chat.openLive({ channel: login, channelId: p.info.id })
       stopEvents = startEvents(p.info)
     }

@@ -10,7 +10,7 @@ import { logError, logPlaybackStop } from '../journal'
 import { dateLabel } from '../lib/format'
 import { useAsync, type Async } from '../lib/useAsync'
 import { mountPlayer, type EnginePlayer } from '../player/engine-player'
-import { wayBack } from '../player/rewind'
+import { leftLive, restoreView, wayBack } from '../player/rewind'
 import { flushOnPause, flushProgress, progressReady } from '../progress-sync'
 import { navigate, PATHS } from '../router'
 import { isTv } from '../tv/remote'
@@ -88,6 +88,7 @@ const SAVE_EVERY_S = 5
 const SWITCH_EVERY_MS = 60_000
 
 function mountVideo(hosts: Hosts, source: Source, cb: Callbacks): () => void {
+  restoreView(hosts, cb)
   let isCurrent = true
   let lastSave = 0
   let lastSwitch = 0
@@ -187,7 +188,7 @@ async function startVideo({ id, login, at }: Source, { player, chat, current, cb
   if (info) player.setHeading({ name: info.channel.name, title: info.title, game: info.game, avatar: info.channel.avatar })
   current.seconds = startAt
   player.load({ links: links.links, variants: links.variants, kind: 'vod', startAt })
-  player.setBackToLive(wayBack(id))
+  player.setBackToLive(wayBack(id, cb.isChatOpen))
   cb.setStatus('playing')
   if (startAt && at === null) player.flash(t('resume_at', { t: formatClock(startAt) }))
   if (isUnlisted(id)) return
@@ -207,8 +208,10 @@ async function startVideo({ id, login, at }: Source, { player, chat, current, cb
 
 function Overlay({ status, id, login, onRetry }: { status: Status; id: string; login: string; onRetry: () => void }) {
   if (status === 'playing' || status === 'loading') return null
-  if (status === 'error') return <WatchMessage title={ui('loadFailed')} onRetry={onRetry} />
-  const link = login ? { href: PATHS.videos(login), label: t('see_vods') } : { href: PATHS.home, label: ui('backHome') }
+  const live = leftLive(id)
+  const back = live ? { href: live, label: t('back_to_live') } : undefined
+  if (status === 'error') return <WatchMessage title={ui('loadFailed')} link={back} onRetry={onRetry} />
+  const link = back ?? (login ? { href: PATHS.videos(login), label: t('see_vods') } : { href: PATHS.home, label: ui('backHome') })
   return <WatchMessage title={t(isUnlisted(id) ? 'recover_failed' : 'err_vod')} link={link} />
 }
 
