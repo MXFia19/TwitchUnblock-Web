@@ -11,7 +11,7 @@ import { Avatar } from './Avatar'
 import { Dialog } from './Dialog'
 import { Button } from './DownloadSetup'
 import { EmptyState } from './EmptyState'
-import { Icon } from './Icon'
+import { FilterField } from './FilterField'
 import { RadioChips } from './RadioChips'
 import { Toggle } from './Toggle'
 
@@ -94,7 +94,7 @@ function OpenIn() {
   )
 }
 
-const SEARCH_FROM = 8
+export const SEARCH_FROM = 8
 
 const lightRows = (list: HTMLUListElement | null) => (list ? hoverBackground(list, 'inset-x-1.5 rounded-lg bg-raised', 'button') : undefined)
 
@@ -130,12 +130,7 @@ function ChannelPicker({ channels }: { channels: Async<Channel[]> }) {
         </button>
       </div>
       <p className="mt-0.5 text-pretty text-sm tabular-nums text-muted">{t('push_channels_count', { n: notified, total: followed.length })}</p>
-      {followed.length >= SEARCH_FROM && (
-        <label className="mt-3 flex h-10 cursor-text items-center gap-2 rounded-full bg-surface px-4 text-sm text-subtle shadow-field focus-within:shadow-field-focus">
-          <Icon name="search" className="size-4" />
-          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('search')} aria-label={t('search')} autoComplete="off" className="min-w-0 flex-1 cursor-text bg-transparent text-fg outline-none placeholder:text-subtle" />
-        </label>
-      )}
+      {followed.length >= SEARCH_FROM && <FilterField value={search} onChange={setSearch} className="mt-3" />}
       <div className="relative mt-3 overflow-hidden rounded-xl bg-surface shadow-field">
         <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-4 bg-surface [-webkit-mask-image:linear-gradient(to_bottom,black,transparent)]" />
         <ul ref={lightRows} data-moves className="relative isolate max-h-64 overflow-y-auto overscroll-contain p-1.5">
