@@ -13,6 +13,7 @@ import { connectMotion } from './chat-connect'
 import { chatLoading } from './chat-loading'
 import { chatMotion } from './chat-motion'
 import { soundOnMention } from './mention-sound'
+import { usedRow } from './used-row'
 
 export type EngineChat = {
   openLive: (o: { channel: string; channelId: string | null }) => void
@@ -68,6 +69,7 @@ function createShared() {
   shortLogin(chat, q('.chat-login')!)
   chatMotion(root, chat)
   connectMotion(chat, root)
+  usedRow(root, chat)
   soundOnMention(chat)
   subscribePrefs((isMine) => { if (!isMine) chat.applyPrefs() })
   subscribeLang(() => { applyStatic(root); translateOpen(chat, q('.chat-status')) })
