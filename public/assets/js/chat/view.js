@@ -391,7 +391,7 @@ export class ChatView {
         <button class="chat-sync" type="button" hidden></button>
         <button class="pin-chip" type="button" hidden>${icon('pin', 13)}<span data-i18n="pinned_short">${esc(t('pinned_short'))}</span></button>
         <button class="icon-btn sm chat-users-btn" type="button" hidden data-i18n-title="chat_users" title="${esc(t('chat_users'))}">${icon('users', 17)}</button>
-        <button class="icon-btn sm chat-cmds-btn" type="button" data-i18n-title="bot_commands" title="${esc(t('bot_commands'))}">${icon('terminal', 17)}</button>
+        <button class="icon-btn sm chat-cmds-btn" type="button" data-i18n-title="bot_commands" title="${esc(t('bot_commands'))}">${icon('botCommands', 17)}</button>
         <button class="icon-btn sm chat-hide" type="button" data-i18n-title="close">${icon('x', 18)}</button>
       </header>
       <div class="bot-cmds" hidden role="dialog"></div>
@@ -2123,7 +2123,7 @@ export class ChatView {
     this.cx?.closeRewards()
     this.el.users.hidden = true
     box.hidden = false
-    box.innerHTML = `<div class="bot-cmds-head">${icon('terminal', 16)}<b>${esc(t('bot_commands'))}</b>
+    box.innerHTML = `<div class="bot-cmds-head">${icon('botCommands', 16)}<b>${esc(t('bot_commands'))}</b>
         <button class="icon-btn xs" type="button" data-close>${icon('x', 16)}</button></div>`
     box.querySelector('[data-close]').onclick = () => { box.hidden = true }
     showBotCommands(box, channel, {
