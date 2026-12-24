@@ -17,6 +17,7 @@ import { Viewers } from './Viewers'
 import { WatchFrame, type FrameControls, type Hosts } from './WatchFrame'
 import { ClipButton } from './ClipButton'
 import { FollowButton } from './FollowButton'
+import { ShareButton } from './ShareButton'
 import { WatchHeader, WatchMessage } from './WatchParts'
 
 type Phase =
@@ -231,7 +232,7 @@ function LiveHeader({ info, followed }: { info: LiveInfo; followed: Async<Channe
           <Viewers value={s.viewers} className="text-muted" />
         </>
       )}
-      actions={<><FollowButton key={info.login} login={info.login} followed={followed} />{s && <ClipButton login={info.login} />}</>}
+      actions={<><FollowButton key={info.login} login={info.login} followed={followed} />{s && <ClipButton login={info.login} />}<ShareButton path={PATHS.channel(info.login)} /></>}
     />
   )
 }

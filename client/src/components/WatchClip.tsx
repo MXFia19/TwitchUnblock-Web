@@ -10,6 +10,7 @@ import { navigate, PATHS } from '../router'
 import { ChannelAbout } from './ChannelAbout'
 import { WatchFrame, type FrameControls, type Hosts } from './WatchFrame'
 import { FollowButton } from './FollowButton'
+import { ShareButton } from './ShareButton'
 import { ACTION, WatchHeader, WatchMessage } from './WatchParts'
 
 type Status = 'loading' | 'playing' | 'missing' | 'error'
@@ -43,7 +44,7 @@ export function WatchClip({ slug, login, followed }: Props) {
       mount={mount}
       overlay={<Overlay status={status} login={login} onRetry={retry} />}
       isLoading={status === 'loading'}
-      header={clip && <ClipHeader clip={clip} followed={followed} position={() => seconds.current} />}
+      header={clip && <ClipHeader slug={slug} clip={clip} followed={followed} position={() => seconds.current} />}
       about={(clip || status === 'loading') && <ChannelAbout login={clip?.channel.login ?? null} name={clip?.channel.name ?? ''} />}
     />
   )
@@ -115,9 +116,9 @@ function Overlay({ status, login, onRetry }: { status: Status; login: string; on
   return <WatchMessage title={t('err_clip')} link={link} />
 }
 
-type HeaderProps = { clip: ClipInfo; followed: Async<Channel[]>; position: () => number }
+type HeaderProps = { slug: string; clip: ClipInfo; followed: Async<Channel[]>; position: () => number }
 
-function ClipHeader({ clip, followed, position }: HeaderProps) {
+function ClipHeader({ slug, clip, followed, position }: HeaderProps) {
   const { channel, video } = clip
   return (
     <WatchHeader
@@ -137,6 +138,7 @@ function ClipHeader({ clip, followed, position }: HeaderProps) {
           {video && <button type="button" onClick={() => navigate(PATHS.video(video.id, channel.login, video.offset + position()))} className={ACTION}>{t('full_vod')}</button>}
           <DownloadButton clip={clip} />
           <FollowButton key={channel.login} login={channel.login} followed={followed} />
+          <ShareButton path={PATHS.clip(slug, channel.login)} />
         </>
       )}
     />

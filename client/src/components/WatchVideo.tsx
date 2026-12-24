@@ -18,6 +18,7 @@ import { ChannelAbout } from './ChannelAbout'
 import { CollectionQueue } from './CollectionQueue'
 import { WatchFrame, type FrameControls, type Hosts } from './WatchFrame'
 import { FollowButton } from './FollowButton'
+import { ShareButton } from './ShareButton'
 import { ACTION, WatchHeader, WatchMessage } from './WatchParts'
 
 type Status = 'loading' | 'playing' | 'missing' | 'error'
@@ -226,6 +227,8 @@ function VideoHeader({ info, followed, playback, canDownload }: HeaderProps) {
         <>
           {canDownload && !isTv && <button type="button" onClick={() => openDownload(downloadSource(info, playback.current))} className={ACTION}>{t('dl_download')}</button>}
           <FollowButton key={login} login={login} followed={followed} />
+          {/* a rebuilt video has no address on Twitch */}
+          {!isUnlisted(info.id) && <ShareButton path={PATHS.video(info.id, login)} position={() => playback.current.seconds} />}
         </>
       )}
     />
