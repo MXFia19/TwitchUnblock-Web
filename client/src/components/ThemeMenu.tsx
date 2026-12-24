@@ -1,9 +1,11 @@
-import { t } from '../i18n'
+import { t, ui } from '../i18n'
 import { cn } from '../lib/cn'
-import { ACCENTS, BACKGROUNDS, pickTheme, useAccent, useBackground, type Background } from '../theme'
+import { ACCENTS, BACKGROUNDS, pickTheme, useAccent, useBackground, type Accent, type Background } from '../theme'
 import { Icon } from './Icon'
 import { SharedLayoutBg } from './SharedLayoutBg'
 import { SubMenu } from './SubMenu'
+
+const accentName = (a: Accent) => (a === 'teal' ? ui('accentCyan') : t(`accent_${a}`))
 
 /** native radios, so the arrows work. it stays open, to try several */
 export function ThemeMenu() {
@@ -13,8 +15,8 @@ export function ThemeMenu() {
     <SubMenu id="theme-menu" icon="palette" label={t('appearance')} value={<span className="block size-4 rounded-full bg-accent" />} fullHeight={300} className="w-64">
       <div role="radiogroup" aria-label={t('accent_color')} className="flex pb-1">
         {ACCENTS.map((a) => (
-          <label key={a} title={t(`accent_${a}`)} className="press grid h-10 flex-1 cursor-pointer place-items-center">
-            <input type="radio" name="accent" value={a} checked={a === accent} onChange={() => pickTheme({ themeAccent: a })} aria-label={t(`accent_${a}`)} className="peer sr-only" />
+          <label key={a} title={accentName(a)} className="press grid h-10 flex-1 cursor-pointer place-items-center">
+            <input type="radio" name="accent" value={a} checked={a === accent} onChange={() => pickTheme({ themeAccent: a })} aria-label={accentName(a)} className="peer sr-only" />
             <span data-accent={a} className="grid size-6 place-items-center rounded-full bg-accent text-accent-fg peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-fg">
               <span className={cn('t-check', a === accent ? 'is-on' : 'is-off')}><Icon name="check" className="size-4" /></span>
             </span>

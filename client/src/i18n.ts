@@ -31,6 +31,8 @@ const UI = {
   noFollowed: ['No followed channels', 'Aucune chaîne suivie', 'No sigues ningún canal', 'Nessun canale seguito', 'Нет отслеживаемых каналов', '沒有追隨的頻道', 'لا توجد قنوات متابَعة'],
   removeWatched: ['Remove from Continue watching', 'Retirer de Reprendre', 'Quitar de Seguir viendo', 'Rimuovi da Continua a guardare', 'Убрать из «Продолжить просмотр»', '從繼續觀看中移除', 'إزالة من متابعة المشاهدة'],
   previous: ['Previous', 'Précédent', 'Anterior', 'Precedente', 'Назад', '上一個', 'السابق'],
+  /** the engine calls it teal, for the apps */
+  accentCyan: ['Cyan', 'Cyan', 'Cian', 'Ciano', 'Голубой', '青色', 'سماوي'],
   retry: ['Try again', 'Réessayer', 'Reintentar', 'Riprova', 'Повторить', '重試', 'إعادة المحاولة'],
   trending: ['Trending', 'Tendances', 'Tendencias', 'Tendenze', 'В тренде', '熱門', 'الرائج'],
   explore: ['Browse', 'Explorer', 'Explorar', 'Esplora', 'Обзор', '瀏覽', 'استكشاف'],
