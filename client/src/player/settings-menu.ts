@@ -11,7 +11,7 @@ const SECTION_ICONS: Record<string, IconName> = {
   q: 'sliders-horizontal', comp: 'audio-lines', sleep: 'moon', s: 'gauge', src: 'radio', goto: 'clock',
 }
 
-const ROW = 'flex h-10 w-full items-center gap-3 rounded-lg px-2.5 text-left text-sm font-medium focus-visible:outline-none'
+const ROW = 'flex h-10 w-full items-center gap-3 rounded-lg px-2.5 text-left text-sm font-medium'
 
 const svg = (name: IconName, className: string) =>
   `<svg viewBox="0 0 24 24" aria-hidden="true" class="shrink-0 ${className}">${ICONS[name]}</svg>`
@@ -179,7 +179,7 @@ function readSections(menu: HTMLElement): Section[] {
 function missingRow(quality: Element, note: Element) {
   const fix = note.querySelector('button')
   const row = button('menuitem', '')
-  row.className = 'flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left text-sm focus-visible:outline-none'
+  row.className = 'flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left text-sm'
   Object.assign(row.dataset, fix?.dataset, { missing: '1' })
   row.disabled = !fix
   const text = span('grid min-w-0 flex-1 gap-0.5', '')

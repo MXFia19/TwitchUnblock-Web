@@ -109,7 +109,7 @@ export function AddVideos({ followed, hasButton }: Props) {
                           type="button"
                           aria-pressed={isIn(c.login)}
                           onClick={() => toggleChannel(c.login, c.name)}
-                          className="flex w-full items-center gap-3 rounded-lg px-2.5 py-1.5 text-left text-sm focus-visible:outline-none"
+                          className="flex w-full items-center gap-3 rounded-lg px-2.5 py-1.5 text-left text-sm"
                         >
                           <Avatar src={c.avatar} name={c.name} className="size-8 text-sm" />
                           <span className="min-w-0 flex-1 truncate">{c.name}</span>

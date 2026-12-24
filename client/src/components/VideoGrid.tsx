@@ -53,9 +53,9 @@ export const CARD = 'group/card relative'
 export function CardContent({ href, title, thumb, length, views, meta, isStack, preview, children, action }: CardProps) {
   return (
     <>
-      <a href={href} className="group relative isolate block focus-visible:outline-none">
+      <a href={href} className="group relative isolate block">
         {isStack && <span aria-hidden="true" className="absolute inset-x-3 -top-1.5 -z-10 h-6 rounded-xl bg-raised" />}
-        <span className="relative block aspect-video overflow-hidden rounded-xl bg-surface ring-2 ring-transparent transition-[box-shadow] duration-150 group-hover/card:ring-accent group-focus-visible:ring-accent">
+        <span className="relative block aspect-video overflow-hidden rounded-xl bg-surface ring-2 ring-transparent transition-[box-shadow] duration-150 group-hover/card:ring-accent">
           {thumb && <img src={thumb} alt="" loading="lazy" decoding="async" className="img-edge size-full rounded-xl object-cover" />}
           {preview}
           {length && <span className={`${PILL} bottom-2 left-2`}>{length}</span>}

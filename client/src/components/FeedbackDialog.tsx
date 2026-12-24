@@ -195,7 +195,7 @@ function Photos({ where, photos, children }: { where: Where; photos: string[]; c
       )}
       <div className="flex items-center justify-between gap-3">
         {photos.length < MAX_PHOTOS && (
-          <label className="press flex h-9 cursor-pointer items-center gap-2 rounded-lg bg-surface px-3 text-sm font-medium shadow-field hover:bg-raised has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-fg">
+          <label className="press flex h-9 cursor-pointer items-center gap-2 rounded-lg bg-surface px-3 text-sm font-medium shadow-field hover:bg-raised tv:has-focus-visible:outline-2 tv:has-focus-visible:outline-offset-2 tv:has-focus-visible:outline-fg">
             <Icon name="image" className="size-4 text-muted" />
             {t('fb_add_photos')}
             {/* emptied, so the same file can be picked again */}

@@ -599,8 +599,6 @@
 [data-collapsed="true"] .side-fold { grid-template-rows: 0fr; padding-top: 12px; }
 /* no gap on top of the first photos */
 [data-collapsed="true"] :is(.side-note, .t-skel-content > .side-fold:nth-child(-n+2), .t-skel-content > li:nth-child(-n+2) .side-fold, .side-note + li .side-fold) { padding-top: 0; }
-/* a click leaves no mark. with tab the row lights up instead */
-html:not(.tv) .t-side :focus-visible { outline: none; }
 /* notification badge (03): the live dot pops over the photo as the count leaves */
 .side-dot {
   opacity: 0;

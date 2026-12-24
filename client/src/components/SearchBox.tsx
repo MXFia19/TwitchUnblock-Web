@@ -175,7 +175,7 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 
 function ResultLink({ href, onPick, children }: { href: string; onPick: () => void; children: React.ReactNode }) {
   return (
-    <a href={href} onClick={onPick} className="flex items-center gap-3 rounded-lg px-2.5 py-1.5 text-sm focus-visible:outline-none">
+    <a href={href} onClick={onPick} className="flex items-center gap-3 rounded-lg px-2.5 py-1.5 text-sm">
       {children}
     </a>
   )

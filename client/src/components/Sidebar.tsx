@@ -57,7 +57,7 @@ export function Sidebar({ channels, login, isCollapsed, onToggle }: Props) {
               aria-label={isCollapsed ? ui('expandList') : ui('collapseList')}
               title={isCollapsed ? ui('expandList') : ui('collapseList')}
               aria-expanded={!isCollapsed}
-              className="grid size-9 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface hover:text-fg focus-visible:text-fg"
+              className="grid size-9 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface hover:text-fg"
             >
               <PanelIcon />
             </button>

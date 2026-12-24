@@ -114,7 +114,7 @@ export function ShareButton({ path, position }: Props) {
         <SharedLayoutBg as="ul">
           {rows.map(({ origin, label }) => (
             <li key={origin}>
-              <button type="button" onClick={() => void share(origin)} className="flex h-9 w-full items-center gap-3 rounded-lg px-2.5 text-left text-sm focus-visible:outline-none">
+              <button type="button" onClick={() => void share(origin)} className="flex h-9 w-full items-center gap-3 rounded-lg px-2.5 text-left text-sm">
                 <span className="min-w-0 flex-1 truncate">{label}</span>
                 <span className={cn('t-check', copied === origin ? 'is-on' : 'is-off')}>
                   <span className="grid size-5 place-items-center text-muted"><Icon name="copy" className="size-4" /></span>

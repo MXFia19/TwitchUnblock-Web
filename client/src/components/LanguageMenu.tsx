@@ -30,7 +30,7 @@ export function LanguageMenu() {
               popoverTarget="language-menu"
               popoverTargetAction="hide"
               onClick={() => pick(o.id)}
-              className="flex h-9 w-full items-center gap-3 rounded-lg px-2.5 text-left text-sm focus-visible:outline-none"
+              className="flex h-9 w-full items-center gap-3 rounded-lg px-2.5 text-left text-sm"
             >
               <span className={cn('flex-1 truncate', o.id === current && 'font-medium')}>{o.label}</span>
               {o.id === current && <Icon name="check" className="size-4 text-accent-hi" />}

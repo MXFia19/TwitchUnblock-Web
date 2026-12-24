@@ -55,7 +55,7 @@ function Group({ title, channel }: { title: string; channel?: string }) {
         {data?.available.length === 0 && <p className="text-sm text-muted">{t('ci_none')}</p>}
         <div className="grid grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] gap-2">
           {data?.available.map((b) => (
-            <label key={b.key} title={b.title} className={cn('press relative grid cursor-pointer justify-items-center gap-1.5 rounded-xl bg-surface px-1.5 py-2.5 shadow-field hover:bg-raised has-focus-visible:outline-2 has-focus-visible:outline-fg', b.key === selected && 'bg-accent/25')}>
+            <label key={b.key} title={b.title} className={cn('press relative grid cursor-pointer justify-items-center gap-1.5 rounded-xl bg-surface px-1.5 py-2.5 shadow-field hover:bg-raised tv:has-focus-visible:outline-2 tv:has-focus-visible:outline-fg', b.key === selected && 'bg-accent/25')}>
               <input type="radio" name={`badge-${channel ?? 'all'}`} checked={b.key === selected} onChange={() => pick(b)} className="sr-only" />
               {b.imageUrl ? <img src={large(b.imageUrl)} alt="" className="size-9 object-contain" /> : <Icon name="award" className="size-9 text-muted" />}
               <span className="w-full truncate text-center text-xs text-muted">{b.title}</span>

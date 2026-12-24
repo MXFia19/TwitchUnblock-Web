@@ -60,7 +60,7 @@ function SocialLink({ url, label }: { url: string; label: string }) {
   const icon = socialIcon(url)
   return (
     <li>
-      <a href={url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2.5 py-1.5 text-sm font-medium text-muted transition-colors duration-150 hover:text-fg focus-visible:text-fg">
+      <a href={url} target="_blank" rel="noopener noreferrer" className="flex items-center gap-2.5 py-1.5 text-sm font-medium text-muted transition-colors duration-150 hover:text-fg">
         {icon
           ? <svg viewBox="0 0 24 24" aria-hidden="true" className="size-4 shrink-0" dangerouslySetInnerHTML={{ __html: icon }} />
           : <Icon name="globe" className="size-4" />}

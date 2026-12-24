@@ -17,7 +17,7 @@ export function ThemeMenu() {
         {ACCENTS.map((a) => (
           <label key={a} title={accentName(a)} className="press grid h-10 flex-1 cursor-pointer place-items-center">
             <input type="radio" name="accent" value={a} checked={a === accent} onChange={() => pickTheme({ themeAccent: a })} aria-label={accentName(a)} className="peer sr-only" />
-            <span data-accent={a} className="grid size-6 place-items-center rounded-full bg-accent text-accent-fg peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-fg">
+            <span data-accent={a} className="grid size-6 place-items-center rounded-full bg-accent text-accent-fg tv:peer-focus-visible:outline-2 tv:peer-focus-visible:outline-offset-2 tv:peer-focus-visible:outline-fg">
               <span className={cn('t-check', a === accent ? 'is-on' : 'is-off')}><Icon name="check" className="size-4" /></span>
             </span>
           </label>

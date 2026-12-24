@@ -43,10 +43,7 @@
     0 0 0 1px var(--field-edge), 0 3px 6px rgb(0 0 0 / var(--shade-lift)),
     inset 0 1px 0 rgb(255 255 255 / 0.1), inset 0 0 0 1px rgb(255 255 255 / 0.09),
     inset 0 0 6px 2px rgb(255 255 255 / 0.04);
-  --shadow-field-focus:
-    0 0 0 1px var(--color-accent-hi), 0 0 0 4px color-mix(in srgb, var(--color-accent) 25%, transparent),
-    inset 0 1px 0 rgb(255 255 255 / 0.1), inset 0 0 0 1px rgb(255 255 255 / 0.09),
-    inset 0 0 6px 2px rgb(255 255 255 / 0.04);
+  --shadow-field-focus: var(--field-focus, var(--shadow-field));
 
   --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
@@ -54,6 +51,8 @@
   /* same speed as the player's spinner, which follows it */
   --animate-spin: spin 0.8s linear infinite;
 }
+
+@custom-variant tv (html.tv &);
 
 @layer base {
   /* only the chat shows a scrollbar (chat-skin.css) */
@@ -65,7 +64,8 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
-  :focus-visible { outline: 2px solid var(--color-fg); outline-offset: 2px; }
+  /* no focus marks. in tv mode they stay: there they are the cursor (tv.css) */
+  :focus-visible { outline: none; }
   button, a, [role="button"] { cursor: pointer; }
   input, textarea { cursor: text; }
 }
