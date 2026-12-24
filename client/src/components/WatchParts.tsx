@@ -1,9 +1,6 @@
-import { useState, useSyncExternalStore, type ReactNode } from 'react'
-import { followedLogins, subscribeFollows, toggleFollow, type Channel } from '../engine'
+import type { ReactNode } from 'react'
 import { t, ui } from '../i18n'
 import { cn } from '../lib/cn'
-import type { Async } from '../lib/useAsync'
-import { showChannel } from '../lists'
 import { PATHS } from '../router'
 import { Avatar } from './Avatar'
 import { Spinner } from './Spinner'
@@ -74,26 +71,5 @@ export function WatchHeader({ channel: c, title, meta, actions }: HeaderProps) {
       </div>
       <div className="flex shrink-0 items-start gap-2 max-sm:w-full">{actions}</div>
     </header>
-  )
-}
-
-type FollowProps = {
-  login: string
-  followed: Async<Channel[]>
-  /** beside another violet button */
-  isPlain?: boolean
-}
-
-/** follows on this device. channels followed on Twitch get no button */
-export function FollowButton({ login, followed, isPlain }: FollowProps) {
-  const isLocal = useSyncExternalStore(subscribeFollows, followedLogins).includes(login)
-  // just unfollowed: the list takes a moment to catch up
-  const [isTouched, setIsTouched] = useState(false)
-  const isOnTwitch = !isLocal && !isTouched && followed.status === 'ready' && followed.data.some((c) => c.login === login)
-  if (isOnTwitch) return null
-  return (
-    <button type="button" aria-pressed={isLocal} onClick={() => { setIsTouched(true); showChannel(login); toggleFollow(login) }} className={cn(ACTION, !isLocal && !isPlain && 'bg-accent text-accent-fg shadow-depth hover:bg-accent-hi')}>
-      {isLocal ? t('following') : t('follow')}
-    </button>
   )
 }

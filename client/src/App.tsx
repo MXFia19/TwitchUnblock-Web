@@ -19,6 +19,7 @@ import { ConnectDialog } from './components/ConnectDialog'
 import { Explore } from './pages/Explore'
 import { Following } from './pages/Following'
 import { MultiLive } from './pages/MultiLive'
+import { useConnectDrawer } from './connect'
 import { followedLogins, getAccountFollows, getChannels, subscribeFollows, type Channel } from './engine'
 import { sortFollowed } from './lib/sortFollowed'
 import { t, useLang } from './i18n'
@@ -54,7 +55,10 @@ export default function App() {
   // no list until the saved token is checked
   const userId = session.status === 'in' ? session.userId : null
   const local = useSyncExternalStore(subscribeFollows, followedLogins)
-  const load = useCallback(() => loadFollowed(userId, local), [userId, local])
+  // the extension can follow on Twitch
+  const { follows } = useConnectDrawer()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const load = useCallback(() => loadFollowed(userId, local), [userId, local, follows])
   const loaded = useAsync(session.status === 'checking' ? null : load, CHANNELS_EVERY_MS)
   const pins = usePinned()
   const channels = useMemo(() => (loaded.status === 'ready' ? { ...loaded, data: pinnedFirst(loaded.data, pins) } : loaded), [loaded, pins])

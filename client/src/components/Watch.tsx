@@ -12,7 +12,8 @@ import { countLive, countPlay } from '../usage'
 import { ChannelAbout } from './ChannelAbout'
 import { Viewers } from './Viewers'
 import { WatchFrame, type FrameControls, type Hosts } from './WatchFrame'
-import { FollowButton, WatchHeader, WatchMessage } from './WatchParts'
+import { FollowButton } from './FollowButton'
+import { WatchHeader, WatchMessage } from './WatchParts'
 
 type Phase =
   | { kind: 'loading' }

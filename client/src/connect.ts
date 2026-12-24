@@ -71,12 +71,17 @@ export function useConnect() {
   }
 }
 
-/** the account to follow and clip with: the same one on both sides */
+/** the account to clip with. not when the site has another one */
 export function useActingLogin(): string | null {
-  const { hasDrops, session } = useConnect()
+  const { hasDrops, session, mismatch } = useConnect()
+  return hasDrops && !mismatch ? session?.login ?? null : null
+}
+
+/** the account to follow with: only the site's, or the sidebar would not show it */
+export function useFollowingLogin(): string | null {
+  const acting = useActingLogin()
   const site = useSession()
-  const login = site.status === 'in' ? site.login?.toLowerCase() : null
-  return hasDrops && login && login === session?.login ? login : null
+  return site.status === 'in' && site.login?.toLowerCase() === acting ? acting : null
 }
 
 /** phones and TVs cannot install it */

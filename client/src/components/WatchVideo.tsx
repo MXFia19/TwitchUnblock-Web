@@ -17,7 +17,8 @@ import { countPlay } from '../usage'
 import { ChannelAbout } from './ChannelAbout'
 import { CollectionQueue } from './CollectionQueue'
 import { WatchFrame, type FrameControls, type Hosts } from './WatchFrame'
-import { ACTION, FollowButton, WatchHeader, WatchMessage } from './WatchParts'
+import { FollowButton } from './FollowButton'
+import { ACTION, WatchHeader, WatchMessage } from './WatchParts'
 
 type Status = 'loading' | 'playing' | 'missing' | 'error'
 
