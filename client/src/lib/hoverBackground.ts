@@ -36,13 +36,20 @@ export function hoverBackground(list: HTMLElement, rows: string, className: stri
     animate(pill, { y: topIn(list, row), height: row.offsetHeight }, spring)
     fade(true)
   }
-  const focused = () => list.querySelector(':focus-visible')
+  // a clicked row keeps the focus, but only tab lights it
+  let tabbed: Element | null = null
 
   const events = new AbortController()
   const on = { signal: events.signal }
   list.addEventListener('pointerover', (e) => { if (e.pointerType !== 'touch') moveTo(e.target) }, on)
-  list.addEventListener('pointerleave', () => { if (focused()) moveTo(focused()); else fade(false) }, on)
-  list.addEventListener('focusin', (e) => { if (focused()) moveTo(e.target) }, on)
-  list.addEventListener('focusout', () => { if (!list.matches(':hover')) fade(false) }, on)
+  list.addEventListener('pointerleave', () => { if (tabbed) moveTo(tabbed); else fade(false) }, on)
+  list.addEventListener('focusin', (e) => {
+    tabbed = list.querySelector(':focus-visible')
+    if (tabbed) moveTo(e.target)
+  }, on)
+  list.addEventListener('focusout', () => {
+    tabbed = null
+    if (!list.matches(':hover')) fade(false)
+  }, on)
   return () => { events.abort(); pill.remove() }
 }

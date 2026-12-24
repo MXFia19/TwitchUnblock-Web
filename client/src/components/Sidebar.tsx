@@ -32,7 +32,7 @@ export function Sidebar({ channels, login, isCollapsed, onToggle }: Props) {
       data-collapsed={isCollapsed}
       data-tip-side={isCollapsed ? 'right' : undefined}
       className={cn(
-        'group/side',
+        'group/side t-side',
         'mb-[max(0.75rem,env(safe-area-inset-bottom))] ml-[max(0.75rem,env(safe-area-inset-left))]',
         't-resize hidden shrink-0 flex-col overflow-hidden rounded-2xl bg-panel shadow-float ring-1 ring-line md:flex',
         isCollapsed ? 'w-[72px]' : 'w-[264px]',
@@ -48,7 +48,7 @@ export function Sidebar({ channels, login, isCollapsed, onToggle }: Props) {
             aria-label={isCollapsed ? ui('expandList') : ui('collapseList')}
             title={isCollapsed ? ui('expandList') : ui('collapseList')}
             aria-expanded={!isCollapsed}
-            className="grid size-9 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface hover:text-fg"
+            className="grid size-9 place-items-center rounded-lg text-muted transition-colors duration-150 hover:bg-surface hover:text-fg focus-visible:text-fg"
           >
             <PanelIcon />
           </button>
@@ -112,12 +112,12 @@ const SidebarBody = memo(function SidebarBody({ channels, login }: Pick<Props, '
   useLang()
   if (channels.status === 'loading') return null
   if (channels.status === 'error') {
-    return <li className={cn('px-3 py-2 text-pretty text-sm text-muted', WHEN_COLLAPSED_HIDE)}>{ui('loadFailed')}</li>
+    return <Note>{ui('loadFailed')}</Note>
   }
   if (!channels.data.length) {
     return (
       <>
-        <li className={cn('px-3 py-2 text-pretty text-sm text-muted', WHEN_COLLAPSED_HIDE)}>{ui('noFollowed')}</li>
+        <Note>{ui('noFollowed')}</Note>
         <Recommended channels={channels} login={login} />
       </>
     )
@@ -176,11 +176,19 @@ function Section({ id, title, streams }: { id?: string; title: string; streams: 
   )
 }
 
-/** fades out but keeps its height */
+/** collapsing folds it, and only a gap stays between two groups of photos */
 function Label({ children }: { children: ReactNode }) {
   return (
-    <li role="presentation" className="overflow-hidden px-3 pb-1 pt-4 text-xs font-medium text-subtle">
-      <span className="side-puff line-clamp-2 w-[224px] text-pretty wrap-anywhere">{children}</span>
+    <li role="presentation" className="side-fold px-3 text-xs font-medium text-subtle">
+      <div><span className="side-puff mb-1 mt-4 line-clamp-2 w-[224px] text-pretty wrap-anywhere">{children}</span></div>
+    </li>
+  )
+}
+
+function Note({ children }: { children: ReactNode }) {
+  return (
+    <li className="side-fold side-note px-3 text-sm text-muted">
+      <div><p className="side-puff w-[224px] py-2 text-pretty">{children}</p></div>
     </li>
   )
 }
@@ -195,7 +203,7 @@ function ChannelRow({ channel: c, button }: { channel: Channel; button: ReactNod
       <a
         href={PATHS.channel(c.login)}
         title={c.name}
-        className={cn(ROW, '-outline-offset-2')}
+        className={ROW}
       >
         <span className="relative shrink-0">
           <Avatar src={c.avatar} name={c.name} isLazy className={cn('size-8 text-sm', !isLive && 'opacity-50 grayscale')} />
