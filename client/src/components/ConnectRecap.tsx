@@ -100,7 +100,7 @@ function Categories({ title, rows }: { title: string; rows: { name: string; disp
       <ul className="grid grid-cols-4 gap-3 sm:grid-cols-5">
         {rows.map((c) => (
           <li key={c.name} title={c.displayName} className="min-w-0">
-            {c.boxArt && <img src={c.boxArt} alt="" loading="lazy" className="aspect-3/4 w-full rounded-lg object-cover outline -outline-offset-1 outline-white/10" />}
+            {c.boxArt && <img src={c.boxArt} alt="" loading="lazy" className="aspect-3/4 w-full rounded-lg object-cover outline -outline-offset-1 outline-line" />}
             <span className="mt-1.5 block truncate text-xs text-muted">{c.displayName}</span>
           </li>
         ))}

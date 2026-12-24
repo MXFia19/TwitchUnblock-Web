@@ -185,7 +185,7 @@ function Photos({ where, photos, children }: { where: Where; photos: string[]; c
         <ul className="flex flex-wrap gap-3">
           {photos.map((photo, i) => (
             <li key={photo.slice(-60) + i} className="relative">
-              <img src={photo} alt="" className="size-16 rounded-lg object-cover outline -outline-offset-1 outline-white/10" />
+              <img src={photo} alt="" className="size-16 rounded-lg object-cover outline -outline-offset-1 outline-line" />
               <button type="button" onClick={() => change({ photos: photos.filter((_, n) => n !== i) })} aria-label={ui('removePhoto')} className="press absolute -right-2 -top-2 grid size-6 place-items-center rounded-full bg-raised text-fg shadow-field after:absolute after:-inset-2">
                 <Icon name="x" className="size-3.5" />
               </button>
@@ -300,7 +300,7 @@ function Bubble({ message: m, report: r }: { message: Message; report: Report })
         <div className="my-1.5 flex flex-wrap gap-2">
           {m.ph.map((n) => {
             const src = feedbackPhotoUrl(r.id, n, r.token)
-            return <a key={n} href={src} target="_blank" rel="noopener noreferrer"><img src={src} alt="" loading="lazy" className="size-20 rounded-lg object-cover outline -outline-offset-1 outline-white/10" /></a>
+            return <a key={n} href={src} target="_blank" rel="noopener noreferrer"><img src={src} alt="" loading="lazy" className="size-20 rounded-lg object-cover outline -outline-offset-1 outline-line" /></a>
           })}
         </div>
       ) : null}

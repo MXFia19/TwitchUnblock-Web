@@ -1,5 +1,6 @@
-/* variables the engine's styles expect, mapped to our palette */
-:root {
+/* variables the engine's styles expect, mapped to our palette. again on the video, which stays dark
+   on a light background (themes.css) */
+:root, .player, .mtile, .watch-frame {
   --bg: var(--color-bg);
   --card: var(--color-panel);
   --card-hi: var(--color-surface);
@@ -12,8 +13,6 @@
   --primary: var(--color-accent);
   --primary-hi: var(--color-accent-hi);
   --purple: var(--color-accent-hi);
-  --primary-rgb: 124, 77, 223;
-  --purple-rgb: 141, 98, 236;
   --on-primary: #fff;
   --live: var(--color-live);
   --danger: #ff4f4d;

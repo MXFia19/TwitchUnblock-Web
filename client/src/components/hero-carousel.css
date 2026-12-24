@@ -54,7 +54,7 @@
     inset: 0 0 0 auto; width: calc(clamp(176px, 34%, 240px) + var(--fade)); height: auto;
     padding-left: calc(var(--fade) - 8px);
     /* several stops, so the start does not show */
-    background: linear-gradient(to right, transparent, rgb(15 12 22 / 0.12) 12%, rgb(15 12 22 / 0.45) 26%, rgb(15 12 22 / 0.78) 40%, rgb(15 12 22 / 0.9) 60%, rgb(15 12 22 / 0.94));
+    background: linear-gradient(to right, transparent, color-mix(in srgb, var(--color-bg) 12%, transparent) 12%, color-mix(in srgb, var(--color-bg) 45%, transparent) 26%, color-mix(in srgb, var(--color-bg) 78%, transparent) 40%, color-mix(in srgb, var(--color-bg) 90%, transparent) 60%, color-mix(in srgb, var(--color-bg) 94%, transparent));
     transition: opacity var(--move);
   }
   .hero-slide:not([data-pos='0']) .hero-panel { opacity: 0; }
