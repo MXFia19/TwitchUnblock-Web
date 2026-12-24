@@ -2,7 +2,7 @@ import { useCallback } from 'react'
 import { CategoryGrid } from '../components/CategoryGrid'
 import { EmptyState } from '../components/EmptyState'
 import { LoadMore } from '../components/LoadMore'
-import { SortButton } from '../components/SortButton'
+import { SortButton, type SortOption } from '../components/SortButton'
 import { StreamGrid } from '../components/StreamGrid'
 import { Tabs } from '../components/Tabs'
 import { getLiveStreams, type Channel, type Stream, type StreamSort } from '../engine'
@@ -11,9 +11,16 @@ import type { Async } from '../lib/useAsync'
 import { usePages } from '../lib/usePages'
 import { useTopCategories } from '../lib/useTopCategories'
 import { useHiddenCategories, useVisibleStreams } from '../lists'
-import { EXPLORE_SORTS, PATHS, type ExploreRoute } from '../router'
+import { PATHS, replaceUrl, type ExploreRoute, type Sort } from '../router'
 
 type Props = { route: ExploreRoute; followed: Async<Channel[]> }
+
+const sortsOf = (tab: ExploreRoute['tab']): SortOption<Sort>[] => [
+  { id: 'VIEWER_COUNT', icon: 'users', label: ui('sortMost') },
+  ...(tab === 'live'
+    ? [{ id: 'RECENT', icon: 'clock', label: ui('sortRecent') }, { id: 'VIEWER_COUNT_ASC', icon: 'user', label: ui('sortFewest') }] as const
+    : [{ id: 'NAME', icon: 'a-arrow-down', label: ui('sortName') }] as const),
+]
 
 export function Explore({ route, followed }: Props) {
   const { tab, sort } = route
@@ -27,7 +34,7 @@ export function Explore({ route, followed }: Props) {
         {/* on phones the bottom bar already says it */}
         <h1 className="text-2xl font-medium max-md:sr-only">{ui('explore')}</h1>
         <div className="min-w-0 flex-1"><Tabs tabs={tabs} label={ui('explore')} /></div>
-        <SortButton sorts={EXPLORE_SORTS[tab]} value={sort} hrefOf={tab === 'live' ? PATHS.live : PATHS.categories} />
+        <SortButton options={sortsOf(tab)} value={sort} onPick={(next) => replaceUrl((tab === 'live' ? PATHS.live : PATHS.categories)(next))} />
       </div>
       {tab === 'live'
         ? <LiveChannels key={sort} sort={sort as StreamSort} followed={followed} />

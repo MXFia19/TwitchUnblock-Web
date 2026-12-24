@@ -8,6 +8,7 @@ import { addFollows, followedLogins, playerPrefs } from './engine'
 import { changeLang } from './i18n'
 import { mergeHidden, mergePins } from './lib/mergeLists'
 import { saveFile } from './lib/saveFile'
+import { FOLLOW_SORTS } from './lib/sortFollowed'
 import { MAX_CATEGORIES, MAX_CHANNELS, MAX_PINNED, type HiddenCategory, type HiddenChannel } from './lists'
 import { addLeftVideos, leftVideos, type LeftVideo } from './progress-sync'
 import { LINKS } from './project-links'
@@ -37,6 +38,7 @@ export const SETTINGS: typeof SHARED = {
   liveProgress: bool,
   mentionSound: bool,
   showRecommendations: bool,
+  followSort: (v) => FOLLOW_SORTS.find((s) => s === v),
   themeAccent: (v) => ACCENTS.find((a) => a === v),
   hiddenHeader: list(LINKS.length, (s) => LINKS.find((l) => l.id === s)?.id ?? null),
   themeBg: (v) => BACKGROUNDS.find((b) => b === v),

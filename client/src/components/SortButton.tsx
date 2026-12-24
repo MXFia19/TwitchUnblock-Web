@@ -2,34 +2,27 @@ import type { IconName } from '../icons'
 import { ui } from '../i18n'
 import { cn } from '../lib/cn'
 import { useWidthOf } from '../lib/useWidthOf'
-import { replaceUrl, type Sort } from '../router'
 import { Icon } from './Icon'
 
-const looks = (): Record<Sort, { icon: IconName; label: string }> => ({
-  VIEWER_COUNT: { icon: 'users', label: ui('sortMost') },
-  VIEWER_COUNT_ASC: { icon: 'user', label: ui('sortFewest') },
-  RECENT: { icon: 'clock', label: ui('sortRecent') },
-  NAME: { icon: 'a-arrow-down', label: ui('sortName') },
-})
+export type SortOption<T extends string> = { id: T; icon: IconName; label: string }
 
-type Props = { sorts: readonly Sort[]; value: Sort; hrefOf: (sort: Sort) => string }
+type Props<T extends string> = { options: SortOption<T>[]; value: T; onPick: (id: T) => void }
 
-export function SortButton({ sorts, value, hrefOf }: Props) {
-  const look = looks()
-  const next = sorts[(sorts.indexOf(value) + 1) % sorts.length]
+export function SortButton<T extends string>({ options, value, onPick }: Props<T>) {
+  const at = options.findIndex((o) => o.id === value)
   return (
     <button
       ref={useWidthOf(value)}
       type="button"
       title={ui('sortBy')}
-      aria-label={`${ui('sortBy')}: ${look[value].label}`}
-      onClick={() => replaceUrl(hrefOf(next))}
+      aria-label={`${ui('sortBy')}: ${options[at].label}`}
+      onClick={() => onPick(options[(at + 1) % options.length].id)}
       className="press relative flex h-10 shrink-0 overflow-clip rounded-full bg-surface px-3 lg:px-4 text-sm font-medium shadow-field hover:bg-raised"
     >
-      {(Object.keys(look) as Sort[]).map((sort) => (
-        <span key={sort} aria-hidden={sort !== value} className={cn('t-soft flex h-full items-center gap-2 whitespace-nowrap', sort !== value && 'absolute left-3 top-0 lg:left-4')}>
-          <Icon name={look[sort].icon} className="size-[18px] text-muted" />
-          <span className="max-lg:hidden">{look[sort].label}</span>
+      {options.map(({ id, icon, label }) => (
+        <span key={id} aria-hidden={id !== value} className={cn('t-soft flex h-full items-center gap-2 whitespace-nowrap', id !== value && 'absolute left-3 top-0 lg:left-4')}>
+          <Icon name={icon} className="size-[18px] text-muted" />
+          <span className="max-lg:hidden">{label}</span>
         </span>
       ))}
     </button>

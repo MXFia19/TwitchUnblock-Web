@@ -23,7 +23,7 @@ import { MultiLive } from './pages/MultiLive'
 import { useConnectDrawer } from './connect'
 import { followedLogins, getAccountFollows, getChannels, subscribeFollows, type Channel } from './engine'
 import { foldSidebar } from './lib/foldSidebar'
-import { sortFollowed } from './lib/sortFollowed'
+import { asFollowed, sortFollowed, useFollowSort } from './lib/sortFollowed'
 import { t, useLang } from './i18n'
 import { read, write } from './lib/storage'
 import { useAsync, type Async } from './lib/useAsync'
@@ -44,7 +44,7 @@ async function loadFollowed(userId: string | null, local: string[]) {
   const account = userId ? await getAccountFollows(userId).catch(() => null) : []
   followsRead(userId, account)
   const follows = [...new Set([...(account ?? []), ...local])]
-  return sortFollowed(await getChannels(follows), follows)
+  return asFollowed(await getChannels(follows), follows)
 }
 
 export default function App() {
@@ -60,7 +60,8 @@ export default function App() {
   const load = useCallback(() => loadFollowed(userId, local), [userId, local, follows])
   const loaded = useAsync(session.status === 'checking' ? null : load, CHANNELS_EVERY_MS)
   const pins = usePinned()
-  const channels = useMemo(() => (loaded.status === 'ready' ? { ...loaded, data: pinnedFirst(loaded.data, pins) } : loaded), [loaded, pins])
+  const sort = useFollowSort()
+  const channels = useMemo(() => (loaded.status === 'ready' ? { ...loaded, data: pinnedFirst(sortFollowed(loaded.data, sort), pins) } : loaded), [loaded, sort, pins])
   const route = routeOf(new URL(href, location.origin)) ?? { page: 'home' }
   const login = route.page === 'channel' || route.page === 'videos' || route.page === 'clips' || route.page === 'schedule' ? route.login : null
   const title = login ? `${login} - TwitchUnblock` : route.page === 'multi' ? `${t('multi_title')} - TwitchUnblock` : 'TwitchUnblock'

@@ -66,6 +66,7 @@ const UI = {
   sortFewest: ['Fewest viewers', 'Moins de spectateurs', 'Menos espectadores', 'Meno spettatori', 'Меньше зрителей', '觀眾最少', 'الأقل مشاهدة'],
   sortRecent: ['Recently started', 'Tout juste lancés', 'Recién iniciados', 'Iniziati da poco', 'Недавно начались', '最近開播', 'بدأت مؤخرًا'],
   sortName: ['A to Z', 'A-Z', 'A-Z', 'A-Z', 'По алфавиту', '依名稱', 'أبجديًا'],
+  sortWatched: ['Your most watched', 'Tes plus regardées', 'Los que más ves', 'I più visti da te', 'Чаще смотрите', '你最常看', 'الأكثر مشاهدة لديك'],
   channels: ['Channels', 'Chaînes', 'Canales', 'Canali', 'Каналы', '頻道', 'القنوات'],
   searchPlaceholder: ['Search a channel or category', 'Chercher une chaîne ou une catégorie', 'Buscar canal o categoría', 'Cerca un canale o una categoria', 'Найти канал или категорию', '搜尋頻道或分類', 'ابحث عن قناة أو فئة'],
   clearSearch: ['Clear search', 'Effacer la recherche', 'Borrar búsqueda', 'Cancella la ricerca', 'Очистить поиск', '清除搜尋', 'مسح البحث'],

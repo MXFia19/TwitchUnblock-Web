@@ -75,6 +75,11 @@ export function startWatchTime() {
   subscribeSession(onSession)
 }
 
+export function watchedSeconds() {
+  const key = ownKey()
+  return new Map(key ? timesIn(key) : [])
+}
+
 const subscribe = (fn: () => void) => {
   listeners.add(fn)
   return () => { listeners.delete(fn) }

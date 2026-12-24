@@ -1,25 +1,47 @@
 import { AnimatePresence, motion } from 'motion/react'
+import { useState } from 'react'
 import { Avatar } from '../components/Avatar'
 import { PinButton } from '../components/CardButtons'
 import { ChannelsArt } from '../components/ChannelsArt'
 import { EmptyState } from '../components/EmptyState'
+import { FilterField } from '../components/FilterField'
+import { SEARCH_FROM } from '../components/NotificationsDialog'
+import { SortButton, type SortOption } from '../components/SortButton'
 import { ON_TITLE, StreamGrid } from '../components/StreamGrid'
 import type { Channel, Stream } from '../engine'
 import { t, ui } from '../i18n'
 import { agoLabel, capitalize } from '../lib/format'
+import { moveItems } from '../lib/moveItems'
+import { setFollowSort, useFollowSort, type FollowSort } from '../lib/sortFollowed'
 import type { Async } from '../lib/useAsync'
 import { useForYou } from '../recs'
 import { PATHS } from '../router'
 
+const sorts = (): SortOption<FollowSort>[] => [
+  { id: 'viewers', icon: 'users', label: ui('sortMost') },
+  { id: 'watched', icon: 'chart-column', label: ui('sortWatched') },
+  { id: 'recent', icon: 'clock', label: ui('sortRecent') },
+  { id: 'name', icon: 'a-arrow-down', label: ui('sortName') },
+]
+
 export function Following({ channels }: { channels: Async<Channel[]> }) {
-  const list = channels.status === 'ready' ? channels.data : []
+  const [search, setSearch] = useState('')
+  const sort = useFollowSort()
+  const forYou = useForYou(channels)
+  const all = channels.status === 'ready' ? channels.data : []
+  const hasSearch = all.length >= SEARCH_FROM
+  const q = hasSearch ? search.trim().toLowerCase() : ''
+  const list = all.filter((c) => `${c.login} ${c.name}`.toLowerCase().includes(q))
   const live = list.flatMap((c): Stream[] => (c.stream ? [c.stream] : []))
   const offline = list.filter((c) => !c.stream)
-  const forYou = useForYou(channels)
   return (
     <div className="mx-auto flex max-w-[1600px] flex-col gap-10 px-4 pb-10 pt-4 md:px-14 md:pt-6">
       <section aria-labelledby="following-live">
-        <h1 id="following-live" className="mb-6 text-balance text-2xl font-medium">{t('home_followed')}</h1>
+        <div className="mb-6 flex min-h-10 flex-wrap items-center gap-3">
+          <h1 id="following-live" className="min-w-0 flex-1 text-balance text-2xl font-medium">{t('home_followed')}</h1>
+          {hasSearch && <FilterField value={search} onChange={(value) => moveItems(() => setSearch(value))} className="w-64 max-sm:order-1 max-sm:w-full" />}
+          {all.length > 1 && <SortButton options={sorts()} value={sort} onPick={(next) => moveItems(() => setFollowSort(next))} />}
+        </div>
         {channels.status === 'error' ? (
           <p className="text-pretty text-sm text-muted">{ui('loadFailed')}</p>
         ) : (
@@ -27,12 +49,14 @@ export function Following({ channels }: { channels: Async<Channel[]> }) {
             isLoading={channels.status === 'loading'}
             streams={live}
             button={(s) => <PinButton login={s.login} name={s.name} className={ON_TITLE} />}
-            empty={<EmptyState art={<ChannelsArt mark={list.length ? 'moon' : 'heart'} className="w-60 max-w-full" />} title={list.length ? t('no_live_followed') : ui('noFollowed')} link={{ href: PATHS.explore, label: ui('exploreCategories') }} />}
+            empty={q
+              ? !list.length && <p role="status" className="text-sm text-muted">{t('no_result')}</p>
+              : <EmptyState art={<ChannelsArt mark={all.length ? 'moon' : 'heart'} className="w-60 max-w-full" />} title={all.length ? t('no_live_followed') : ui('noFollowed')} link={{ href: PATHS.explore, label: ui('exploreCategories') }} />}
           />
         )}
       </section>
       <AnimatePresence initial={false}>
-        {forYou.length > 0 && (
+        {!q && forYou.length > 0 && (
           <motion.section key="for-you" aria-labelledby="following-for-you" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
             <h2 id="following-for-you" className="mb-4 text-balance text-lg font-medium">{t('recs_for_you')}</h2>
             <StreamGrid isLoading={false} streams={forYou} empty={null} />
