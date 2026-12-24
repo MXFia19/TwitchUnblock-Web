@@ -68,6 +68,7 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
   let isCurrent = true
   const current: LiveLinks = { links: {} }
   let infoTimer = 0
+  let stopWaiting = () => {}
   let isPlaying = false
   let lastSwitch = 0
 
@@ -189,12 +190,16 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     if (isPlaying) void noteQuality()
     if (p.kind === 'playing') infoTimer = window.setInterval(refreshInfo, INFO_EVERY_MS)
     if (p.kind === 'playing') chat.openLive({ channel: login, channelId: p.info.id })
-    if (p.kind === 'offline') chat.openOffline(login, p.info.id)
+    if (p.kind === 'offline') {
+      chat.openOffline(login, p.info.id)
+      stopWaiting = waitForLive(login, cb.retry)
+    }
     if (p.kind === 'missing') cb.setChat(false)
   })
   return () => {
     isCurrent = false
     clearInterval(infoTimer)
+    stopWaiting()
     ads.stop()
     account.stop()
     stopSources()
@@ -203,6 +208,29 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     releasePlayer()
     releaseChat()
   }
+}
+
+/** the stream of an offline channel starts on its own. returns its cleanup */
+function waitForLive(login: string, onLive: () => void) {
+  let isOver = false
+  const check = async () => {
+    if (document.hidden) return
+    const info = await getChannelInfo(login).catch(() => null)
+    if (isOver || !info?.stream) return
+    // Twitch says it a moment before there is something to play
+    const live = await getLive(login).catch(() => null)
+    if (isOver || !Object.keys(live?.links ?? {}).length) return
+    stop()
+    onLive()
+  }
+  const timer = setInterval(check, INFO_EVERY_MS)
+  document.addEventListener('visibilitychange', check)
+  const stop = () => {
+    isOver = true
+    clearInterval(timer)
+    document.removeEventListener('visibilitychange', check)
+  }
+  return stop
 }
 
 /** again on every refresh: the title can change midway */
