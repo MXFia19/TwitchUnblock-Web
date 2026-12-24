@@ -176,8 +176,8 @@ export function init(o) {
     // d'abord, par l'Échap du chat (posé après celui-ci) : la mosaïque reste.
     if (e.key === 'Escape' && $('#multi-chat').querySelector('.chat-info:not([hidden]), .user-card:not([hidden]), .emote-picker:not([hidden])')) return
     if (e.key === 'Escape' && !document.fullscreenElement) return close()
-    // Par la touche physique : 1 à 4 aussi sur un clavier AZERTY (sans Maj).
-    const n = Number(/^(?:Digit|Numpad)([1-4])$/.exec(e.code)?.[1])
+    // Par la touche physique : 1 à 9 aussi sur un clavier AZERTY (sans Maj).
+    const n = Number(/^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1])
     if (n && n <= list.length) return setAudible(keyOf(list[n - 1]))
     if (e.key === 'm' || e.key === 'M') {
       const tile = tiles.get(audible)
