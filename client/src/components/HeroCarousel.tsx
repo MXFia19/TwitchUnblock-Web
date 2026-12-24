@@ -128,7 +128,7 @@ function Slide({ stream: s, place, onPick }: { stream: Stream; place: number; on
     <div ref={box} aria-hidden={!isCenter} data-pos={Math.max(-REACH, Math.min(REACH, place))} onClick={pick} className="hero-slide">
       <div className="hero-media">
         {hasImage && <img src={thumbAt(s.thumb, '880x496')} alt="" draggable={false} />}
-        <video muted playsInline aria-hidden="true" />
+        <video muted playsInline disablePictureInPicture aria-hidden="true" />
       </div>
       <a
         href={PATHS.channel(s.login)}
