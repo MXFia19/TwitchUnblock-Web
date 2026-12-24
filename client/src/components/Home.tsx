@@ -1,6 +1,6 @@
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { getTopStreams, type Channel, type Stream } from '../engine'
-import { t, ui, useLang } from '../i18n'
+import { lang, t, ui } from '../i18n'
 import { useAsync, type Async } from '../lib/useAsync'
 import { useTopCategories } from '../lib/useTopCategories'
 import { useHiddenCategories, useVisibleStreams } from '../lists'
@@ -53,7 +53,8 @@ function LiveContent({ channels }: { channels: Async<Channel[]> }) {
 }
 
 function TopLive({ followed }: { followed: Async<Channel[]> }) {
-  const language = useLang()
+  // the streams on screen stay when the language changes: only the texts do
+  const [language] = useState(lang)
   const load = useCallback(() => getTopStreams(language.split('-')[0]), [language])
   const top = useAsync(load)
   const hidden = useHiddenCategories()

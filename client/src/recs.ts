@@ -4,7 +4,7 @@ import { createRecs } from '../../public/assets/js/recs.js'
 import { thumb } from '../../public/assets/js/util.js'
 import { connect, wasHere } from './connect'
 import { getTopStreams, playerPrefs, subscribePrefs, type Channel, type Stream } from './engine'
-import { lang, useLang } from './i18n'
+import { lang } from './i18n'
 import { moveItems } from './lib/moveItems'
 import { useAsync, type Async } from './lib/useAsync'
 import { useHiddenCategories, useHiddenChannels } from './lists'
@@ -34,7 +34,6 @@ const isOn = () => playerPrefs().prefs.showRecommendations !== false
 
 /** without followed or hidden channels, nor the same one twice. asks nothing while not shown */
 export function useRecs(followed: Async<Channel[]>, login: string | null, isShown = true): Recs {
-  const language = useLang()
   const isAsked = useSyncExternalStore(subscribePrefs, isOn) && isShown && followed.status === 'ready'
   const [recs, setRecs] = useState(NONE)
   useEffect(() => {
@@ -53,7 +52,7 @@ export function useRecs(followed: Async<Channel[]>, login: string | null, isShow
     listeners.add(answered)
     const timer = setInterval(() => { if (!document.hidden) read(false) }, CHECK_EVERY_MS)
     return () => { listeners.delete(answered); clearInterval(timer) }
-  }, [isAsked, login, language])
+  }, [isAsked, login])
 
   const channels = useHiddenChannels()
   const categories = useHiddenCategories()
@@ -74,7 +73,8 @@ export function useRecs(followed: Async<Channel[]>, login: string | null, isShow
 export function useForYou(followed: Async<Channel[]>): Stream[] {
   const { forYou } = useRecs(followed, null)
   const hasSome = forYou.length > 0
-  const language = useLang()
+  // like the hero: the cards on screen stay when the language changes
+  const [language] = useState(lang)
   const load = useCallback(() => getTopStreams(language.split('-')[0]), [language])
   const top = useAsync(hasSome ? load : null)
   const channels = useHiddenChannels()
