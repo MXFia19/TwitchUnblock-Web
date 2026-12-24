@@ -3,6 +3,7 @@ import { searchCategories, searchChannels, type Category, type ChannelHit } from
 import { t, ui } from '../i18n'
 import { cn } from '../lib/cn'
 import { viewersShort } from '../lib/format'
+import { pastedPath } from '../lib/pastedPath'
 import { popoverDropdown, resizeToContent } from '../lib/surface'
 import { navigate, PATHS } from '../router'
 import { Avatar } from './Avatar'
@@ -24,17 +25,19 @@ export function SearchBox() {
   const input = useRef<HTMLInputElement>(null)
   const query = q.trim()
   const isOpen = query.length >= 2
+  const pasted = pastedPath(query)
+  const isStale = isOpen && !pasted && results?.q !== query
 
   // one search per pause, not per letter
   useEffect(() => {
-    if (query.length < 2) return
+    if (query.length < 2 || pasted) return
     let isCurrent = true
     const timer = setTimeout(() => {
       Promise.all([searchChannels(query).catch(() => []), searchCategories(query).catch(() => [])])
         .then(([channels, categories]) => isCurrent && setResults({ q: query, channels, categories }))
     }, 250)
     return () => { isCurrent = false; clearTimeout(timer) }
-  }, [query])
+  }, [query, pasted])
 
   const open = () => {
     const el = pop.current
@@ -57,7 +60,7 @@ export function SearchBox() {
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); pop.current?.querySelector<HTMLAnchorElement>('a')?.focus() }
-    if (e.key !== 'Enter' || results?.q !== query) return
+    if (e.key !== 'Enter' || !isOpen || isStale) return
     const first = pop.current?.querySelector<HTMLAnchorElement>('a')
     if (!first) return
     navigate(first.href)
@@ -110,12 +113,26 @@ export function SearchBox() {
         className="t-dropdown fixed inset-auto m-0 overflow-hidden rounded-xl border border-line-strong bg-surface p-0 text-fg shadow-float"
       >
         <div ref={resizeToContent} className="t-resize overflow-hidden">
-          <div aria-busy={isOpen && results?.q !== query}>
-            <SearchResults results={results} isStale={isOpen && results?.q !== query} onPick={pick} />
+          <div aria-busy={isStale}>
+            {pasted ? <PastedLink href={pasted} onPick={pick} /> : <SearchResults results={results} isStale={isStale} onPick={pick} />}
           </div>
         </div>
       </div>
     </>
+  )
+}
+
+function PastedLink({ href, onPick }: { href: string; onPick: () => void }) {
+  return (
+    <SharedLayoutBg as="ul" className="p-1.5">
+      <li>
+        <ResultLink href={href} onPick={onPick}>
+          <Icon name="link" className="size-[18px] text-muted" />
+          <span className="shrink-0">{ui('openLink')}</span>
+          <span className="min-w-0 flex-1 truncate text-end text-xs text-muted" dir="ltr">{href}</span>
+        </ResultLink>
+      </li>
+    </SharedLayoutBg>
   )
 }
 
