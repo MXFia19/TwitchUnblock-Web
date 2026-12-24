@@ -45,7 +45,7 @@ function Card({ icon, label, title, onClose, children }: CardProps) {
     <div className="px-4 pb-4 md:px-14">
       <section aria-labelledby={id} className="grid grid-cols-[auto_1fr_auto] gap-x-3 rounded-2xl bg-panel p-4">
         <span className="grid h-9 w-6 place-items-center text-accent-hi"><Icon name={icon} /></span>
-        <h2 id={id} className="self-center py-1.5 text-pretty font-medium wrap-anywhere">{title || label}</h2>
+        <h2 id={id} dir={direction()} className="self-center py-1.5 text-pretty font-medium wrap-anywhere">{title || label}</h2>
         <button type="button" title={t('close')} aria-label={`${t('close')}: ${title || label}`} onClick={onClose} className="press grid size-9 place-items-center rounded-lg text-muted hover:bg-surface hover:text-fg">
           <Icon name="x" className="size-4.5" />
         </button>
@@ -61,6 +61,9 @@ const RecapCard = ({ year }: { year: number }) => (
   </Card>
 )
 
+/** by the language: the arabic text starts with a latin name, and auto would take that */
+const direction = () => (lang() === 'ar' ? 'rtl' : 'auto')
+
 /** the usual call for reports (worker.js) comes in english only, so the words are ours */
 const isHelpCall = (a: Announcement) => a.action === 'feedback' && /^Help (me|us) improve TwitchUnblock$/.test(a.title) && /every report counts/i.test(a.message)
 
@@ -69,7 +72,7 @@ function AnnouncementCard({ announcement: a }: { announcement: Announcement }) {
   const [title, message] = isHelpCall(a) ? [ui('helpTitle'), ui('helpText')] : [a.title, a.message]
   return (
     <Card icon="megaphone" label="TwitchUnblock" title={title} onClose={() => closeNews('announcement', a.id)}>
-      {message && <p className="max-w-prose whitespace-pre-line text-pretty text-sm text-muted wrap-anywhere">{message}</p>}
+      {message && <p dir={direction()} className="max-w-prose whitespace-pre-line text-pretty text-sm text-muted wrap-anywhere">{message}</p>}
       {(kinds.length > 0 || a.link) && (
         <div className="mt-3 flex flex-wrap gap-2">
           {kinds.map((kind, i) => (
