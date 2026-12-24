@@ -229,6 +229,18 @@ const UI = {
     '已在 Twitch 刪除或隱藏，可能會失效。',
     'محذوف أو مخفي على Twitch. قد يتوقف عن العمل.',
   ],
+  connectTitle: ['Connect extension', 'Extension Connect', 'Extensión Connect', 'Estensione Connect', 'Расширение Connect', 'Connect 擴充功能', 'إضافة Connect'],
+  connectPitch: ['Follow, clip, bet points and claim drops with your Twitch account.', 'Suis des chaînes, crée des clips, mise tes points et récupère tes drops avec ton compte Twitch.', 'Sigue canales, crea clips, apuesta puntos y reclama drops con tu cuenta de Twitch.', 'Segui canali, crea clip, punta i punti e riscatta i drop con il tuo account Twitch.', 'Подписки, клипы, ставки баллов и дропы с вашим аккаунтом Twitch.', '用你的 Twitch 帳號追隨、剪輯、下注點數和領取掉寶。', 'تابع القنوات وأنشئ المقاطع وراهن بالنقاط واستلم الـDrops بحسابك على Twitch.'],
+  connectSafe: ['Your Twitch session stays in the extension.', 'Ta session Twitch reste dans l’extension.', 'Tu sesión de Twitch se queda en la extensión.', 'La tua sessione Twitch resta nell’estensione.', 'Сессия Twitch остаётся в расширении.', '你的 Twitch 登入狀態只留在擴充功能裡。', 'تبقى جلسة Twitch داخل الإضافة.'],
+  connectOff: ['It’s turned off. Turn it on in the extension’s window.', 'Elle est désactivée. Active-la dans la fenêtre de l’extension.', 'Está desactivada. Actívala en la ventana de la extensión.', 'È disattivata. Attivala nella finestra dell’estensione.', 'Отключено. Включите в окне расширения.', '目前已關閉。請在擴充功能視窗中開啟。', 'متوقفة. فعّلها من نافذة الإضافة.'],
+  connectNoSession: ['Log in to twitch.tv in this browser to use it.', 'Connecte-toi à twitch.tv dans ce navigateur pour l’utiliser.', 'Inicia sesión en twitch.tv en este navegador para usarla.', 'Accedi a twitch.tv in questo browser per usarla.', 'Войдите на twitch.tv в этом браузере.', '請在此瀏覽器登入 twitch.tv 後使用。', 'سجّل الدخول إلى twitch.tv في هذا المتصفح لاستخدامها.'],
+  openTwitch: ['Open Twitch', 'Ouvrir Twitch', 'Abrir Twitch', 'Apri Twitch', 'Открыть Twitch', '開啟 Twitch', 'فتح Twitch'],
+  connectMismatch: ['The extension uses @{e} and the site @{s}. Use the same account on both.', 'L’extension utilise @{e} et le site @{s}. Utilise le même compte des deux côtés.', 'La extensión usa @{e} y el sitio @{s}. Usa la misma cuenta en ambos.', 'L’estensione usa @{e} e il sito @{s}. Usa lo stesso account.', 'В расширении @{e}, на сайте @{s}. Используйте один аккаунт.', '擴充功能使用 @{e}，網站使用 @{s}。請使用同一個帳號。', 'الإضافة تستخدم @{e} والموقع @{s}. استخدم الحساب نفسه.'],
+  connectUpdate: ['Version {v} is available', 'La version {v} est disponible', 'Hay una versión nueva: {v}', 'È disponibile la versione {v}', 'Доступна версия {v}', '新版本 {v} 已推出', 'الإصدار {v} متاح'],
+  chatBadge: ['Chat badge', 'Badge du chat', 'Emblema del chat', 'Badge della chat', 'Значок в чате', '聊天徽章', 'شارة الدردشة'],
+  everyChannel: ['Every channel', 'Toutes les chaînes', 'Todos los canales', 'Tutti i canali', 'Все каналы', '所有頻道', 'كل القنوات'],
+  noDrops: ['No drops right now', 'Aucun drop pour l’instant', 'No hay drops por ahora', 'Nessun drop al momento', 'Сейчас дропов нет', '目前沒有掉寶', 'لا توجد Drops حاليًا'],
+  linkGame: ['Link your game account', 'Lie ton compte de jeu', 'Vincula tu cuenta del juego', 'Collega l’account del gioco', 'Привяжите игровой аккаунт', '連結你的遊戲帳號', 'اربط حساب اللعبة'],
 } satisfies Record<string, string[]>
 
 type UiKey = keyof typeof UI

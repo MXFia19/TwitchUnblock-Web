@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { openBackup } from '../backup'
 import { applyChatPrefs } from '../chat/engine-chat'
 import { playerPrefs, subscribePrefs } from '../engine'
+import { canInstall, openConnect, useConnect } from '../connect'
 import { openFeedback, useUnread } from '../feedback'
 import { t, ui } from '../i18n'
 import { openHidden } from '../lists'
@@ -52,6 +53,8 @@ const USAGE: Row = { key: 'shareUsage', label: 'share_usage', icon: 'chart-colum
 export function Settings() {
   const isSignedIn = useSession().status === 'in'
   const unread = useUnread()
+  const { availability, update } = useConnect()
+  const hasConnect = canInstall || availability === 'on' || availability === 'off'
   return (
     <SharedLayoutBg data-tip-side="left">
       {GROUPS.flatMap((g) => [
@@ -62,6 +65,7 @@ export function Settings() {
       <div key="recs"><PrefSwitch row={RECS} /></div>
       <div key="hidden"><WindowRow icon="eye-off" label={t('hidden_title')} onOpen={openHidden} /></div>
       <div key="language"><LanguageMenu /></div>
+      {hasConnect && <div key="connect"><WindowRow icon="puzzle" label={ui('connectTitle')} isNew={Boolean(update)} onOpen={() => openConnect()} /></div>}
       {isSignedIn && <div key="sync"><PrefSwitch row={SYNC} onChange={(isOn) => { if (isOn) syncSettings({ isPull: true }) }} /></div>}
       {!isTv && <div key="backup"><WindowRow icon="archive" label={t('backup')} onOpen={openBackup} /></div>}
       <div key="usage"><PrefSwitch row={USAGE} onChange={onShareUsage} /></div>
@@ -108,15 +112,16 @@ function PrefSwitch({ row, onChange }: { row: Row; onChange?: (isOn: boolean) =>
   )
 }
 
-type WindowRowProps = { icon: IconName; label: string; count?: number; onOpen: () => void }
+type WindowRowProps = { icon: IconName; label: string; count?: number; isNew?: boolean; onOpen: () => void }
 
 /** opens its own window */
-function WindowRow({ icon, label, count = 0, onOpen }: WindowRowProps) {
+function WindowRow({ icon, label, count = 0, isNew, onOpen }: WindowRowProps) {
   return (
     <button type="button" aria-haspopup="dialog" onClick={onOpen} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium">
       <Icon name={icon} className="size-[18px] text-muted" />
       <span className="flex-1">{label}</span>
       {count > 0 && <span aria-label={t('fb_unread', { n: count })} className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1.5 text-xs font-medium tabular-nums text-accent-fg">{count}</span>}
+      {isNew && <span role="img" aria-label={t('connect_update_get')} className="size-2 rounded-full bg-accent-hi" />}
       <Icon name="chevron-right" className="size-4 text-muted rtl:-scale-x-100" />
     </button>
   )
