@@ -51,7 +51,6 @@ const UI = {
   watchLive: ['Watch live', 'Voir le live', 'Ver en directo', 'Guarda in diretta', 'Смотреть эфир', '觀看直播', 'شاهد البث المباشر'],
   extensionSample: ['Sample image. The live panel opens on Twitch.', 'Image d’exemple. Le panneau en direct s’ouvre sur Twitch.', 'Imagen de ejemplo. El panel en vivo se abre en Twitch.', 'Immagine di esempio. Il pannello dal vivo si apre su Twitch.', 'Пример изображения. Живая панель открывается на Twitch.', '範例圖片。即時面板會在 Twitch 開啟。', 'صورة توضيحية. تُفتح اللوحة المباشرة على Twitch.'],
   chooseChannels: ['Choose channels', 'Choisir des chaînes', 'Elegir canales', 'Scegli i canali', 'Выбрать каналы', '選擇頻道', 'اختر القنوات'],
-  multiEmpty: ['Watch up to {n} videos at once', 'Regarde jusqu’à {n} vidéos à la fois', 'Mira hasta {n} vídeos a la vez', 'Guarda fino a {n} video insieme', 'Смотрите до {n} видео сразу', '同時觀看最多 {n} 部影片', 'شاهد حتى {n} فيديوهات معًا'],
   adBackup: ['Avoid ad breaks', 'Éviter les pubs', 'Evitar los anuncios', 'Evita le pubblicità', 'Обходить рекламу', '避開廣告', 'تجنّب الإعلانات'],
   adBackupSub: [
     'Switches source during ads, at 360p if needed.',

@@ -10,7 +10,7 @@ import { cn } from '../lib/cn'
 import type { Async } from '../lib/useAsync'
 import { useTheatre } from '../lib/useTheatre'
 import { ChatTabs } from '../multi/ChatTabs'
-import { MAX_TILES, mountMulti, onTileTime, showMulti, tilePosition, useMulti, type Tile } from '../multi/engine-multi'
+import { mountMulti, onTileTime, showMulti, tilePosition, useMulti, type Tile } from '../multi/engine-multi'
 import '../multi/multi.css'
 import { navigate, PATHS } from '../router'
 
@@ -73,8 +73,7 @@ function Empty() {
   return (
     <div className="grid flex-1 place-content-center justify-items-center px-6 text-center">
       <MosaicArt className="w-72 max-w-full md:w-88" />
-      <p className="mt-6 text-balance text-lg font-medium">{ui('multiEmpty', { n: String(MAX_TILES) })}</p>
-      <button type="button" popoverTarget={ADD_ID} className="press mt-5 inline-flex h-10 items-center rounded-lg bg-accent px-4 text-sm font-medium text-accent-fg shadow-depth hover:bg-accent-hi">{ui('chooseChannels')}</button>
+      <button type="button" popoverTarget={ADD_ID} className="press mt-6 inline-flex h-10 items-center rounded-lg bg-accent px-4 text-sm font-medium text-accent-fg shadow-depth hover:bg-accent-hi">{ui('chooseChannels')}</button>
     </div>
   )
 }
