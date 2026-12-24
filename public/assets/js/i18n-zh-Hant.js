@@ -582,7 +582,7 @@ export const ZH_HANT = {
   reward_input_ph: '你的訊息（最多 200 字元）',
   reward_input_needed: '請輸入這項獎勵要求的訊息。',
   reward_redeem: '兌換',
-  reward_highlight: '醒目顯示我的訊息',
+  reward_highlight: '醒目顯示我的訊息', reward_sub_mode: '在訂閱者專屬模式中傳送訊息', reward_random_emote: '隨機解鎖一個訂閱者表情符號', reward_choose_emote: '選擇要解鎖的表情符號', reward_modify_emote: '修改一個表情符號', reward_on_twitch: '僅限 Twitch',
   reward_done: '已兌換獎勵：{r}',
   reward_err_unavailable: '這項獎勵目前無法使用。',
   reward_err_changed: '獎勵已變更：請重新開啟清單。',

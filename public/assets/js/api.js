@@ -1831,12 +1831,13 @@ export async function getChannelAbout(login) {
 
 /** Points de chaîne, lecture publique : leur nom, leur icône et les
  *  récompenses, dans la forme de `rewards.get` (extension). null si la chaîne
- *  ne les a pas activés. Le message mis en évidence est une récompense de
- *  Twitch, à part et sans titre (traduit dans connect-live.js). */
+ *  ne les a pas activés. Celles de Twitch (message mis en évidence, emotes à
+ *  débloquer…) sont à part et sans titre (traduit dans connect-live.js) ;
+ *  payées en Bits, elles n'ont pas de prix en points : laissées de côté. */
 export async function getChannelPoints(login) {
   const image = 'image { url2x } defaultImage { url2x }'
   const data = await gql(`query($l: String!) { channel(name: $l) { communityPointsSettings { name isEnabled image { url2x }
-    customRewards { id title cost isEnabled isPaused isInStock isUserInputRequired prompt backgroundColor ${image} }
+    customRewards { id title cost isEnabled isPaused isInStock cooldownExpiresAt isUserInputRequired prompt backgroundColor ${image} }
     automaticRewards { id type cost defaultCost isEnabled backgroundColor defaultBackgroundColor ${image} }
   } } }`, { l: login })
   const s = data?.channel?.communityPointsSettings
@@ -1850,11 +1851,12 @@ export async function getChannelPoints(login) {
     enabled: r.isEnabled === true,
     paused: r.isPaused === true,
     inStock: r.isInStock !== false,
+    cooldownEndsAt: r.cooldownExpiresAt ?? null,
     color: r.backgroundColor || r.defaultBackgroundColor || null,
     imageUrl: r.image?.url2x ?? r.defaultImage?.url2x ?? null,
   })
-  const highlight = (s.automaticRewards ?? []).filter((r) => r?.type === 'SEND_HIGHLIGHTED_MESSAGE')
-  return { name: s.name || null, icon: s.image?.url2x ?? null, rewards: [...highlight, ...(s.customRewards ?? [])].map(reward) }
+  const automatic = (s.automaticRewards ?? []).filter((r) => (r?.cost ?? r?.defaultCost) > 0)
+  return { name: s.name || null, icon: s.image?.url2x ?? null, rewards: [...automatic, ...(s.customRewards ?? [])].map(reward) }
 }
 
 // ── Planning d'une chaîne ──────────────────────────────────────────────────

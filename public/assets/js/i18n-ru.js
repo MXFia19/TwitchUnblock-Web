@@ -551,7 +551,7 @@ export const RU = {
   reward_input_ph: 'Ваше сообщение (не больше 200 символов)',
   reward_input_needed: 'Напишите сообщение, которое требует награда.',
   reward_redeem: 'Активировать',
-  reward_highlight: 'Выделить моё сообщение',
+  reward_highlight: 'Выделить моё сообщение', reward_sub_mode: 'Сообщение в режиме «только для подписчиков»', reward_random_emote: 'Открыть случайный эмоут подписчика', reward_choose_emote: 'Выбрать эмоут', reward_modify_emote: 'Изменить эмоут', reward_on_twitch: 'Только на Twitch',
   reward_done: 'Награда активирована: {r}',
   reward_err_unavailable: 'Эта награда сейчас недоступна.',
   reward_err_changed: 'Награда изменилась: откройте список заново.',

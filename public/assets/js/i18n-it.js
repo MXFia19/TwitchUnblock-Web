@@ -589,7 +589,7 @@ export const IT = {
   reward_input_ph: 'Il tuo messaggio (max 200 caratteri)',
   reward_input_needed: 'Scrivi il messaggio che chiede la ricompensa.',
   reward_redeem: 'Riscatta',
-  reward_highlight: 'Evidenzia il mio messaggio',
+  reward_highlight: 'Evidenzia il mio messaggio', reward_sub_mode: 'Invia un messaggio in modalità solo abbonati', reward_random_emote: 'Sblocca un’emote abbonati a caso', reward_choose_emote: 'Scegli un’emote da sbloccare', reward_modify_emote: 'Modifica un’emote', reward_on_twitch: 'Solo su Twitch',
   reward_done: 'Ricompensa riscattata · {r}',
   reward_err_unavailable: 'Questa ricompensa non è disponibile al momento.',
   reward_err_changed: 'La ricompensa è cambiata. Riapri l’elenco.',

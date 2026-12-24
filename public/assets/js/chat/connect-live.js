@@ -130,8 +130,16 @@ function predFromConnect(e) {
 const freshBet = (id = null) => ({ id, self: null, amount: '', amountN: 0, pick: null, step: 'idle', error: '', note: '' })
 const freshPollUi = (open = false) => ({ pick: null, step: 'idle', error: '', note: '', open })
 /** Panneau des récompenses : liste, puis confirmation et envoi. */
-/** « Mettre mon message en évidence » vient de Twitch, sans titre traduit. */
-const rewardTitle = (r) => (r.id.endsWith(':SEND_HIGHLIGHTED_MESSAGE') ? t('reward_highlight') : r.title)
+/** Récompenses de Twitch, sans titre traduit : « <chaîne>:<type> ». */
+const TWITCH_REWARDS = {
+  SEND_HIGHLIGHTED_MESSAGE: 'reward_highlight',
+  SINGLE_MESSAGE_BYPASS_SUB_MODE: 'reward_sub_mode',
+  RANDOM_SUB_EMOTE_UNLOCK: 'reward_random_emote',
+  CHOSEN_SUB_EMOTE_UNLOCK: 'reward_choose_emote',
+  CHOSEN_MODIFIED_SUB_EMOTE_UNLOCK: 'reward_modify_emote',
+}
+const twitchTitle = (r) => TWITCH_REWARDS[r.id.split(':')[1]]
+const rewardTitle = (r) => (twitchTitle(r) ? t(twitchTitle(r)) : r.title)
 
 const freshRw = () => ({ step: 'list', pick: null, input: '', error: '', loading: false })
 
@@ -519,7 +527,7 @@ export class ConnectLive {
     try {
       const d = isPublic ? await this.fetchLook() ?? this.look : await this.connect.request('rewards.get', { channel: this.channel })
       if (gen !== this.gen || this.rw !== rw || this.rewardsPublic !== isPublic) return
-      this.rewards = d.rewards
+      this.rewards = isPublic ? d.rewards : this.withTwitchOnly(d.rewards)
       if (d.balance != null) this.setBalance(d.balance)
       rw.error = ''
     } catch (e) {
@@ -530,6 +538,13 @@ export class ConnectLive {
     this.renderRewards()
   }
 
+  /** Celles de Twitch que l'extension ne sait pas échanger, montrées aussi. */
+  withTwitchOnly(rewards) {
+    const known = new Set(rewards.map((r) => r.id))
+    const others = (this.look?.rewards ?? []).filter((r) => twitchTitle(r) && !known.has(r.id))
+    return [...rewards, ...others.map((r) => ({ ...r, twitchOnly: true }))]
+  }
+
   rewardPick() {
     return (this.rewards ?? []).find((r) => r.id === this.rw.pick) ?? null
   }
@@ -538,9 +553,11 @@ export class ConnectLive {
    *  le temps restant, points qui manquent), ou '' si elle est échangeable. */
   rewardBlock(r, now = Date.now()) {
     const bal = this.rewardsPublic ? null : this.points?.balance
+    if (r.twitchOnly) return t('reward_on_twitch')
     if (r.paused) return t('reward_paused')
-    if (!r.inStock) return t('reward_out')
+    // Avant le stock : Twitch dit « épuisée » pendant une recharge.
     if (r.cooldownEndsAt && r.cooldownEndsAt > now) return t('reward_cooldown', { t: formatClock((r.cooldownEndsAt - now) / 1000) })
+    if (!r.inStock) return t('reward_out')
     if (bal != null && bal < r.cost) return t('reward_need', { n: fmt(r.cost - bal) })
     return ''
   }
@@ -579,7 +596,7 @@ export class ConnectLive {
     } else if (!this.rewards) {
       body = rw.error ? `<p class="cx-err" role="alert">${esc(rw.error)}</p>` : `<p class="muted small">${esc(t('loading'))}</p>`
     } else {
-      const list = this.rewards.filter((x) => x.enabled).sort((a, b) => a.cost - b.cost)
+      const list = this.rewards.filter((x) => x.enabled && rewardTitle(x)).sort((a, b) => a.cost - b.cost)
       const spendOff = !isPublic && !this.canSpend()
       const now = Date.now()
       body = (spendOff ? `<p class="cx-line muted">${esc(t('connect_err_spend_disabled'))}</p>` : '')
@@ -587,7 +604,7 @@ export class ConnectLive {
         + (list.length ? list.map((x) => {
           const why = this.rewardBlock(x, now)
           // En recharge : seul ce texte suit la seconde (rewardTick).
-          const cd = !x.paused && x.inStock && x.cooldownEndsAt > now ? ` data-cx-cd="${x.cooldownEndsAt}"` : ''
+          const cd = !x.paused && x.cooldownEndsAt > now ? ` data-cx-cd="${x.cooldownEndsAt}"` : ''
           const tag = isPublic ? 'div' : 'button'
           return `<${tag} class="cx-reward"${isPublic ? '' : ` type="button" data-cx-reward="${esc(x.id)}"${why || spendOff ? ' disabled' : ''}`}>
             ${this.rewardIcon(x)}

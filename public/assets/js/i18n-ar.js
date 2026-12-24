@@ -620,7 +620,7 @@ export const AR = {
   reward_input_ph: "رسالتك (200 حرف كحد أقصى)",
   reward_input_needed: "اكتب الرسالة التي تطلبها هذه المكافأة.",
   reward_redeem: "استرداد",
-  reward_highlight: "تمييز رسالتي",
+  reward_highlight: "تمييز رسالتي", reward_sub_mode: "إرسال رسالة في وضع المشتركين فقط", reward_random_emote: "فتح رمز مشتركين عشوائي", reward_choose_emote: "اختيار رمز لفتحه", reward_modify_emote: "تعديل رمز واحد", reward_on_twitch: "على Twitch فقط",
   reward_done: "تم استرداد المكافأة: {r}",
   reward_err_unavailable: "هذه المكافأة غير متاحة حاليًا.",
   reward_err_changed: "تغيرت المكافأة. افتح القائمة مرة أخرى.",
