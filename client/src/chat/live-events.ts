@@ -1,4 +1,3 @@
-// what Twitch says about the channel on screen as it happens
 import { activePrediction, cleanLogin } from '../../../public/assets/js/api.js'
 import { Hermes } from '../../../public/assets/js/chat/hermes.js'
 import { playerPrefs, toast } from '../engine'
@@ -20,23 +19,21 @@ type View = EngineChat & {
 type Hooks = {
   onViewers: (viewers: number) => void
   onEnd: () => void
-  /** null: called off */
+  /** null when it is called off */
   onRaid: (target: RaidTarget | null) => void
-  /** along with the raid, or by its button */
   onFollow: (login: string) => void
 }
 
-/** a raid can still arrive right after the stream ends */
+// a raid can still arrive right after the stream ends
 const END_MS = 4000
 
-/** returns its cleanup */
 export function liveEvents(chat: EngineChat, login: string, channelId: string, on: Hooks) {
   const view = chat as View
   let isCurrent = true
   let endTimer = 0
   let isStaying = false
 
-  // one that was already open: the events only bring changes
+  // events only bring changes, not a prediction that was already open
   void activePrediction(login).then((event) => { if (isCurrent && event && !view.pred) view.setPrediction(event) }, () => {})
 
   const onRaid = ({ type, raid }: RaidEvent) => {

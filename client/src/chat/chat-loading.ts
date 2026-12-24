@@ -1,11 +1,9 @@
-/** a quiet channel: stop waiting for its first message */
+// a quiet channel may take long to send its first message
 const MAX_WAIT_MS = 4000
-/** enough lines for the whole screen, the rest is clipped */
 const LINE_PX = 26
 const LINES = Math.ceil(Math.max(screen.height, innerHeight) / LINE_PX)
 const WIDTHS = [72, 54, 88, 40, 66, 80, 48, 92, 60, 74, 44, 84, 56, 70, 90, 50, 64, 78]
 
-/** skeleton reveal (14) until the first message. returns what starts it again */
 export function chatLoading(root: HTMLElement) {
   const list = root.querySelector<HTMLElement>('.chat-list')!
   const empty = root.querySelector<HTMLElement>('.chat-empty')!

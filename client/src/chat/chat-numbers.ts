@@ -1,4 +1,3 @@
-// numbers the engine writes as text, with digits that roll
 import NumberFlow, { type Format } from 'number-flow'
 import { lang, t } from '../i18n'
 import { COMPACT, formatNumber, PERCENT } from '../lib/format'
@@ -6,7 +5,7 @@ import type { EngineChat } from './engine-chat'
 
 type Num = { n: number; format?: Format; suffix?: string }
 type Part = string | Num
-/** a new `id` is another number: it does not roll from the last one */
+/** a new id does not roll from the last number */
 type Line = { id: string; el: Element | null | undefined; parts: Part[] }
 type Kept = { shape: string; digits: HTMLElement; label: HTMLElement; flows: NumberFlow[] }
 
@@ -27,7 +26,7 @@ type Cards = NonNullable<EngineChat['cx']> & {
 }
 
 const kept = new WeakMap<Element, Map<string, Kept>>()
-/** in whole percents, so it only rolls when what it shows changes */
+// rounded, so it only rolls when the number shown changes
 const percent = (ratio: number): Num => ({ n: Math.round(ratio * 100) / 100, format: PERCENT })
 const isNum = (part: Part): part is Num => typeof part !== 'string'
 
@@ -54,14 +53,12 @@ function create(shape: string, parts: Part[]): Kept {
   return { shape, digits, label, flows }
 }
 
-/** replaces the text of each line. what `owner` showed last time and is not here is forgotten */
 export function roll(owner: Element, lines: Line[]) {
   const before = kept.get(owner)
   const now = new Map<string, Kept>()
   const changes: { flow: NumberFlow; num: Num }[] = []
   for (const { id, el, parts } of lines) {
     if (!el) continue
-    // another language or sentence starts over, without rolling
     const shape = lang() + parts.map((part) => (isNum(part) ? '#' : part)).join('')
     const last = before?.get(id)
     const line = last?.shape === shape ? last : create(shape, parts)
@@ -74,7 +71,7 @@ export function roll(owner: Element, lines: Line[]) {
     })
   }
   kept.set(owner, now)
-  // all the reads together, so the layout is measured once
+  // all reads together, so the layout is measured once
   for (const { flow } of changes) flow.willUpdate()
   for (const { flow, num } of changes) {
     Object.assign(flow, { format: num.format, numberSuffix: num.suffix })
@@ -83,18 +80,16 @@ export function roll(owner: Element, lines: Line[]) {
   for (const { flow } of changes) flow.didUpdate()
 }
 
-/** a cloned number is empty: leave its text */
+/** a cloned number is empty, so its text takes its place */
 export function flatten(copy: Element) {
   for (const digits of copy.querySelectorAll('.rolling')) digits.replaceWith(digits.nextElementSibling?.textContent ?? '')
 }
 
-/** the number where each language has it */
 export function sentence(key: string, num: Num): Part[] {
   const [before, after] = t(key).split('{n}')
   return [before, num, after]
 }
 
-/** hype train, prediction, poll and points */
 export function rollNumbers(root: HTMLElement, view: EngineChat) {
   const chat = view as Internals
   const events = root.querySelector('.chat-events')!
@@ -144,7 +139,7 @@ export function rollNumbers(root: HTMLElement, view: EngineChat) {
   const renderPoints = cx.renderPoints.bind(cx)
   cx.renderPoints = () => {
     renderPoints()
-    // after the "+50" that comes right behind a new balance: it rolls once that is gone
+    // the engine shows the "+50" right after a new balance: roll once it is gone
     queueMicrotask(() => {
       const el = root.querySelector('.cx-bal-n')
       const balance = cx.points?.balance

@@ -12,12 +12,11 @@ type Internals = EngineChat & {
 }
 
 const GLIDE_MS = 500
-/** a busy chat adds messages on every frame */
+// a busy chat adds messages on every frame
 const COUNT_EVERY_MS = 300
 const MAX_COUNT = 99
 const easeOut = (p: number) => 1 - (1 - p) ** 4
 
-/** the new messages pill glides down instead of jumping, and follows what arrives meanwhile */
 export function smoothResume(list: HTMLElement, resume: HTMLElement, view: EngineChat) {
   const chat = view as Internals
   const jump = chat.scrollToBottom.bind(chat)
@@ -27,7 +26,6 @@ export function smoothResume(list: HTMLElement, resume: HTMLElement, view: Engin
   const bottom = () => list.scrollHeight - list.clientHeight
 
   const glide = () => {
-    // from far away, only the last screen and a half is shown moving
     const from = Math.max(list.scrollTop, bottom() - list.clientHeight * 1.5)
     const start = performance.now()
     const step = (now: number) => {
@@ -66,7 +64,6 @@ export function smoothResume(list: HTMLElement, resume: HTMLElement, view: Engin
   // late images push the last message down, which is not the reader scrolling up
   list.addEventListener('load', () => { if (chat.stick) jump() }, true)
 
-  // the reader takes over
   const stop = () => {
     if (!frame) return
     cancelAnimationFrame(frame)
@@ -77,8 +74,6 @@ export function smoothResume(list: HTMLElement, resume: HTMLElement, view: Engin
   for (const type of ['wheel', 'touchstart', 'pointerdown']) list.addEventListener(type, stop, { passive: true })
 }
 
-/** card resize (01) and text swap soft (34): the pill grows with its words, and "chat paused"
- *  melts into the count */
 function pillMorph(pill: HTMLElement) {
   const label = pill.querySelector('span')!
   const words = () => label.querySelector<HTMLElement>('.rolling > span:last-child')
@@ -90,7 +85,7 @@ function pillMorph(pill: HTMLElement) {
     const isSwap = willCount !== isCount
     isCount = willCount
     if (pill.hidden || isStill()) return change(label)
-    // as they look now, halfway through the last change too
+    // read before cancelling, it may be halfway through the last change
     const width = getComputedStyle(label).width
     const left = wordsAt()
     const old = isSwap ? pill.appendChild(leaving(label)) : null
@@ -105,13 +100,11 @@ function pillMorph(pill: HTMLElement) {
       old.animate([{}, gone], { ...soft, fill: 'forwards' }).onfinish = () => old.remove()
       return
     }
-    // a new digit pushes the words
     const moved = left - wordsAt()
     if (moved) moves.push(words()!.animate([{ transform: `translateX(${moved}px)` }, {}], timing))
   }
 }
 
-/** what it said, in its place */
 function leaving(label: HTMLElement) {
   const old = document.createElement('span')
   old.className = 'resume-old'

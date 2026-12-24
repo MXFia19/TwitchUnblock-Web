@@ -1,4 +1,3 @@
-// the engine's chat (chat/view.js), minimally typed
 import { getChannelPoints } from '../../../public/assets/js/api.js'
 import { ChatView } from '../../../public/assets/js/chat/view.js'
 import { applyStatic as rawApplyStatic } from '../../../public/assets/js/i18n.js'
@@ -17,16 +16,14 @@ import { chatMotion } from './chat-motion'
 export type EngineChat = {
   openLive: (o: { channel: string; channelId: string | null }) => void
   openOffline: (channel: string, channelId?: string | null) => void
-  /** replay: the messages follow `tick` */
   openVod: (o: { videoId: string; channelId: string; channelLogin: string; startAt: number }) => void
   tick: (seconds: number) => void
   close: () => void
   /** the stream ended: the extension stops asking about it */
   stopConnect: () => void
-  /** reconnects to the same channel with the new account */
   sessionChanged: () => void
   applyPrefs: () => void
-  /** what the extension adds */
+  /** the Connect extension */
   cx: { accountEvent: (e: unknown) => void; dropsStale: () => void } | null
 }
 
@@ -40,7 +37,6 @@ type Hooks = {
 const Chat = ChatView as unknown as new (root: HTMLElement, o: Record<string, unknown>) => EngineChat
 const applyStatic = rawApplyStatic as (root: ParentNode) => void
 
-// one for the whole visit, like the player
 let shared: { root: HTMLElement; chat: EngineChat; startLoading: () => void } | null = null
 let active: Hooks | null = null
 
@@ -76,7 +72,7 @@ function createShared() {
   return { root, chat, startLoading: chatLoading(root) }
 }
 
-/** the engine writes the card again for each person */
+// the engine writes the card again for each person
 function slideActions(card: HTMLElement) {
   new MutationObserver(() => {
     const row = card.querySelector<HTMLElement>(':scope > .user-card-actions')
@@ -84,7 +80,6 @@ function slideActions(card: HTMLElement) {
   }).observe(card, { childList: true })
 }
 
-/** the engine explains why to log in: the button only says to do it */
 function shortLogin(chat: EngineChat, button: HTMLElement) {
   const view = chat as EngineChat & { refreshComposer: () => void }
   const refresh = view.refreshComposer.bind(view)
@@ -94,7 +89,6 @@ function shortLogin(chat: EngineChat, button: HTMLElement) {
   }
 }
 
-/** what the engine already wrote in the previous language. messages stay */
 function translateOpen(chat: EngineChat, status: HTMLElement | null) {
   const view = chat as EngineChat & {
     setStatus: (state: string | undefined) => void
@@ -108,7 +102,6 @@ function translateOpen(chat: EngineChat, status: HTMLElement | null) {
   view.applyPrefs()
 }
 
-/** moves the chat into host and returns its cleanup */
 export function mountChat(host: HTMLElement, hooks: Hooks): { chat: EngineChat; release: () => void } {
   shared ??= createShared()
   const { root, chat, startLoading } = shared
@@ -122,7 +115,7 @@ export function mountChat(host: HTMLElement, hooks: Hooks): { chat: EngineChat; 
   return { chat, release }
 }
 
-/** reconnects the chat when the account changes. a new photo does not count */
+/** a new profile photo does not reconnect the chat */
 export function followSession(chat: EngineChat) {
   const sessionKey = () => { const s = getSession(); return `${s.token}|${s.login}|${s.canChat}` }
   let lastKey = sessionKey()
@@ -134,7 +127,6 @@ export function followSession(chat: EngineChat) {
   })
 }
 
-/** points, chests and drops of the channel on screen */
 export const chatAccountEvent = (e: unknown) => shared?.chat.cx?.accountEvent(e)
 
 export const chatDropsStale = () => shared?.chat.cx?.dropsStale()

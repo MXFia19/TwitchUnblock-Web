@@ -1,4 +1,4 @@
-// transitions for the engine's chat panels, which it removes at once
+// the engine hides its panels at once, so they are animated from here
 import { ICONS } from '../icons'
 import { cssMs } from '../lib/cssMs'
 import { followHidden } from '../lib/surface'
@@ -39,16 +39,14 @@ export function chatMotion(root: HTMLElement, view: EngineChat) {
   cleanCommands(q('.bot-cmds'))
   closeOutside(q('.bot-cmds'), q('.chat-cmds-btn'))
   closeOutside(q('.chat-users'), q('.chat-users-btn'))
-  // panels that rise from the composer stay within the list
   const list = q('.chat-list')
   new ResizeObserver(() => root.style.setProperty('--list-h', `${list.offsetHeight}px`)).observe(list)
 }
 
-/** menu dropdown (05) and sliding tabs (16) */
 function emotePicker(picker: HTMLElement, tabs: HTMLElement, grid: HTMLElement, input: HTMLInputElement, chat: Internals) {
   followHidden(picker, 'dropdown', 'bottom-right')
 
-  // the engine rebuilds the tabs, so the pill is a ::before that only gets a position
+  // the engine rebuilds the tabs, so the pill is a ::before
   let isFresh = true
   const movePill = () => {
     const active = tabs.querySelector<HTMLElement>('.active')
@@ -67,31 +65,28 @@ function emotePicker(picker: HTMLElement, tabs: HTMLElement, grid: HTMLElement, 
   const drawn = keepTabs(tabs, grid)
   slideTabs(picker, tabs, grid)
 
-  // the engine empties the grid on close: wait until the panel has faded
   chat.hidePicker = () => {
-    // read before hiding: afterwards chrome would skip the transition
+    // read before hiding, or Chrome skips the transition
     const wait = cssMs('--dropdown-close-dur')
     picker.hidden = true
     isFresh = true
     drawn.clear()
     setTimeout(() => { if (picker.hidden) grid.replaceChildren() }, wait)
   }
-  // a sent message closes it. one that could not be sent stays in the input
+  // a message that could not be sent stays in the input
   const { submit } = chat
   chat.submit = () => {
     const hadText = Boolean(input.value.trim())
     submit.call(chat)
     if (hadText && !input.value && !picker.hidden) chat.hidePicker()
   }
-  // click outside to close, typing keeps it open
   document.addEventListener('pointerdown', (e) => {
     if (picker.hidden || !(e.target instanceof Element)) return
     if (!e.target.closest('.emote-picker, .chat-input-row, .chat-info')) chat.hidePicker()
   }, true)
 }
 
-/** the engine draws a tab again on each visit, and safari loads its images again: if nothing changed,
- *  the ones from last time come back. empty it to forget them */
+// reuses unchanged nodes: Safari loads the images again when the engine redraws a tab
 function keepTabs(tabs: HTMLElement, grid: HTMLElement) {
   const drawn = new Map<string, { html: string; nodes: ChildNode[] }>()
   const active = () => tabs.querySelector<HTMLElement>('.active')?.dataset.tab ?? ''
@@ -103,7 +98,6 @@ function keepTabs(tabs: HTMLElement, grid: HTMLElement) {
   return drawn
 }
 
-/** page side-by-side (08): the emotes leave towards their tab and the new ones come from theirs */
 function slideTabs(picker: HTMLElement, tabs: HTMLElement, grid: HTMLElement) {
   let leaving: HTMLElement | null = null
   let side = 0
@@ -117,7 +111,7 @@ function slideTabs(picker: HTMLElement, tabs: HTMLElement, grid: HTMLElement) {
     return el.animate([at(from), at(to)], { duration: cssMs('--page-slide-dur'), easing: cssEase('--page-slide-ease') })
   }
 
-  // before the engine draws the other tab: keep its emotes, already loaded, in a layer on top
+  // capture: before the engine draws the other tab
   tabs.addEventListener('click', (e) => {
     side = 0
     const next = e.target instanceof Element && e.target.closest('[data-tab]')
@@ -138,7 +132,6 @@ function slideTabs(picker: HTMLElement, tabs: HTMLElement, grid: HTMLElement) {
     leaving = layer
   }, true)
 
-  // and once it has drawn it
   tabs.addEventListener('click', () => {
     const layer = leaving
     if (!side || !layer) return
@@ -150,7 +143,6 @@ function slideTabs(picker: HTMLElement, tabs: HTMLElement, grid: HTMLElement) {
   })
 }
 
-/** card resize (01): the pinned message grows and shrinks */
 function pinnedMessage(pin: HTMLElement) {
   let isOpen = false
   let wasHidden = pin.hidden
@@ -161,11 +153,11 @@ function pinnedMessage(pin: HTMLElement) {
     if (!panel || isStill()) return
     const midway = resize?.playState === 'running' ? panel.offsetHeight : null
     resize?.cancel()
-    // is-folding: the text keeps its lines while it shrinks
     pin.classList.remove('is-folding')
     const folded = isOpen ? pin.offsetHeight : panel.offsetHeight
     if (!isOpen) {
       pin.style.height = `${folded}px`
+      // the text keeps its lines while it shrinks
       pin.classList.add('is-folding')
     }
     const full = panel.offsetHeight
@@ -193,7 +185,6 @@ function pinnedMessage(pin: HTMLElement) {
   }).observe(pin, { attributes: true, attributeFilter: ['hidden', 'class'] })
 }
 
-/** delay chip: turned off, it dims and its number swaps softly (34) to zero */
 function syncChip(chip: HTMLElement, chat: Internals) {
   const icon = document.createElement('span')
   icon.className = 'sync-icon'
@@ -215,11 +206,10 @@ function syncChip(chip: HTMLElement, chat: Internals) {
   }
 }
 
-/** who can write: they come up from behind the field and go back there. the rest make room */
 function modeBadges(row: HTMLElement, chat: Internals) {
   const render = chat.renderModes.bind(chat)
   const badges = () => [...row.querySelectorAll<HTMLElement>('.chat-mode:not([inert])')]
-  // each mode has its icon. the text can change
+  // the icon identifies the mode, its text can change
   const modeOf = (badge: HTMLElement) => badge.firstElementChild!.innerHTML
   const size = () => (row.hidden ? { height: '0px', paddingBottom: '0px' } : { height: `${row.offsetHeight}px`, paddingBottom: getComputedStyle(row).paddingBottom })
   const below = { transform: 'translateY(100%)', opacity: 0 }
@@ -251,13 +241,12 @@ function modeBadges(row: HTMLElement, chat: Internals) {
     if (from.height === to.height) return
     row.hidden = false
     resize = row.animate([from, to], timing)
-    // measuring gave the list its final height, and safari moved its scroll: not the reader's doing
+    // Safari moves the list's scroll when measuring
     if (chat.stick) chat.scrollToBottom()
     resize.onfinish = () => { row.hidden = !badges().length }
   }
 }
 
-/** raid, hype, predictions and drops */
 function notices(events: HTMLElement, drops: HTMLElement, chat: Internals) {
   new MutationObserver((records) => {
     for (const node of records.flatMap((r) => [...r.removedNodes])) {
@@ -266,7 +255,7 @@ function notices(events: HTMLElement, drops: HTMLElement, chat: Internals) {
     }
   }).observe(events, { childList: true })
 
-  // drops are emptied in the same call that hides them
+  // the engine empties the drops in the call that hides them
   const render = chat.renderDrops.bind(chat)
   chat.renderDrops = (card, fromCx) => {
     if (!card && !drops.hidden) leaveAsToast(drops, drops)
@@ -274,7 +263,6 @@ function notices(events: HTMLElement, drops: HTMLElement, chat: Internals) {
   }
 }
 
-/** toast close (22): a copy of the card moves up while its gap closes */
 function leaveAsToast(card: HTMLElement, after: HTMLElement) {
   if (isStill() || !after.isConnected) return
   const ghost = card.cloneNode(true) as HTMLElement

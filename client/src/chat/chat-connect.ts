@@ -1,4 +1,3 @@
-// transitions for what the Connect extension draws in the chat
 import { ui } from '../i18n'
 import { cssEase, isStill } from './chat-motion'
 import { cssMs } from '../lib/cssMs'
@@ -29,7 +28,6 @@ export function connectMotion(view: EngineChat, root: HTMLElement) {
   resizeCards(q('.chat-events'), q('.chat-drops'), chat)
 }
 
-/** the points sit beside the emotes, or beside "log in" while there is no field */
 function placePoints(q: (sel: string) => HTMLElement, chat: Internals) {
   const [points, field, login] = [q('.cx-points'), q('.chat-input-row'), q('.chat-login')]
   const foot = document.createElement('div')
@@ -48,7 +46,6 @@ function placePoints(q: (sel: string) => HTMLElement, chat: Internals) {
   place()
 }
 
-/** rewards and emotes open in the same place. a click outside closes them */
 function oneAtATime(box: HTMLElement, picker: HTMLElement, cx: Cards, chat: Internals) {
   const toggle = cx.toggleRewards.bind(cx)
   cx.toggleRewards = () => {
@@ -63,10 +60,9 @@ function oneAtATime(box: HTMLElement, picker: HTMLElement, cx: Cards, chat: Inte
   }, true)
 }
 
-/** menu dropdown (05). the list and the reward to confirm are two pages side by side (08) */
 function rewardsPanel(box: HTMLElement, cx: Cards) {
   box.dataset.origin = 'bottom-right'
-  // the engine empties the panel on close: its content stays until it has faded
+  // the engine empties the panel on close: keep its content until it has faded
   const close = cx.closeRewards.bind(cx)
   cx.closeRewards = () => {
     const content = box.hidden ? [] : [...box.childNodes]
@@ -100,7 +96,6 @@ function rewardsPanel(box: HTMLElement, cx: Cards) {
   }
 }
 
-/** card resize (01): bets, polls and drops grow and shrink with what they show */
 function resizeCards(events: HTMLElement, drops: HTMLElement, chat: Internals) {
   const heights = new WeakMap<HTMLElement, number>()
   const running = new WeakMap<HTMLElement, Animation>()
@@ -116,7 +111,7 @@ function resizeCards(events: HTMLElement, drops: HTMLElement, chat: Internals) {
       [{ height: `${from}px`, overflow: 'clip' }, { height: `${to}px`, overflow: 'clip' }],
       { duration: cssMs('--resize-dur'), easing: cssEase('--resize-ease') },
     ))
-    // as with the modes (chat-motion.ts)
+    // Safari moves the list's scroll when measuring
     if (chat.stick) chat.scrollToBottom()
   }
 
