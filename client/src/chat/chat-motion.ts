@@ -65,9 +65,11 @@ function emotePicker(picker: HTMLElement, tabs: HTMLElement, grid: HTMLElement, 
 
   // the engine empties the grid on close: wait until the panel has faded
   chat.hidePicker = () => {
+    // read before hiding: afterwards chrome would skip the transition
+    const wait = cssMs('--dropdown-close-dur')
     picker.hidden = true
     isFresh = true
-    setTimeout(() => { if (picker.hidden) grid.replaceChildren() }, cssMs('--dropdown-close-dur'))
+    setTimeout(() => { if (picker.hidden) grid.replaceChildren() }, wait)
   }
   // a sent message closes it. one that could not be sent stays in the input
   const { submit } = chat

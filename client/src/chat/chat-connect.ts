@@ -25,10 +25,11 @@ function rewardsPanel(box: HTMLElement, cx: Cards) {
   const close = cx.closeRewards.bind(cx)
   cx.closeRewards = () => {
     const content = box.hidden ? [] : [...box.childNodes]
+    const wait = cssMs('--dropdown-close-dur')
     close()
     if (!content.length) return
     box.replaceChildren(...content)
-    setTimeout(() => { if (box.hidden) box.replaceChildren() }, cssMs('--dropdown-close-dur'))
+    setTimeout(() => { if (box.hidden) box.replaceChildren() }, wait)
   }
 
   let wasList = true
