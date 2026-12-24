@@ -7,7 +7,7 @@ import { ON_TITLE, StreamGrid } from '../components/StreamGrid'
 import type { Channel, Stream } from '../engine'
 import { t, ui } from '../i18n'
 import type { Async } from '../lib/useAsync'
-import { useRecs } from '../recs'
+import { useForYou } from '../recs'
 import { PATHS } from '../router'
 
 /** live ones as cards, the ones Twitch recommends, then offline */
@@ -15,7 +15,7 @@ export function Following({ channels }: { channels: Async<Channel[]> }) {
   const list = channels.status === 'ready' ? channels.data : []
   const live = list.flatMap((c): Stream[] => (c.stream ? [c.stream] : []))
   const offline = list.filter((c) => !c.stream)
-  const { forYou } = useRecs(channels, null)
+  const forYou = useForYou(channels)
   return (
     <div className="mx-auto flex max-w-[1600px] flex-col gap-10 px-4 pb-10 pt-4 md:px-14 md:pt-6">
       <section aria-labelledby="following-live">

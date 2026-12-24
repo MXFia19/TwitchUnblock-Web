@@ -1,11 +1,11 @@
 // lives Twitch recommends: for you, and close to the channel on screen
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { createRecs } from '../../public/assets/js/recs.js'
 import { thumb } from '../../public/assets/js/util.js'
-import { playerPrefs, subscribePrefs, type Channel, type Stream } from './engine'
+import { getTopStreams, playerPrefs, subscribePrefs, type Channel, type Stream } from './engine'
 import { lang, useLang } from './i18n'
 import { moveItems } from './lib/moveItems'
-import type { Async } from './lib/useAsync'
+import { useAsync, type Async } from './lib/useAsync'
 import { useHiddenCategories, useHiddenChannels } from './lists'
 
 /** the engine keeps each list 5 or 10 minutes: this only asks if it got old */
@@ -24,6 +24,8 @@ const engine = createRecs({
 
 type Recs = { /** the channel `similar` is about */ login: string; similar: Stream[]; forYou: Stream[] }
 const NONE: Recs = { login: '', similar: [], forYou: [] }
+/** whole rows of 1, 2, 3 and 4 cards */
+const CARDS = 12
 
 const isOn = () => playerPrefs().prefs.showRecommendations !== false
 
@@ -61,4 +63,20 @@ export function useRecs(followed: Async<Channel[]>, login: string | null, isShow
   const above = new Set([...followed.data, ...similar].map((c) => c.login))
   // the channel on screen stays in it: its row would vanish under the pointer
   return { login: recs.login, similar, forYou: recs.forYou.filter((s) => isVisible(s) && !above.has(s.login)).map(sized) }
+}
+
+/** Twitch recommends 10 at most: the most watched in the language complete the rows */
+export function useForYou(followed: Async<Channel[]>): Stream[] {
+  const { forYou } = useRecs(followed, null)
+  const hasSome = forYou.length > 0
+  const language = useLang()
+  const load = useCallback(() => getTopStreams(language.split('-')[0]), [language])
+  const top = useAsync(hasSome ? load : null)
+  const channels = useHiddenChannels()
+  const categories = useHiddenCategories()
+  // together, so the cards below do not move twice
+  if (!hasSome || top.status === 'loading') return []
+  const out = new Set([...(followed.status === 'ready' ? followed.data : []), ...channels, ...forYou].map((c) => c.login))
+  const more = (top.status === 'ready' ? top.data : []).filter((s) => !out.has(s.login) && !categories.some((c) => c.id === s.gameId))
+  return [...forYou, ...more].slice(0, CARDS)
 }
