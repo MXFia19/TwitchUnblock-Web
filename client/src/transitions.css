@@ -586,6 +586,25 @@
 @keyframes leave-left { to { transform: translateX(-110%); } }
 @keyframes enter-right { from { transform: translateX(-110%); } }
 
+/* ── the background that follows the pointer in lists (lib/hoverBackground.ts) ── */
+.t-hover-bg {
+  opacity: 0;
+  filter: blur(6px);
+  transition: opacity 200ms ease-out, filter 200ms ease-out;
+}
+.t-hover-bg[data-shown] {
+  opacity: 1;
+  filter: blur(0);
+  transition:
+    opacity   200ms ease-out,
+    filter    200ms ease-out,
+    transform var(--resize-dur) var(--resize-ease),
+    height    var(--resize-dur) var(--resize-ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  .t-hover-bg, .t-hover-bg[data-shown] { filter: none; transition: opacity 150ms ease-out; }
+}
+
 /* ── the sidebar's collapse ── */
 /* texts dissolve like a puff of smoke and condense back once there is room */
 .side-puff {

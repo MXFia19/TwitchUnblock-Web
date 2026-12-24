@@ -102,7 +102,7 @@ function OpenIn() {
 /** a search only earns its place in a long list */
 const SEARCH_FROM = 8
 
-const lightRows = (list: HTMLUListElement | null) => (list ? hoverBackground(list, 'button', 'inset-x-1.5 rounded-lg bg-raised') : undefined)
+const lightRows = (list: HTMLUListElement | null) => (list ? hoverBackground(list, 'inset-x-1.5 rounded-lg bg-raised', 'button') : undefined)
 
 function ChannelPicker({ channels }: { channels: Async<Channel[]> }) {
   const { followed, muted } = usePush()

@@ -48,7 +48,7 @@ export function FeedbackDialog() {
 const FIELD = 'block w-full cursor-text rounded-xl bg-surface px-3 text-sm text-fg shadow-field outline-none placeholder:text-subtle focus:shadow-field-focus pointer-coarse:text-base'
 const LIST = 'relative isolate rounded-xl bg-surface p-1.5 shadow-field'
 
-const lightRows = (list: HTMLElement | null) => (list ? hoverBackground(list, 'button', 'inset-x-1.5 rounded-lg bg-raised') : undefined)
+const lightRows = (list: HTMLElement | null) => (list ? hoverBackground(list, 'inset-x-1.5 rounded-lg bg-raised', 'button') : undefined)
 
 /** what went wrong, next to the button */
 function Note() {

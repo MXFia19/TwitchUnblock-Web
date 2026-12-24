@@ -72,7 +72,7 @@ export function Sidebar({ channels, login, isCollapsed, onToggle }: Props) {
 
 // collapsing lives in css, not React: no repaint of hundreds of rows
 const WHEN_COLLAPSED_HIDE = 'group-data-[collapsed=true]/side:hidden'
-const slideBackground = (list: HTMLUListElement | null) => (list ? hoverBackground(list, 'li:has(> a)', 'inset-x-2 rounded-lg bg-surface') : undefined)
+const slideBackground = (list: HTMLUListElement | null) => (list ? hoverBackground(list, 'inset-x-2 rounded-lg bg-surface', 'li:has(> a)') : undefined)
 /** the text keeps its width and the row clips it */
 const ROW = 'relative flex h-13 items-center gap-3 overflow-hidden rounded-lg px-3'
 const ROW_TEXT = 'w-[180px] shrink-0'

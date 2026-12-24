@@ -31,7 +31,7 @@ export function ConnectDialog() {
 }
 
 
-const lightRows = (list: HTMLElement | null) => (list ? hoverBackground(list, 'button', 'inset-x-1.5 rounded-lg bg-raised') : undefined)
+const lightRows = (list: HTMLElement | null) => (list ? hoverBackground(list, 'inset-x-1.5 rounded-lg bg-raised', 'button') : undefined)
 
 function Home() {
   const { availability, session, mismatch, update, installUrl, hasDrops, hasBadge, hasRecap } = useConnect()

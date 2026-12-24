@@ -99,7 +99,7 @@ function listOf(rows: Element[]) {
   const list = document.createElement('div')
   list.className = 'relative isolate'
   list.append(...rows)
-  hoverBackground(list, 'button:enabled', 'inset-x-0 rounded-lg bg-raised')
+  hoverBackground(list, 'inset-x-0 rounded-lg bg-raised', 'button:enabled')
   return list
 }
 
