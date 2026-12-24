@@ -21,7 +21,8 @@ function dayLabel(ms: number) {
   return format(ms, days > 1 && days < 7 ? { weekday: 'long' } : { weekday: 'long', day: 'numeric', month: 'short' })
 }
 
-const unit = (n: number, name: 'hour' | 'minute') => (n ? new Intl.NumberFormat(lang(), { style: 'unit', unit: name }).format(n) : '')
+// the number and its unit stay on one line
+const unit = (n: number, name: 'hour' | 'minute') => (n ? new Intl.NumberFormat(lang(), { style: 'unit', unit: name }).format(n).replace(' ', '\u00a0') : '')
 
 /** 3 h, or 3 h 30 min */
 function lengthLabel(ms: number) {
