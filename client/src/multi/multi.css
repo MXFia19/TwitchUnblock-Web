@@ -12,13 +12,25 @@
 .multi-grid.n3 { --shape: 32 / 27; grid-template-rows: minmax(0, 2fr) minmax(0, 1fr); }
 .multi-grid.n3 .mtile:first-child { grid-column: span 2; }
 
+/* 5 and 7: a column of large ones beside one of small ones. the rest are even */
+.multi-grid:is(.n5, .n7, .n8) { grid-auto-flow: dense; }
+.multi-grid.n5 { --shape: 40 / 27; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.multi-grid.n5 .mtile { grid-area: auto / 2 / span 2; }
+.multi-grid.n5 .mtile:nth-child(-n + 2) { grid-area: auto / 1 / span 3; }
+.multi-grid.n6 { --shape: 32 / 27; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.multi-grid.n7 { --shape: 28 / 27; grid-template-columns: minmax(0, 4fr) minmax(0, 3fr); }
+.multi-grid.n7 .mtile { grid-area: auto / 2 / span 3; }
+.multi-grid.n7 .mtile:nth-child(-n + 3) { grid-area: auto / 1 / span 4; }
+.multi-grid.n8 { --shape: 8 / 9; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.multi-grid.n9 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
 @media (max-width: 63.98rem) {
   #multi { grid-template-columns: 100%; justify-items: center; }
   .multi-grid { width: min(100%, 70dvh * var(--shape)); gap: 4px; }
   /* without the chat there is room for one under the other */
   .multi-host[data-chat='false'] #multi { height: auto; }
   .multi-host[data-chat='false'] .multi-grid { width: 100%; aspect-ratio: auto; grid-template: none; }
-  .multi-host[data-chat='false'] .mtile:nth-child(n) { grid-column: auto; aspect-ratio: 16 / 9; }
+  .multi-host[data-chat='false'] .mtile:nth-child(n) { grid-area: auto; aspect-ratio: 16 / 9; }
 }
 @media (min-width: 64rem) {
   .multi-host { flex: 1; container-type: size; }
@@ -28,6 +40,20 @@
     .multi-grid.n2 { --shape: 32 / 9; grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .multi-grid.n3 { --shape: 8 / 3; grid-template: repeat(2, minmax(0, 1fr)) / minmax(0, 2fr) minmax(0, 1fr); }
     .multi-grid.n3 .mtile:first-child { grid-column: auto; grid-row: span 2; }
+    .multi-grid.n5 { --shape: 32 / 15; grid-template: minmax(0, 3fr) minmax(0, 2fr) / repeat(6, minmax(0, 1fr)); }
+    .multi-grid.n5 .mtile { grid-area: auto / span 2; }
+    .multi-grid.n5 .mtile:nth-child(-n + 2) { grid-area: auto / span 3; }
+    .multi-grid.n6 { --shape: 8 / 3; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+  /* these fill less than half of a window like most when stacked in two columns */
+  @container (min-aspect-ratio: 3 / 2) {
+    .multi-grid.n7 { --shape: 64 / 27; grid-template-columns: minmax(0, 3fr) minmax(0, 3fr) minmax(0, 2fr); }
+    .multi-grid.n7 .mtile { grid-area: auto / 3 / span 2; }
+    .multi-grid.n7 .mtile:nth-child(-n + 4) { grid-area: auto / 1 / span 3; }
+    .multi-grid.n7 .mtile:is(:nth-child(2), :nth-child(4)) { grid-column: 2; }
+    .multi-grid.n8 { --shape: 56 / 27; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) minmax(0, 2fr); }
+    .multi-grid.n8 .mtile { grid-area: auto / auto / span 2; }
+    .multi-grid.n8 .mtile:nth-child(-n + 2) { grid-area: auto / 1 / span 3; }
   }
 }
 

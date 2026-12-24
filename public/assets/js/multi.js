@@ -1,5 +1,5 @@
 // ═══════════════════════════════════════════════════════════════════════════
-//  Multi-live : jusqu'à quatre vidéos côte à côte, directs et VODs mêlés.
+//  Multi-live : jusqu'à neuf vidéos côte à côte, directs et VODs mêlés.
 //  Chaque tuile a son petit lecteur (hls.js) ; le son ne vient que d'une
 //  tuile à la fois — un clic dessus le lui donne. Une VOD reprend où on en
 //  était, et la tuile qui a le son porte ses commandes (±10 s, pause, barre).
@@ -12,7 +12,8 @@ import { bufferConfig, failedProxy, heightOf, liveRequestUrl, loadHls, mediaFixA
 import { store } from './store.js'
 import { $, esc, icon, toast, twitchTime } from './util.js'
 
-export const MULTI_MAX = 4
+/** Téléphones et télés : leur décodeur ne suit pas au-delà de quatre. */
+export const MULTI_MAX = globalThis.matchMedia?.('(pointer: fine)').matches ? 9 : 4
 const KEY = 'tu_multi'
 /** Relances d'une tuile sans image avant de la dire hors ligne. */
 const MAX_RESTARTS = 3
@@ -719,13 +720,14 @@ function pickLink(links, variants) {
   return auto ? links[auto] : pickByCount(links, variants)
 }
 
-/** Qualité qui tient à plusieurs : 1080p seul, 720p à deux, 480p au-delà,
+/** Qualité qui tient à plusieurs : 1080p seul, 720p à deux, 480p à
+ *  quatre, 360p au-delà,
  *  et pas plus que la qualité préférée si elle est plus basse. Jamais
  *  « Auto » : pour une VOD servie par le secours storyboard, c'est la Source
  *  elle-même (≈ 9 Mbit/s), sans adaptation au débit. À défaut, la plus basse. */
 function pickByCount(links, variants = {}) {
   const keys = Object.keys(links)
-  let want = list.length <= 1 ? 1080 : list.length === 2 ? 720 : 480
+  let want = list.length <= 1 ? 1080 : list.length === 2 ? 720 : list.length <= 4 ? 480 : 360
   const pref = String(store.prefs.qualityPref ?? '')
   if (/^\d+$/.test(pref)) want = Math.min(want, Number(pref))
   else if (pref === 'audio') want = 0 // une tuile reste une image : la plus basse

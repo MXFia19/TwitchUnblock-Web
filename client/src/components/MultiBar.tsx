@@ -17,6 +17,9 @@ type Props = {
   onTheatre: () => void
 }
 
+/** empty places to show: all of them would be clutter */
+const PLACES = Math.min(4, MAX_TILES)
+
 /** a place per video: the channels in it, then where the next one goes */
 export function MultiBar({ followed, isChatOn, onChat, isTheatre, onTheatre }: Props) {
   const { tiles, audible } = useMulti()
@@ -31,7 +34,7 @@ export function MultiBar({ followed, isChatOn, onChat, isTheatre, onTheatre }: P
       )}
     >
       <h1 className="truncate font-medium max-[359px]:sr-only">{t('multi_title')}</h1>
-      <div role="group" aria-label={`${tiles.length}/${MAX_TILES}`} className="flex items-center gap-2">
+      <div role="group" aria-label={`${tiles.length}/${MAX_TILES}`} className={cn('flex items-center gap-2', tiles.length > 4 && 'max-sm:gap-0 max-sm:-space-x-3')}>
         {tiles.map((x) => (
           <button
             key={x.key}
@@ -46,7 +49,7 @@ export function MultiBar({ followed, isChatOn, onChat, isTheatre, onTheatre }: P
           </button>
         ))}
         <AddVideos followed={followed} hasButton={!isEmpty && !isFull} />
-        {!isEmpty && Array.from({ length: Math.max(0, MAX_TILES - tiles.length - 1) }, (_, i) => (
+        {!isEmpty && Array.from({ length: Math.max(0, PLACES - tiles.length - 1) }, (_, i) => (
           <span key={i} aria-hidden="true" className="size-7 rounded-full shrink-0 border border-dashed border-subtle/60 max-sm:hidden" />
         ))}
       </div>

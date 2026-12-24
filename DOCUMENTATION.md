@@ -133,7 +133,7 @@ Discord bot and self-hosting, in detail. The short version is the
 - The chat of the video you hear shows on the right — replayed for a VOD (button in the mosaic, or Settings → Chat → Chat in multi-live); narrower on a small screen held sideways, and below the mosaic on a phone held upright (it used to be hidden under 900 px). With two videos or more, tabs with their photos and names across the top of the chat (a violet ring on the one you hear) show another video's chat without changing the sound; tapping a tile brings the chat back to it
 - Add a channel by name, or a VOD by its link or ID, from the mosaic; open a tile with its chat in the regular player (a VOD at the tile's moment), and **share the mosaic's link** (`/?multi=xqc,v:2345678901`; “Copy” adds each VOD's moment, `v:<id>~<seconds>`; where the browser can't copy, as in Discord's or Instagram's in-app browser, the share sheet opens or the link is shown)
 - Live tiles get the same rescue as the player: segments through the relay when Twitch's CDN is blocked, and another relay or Worker when the one serving them stops answering
-- **Picks kept between visits**: the videos in the bar (up to four) stay there from one visit to the next, in this browser
+- **Picks kept between visits**: the videos in the bar (up to nine, four on a phone) stay there from one visit to the next, in this browser
 
 ### Chat
 - Connected straight to Twitch IRC — no iframe
@@ -559,7 +559,7 @@ public/              The website, served as-is by Cloudflare Pages (no build ste
     app/             The interface's script and styles, built from client/: don't edit them here
     js/
       player.js      Video player (hls.js)
-      multi.js       Multi-live: up to four lives and VODs side by side
+      multi.js       Multi-live: up to nine lives and VODs side by side
       download.js    Download a VOD or a part of it
       api.js         Worker, Helix and GQL access — configuration at the top
       proxytoken.js  Proxy session token: added to our servers' /api/proxy addresses, kept on the device, renewed before it expires

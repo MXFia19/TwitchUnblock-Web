@@ -30,7 +30,7 @@ export function ChatTabs({ tiles, shownKey, audible, onPick }: Props) {
           />
           <AnimatePresence>
             {tiles.map((x, i) => (
-              <ChatTab key={x.key} tile={x} index={i} count={tiles.length} isShown={x.key === shownKey} isHeard={x.key === audible} isTight={tiles.length > 3} onPick={() => onPick(x.key)} />
+              <ChatTab key={x.key} tile={x} index={i} count={tiles.length} isShown={x.key === shownKey} isHeard={x.key === audible} isTight={tiles.length === 4 || tiles.length === 5} isPhotoOnly={tiles.length > 5} onPick={() => onPick(x.key)} />
             ))}
           </AnimatePresence>
         </nav>
@@ -51,9 +51,9 @@ const markGrown = (tab: HTMLElement | null) => {
   tab?.setAttribute('data-grown', '')
 }
 
-type TabProps = { tile: Tile; index: number; count: number; isShown: boolean; isHeard: boolean; isTight: boolean; onPick: () => void }
+type TabProps = { tile: Tile; index: number; count: number; isShown: boolean; isHeard: boolean; isTight: boolean; isPhotoOnly: boolean; onPick: () => void }
 
-function ChatTab({ tile, index, count, isShown, isHeard, isTight, onPick }: TabProps) {
+function ChatTab({ tile, index, count, isShown, isHeard, isTight, isPhotoOnly, onPick }: TabProps) {
   const [isPresent, remove] = usePresence()
   useEffect(() => {
     if (isPresent) return
@@ -81,13 +81,13 @@ function ChatTab({ tile, index, count, isShown, isHeard, isTight, onPick }: TabP
       aria-current={isShown && isPresent ? 'true' : undefined}
       className={cn(
         't-chat-tab press flex h-8 min-w-0 grow basis-0 items-center justify-center gap-1.5 overflow-hidden rounded-full px-1.5 text-sm font-medium text-muted hover:text-fg',
-        // four names in the chat's width
+        // names in the chat's width. past five only the photos fit
         isTight && 'gap-1 px-1 text-xs',
         isShown && 'text-fg',
       )}
     >
       <Avatar src={tile.avatar ?? ''} name={tile.name} className={cn('size-5 text-[10px]', isTight && 'size-4', isHeard && 'ring-2 ring-accent-hi')} />
-      <span className="truncate">{tile.name}</span>
+      <span className={isPhotoOnly ? 'sr-only' : 'truncate'}>{tile.name}</span>
     </button>
   )
 }

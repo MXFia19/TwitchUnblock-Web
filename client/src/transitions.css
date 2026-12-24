@@ -557,6 +557,12 @@
 [data-theatre-move] .mtile:nth-child(2) { view-transition-name: tile-2; }
 [data-theatre-move] .mtile:nth-child(3) { view-transition-name: tile-3; }
 [data-theatre-move] .mtile:nth-child(4) { view-transition-name: tile-4; }
+[data-theatre-move] .mtile:nth-child(5) { view-transition-name: tile-5; }
+[data-theatre-move] .mtile:nth-child(6) { view-transition-name: tile-6; }
+[data-theatre-move] .mtile:nth-child(7) { view-transition-name: tile-7; }
+[data-theatre-move] .mtile:nth-child(8) { view-transition-name: tile-8; }
+[data-theatre-move] .mtile:nth-child(9) { view-transition-name: tile-9; }
+[data-theatre-move] .mtile { view-transition-class: tile; }
 [data-theatre-move]::view-transition-group(*) {
   animation-duration: var(--resize-dur);
   animation-timing-function: var(--resize-ease);
@@ -566,16 +572,10 @@
 /* only their live copy: videos keep playing while they grow, and the chat is not seen twice */
 [data-theatre-move]::view-transition-old(chat),
 [data-theatre-move]::view-transition-old(player),
-[data-theatre-move]::view-transition-old(tile-1),
-[data-theatre-move]::view-transition-old(tile-2),
-[data-theatre-move]::view-transition-old(tile-3),
-[data-theatre-move]::view-transition-old(tile-4) { display: none; }
+[data-theatre-move]::view-transition-old(.tile) { display: none; }
 [data-theatre-move]::view-transition-new(chat),
 [data-theatre-move]::view-transition-new(player),
-[data-theatre-move]::view-transition-new(tile-1),
-[data-theatre-move]::view-transition-new(tile-2),
-[data-theatre-move]::view-transition-new(tile-3),
-[data-theatre-move]::view-transition-new(tile-4) { animation: none; }
+[data-theatre-move]::view-transition-new(.tile) { animation: none; }
 /* its shape changes, the picture's does not: going in the black bands start cropped, and going
    out they are the background */
 [data-theatre-move]::view-transition-group(player) { background: #000; }

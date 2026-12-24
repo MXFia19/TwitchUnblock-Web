@@ -20,7 +20,7 @@ type Props = {
   followed: Async<Channel[]>
 }
 
-/** up to four streams and videos at once, with the chat of the one that sounds */
+/** up to nine streams and videos at once, with the chat of the one that sounds */
 export function MultiLive({ videos, followed }: Props) {
   const { tiles, audible } = useMulti()
   const host = useRef<HTMLDivElement>(null)
