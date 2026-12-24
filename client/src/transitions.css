@@ -155,6 +155,7 @@
 }
 .t-skel.is-revealed .t-skel-skeleton {
   opacity: 0;
+  pointer-events: none;
   filter: blur(var(--reveal-blur));
 }
 /* none, not blur(0): a filter would hold the fixed menus inside, and they would jump as they close */
@@ -628,6 +629,7 @@
   .t-side .t-skel { isolation: isolate; }
   .t-side .t-skel.is-revealed .t-skel-content { z-index: auto; isolation: auto; }
   .t-side .t-skel-content .side-fold { position: relative; z-index: 3; }
+  .t-side[data-collapsed="true"] .t-skel-content .side-fold { pointer-events: none; }
   .t-side .t-skel::before, .t-side .t-skel::after {
     content: '';
     position: absolute;
