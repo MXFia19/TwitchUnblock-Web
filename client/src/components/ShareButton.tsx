@@ -86,7 +86,7 @@ export function ShareButton({ path, position }: Props) {
         if (e instanceof Error && e.name === 'AbortError') return
       }
     }
-    navigator.clipboard.writeText(url).then(() => setCopied(origin), () => toast(url))
+    navigator.clipboard.writeText(url).then(() => setCopied(origin), () => toast(url, 'copy', 8000))
   }
 
   const rows = [

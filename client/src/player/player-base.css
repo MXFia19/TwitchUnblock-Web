@@ -154,6 +154,8 @@
   transition: opacity 0.2s, transform 0.2s;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+/* a link to copy by hand */
+.toast.copy.show { pointer-events: auto; }
 
 @media (max-width: 520px) {
   .p-latency, .p-q-label { display: none; }

@@ -57,7 +57,7 @@ export function MultiBar({ followed, isChatOn, onChat, isTheatre, onTheatre }: P
       <span className="flex-1" />
       {!isEmpty && (
         <div data-glide className="flex shrink-0 items-center max-lg:-mr-2">
-          <CopyButton icon="link" text={multiLink} label={t('multi_share')} done={t('copied')} onFail={(url) => toast(url)} className={BAR_BUTTON} />
+          <CopyButton icon="link" text={multiLink} label={t('multi_share')} done={t('copied')} onFail={(url) => toast(url, 'copy', 8000)} className={BAR_BUTTON} />
           <BarButton icon="message-square" label={t('multi_chat')} isOn={isChatOn} onClick={onChat} />
           <BarButton icon="theatre" label={t('theatre')} isOn={isTheatre} onClick={onTheatre} className="max-lg:hidden" />
         </div>
