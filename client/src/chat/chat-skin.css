@@ -227,6 +227,8 @@
 .chat .btn.primary:hover { background: var(--color-accent-hover); }
 .chat .btn.ghost { border: 0; background: var(--card-hi); box-shadow: var(--shadow-field); }
 .chat .btn.ghost:hover { background: var(--surface); }
+.chat .user-card-copy { display: inline-grid; width: 34px; padding: 0; }
+.chat .user-card-copy svg { width: 16px; height: 16px; }
 
 /* emote card */
 .chat .ci-head { display: grid; grid-template-columns: 32px auto 32px; align-items: center; max-width: 100%; }
