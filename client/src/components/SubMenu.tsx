@@ -7,18 +7,21 @@ import { Icon } from './Icon'
 const GAP_PX = 6
 const MARGIN_PX = 16
 
-/** below the button, or above when it does not fit */
+/** below the button, above when it does not fit, or over it when neither side has room */
 function place(menu: HTMLElement, trigger: HTMLElement, fullHeight: number) {
   const r = trigger.getBoundingClientRect()
   const below = innerHeight - r.bottom - GAP_PX - MARGIN_PX
   const above = r.top - GAP_PX - MARGIN_PX
-  const isUp = below < fullHeight && above > below
+  // tv mode has bigger text
+  const full = fullHeight * parseFloat(getComputedStyle(document.documentElement).fontSize) / 16
+  const isUp = below < full && above > below
+  const isOver = Math.max(above, below) < full
   menu.dataset.origin = isUp ? 'bottom-right' : 'top-right'
   Object.assign(menu.style, {
     right: `${document.documentElement.clientWidth - r.right}px`,
-    top: isUp ? 'auto' : `${r.bottom + GAP_PX}px`,
-    bottom: isUp ? `${innerHeight - r.top + GAP_PX}px` : 'auto',
-    maxHeight: `${Math.min(fullHeight, isUp ? above : below)}px`,
+    top: isOver ? `${Math.max(MARGIN_PX, innerHeight - MARGIN_PX - full)}px` : isUp ? 'auto' : `${r.bottom + GAP_PX}px`,
+    bottom: isUp && !isOver ? `${innerHeight - r.top + GAP_PX}px` : 'auto',
+    maxHeight: `${Math.min(full, innerHeight - 2 * MARGIN_PX)}px`,
   })
 }
 
@@ -41,7 +44,7 @@ type Props = {
   label: string
   /** what is picked now */
   value: ReactNode
-  /** px, tall enough for all of it */
+  /** px at the usual text size, tall enough for all of it */
   fullHeight: number
   className?: string
   children: ReactNode
