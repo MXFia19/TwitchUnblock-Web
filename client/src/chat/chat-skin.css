@@ -186,7 +186,8 @@
   font-size: 12.5px; font-weight: 500; transition: color var(--tabs-dur) var(--tabs-ease);
 }
 .chat .emote-tabs button.active { background: none; box-shadow: none; color: var(--text); }
-.chat .emote-section { font-size: 12px; font-weight: 500; letter-spacing: normal; text-transform: none; color: var(--color-subtle); }
+.chat .emote-section { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; letter-spacing: normal; text-transform: none; color: var(--color-subtle); }
+.chat .emote-section img { flex: none; margin: 0; }
 .chat .emote-grid > .emote-cells:first-child { padding-top: 0; }
 .chat .emote-grid.is-leaving { position: absolute; left: 0; right: 0; overflow: hidden; pointer-events: none; }
 .chat .emote-picker-head::after, .chat .emote-picker::after {
