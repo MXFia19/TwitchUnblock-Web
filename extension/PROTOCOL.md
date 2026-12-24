@@ -183,11 +183,13 @@ longer answers.
    (`storage.session`).
 14. `rewards.get` `{ channel }` →
    `{ balance, rewards: [ { id, title, cost, prompt: string | null, requiresInput: bool, enabled: bool, paused: bool, inStock: bool, cooldownEndsAt: string | null, color: string | null, imageUrl: string | null } ] }`
-   The channel's custom rewards (iOS: `ChannelPointsService.fetchRewards`).
+   The channel's custom rewards (iOS: `ChannelPointsService.fetchRewards`), and Twitch's own
+   “Highlight My Message”: `id` ends with `:SEND_HIGHLIGHTED_MESSAGE`, `requiresInput` true.
 15. `rewards.redeem` `{ channel, rewardId, cost, title, prompt: string | null, input: string | null }`
    (SPEND: real click + “Bets, votes and rewards” setting) → `{ balance }`
    Same mutation and same fields as iOS (`ChannelPointsService.redeem`), with the
-   integrity token. Checks: reward read again and existing, enabled, not paused, in
+   integrity token; “Highlight My Message” sends `input` to the chat with its own mutation,
+   `sendHighlightedChatMessage`. Checks: reward read again and existing, enabled, not paused, in
    stock, not on cooldown, cost identical to the one read again, ≤ balance; `input`
    required if `requiresInput` (1 to 200 characters) and forbidden otherwise. Twitch
    error → `twitch` with its code.
