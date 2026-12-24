@@ -4,7 +4,7 @@ import { applyStatic as rawApplyStatic } from '../../../public/assets/js/i18n.js
 import { playerPrefs, subscribePrefs } from '../engine'
 import { followHidden } from '../lib/surface'
 import { navigate, PATHS } from '../router'
-import { subscribeLang } from '../i18n'
+import { subscribeLang, ui } from '../i18n'
 import { getSession, signIn, subscribeSession } from '../session'
 import { chatLoading } from './chat-loading'
 import { chatMotion } from './chat-motion'
@@ -57,10 +57,21 @@ function createShared() {
   for (const el of root.querySelectorAll<HTMLElement>('.bot-cmds')) followHidden(el, 'dropdown', 'top-right')
   followHidden(q('.user-card'), 'modal')
   followHidden(q('.chat-resume'), 'toast')
+  shortLogin(chat, q('.chat-login')!)
   chatMotion(root, chat)
   subscribePrefs((isMine) => { if (!isMine) chat.applyPrefs() })
   subscribeLang(() => { applyStatic(root); translateOpen(chat, q('.chat-status')) })
   return { root, chat, startLoading: chatLoading(root) }
+}
+
+/** the engine explains why to log in: the button only says to do it */
+function shortLogin(chat: EngineChat, button: HTMLElement) {
+  const view = chat as EngineChat & { refreshComposer: () => void }
+  const refresh = view.refreshComposer.bind(view)
+  view.refreshComposer = () => {
+    refresh()
+    button.textContent = ui('signIn')
+  }
 }
 
 /** what the engine already wrote in the previous language. messages stay */
