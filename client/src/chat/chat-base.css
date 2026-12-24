@@ -188,9 +188,8 @@
 .mention { padding: 0 3px; border-radius: 4px; font-weight: 700; background: rgb(var(--tint) / 0.08); }
 .mention.self { background: color-mix(in srgb, var(--primary) 40%, transparent); color: #fff; }
 .msg a { color: var(--purple); text-decoration: underline; text-underline-offset: 2px; }
-.msg.me { background: color-mix(in srgb, var(--primary) 14%, transparent); box-shadow: inset 3px 0 var(--primary); }
-.msg.hl { background: color-mix(in srgb, var(--purple) 10%, transparent); box-shadow: inset 3px 0 var(--purple); }
-.msg.first { box-shadow: inset 3px 0 var(--success); }
+.msg.me { background: color-mix(in srgb, var(--primary) 14%, transparent); }
+.msg.hl { background: color-mix(in srgb, var(--purple) 10%, transparent); }
 .msg.old { opacity: 0.6; }
 /* Fond alterné des lignes (réglage du chat, comme 7TV/BTTV) : une ligne sur
    deux (.alt) teintée, sauf celles qui ont déjà leur fond (mention, mot
