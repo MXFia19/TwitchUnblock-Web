@@ -4,6 +4,7 @@ import { t, ui } from '../i18n'
 import { cn } from '../lib/cn'
 import { hideCard } from '../lib/hideCard'
 import { moveItems } from '../lib/moveItems'
+import { ownWorker, removeOwnWorker } from '../own-worker'
 import { addSource, closeSources, hasRoom, moveSource, ownAddress, removeSource, useSources, useSourcesOpen } from '../sources'
 import { Dialog } from './Dialog'
 import { Icon } from './Icon'
@@ -31,7 +32,20 @@ export function SourcesDialog() {
         ))}
       </ol>
       {hasRoom() && <AddSource />}
+      {ownWorker && <OwnWorker address={ownWorker} />}
     </Dialog>
+  )
+}
+
+function OwnWorker({ address }: { address: string }) {
+  return (
+    <section aria-label={t('expert_worker')} className="mt-5">
+      <h3 className="text-sm font-medium">{t('expert_worker')}</h3>
+      <div className="mt-2 flex h-11 items-center gap-3 rounded-xl bg-surface pl-4 pr-1.5 text-sm shadow-field">
+        <span title={address} className="min-w-0 flex-1 truncate">{address.replace(/^https?:\/\//, '')}</span>
+        <button type="button" onClick={removeOwnWorker} className="press h-8 shrink-0 rounded-lg px-2.5 text-muted hover:bg-raised hover:text-fg">{ui('remove')}</button>
+      </div>
+    </section>
   )
 }
 
