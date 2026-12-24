@@ -348,7 +348,7 @@ function LiveHeader({ info, followed }: { info: LiveInfo; followed: Async<Channe
           <ShareButton path={PATHS.channel(info.login)} />
         </>
       )}
-      stats={s && <LiveStats key={info.login} viewers={s.viewers} startedAt={s.startedAt} />}
+      stats={s && <LiveStats key={info.login} login={info.login} viewers={s.viewers} startedAt={s.startedAt} />}
     />
   )
 }

@@ -776,6 +776,9 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
   .t-bell { filter: none !important; transition: none !important; }
 }
 
+/* the count of people in chat arrives after the rest */
+.live-stat { transition: opacity var(--reveal-dur) var(--reveal-ease); }
+@starting-style { .live-stat { opacity: 0; } }
 
 /* a source just added */
 .source-row { transition: opacity var(--reveal-dur) var(--reveal-ease); }
