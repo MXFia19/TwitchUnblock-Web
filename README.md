@@ -6,8 +6,6 @@
 
 **Watch Twitch in your browser. No subscription, no install, same chat.**
 
-[![Open the website](https://shieldcn.dev/badge/Open%20the%20website-7c3aed.svg?size=lg&logo=lu:Play)](https://twitchunblock-web.pages.dev)
-
 [![Discord](https://shieldcn.dev/discord/online-members/cEsMRdxsVq.svg?variant=secondary)](https://discord.gg/cEsMRdxsVq)
 [![GitHub stars](https://shieldcn.dev/github/stars/TwitchUnblock/TwitchUnblock-Web.svg?variant=secondary)](https://github.com/TwitchUnblock/TwitchUnblock-Web/stargazers)
 [![Contributors](https://shieldcn.dev/github/contributors/TwitchUnblock/TwitchUnblock-Web.svg?variant=secondary)](https://github.com/TwitchUnblock/TwitchUnblock-Web/graphs/contributors)
