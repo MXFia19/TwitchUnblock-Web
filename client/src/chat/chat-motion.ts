@@ -1,6 +1,7 @@
 // transitions for the engine's chat panels, which it removes at once
 import { ICONS } from '../icons'
 import { followHidden } from '../lib/surface'
+import { flatten, rollNumbers } from './chat-numbers'
 import { cleanCommands, refreshSpin } from './chat-panels'
 import { smoothResume } from './chat-scroll'
 import type { EngineChat } from './engine-chat'
@@ -30,6 +31,7 @@ export function chatMotion(root: HTMLElement, view: EngineChat) {
   syncChip(q('.chat-sync'), chat)
   modeBadges(q('.chat-modes'), chat)
   smoothResume(q('.chat-list'), q('.chat-resume'), chat)
+  rollNumbers(root, chat)
   refreshSpin(q('.chat-users'), chat)
   cleanCommands(q('.bot-cmds'))
   // panels that rise from the composer stay within the list
@@ -252,6 +254,7 @@ function notices(events: HTMLElement, drops: HTMLElement, chat: Internals) {
 function leaveAsToast(card: HTMLElement, after: HTMLElement) {
   if (isStill() || !after.isConnected) return
   const ghost = card.cloneNode(true) as HTMLElement
+  flatten(ghost)
   ghost.hidden = false
   ghost.classList.add('t-toast', 'is-open')
   const slot = document.createElement('div')

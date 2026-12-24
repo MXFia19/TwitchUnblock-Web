@@ -1,21 +1,22 @@
 import { lang, t } from '../i18n'
 
 export const COMPACT = { notation: 'compact', maximumFractionDigits: 1 } as const
+export const PERCENT = { style: 'percent', maximumFractionDigits: 0 } as const
 
 /** creating one is slow, and a page shows hundreds of counts */
 const formats = new Map<string, Intl.NumberFormat>()
-function format(n: number, options?: typeof COMPACT) {
-  const key = lang() + (options?.notation ?? '')
+export function formatNumber(n: number, options?: Pick<Intl.NumberFormatOptions, 'notation' | 'style' | 'maximumFractionDigits'>) {
+  const key = lang() + (options?.notation ?? options?.style ?? '')
   const known = formats.get(key) ?? new Intl.NumberFormat(lang(), options)
   formats.set(key, known)
   return known.format(n)
 }
 
 /** 14457 → 14.5K */
-export const viewersShort = (n: number) => format(n, COMPACT)
+export const viewersShort = (n: number) => formatNumber(n, COMPACT)
 
 /** 14,457 viewers, for screen readers */
-export const viewersLabel = (n: number) => t('raid_viewers', { n: format(n) })
+export const viewersLabel = (n: number) => t('raid_viewers', { n: formatNumber(n) })
 
 /** 1 Dec 2026 */
 export const dateLabel = (ms: number) => new Intl.DateTimeFormat(lang(), { day: 'numeric', month: 'short', year: 'numeric' }).format(ms)
