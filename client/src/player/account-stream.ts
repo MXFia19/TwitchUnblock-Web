@@ -84,6 +84,8 @@ export function accountStream(player: EnginePlayer, login: string, current: Live
   let live: HqLive | null = null
   let created: HqLive | null = null
   let account: Ask | null = null
+  // whether its list goes above 1080p. null: it never came
+  let isHigherOffered: boolean | null = null
   // choosing a source again drops what was still being asked
   let turn = 0
   let isLatest = isCurrent
@@ -134,6 +136,7 @@ export function accountStream(player: EnginePlayer, login: string, current: Live
   const playAccount = async (isAdFreeOnly: boolean) => {
     const got = await account?.result
     if (!account || !got?.variants) return false
+    isHigherOffered = buildHq(got.variants, await browserCodecs()) !== null
     const isAdFree = wantsAdFree() && got.account?.adFree === true
     if (!isAdFree && (isAdFreeOnly || !wantsHigher())) return false
     const opts = { any: isAdFree, maxHeight: wantsHigher() ? 0 : 1080 }
@@ -172,6 +175,7 @@ export function accountStream(player: EnginePlayer, login: string, current: Live
   return {
     /** what it plays, if anything. null: the usual source does */
     get live() { return live },
+    isHigherOffered: () => isHigherOffered,
     /** at once, while the usual source is found */
     ask: () => { account = askAccount(login) },
     /** ad-free account, own proxy, account above 1080p. with no usual source, whatever answers */

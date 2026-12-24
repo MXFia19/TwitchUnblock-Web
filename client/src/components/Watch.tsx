@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
 import { sourceName } from '../../../public/assets/js/i18n.js'
 import { followSession, mountChat } from '../chat/engine-chat'
-import { getChannelInfo, getLive, getSchedule, knownChannel, linksAvoiding, toast, type Channel, type LiveInfo, type LiveLinks } from '../engine'
+import { getChannelInfo, getLive, getSchedule, knownChannel, linksAvoiding, playerPrefs, toast, type Channel, type LiveInfo, type LiveLinks } from '../engine'
 import { t, ui } from '../i18n'
 import { logError, logPlaybackStop } from '../journal'
 import { nextStreamLabel } from '../lib/schedule'
@@ -9,6 +9,7 @@ import { useAsync, type Async } from '../lib/useAsync'
 import { accountStream } from '../player/account-stream'
 import { dodgeAds } from '../player/ad-backup'
 import { mountPlayer, playerReport, type EnginePlayer } from '../player/engine-player'
+import { qualityNote } from '../player/quality-note'
 import { navigate, PATHS } from '../router'
 import { followSources, isProxyFirst } from '../sources'
 import { countLive, countPlay } from '../usage'
@@ -37,16 +38,16 @@ const INFO_EVERY_MS = 30_000
 export function Watch({ login, followed }: Props) {
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' })
   const [attempt, setAttempt] = useState(0)
-  // a new attempt mounts it all again
-  const mount = useCallback(
-    (hosts: Hosts, controls: FrameControls) => mountLive(hosts, login, { ...controls, setPhase }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [login, attempt],
-  )
   const retry = () => {
     setPhase({ kind: 'loading' })
     setAttempt((n) => n + 1)
   }
+  // a new attempt mounts it all again
+  const mount = useCallback(
+    (hosts: Hosts, controls: FrameControls) => mountLive(hosts, login, { ...controls, setPhase, retry }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [login, attempt],
+  )
   const info = 'info' in phase ? phase.info : phase.kind === 'loading' ? knownChannel(login) : null
   return (
     <WatchFrame
@@ -59,7 +60,7 @@ export function Watch({ login, followed }: Props) {
   )
 }
 
-type Callbacks = FrameControls & { setPhase: (p: Phase) => void }
+type Callbacks = FrameControls & { setPhase: (p: Phase) => void; retry: () => void }
 
 function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
   let isCurrent = true
@@ -72,6 +73,7 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     onAdState: (left) => (account.live ?? ads).onAdState(left),
     accountText: (url) => account.live?.text(url) ?? Promise.reject(new Error('hq: none')),
     onAccountFatal: () => account.onFatal(),
+    onReload: cb.retry,
     onWorkerDown: (base) => {
       const next = linksAvoiding(base, current.links)
       if (!next) return false
@@ -95,6 +97,13 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
   })
   const stopSession = followSession(chat)
 
+  /** nothing to say while the extension plays it with higher qualities on */
+  const noteQuality = async () => {
+    if (account.live && playerPrefs().prefs.higherQualities) return player.setQualityNote(null)
+    const note = await qualityNote(login, current.links, account.isHigherOffered)
+    if (isCurrent) player.setQualityNote(note)
+  }
+
   let isPlaying = false
   let restarts = 0
   /** the order changed: the stream goes on from the source that is first now */
@@ -114,6 +123,7 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     player.forgetAdBreaks()
     player.swapLinks(stream.links, stream.variants, { quality })
     player.setLiveSource(source)
+    void noteQuality()
     if (source) toast(t('src_now', { s: sourceName(source) }))
   }
   const stopSources = followSources({ restart: () => void restart(), source: () => player.liveSource })
@@ -152,6 +162,7 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     if (!isCurrent || !p) return
     cb.setPhase(p)
     isPlaying = p.kind === 'playing'
+    if (isPlaying) void noteQuality()
     if (p.kind === 'playing') infoTimer = window.setInterval(refreshInfo, INFO_EVERY_MS)
     if (p.kind === 'playing') chat.openLive({ channel: login, channelId: p.info.id })
     if (p.kind === 'offline') chat.openOffline(login, p.info.id)

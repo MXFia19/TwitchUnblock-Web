@@ -255,6 +255,15 @@ const UI = {
   add: ['Add', 'Ajouter', 'Añadir', 'Aggiungi', 'Добавить', '新增', 'إضافة'],
   badSource: ['Enter an address like https://my-server.com', 'Écris une adresse comme https://my-server.com', 'Escribe una dirección como https://my-server.com', 'Scrivi un indirizzo come https://my-server.com', 'Введи адрес вида https://my-server.com', '請輸入像 https://my-server.com 這樣的網址', 'اكتب عنوانًا مثل https://my-server.com'],
   removeSource: ['Remove source', 'Retirer la source', 'Quitar fuente', 'Rimuovi sorgente', 'Удалить источник', '移除來源', 'إزالة المصدر'],
+  hqRelay: ['Try without the relay', 'Réessayer sans le relais', 'Probar sin el relé', 'Riprova senza il relay', 'Попробовать без ретранслятора', '不經中繼重試', 'المحاولة من دون الوسيط'],
+  hqExt: ['Needs the Connect extension', 'Demande l’extension Connect', 'Necesita la extensión Connect', 'Richiede l’estensione Connect', 'Нужно расширение Connect', '需要 Connect 擴充功能', 'يتطلب إضافة Connect'],
+  hqExtOld: ['Update the Connect extension', 'Mets à jour l’extension Connect', 'Actualiza la extensión Connect', 'Aggiorna l’estensione Connect', 'Обнови расширение Connect', '更新 Connect 擴充功能', 'حدّث إضافة Connect'],
+  hqLogin: ['Log in to twitch.tv', 'Connecte-toi à twitch.tv', 'Entra a twitch.tv', 'Accedi a twitch.tv', 'Войди на twitch.tv', '登入 twitch.tv', 'سجّل الدخول إلى twitch.tv'],
+  hqCodec: ['This browser can’t play {codec}', 'Ce navigateur ne lit pas le {codec}', 'Este navegador no reproduce {codec}', 'Questo browser non riproduce {codec}', 'Этот браузер не воспроизводит {codec}', '此瀏覽器無法播放 {codec}', 'لا يشغّل هذا المتصفح {codec}'],
+  hqSetting: ['Turn on higher qualities', 'Active les qualités supérieures', 'Activa las calidades superiores', 'Attiva le qualità superiori', 'Включи высокое качество', '開啟更高畫質', 'فعّل الجودات الأعلى'],
+  hqNotOffered: ['Twitch doesn’t offer it to your account', 'Twitch ne la propose pas à ton compte', 'Twitch no la ofrece a tu cuenta', 'Twitch non la offre al tuo account', 'Twitch не даёт его твоему аккаунту', 'Twitch 未向你的帳號提供', 'لا يوفرها Twitch لحسابك'],
+  hqReload: ['Reload the live', 'Relance le direct', 'Recarga el directo', 'Ricarica la diretta', 'Перезапусти эфир', '重新載入直播', 'أعد تحميل البث'],
+  sourceOnly: ['This channel only has its original quality', 'Cette chaîne n’a que sa qualité d’origine', 'Este canal solo tiene su calidad original', 'Questo canale ha solo la qualità originale', 'У этого канала только исходное качество', '此頻道僅提供原始畫質', 'لا تتوفر لهذه القناة سوى جودتها الأصلية'],
 } satisfies Record<string, string[]>
 
 type UiKey = keyof typeof UI

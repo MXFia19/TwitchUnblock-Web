@@ -158,6 +158,11 @@ function readSections(menu: HTMLElement): Section[] {
       sections.push({ kind: '', label, value, hint: el.getAttribute('title') ?? '', nodes: [] })
       continue
     }
+    if (el.matches('.p-q-off')) {
+      const note = sections.at(-1)?.nodes.pop()
+      if (note) sections.at(-1)?.nodes.push(missingRow(el, note))
+      continue
+    }
     sections.at(-1)?.nodes.push(...(el.matches('.p-speeds') ? el.children : [el]))
   }
   for (const s of sections) {
@@ -165,9 +170,23 @@ function readSections(menu: HTMLElement): Section[] {
     const keyed = s.nodes.flatMap((n) => [n, ...n.querySelectorAll<HTMLElement>('button')]).find((n) => n instanceof HTMLElement && Object.keys(SECTION_ICONS).some((k) => k in n.dataset))
     s.kind = Object.keys(SECTION_ICONS).find((k) => keyed instanceof HTMLElement && k in keyed.dataset) ?? ''
     s.value ||= options.find((b) => b.matches('.on'))?.textContent?.trim() ?? ''
-    if (s.kind !== 'comp') options.forEach(asOption)
+    if (s.kind !== 'comp') options.filter((b) => !b.matches('[data-missing]')).forEach(asOption)
   }
   return sections
+}
+
+/** a quality this live lacks, with the reason under it. pressing it goes to the fix, if there is one */
+function missingRow(quality: Element, note: Element) {
+  const fix = note.querySelector('button')
+  const row = button('menuitem', '')
+  row.className = 'flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left text-sm focus-visible:outline-none'
+  Object.assign(row.dataset, fix?.dataset, { missing: '1' })
+  row.disabled = !fix
+  const text = span('grid min-w-0 flex-1 gap-0.5', '')
+  text.append(span('truncate tabular-nums text-subtle', quality.textContent ?? ''), span('text-xs text-muted', note.querySelector('p')?.textContent ?? ''))
+  row.append(text)
+  if (fix) row.insertAdjacentHTML('beforeend', svg(fix.dataset.settings ? 'chevron-right' : 'refresh-cw', 'size-4 text-muted'))
+  return row
 }
 
 /** an engine button, styled like the language options */

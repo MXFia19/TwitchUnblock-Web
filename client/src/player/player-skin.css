@@ -168,8 +168,6 @@ html:not(.tv) .player:focus-visible, html:not(.tv) .player :focus-visible { outl
   background: var(--color-raised); font-size: 12px; color: var(--color-muted);
 }
 .player .p-q-why > .ic { color: var(--color-accent-hi); }
-/* opens settings this ui does not have */
-.player .p-q-why button[data-settings] { display: none; }
 
 /* the engine's toast */
 .toast {

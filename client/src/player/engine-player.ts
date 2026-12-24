@@ -4,6 +4,7 @@ import { Player as RawPlayer } from '../../../public/assets/js/player.js'
 import { blurIn } from '../lib/blurIn'
 import { iconSwap } from '../lib/iconSwap'
 import { followHidden } from '../lib/surface'
+import { openConnect } from '../connect'
 import { playerPrefs } from '../engine'
 import { openFeedback } from '../feedback'
 import { pickSource } from '../sources'
@@ -11,6 +12,7 @@ import { subscribeLang } from '../i18n'
 import { countAdBreak } from '../usage'
 import { liveBadge } from './live-badge'
 import { clearMedia, showMedia, type Heading } from './media-keys'
+import type { QualityNote } from './quality-note'
 import { settingsMenu } from './settings-menu'
 import { addShortcuts } from './shortcuts'
 
@@ -23,6 +25,8 @@ export type EnginePlayer = {
   /** which one serves the stream, for the ad count */
   setLiveSource: (id: string | null | undefined) => void
   liveSource: string | null
+  /** at the top of the quality menu, until the next video */
+  setQualityNote: (note: QualityNote | null) => void
   /** before another source takes over */
   forgetAdBreaks: () => void
   /** over the video, and in the system's media controls */
@@ -69,6 +73,8 @@ type Hooks = {
   onAccountFatal?: () => boolean
   /** no new segments. true when another source took over */
   onHalted?: () => boolean
+  /** the stream has to start over */
+  onReload?: () => void
   isChatOpen: () => boolean
   onToggleChat: () => void
   /** button and the t key */
@@ -120,6 +126,9 @@ function createShared() {
     onAdState: (left: number) => active?.onAdState?.(left),
     onWorkerDown: (base: string) => active?.onWorkerDown(base) ?? false,
     onReport: () => openFeedback('bug'),
+    onReload: () => active?.onReload?.(),
+    // only the quality note asks for settings here
+    onSettings: () => openConnect(),
   })
   const menu = root.querySelector<HTMLElement>('.p-menu')
   if (menu) settingsMenu(menu, player)
