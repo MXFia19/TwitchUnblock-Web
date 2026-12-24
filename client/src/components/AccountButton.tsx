@@ -71,7 +71,7 @@ function AccountMenu({ login, avatar }: { login: string | null; avatar: string }
           <div className="overflow-y-auto overscroll-contain p-2"><Settings /></div>
           <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-2 bg-surface [-webkit-mask-image:linear-gradient(to_top,black,transparent)]" />
         </div>
-        {!isTv && <ProjectLinks className="lg:hidden" listClassName="border-t border-line p-2" />}
+        {!isTv && <ProjectLinks className="xl:hidden" listClassName="border-t border-line p-2" />}
         {login && (
           <div className="border-t border-line p-2">
             <button
