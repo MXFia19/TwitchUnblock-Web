@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react'
+import { sourceName } from '../../../public/assets/js/i18n.js'
 import { followSession, mountChat } from '../chat/engine-chat'
-import { getChannelInfo, getLive, getSchedule, knownChannel, linksAvoiding, type Channel, type LiveInfo, type LiveLinks } from '../engine'
+import { getChannelInfo, getLive, getSchedule, knownChannel, linksAvoiding, toast, type Channel, type LiveInfo, type LiveLinks } from '../engine'
 import { t, ui } from '../i18n'
 import { logError, logPlaybackStop } from '../journal'
 import { nextStreamLabel } from '../lib/schedule'
@@ -9,6 +10,7 @@ import { accountStream } from '../player/account-stream'
 import { dodgeAds } from '../player/ad-backup'
 import { mountPlayer, playerReport, type EnginePlayer } from '../player/engine-player'
 import { navigate, PATHS } from '../router'
+import { followSources, isProxyFirst } from '../sources'
 import { countLive, countPlay } from '../usage'
 import { ChannelAbout } from './ChannelAbout'
 import { Viewers } from './Viewers'
@@ -92,8 +94,32 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
   })
   const stopSession = followSession(chat)
 
+  let isPlaying = false
+  let restarts = 0
+  /** the order changed: the stream goes on from the source that is first now */
+  const restart = async () => {
+    if (!isPlaying) return
+    const mine = ++restarts
+    const live = await getLive(login).catch(() => null)
+    if (!isCurrent || mine !== restarts) return
+    const isFound = Object.keys(live?.links ?? {}).length > 0
+    if (isFound) Object.assign(current, { variants: {} }, live)
+    const isProxied = await account.restart(isProxyFirst())
+    if (!isCurrent || !isPlaying || mine !== restarts) return
+    if (!isProxied && !isFound) { toast(t('err_live'), 'error'); return }
+    const quality = ads.drop()
+    const stream = account.live?.current() ?? current
+    const source = account.live?.sourceId() ?? current.source
+    player.forgetAdBreaks()
+    player.swapLinks(stream.links, stream.variants, { quality })
+    player.setLiveSource(source)
+    if (source) toast(t('src_now', { s: sourceName(source) }))
+  }
+  const stopSources = followSources({ restart: () => void restart(), source: () => player.liveSource })
+
   const endLive = (info: LiveInfo) => {
     clearInterval(infoTimer)
+    isPlaying = false
     ads.stop()
     account.stop()
     player.stop()
@@ -106,6 +132,7 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     if (!isCurrent) return
     if (info && !info.stream) return endLive(info)
     clearInterval(infoTimer)
+    isPlaying = false
     countPlay('live_play_fail')
     logPlaybackStop(state)
     cb.setPhase({ kind: 'error' })
@@ -123,6 +150,7 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
   startLive(login, player, current, account, () => isCurrent).then((p) => {
     if (!isCurrent || !p) return
     cb.setPhase(p)
+    isPlaying = p.kind === 'playing'
     if (p.kind === 'playing') infoTimer = window.setInterval(refreshInfo, INFO_EVERY_MS)
     if (p.kind === 'playing') chat.openLive({ channel: login, channelId: p.info.id })
     if (p.kind === 'offline') chat.openOffline(login, p.info.id)
@@ -132,6 +160,7 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     clearInterval(infoTimer)
     ads.stop()
     account.stop()
+    stopSources()
     stopSession()
     releasePlayer()
     releaseChat()

@@ -6,6 +6,7 @@ import { iconSwap } from '../lib/iconSwap'
 import { followHidden } from '../lib/surface'
 import { playerPrefs } from '../engine'
 import { openFeedback } from '../feedback'
+import { pickSource } from '../sources'
 import { subscribeLang } from '../i18n'
 import { countAdBreak } from '../usage'
 import { liveBadge } from './live-badge'
@@ -21,6 +22,9 @@ export type EnginePlayer = {
   swapLinks: (links: Record<string, string>, variants?: Record<string, unknown>, o?: { quality?: string | null }) => void
   /** which one serves the stream, for the ad count */
   setLiveSource: (id: string | null | undefined) => void
+  liveSource: string | null
+  /** before another source takes over */
+  forgetAdBreaks: () => void
   /** over the video, and in the system's media controls */
   setHeading: (o: Heading & { game?: string }) => void
   setChapters: (list: unknown[]) => void
@@ -109,6 +113,7 @@ function createShared() {
     onFatal: () => active?.onAccountFatal?.() ?? false,
     onHalted: () => active?.onHalted?.() ?? false,
     onSlowRelay: noop,
+    onSource: pickSource,
     onTime: (seconds: number, duration: number) => active?.onTime?.(seconds, duration),
     onError: () => active?.onError(),
     onAdBreak: countAdBreak,

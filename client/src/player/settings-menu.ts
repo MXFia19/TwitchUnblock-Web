@@ -8,7 +8,7 @@ type Section = { kind: string; label: string; value: string; hint: string; nodes
 
 /** each section, by the data-* of its buttons */
 const SECTION_ICONS: Record<string, IconName> = {
-  q: 'sliders-horizontal', comp: 'audio-lines', sleep: 'moon', s: 'gauge', src: 'globe', goto: 'clock',
+  q: 'sliders-horizontal', comp: 'audio-lines', sleep: 'moon', s: 'gauge', src: 'radio', goto: 'clock',
 }
 
 const ROW = 'flex h-10 w-full items-center gap-3 rounded-lg px-2.5 text-left text-sm font-medium focus-visible:outline-none'
@@ -77,7 +77,7 @@ function build(menu: HTMLElement, player?: EnginePlayer) {
     if (s.kind === 'comp' && player) return compressorRow(s, player)
     const row = button('menuitem', svg(SECTION_ICONS[s.kind] ?? 'sliders-horizontal', 'size-[18px] text-muted'))
     row.setAttribute('aria-haspopup', 'menu')
-    row.append(span('flex-1 truncate', s.label), span('truncate text-muted tabular-nums', s.value))
+    row.append(span('grow whitespace-nowrap', s.label), span('min-w-0 truncate text-muted tabular-nums', s.value))
     row.insertAdjacentHTML('beforeend', svg('chevron-right', 'size-4 text-muted'))
     row.addEventListener('click', (e) => {
       e.stopPropagation()

@@ -245,6 +245,7 @@ const UI = {
   pointsNeedLogin: ['Log in to Twitch to earn points', 'Connecte-toi à Twitch pour gagner des points', 'Entra a Twitch para ganar puntos', 'Accedi a Twitch per ottenere punti', 'Войдите в Twitch, чтобы копить баллы', '登入 Twitch 以賺取點數', 'سجّل الدخول إلى Twitch لكسب النقاط'],
   higherQualitiesSub: ['With your Twitch account, from the next live', 'Avec ton compte Twitch, dès le prochain direct', 'Con tu cuenta de Twitch, desde el próximo directo', 'Con il tuo account Twitch, dalla prossima diretta', 'Через твой аккаунт Twitch, со следующего эфира', '使用你的 Twitch 帳號，下一場直播起生效', 'بحسابك على Twitch، بدءًا من البث التالي'],
   subAdFreeSub: ['On channels you subscribe to, or with Turbo', 'Sur les chaînes où tu es abonné, ou avec Turbo', 'En los canales a los que te suscribes, o con Turbo', 'Nei canali a cui sei abbonato, o con Turbo', 'На каналах с твоей подпиской или с Turbo', '適用於你已訂閱的頻道或 Turbo', 'في القنوات التي تشترك فيها، أو مع Turbo'],
+  sourcesSub: ['If one fails, the next takes over', 'Si l’une échoue, la suivante prend le relais', 'Si una falla, sigue la próxima', 'Se una non risponde, passa alla successiva', 'Если один не отвечает, включается следующий', '若其中一個失敗，改用下一個', 'إذا تعطّل أحدها، يعمل التالي'],
 } satisfies Record<string, string[]>
 
 type UiKey = keyof typeof UI

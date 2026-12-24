@@ -84,11 +84,24 @@ export function accountStream(player: EnginePlayer, login: string, current: Live
   let live: HqLive | null = null
   let created: HqLive | null = null
   let account: Ask | null = null
+  // choosing a source again drops what was still being asked
+  let turn = 0
+  let isLatest = isCurrent
+  const startTurn = () => {
+    const mine = ++turn
+    isLatest = () => isCurrent() && mine === turn
+    return isLatest
+  }
+  const leave = () => {
+    created?.destroy()
+    created = live = null
+  }
 
   const play = async (o: { master: Master; opts: { any: boolean; maxHeight: number }; source?: string; again: () => Promise<Master>; deadline: number }) => {
+    const isWanted = isLatest
     const codecs = await browserCodecs()
     const hq = buildHq(o.master.variants, codecs, o.opts)
-    if (!hq || !isCurrent()) return false
+    if (!hq || !isWanted()) return false
     const options: LiveOptions = {
       hq,
       source: o.source,
@@ -109,10 +122,11 @@ export function accountStream(player: EnginePlayer, login: string, current: Live
       log: (m: string) => logError('lecteur', m),
     }
     const next = new HqLive(options)
-    if (!(await next.prepare({ timeoutMs: Math.max(1500, o.deadline - Date.now()) })) || !isCurrent()) {
+    if (!(await next.prepare({ timeoutMs: Math.max(1500, o.deadline - Date.now()) })) || !isWanted()) {
       next.destroy()
       return false
     }
+    leave()
     live = created = next
     return true
   }
@@ -162,6 +176,7 @@ export function accountStream(player: EnginePlayer, login: string, current: Live
     ask: () => { account = askAccount(login) },
     /** ad-free account, own proxy, account above 1080p. with no usual source, whatever answers */
     async choose() {
+      startTurn()
       const isAlone = !hasLinks(current)
       // in chrome a proxy serves the whole browser, the account's playlists too: that one first
       const isFirefox = extBrowser(extension()) === 'firefox'
@@ -171,6 +186,13 @@ export function accountStream(player: EnginePlayer, login: string, current: Live
       if (!isCurrent()) return
       if (isAlone) await playLastResort()
       else await playAccount(false)
+    },
+    /** a source was chosen by hand: it wins over the account. false: the usual one plays, or a later choice does */
+    async restart(isProxyWanted: boolean) {
+      const isWanted = startTurn()
+      const isProxied = isProxyWanted && (await playProxy(askProxies(login, null)))
+      if (isWanted() && !isProxied) leave()
+      return isProxied
     },
     /** the usual links changed. true when it deals with it */
     update: () => {
@@ -183,16 +205,14 @@ export function accountStream(player: EnginePlayer, login: string, current: Live
       if (live.onFatal()) return true
       // hq.js stays put when the usual source is twitch, which has ads too: better than nothing
       if (!hasLinks(current)) return false
-      live.destroy()
-      created = live = null
+      leave()
       player.swapLinks(current.links, current.variants)
       player.setLiveSource(current.source)
       return true
     },
     stop: () => {
       player.video.removeEventListener('play', onPlay)
-      created?.destroy()
-      created = live = null
+      leave()
     },
   }
 }

@@ -15,6 +15,7 @@ import { onShareUsage } from '../usage'
 import { openChangelog } from '../whats-new'
 import type { IconName } from '../icons'
 import { Icon } from './Icon'
+import { openSources } from '../sources'
 import { LanguageMenu } from './LanguageMenu'
 import { SharedLayoutBg } from './SharedLayoutBg'
 import { Toggle } from './Toggle'
@@ -59,6 +60,7 @@ export function Settings() {
     <SharedLayoutBg data-tip-side="left">
       {GROUPS.flatMap((g) => [
         ...g.rows.map((r) => <div key={r.key}><PrefSwitch row={r} /></div>),
+        g.title === 'video' && <div key="sources"><WindowRow icon="radio" label={t('live_source')} onOpen={openSources} /></div>,
         <div key={g.title} className="pointer-events-none my-1 h-px bg-line" />,
       ])}
       {!isTv && <div key="notifications"><WindowRow icon="bell" label={t('push_title')} onOpen={openNotifications} /></div>}
