@@ -1,5 +1,4 @@
 import { AnimatePresence, motion, MotionConfig, type Transition } from 'motion/react'
-import { useCallback, useRef, useState, type RefObject } from 'react'
 import { formatClock, unfinishedVideos, type UnfinishedVideo } from '../engine'
 import { t, ui } from '../i18n'
 import { cn } from '../lib/cn'
@@ -7,6 +6,7 @@ import { removeWatched, useAccountProgress } from '../progress-sync'
 import { PATHS } from '../router'
 import { VideoPreview } from './CardPreview'
 import { Icon } from './Icon'
+import { Rail, RAIL_CARD } from './Rail'
 import { CARD, CardContent, WatchedBar } from './VideoGrid'
 
 const MAX_VIDEOS = 12
@@ -27,7 +27,7 @@ export function ContinueWatching() {
             exit={{ height: 0, opacity: 0 }}
             className="overflow-hidden"
           >
-            <Rail videos={videos} />
+            <Videos videos={videos} />
           </motion.section>
         )}
       </AnimatePresence>
@@ -35,46 +35,23 @@ export function ContinueWatching() {
   )
 }
 
-function Rail({ videos }: { videos: UnfinishedVideo[] }) {
-  const scroller = useRef<HTMLDivElement>(null)
-  const { isAtStart, isAtEnd, watch } = useEdges(scroller)
+function Videos({ videos }: { videos: UnfinishedVideo[] }) {
   return (
-    <>
-      <div className="box-content flex h-9 items-center gap-1 px-4 pt-10 md:px-14">
-        <h2 id="continue-title" className="me-auto text-balance text-lg font-medium">{t('continue_watching')}</h2>
-        {!(isAtStart && isAtEnd) && (
-          <>
-            <MoveButton isBack isDisabled={isAtStart} scroller={scroller} />
-            <MoveButton isDisabled={isAtEnd} scroller={scroller} />
-          </>
-        )}
-      </div>
-      <motion.div
-        ref={scroller}
-        layoutScroll
-        className={cn(
-          'snap-x scroll-px-4 overflow-x-auto overscroll-x-contain px-4 pb-1 pt-3 md:scroll-px-14 md:px-14',
-          !isAtStart && 'mask-l-from-95%',
-          !isAtEnd && 'mask-r-from-95%',
-        )}
-      >
-        <ul ref={watch} className="relative flex w-max gap-4">
-          <AnimatePresence initial={false} mode="popLayout">
-            {videos.map((v) => (
-              <motion.li
-                key={v.id}
-                layout="position"
-                // no scale: the row would snap to it as it shrinks
-                exit={{ opacity: 0, filter: 'blur(2px)' }}
-                className={cn(CARD, 'w-60 snap-start sm:w-72')}
-              >
-                <Card video={v} />
-              </motion.li>
-            ))}
-          </AnimatePresence>
-        </ul>
-      </motion.div>
-    </>
+    <Rail id="continue-title" title={t('continue_watching')} className="pt-10">
+      <AnimatePresence initial={false} mode="popLayout">
+        {videos.map((v) => (
+          <motion.li
+            key={v.id}
+            layout="position"
+            // no scale: the row would snap to it as it shrinks
+            exit={{ opacity: 0, filter: 'blur(2px)' }}
+            className={cn(CARD, RAIL_CARD)}
+          >
+            <Card video={v} />
+          </motion.li>
+        ))}
+      </AnimatePresence>
+    </Rail>
   )
 }
 
@@ -113,46 +90,4 @@ function RemoveButton({ video: v }: { video: UnfinishedVideo }) {
       <Icon name="x" className="size-4.5" />
     </button>
   )
-}
-
-type MoveProps = { isBack?: boolean; isDisabled: boolean; scroller: RefObject<HTMLElement | null> }
-
-function MoveButton({ isBack, isDisabled, scroller }: MoveProps) {
-  const move = () => {
-    const el = scroller.current
-    if (!el) return
-    const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches
-    el.scrollBy({ left: el.clientWidth * (isBack ? -0.8 : 0.8), behavior: isStill ? 'auto' : 'smooth' })
-  }
-  return (
-    <button
-      type="button"
-      disabled={isDisabled}
-      aria-label={isBack ? ui('previous') : t('next')}
-      onClick={move}
-      className="press grid size-9 place-items-center rounded-full text-muted transition-colors duration-150 hover:bg-surface hover:text-fg disabled:pointer-events-none disabled:opacity-40 [@media(hover:none)]:hidden"
-    >
-      <Icon name={isBack ? 'chevron-left' : 'chevron-right'} />
-    </button>
-  )
-}
-
-function useEdges(scroller: RefObject<HTMLElement | null>) {
-  const [edges, setEdges] = useState({ isAtStart: true, isAtEnd: true })
-  const watch = useCallback((list: HTMLElement | null) => {
-    const el = scroller.current ?? list?.parentElement
-    if (!list || !el) return
-    const measure = () => {
-      const at = el.scrollLeft
-      const isAtStart = at < 2
-      const isAtEnd = at + el.clientWidth > el.scrollWidth - 2
-      setEdges((e) => (e.isAtStart === isAtStart && e.isAtEnd === isAtEnd ? e : { isAtStart, isAtEnd }))
-    }
-    const sizes = new ResizeObserver(measure)
-    sizes.observe(el)
-    sizes.observe(list)
-    el.addEventListener('scroll', measure, { passive: true })
-    return () => { sizes.disconnect(); el.removeEventListener('scroll', measure) }
-  }, [scroller])
-  return { ...edges, watch }
 }
