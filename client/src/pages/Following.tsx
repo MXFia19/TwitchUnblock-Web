@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'motion/react'
 import { Avatar } from '../components/Avatar'
 import { HideChannelButton, PinButton } from '../components/CardButtons'
+import { ChannelsArt } from '../components/ChannelsArt'
 import { EmptyState } from '../components/EmptyState'
 import { ON_TITLE, StreamGrid } from '../components/StreamGrid'
 import type { Channel, Stream } from '../engine'
@@ -26,7 +27,7 @@ export function Following({ channels }: { channels: Async<Channel[]> }) {
             isLoading={channels.status === 'loading'}
             streams={live}
             button={(s) => <PinButton login={s.login} name={s.name} className={ON_TITLE} />}
-            empty={<EmptyState icon="users" title={t(list.length ? 'no_live_followed' : 'offline_none')} link={{ href: PATHS.explore, label: ui('exploreCategories') }} />}
+            empty={<EmptyState art={<ChannelsArt mark={list.length ? 'moon' : 'heart'} className="w-60 max-w-full" />} title={t(list.length ? 'no_live_followed' : 'offline_none')} link={{ href: PATHS.explore, label: ui('exploreCategories') }} />}
           />
         )}
       </section>
