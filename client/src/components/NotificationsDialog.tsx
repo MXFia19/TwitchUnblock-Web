@@ -94,7 +94,6 @@ function OpenIn() {
   return (
     <div className="mt-6">
       <RadioChips name="notif-app" label={t('notif_app')} options={options} value={app} onChange={pick} />
-      <p className="mt-2 text-pretty text-xs text-muted">{ui('openInAppSub')}</p>
     </div>
   )
 }

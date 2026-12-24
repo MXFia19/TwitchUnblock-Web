@@ -12,7 +12,6 @@ export function HiddenDialog() {
     <Dialog isDrawer isOpen={useHiddenOpen()} onClose={closeHidden} title={t('hidden_title')}>
       {useHasHidden() ? (
         <>
-          <p className="mt-1 text-pretty text-sm text-muted">{ui('hiddenSub')}</p>
           <Group title={t('hidden_channels_n', { n: channels.length })} rows={channels.map((c) => ({ id: c.login, name: c.name }))} onShow={showChannel} />
           <Group title={t('hidden_categories_n', { n: categories.length })} rows={categories} onShow={showCategory} />
           <Words of="hiddenTags" title="hiddenTagsN" />
