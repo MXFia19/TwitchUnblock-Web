@@ -130,7 +130,7 @@ function createShared() {
   spinnerPatience(root, player.video)
   volumeSlider(root)
   liveBadge(root, player)
-  liveBar(root)
+  liveBar(root, player)
   mediaKeys(player)
   for (const el of root.querySelectorAll<HTMLElement>('.p-play, .p-big, .p-mute')) iconSwap(el)
   return { root, player }
