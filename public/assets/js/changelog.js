@@ -333,12 +333,12 @@ export const CHANGELOG = [
   {
     version: '2026.12.08b',
     items: {
-      it: ['Le mie segnalazioni: nuovo stato «In fase di test»: la correzione o la novità è già nella versione di test, non ancora in quella normale. «In corso» vuol dire sempre che ci sto lavorando.'],
-      fr: ['Mes signalements : nouvel état « En test » : le correctif ou la nouveauté est déjà dans la version de test, pas encore dans la version normale. « En cours » veut toujours dire que j’y travaille.'],
-      en: ['My reports: new “In test build” status: the fix or feature is already in the test version, not yet in the regular one. “In progress” still means I’m working on it.'],
-      es: ['Mis reportes: nuevo estado «En pruebas»: la corrección o la novedad ya está en la versión de prueba, todavía no en la normal. «En curso» sigue queriendo decir que estoy trabajando en ello.'],
-      ru: ['Мои обращения: новый статус «В тестовой версии»: исправление или новая функция уже есть в тестовой версии, но ещё не в обычной. «В работе» по-прежнему значит, что я над этим работаю.'],
-      'zh-Hant': ['我的回報：新增「已在測試版」狀態：修正或新功能已在測試版中，尚未進入正式版。「處理中」仍表示我正在處理。'],
+      it: ['Le mie segnalazioni: nuovo stato «In fase di test»: la correzione o la novità è già nella versione di test, non ancora in quella normale. «In corso» vuol dire sempre che ci stiamo lavorando.'],
+      fr: ['Mes signalements : nouvel état « En test » : le correctif ou la nouveauté est déjà dans la version de test, pas encore dans la version normale. « En cours » veut toujours dire que nous y travaillons.'],
+      en: ['My reports: new “In test build” status: the fix or feature is already in the test version, not yet in the regular one. “In progress” still means we’re working on it.'],
+      es: ['Mis reportes: nuevo estado «En pruebas»: la corrección o la novedad ya está en la versión de prueba, todavía no en la normal. «En curso» sigue queriendo decir que estamos trabajando en ello.'],
+      ru: ['Мои обращения: новый статус «В тестовой версии»: исправление или новая функция уже есть в тестовой версии, но ещё не в обычной. «В работе» по-прежнему значит, что мы над этим работаем.'],
+      'zh-Hant': ['我的回報：新增「已在測試版」狀態：修正或新功能已在測試版中，尚未進入正式版。「處理中」仍表示我們正在處理。'],
     },
   },
   {
@@ -430,23 +430,23 @@ export const CHANGELOG = [
     items: {
       it: [
         'Colonna dei canali seguiti: su uno schermo largo (1200 px o più), i canali che segui in diretta compaiono in una colonna a sinistra, come su Twitch — immagine, nome, categoria e spettatori —, nella Home e durante una live. Il pulsante in cima la chiude, quello in alto a sinistra la riapre (scelta tenuta su questo dispositivo).',
-        'Ko-fi: se vuoi sostenermi, il mio Ko-fi è ora accanto a Discord in alto, in Impostazioni → Informazioni e in fondo alla colonna dei canali seguiti.',
+        'Ko-fi: se vuoi sostenerci, il nostro Ko-fi è ora accanto a Discord in alto, in Impostazioni → Informazioni e in fondo alla colonna dei canali seguiti.',
       ],
       fr: [
         'Colonne des chaînes suivies : sur un grand écran (1200 px ou plus), les chaînes que tu suis en direct s’affichent dans une colonne à gauche, comme sur Twitch — image, nom, catégorie et spectateurs —, sur l’accueil et pendant un live. Le bouton en haut de la colonne la ferme, celui en haut à gauche la rouvre (choix gardé sur cet appareil).',
-        'Ko-fi : si tu veux me soutenir, mon Ko-fi est maintenant à côté de Discord en haut, dans Réglages → À propos et en bas de la colonne des suivies.',
+        'Ko-fi : si tu veux nous soutenir, notre Ko-fi est maintenant à côté de Discord en haut, dans Réglages → À propos et en bas de la colonne des suivies.',
       ],
       en: [
         'Followed channels column: on a wide screen (1200 px or more), the channels you follow that are live show in a column on the left, like on Twitch — picture, name, category and viewers — on Home and while watching a live. The button at the top of the column closes it, the one at the top left brings it back (kept on this device).',
-        'Ko-fi: if you want to support me, my Ko-fi is now next to Discord at the top, in Settings → About and at the bottom of the followed channels column.',
+        'Ko-fi: if you want to support us, our Ko-fi is now next to Discord at the top, in Settings → About and at the bottom of the followed channels column.',
       ],
       es: [
         'Columna de canales seguidos: en una pantalla ancha (1200 px o más), los canales que sigues en directo aparecen en una columna a la izquierda, como en Twitch — imagen, nombre, categoría y espectadores —, en Inicio y durante un directo. El botón de arriba de la columna la cierra, el de arriba a la izquierda la vuelve a abrir (elección guardada en este dispositivo).',
-        'Ko-fi: si quieres apoyarme, mi Ko-fi está ahora junto a Discord arriba, en Ajustes → Acerca de y al final de la columna de canales seguidos.',
+        'Ko-fi: si quieres apoyarnos, nuestro Ko-fi está ahora junto a Discord arriba, en Ajustes → Acerca de y al final de la columna de canales seguidos.',
       ],
       ru: [
         'Колонка отслеживаемых каналов: на широком экране (от 1200 px) каналы, которые ты отслеживаешь и которые сейчас в эфире, показываются в колонке слева, как на Twitch, — аватар, название, категория и зрители — на главной и во время просмотра трансляции. Кнопка вверху колонки закрывает её, кнопка в левом верхнем углу открывает снова (выбор сохраняется на этом устройстве).',
-        'Ko-fi: если хочешь меня поддержать, мой Ko-fi теперь рядом с Discord вверху, в «Настройки → О проекте» и внизу колонки отслеживаемых каналов.',
+        'Ko-fi: если хочешь нас поддержать, наш Ko-fi теперь рядом с Discord вверху, в «Настройки → О проекте» и внизу колонки отслеживаемых каналов.',
       ],
     },
   },
@@ -454,19 +454,19 @@ export const CHANGELOG = [
     version: '2026.12.05b',
     items: {
       it: [
-        'Schermo nero e pagina bloccata da chiudere (soprattutto con il sito aggiunto alla schermata Home): all’apertura successiva viene annotato nel registro degli errori, con ciò che era in riproduzione. Se ti capita, una segnalazione dal sito mi dirà dove si blocca.',
+        'Schermo nero e pagina bloccata da chiudere (soprattutto con il sito aggiunto alla schermata Home): all’apertura successiva viene annotato nel registro degli errori, con ciò che era in riproduzione. Se ti capita, una segnalazione dal sito ci dirà dove si blocca.',
       ],
       fr: [
-        'Écran noir et page figée qu’il faut fermer (surtout avec le site ajouté à l’écran d’accueil) : l’ouverture suivante le note dans le journal des erreurs, avec ce qui se lisait. Si ça t’arrive, un signalement depuis le site me dira où ça coince.',
+        'Écran noir et page figée qu’il faut fermer (surtout avec le site ajouté à l’écran d’accueil) : l’ouverture suivante le note dans le journal des erreurs, avec ce qui se lisait. Si ça t’arrive, un signalement depuis le site nous dira où ça coince.',
       ],
       en: [
-        'Black screen and frozen page you have to close (mostly with the site added to the home screen): the next launch notes it in the error log, with what was playing. If it happens to you, a bug report from the site will tell me where it gets stuck.',
+        'Black screen and frozen page you have to close (mostly with the site added to the home screen): the next launch notes it in the error log, with what was playing. If it happens to you, a bug report from the site will tell us where it gets stuck.',
       ],
       es: [
-        'Pantalla negra y página congelada que hay que cerrar (sobre todo con el sitio añadido a la pantalla de inicio): la siguiente apertura lo anota en el registro de errores, con lo que se estaba reproduciendo. Si te pasa, un reporte desde el sitio me dirá dónde se atasca.',
+        'Pantalla negra y página congelada que hay que cerrar (sobre todo con el sitio añadido a la pantalla de inicio): la siguiente apertura lo anota en el registro de errores, con lo que se estaba reproduciendo. Si te pasa, un reporte desde el sitio nos dirá dónde se atasca.',
       ],
       ru: [
-        'Чёрный экран и зависшая страница, которую приходится закрывать (чаще всего, когда сайт добавлен на экран «Домой»): при следующем запуске это записывается в журнал ошибок вместе с тем, что воспроизводилось. Если такое случится, отчёт об ошибке с сайта покажет мне, где именно всё застревает.',
+        'Чёрный экран и зависшая страница, которую приходится закрывать (чаще всего, когда сайт добавлен на экран «Домой»): при следующем запуске это записывается в журнал ошибок вместе с тем, что воспроизводилось. Если такое случится, отчёт об ошибке с сайта покажет нам, где именно всё застревает.',
       ],
     },
   },

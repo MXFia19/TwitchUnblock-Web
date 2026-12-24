@@ -160,7 +160,7 @@ const UI = {
     '統計造訪、播放和廣告，以及語言、裝置和 Connect 擴充功能，絕不包含頻道。登入時會使用你的 Twitch 帳號。關閉後全部刪除。',
     'يحسب الزيارات والتشغيل والإعلانات، مع لغتك وجهازك وإضافة Connect، دون القنوات أبدًا. يستخدم حسابك على Twitch إذا سجّلت الدخول. عند إيقافه يُحذف كل شيء.',
   ],
-  reportSignSub: ['The developer will see you’re {login}.', 'Le développeur verra que tu es {login}.', 'El desarrollador verá que eres {login}.', 'Lo sviluppatore vedrà che sei {login}.', 'Разработчик увидит, что вы {login}.', '開發者會看到你是 {login}。', 'سيرى المطوّر أنك {login}.'],
+  reportSignSub: ['We’ll see you’re {login}.', 'Nous verrons que tu es {login}.', 'Veremos que eres {login}.', 'Vedremo che sei {login}.', 'Мы увидим, что вы {login}.', '我們會看到你是 {login}。', 'سنرى أنك {login}.'],
   noReports: ['No reports yet', 'Aucun signalement', 'Aún no hay reportes', 'Ancora nessuna segnalazione', 'Пока нет сообщений', '還沒有回報', 'لا توجد بلاغات بعد'],
   logSub: [
     'The last 50 errors. They go with your reports.',
