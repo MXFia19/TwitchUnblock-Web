@@ -36,12 +36,23 @@
 .player .p-progress { height: 16px; margin: 4px 6px 0; }
 .player .p-played { background: #fff; }
 .player .p-knob { background: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.2); }
+/* only videos fill it: a live would keep the last one's */
+.player[data-kind='live'] .p-buffer { display: none; }
+/* like the other tooltips */
+.player .p-tip {
+  border-radius: 8px; background: var(--color-raised); color: var(--color-fg); font-weight: 500;
+  box-shadow: inset 0 0 0 1px var(--color-line-strong), var(--shadow-float);
+}
+/* a finger needs more than the line */
+@media (pointer: coarse) { .player .p-progress::before { content: ''; position: absolute; inset: -20px 0 0; } }
 
 .player .p-track { transition: transform 150ms var(--ease-out-strong); }
 .player .p-progress:hover .p-track { height: 4px; }
 @media (hover: hover) and (pointer: fine) {
   .player .p-progress:hover .p-track { transform: scaleY(1.5); }
 }
+.player.scrubbing .p-track { transform: scaleY(1.5); }
+.player.scrubbing .p-knob { transform: translate(-50%, -50%) scale(1); }
 
 .player :is(.p-time, .p-latency, .p-q-speed) {
   font-variant-numeric: tabular-nums;
@@ -138,8 +149,8 @@
 
 /* gear menu and chapters */
 .player .p-menu {
-  right: 12px; bottom: 60px;
-  width: 312px; max-height: calc(100% - 84px);
+  right: 12px; bottom: 72px;
+  width: 312px; max-height: calc(100% - 96px);
   padding: 6px;
   background: var(--color-surface);
   border: 0; border-radius: 16px;
@@ -182,7 +193,7 @@
 @media (prefers-reduced-motion: reduce) {
   .player .p-vol, .player .p-volume:hover .p-vol { transition: opacity 150ms ease-out, visibility 150ms; }
   .player .p-btn:active, .player .p-live:is(.behind, *):active { transform: none; }
-  .player .p-progress:hover .p-track { transform: none; }
+  .player .p-progress:hover .p-track, .player.scrubbing .p-track { transform: none; }
   .player[data-kind='live'] .p-progress { translate: none; }
   .player .p-big, .player:not(.paused) .p-big { transition: opacity 200ms ease-out, visibility 200ms; transform: translate(-50%, -50%); }
   @keyframes pop { from { opacity: 0; } }
