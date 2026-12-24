@@ -1,6 +1,7 @@
 import { playerPrefs } from '../engine'
 import { getSession } from '../session'
 import type { EngineChat } from './engine-chat'
+import { kalimba } from './kalimba'
 
 type Message = { isHistorical: boolean }
 type Internals = EngineChat & {
@@ -9,15 +10,13 @@ type Internals = EngineChat & {
   mentionsMe: (message: Message) => boolean
 }
 
-const NOTES = [{ hz: 880, at: 0 }, { hz: 1318.5, at: 0.09 }]
-const VOLUME = 0.12
-const NOTE_S = 0.35
 // several mentions at once are one sound
 const EVERY_MS = 2000
 // after this it would ring for a message long gone
 const LATE_MS = 1000
 
 let audio: AudioContext | null = null
+let sound: Promise<AudioBuffer> | null = null
 let isUnlocked = false
 let lastAt = 0
 
@@ -53,21 +52,14 @@ export function playMention() {
   const now = Date.now()
   if (now - lastAt < EVERY_MS) return
   lastAt = now
-  void wake().then(() => { if (Date.now() - now < LATE_MS) ring(audio!); else rest() }, () => {})
+  void ring(now).catch(() => {})
 }
 
-function ring(ctx: AudioContext) {
-  const last = NOTES.map(({ hz, at }) => {
-    const note = new OscillatorNode(ctx, { frequency: hz })
-    const volume = new GainNode(ctx, { gain: 0 })
-    const start = ctx.currentTime + at
-    volume.gain.setValueAtTime(0, start)
-    volume.gain.linearRampToValueAtTime(VOLUME, start + 0.01)
-    volume.gain.exponentialRampToValueAtTime(0.0001, start + NOTE_S)
-    note.connect(volume).connect(ctx.destination)
-    note.start(start)
-    note.stop(start + NOTE_S)
-    return note
-  }).at(-1)
-  last?.addEventListener('ended', rest)
+async function ring(askedAt: number) {
+  const [buffer] = await Promise.all([sound ??= kalimba(), wake()])
+  if (Date.now() - askedAt > LATE_MS) return rest()
+  const source = new AudioBufferSourceNode(audio!, { buffer })
+  source.connect(audio!.destination)
+  source.addEventListener('ended', rest)
+  source.start()
 }
