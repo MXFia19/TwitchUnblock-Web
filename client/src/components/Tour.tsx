@@ -31,7 +31,6 @@ export function Tour() {
   const veil = useRef<HTMLDivElement>(null)
   const bubble = useRef<HTMLDivElement>(null)
   const next = useRef<HTMLButtonElement>(null)
-  const sky = useRef<HTMLCanvasElement>(null)
 
   const all = steps()
   const { at, title, text } = all[step] ?? all[0]
@@ -68,9 +67,9 @@ export function Tour() {
   useEffect(() => { if (isOpen) next.current?.focus({ preventScroll: true }) }, [isOpen, step])
 
   const forward = () => {
-    if (!step) fireworks(sky.current!)
-    if (isLast) closeTour()
-    else goTo(step + 1)
+    if (!isLast) return goTo(step + 1)
+    closeTour()
+    fireworks()
   }
   const back = () => { if (step) goTo(step - 1) }
   const onKeyDown = (e: KeyboardEvent) => {
@@ -82,7 +81,6 @@ export function Tour() {
   return (
     <dialog ref={dialog} aria-labelledby={titleId} onClose={closeTour} onKeyDown={onKeyDown} className="t-dialog t-tour fixed inset-0 m-0 size-full max-h-none max-w-none overflow-hidden bg-transparent text-fg">
       <div ref={veil} className="t-tour-veil absolute inset-0 bg-black/70" />
-      <canvas ref={sky} aria-hidden="true" className="pointer-events-none absolute inset-0 size-full" />
       <div ref={bubble} className="t-tour-bubble absolute left-0 top-0 w-[min(360px,calc(100vw-24px))]">
         <div className="t-tour-panel overflow-hidden rounded-2xl bg-panel shadow-float ring-1 ring-line">
           <div ref={resizeToContent} className="t-resize overflow-hidden">
