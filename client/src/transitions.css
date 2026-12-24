@@ -726,6 +726,10 @@ html:not(.tv) .t-side :focus-visible { outline: none; }
 .t-copy:is(.copied, .copied *) > svg:first-child { opacity: 0; transform: scale(0.25); filter: blur(4px); }
 @media (prefers-reduced-motion: reduce) { .t-copy > svg { transition: opacity 150ms ease-out; transform: none !important; filter: none !important; } }
 
+/* a source just added */
+.source-row { transition: opacity var(--reveal-dur) var(--reveal-ease); }
+@starting-style { .source-row { opacity: 0; } }
+
 /* ── skeleton reveal (14) for what is not a skeleton ── */
 .watch-loading {
   transition:

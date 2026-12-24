@@ -251,6 +251,10 @@ const UI = {
   moveTake: ['Take my data there', 'Emporter là-bas', 'Llevar mis datos allá', 'Porta lì i miei dati', 'Перенести туда', '把資料移到那裡', 'نقل بياناتي إلى هناك'],
   moving: ['Moving your data…', 'Transfert de tes données…', 'Pasando tus datos…', 'Trasferimento dei dati…', 'Переносим данные…', '正在轉移資料…', 'جارٍ نقل بياناتك…'],
   moveDone: ['Data moved', 'Données transférées', 'Datos pasados', 'Dati trasferiti', 'Данные перенесены', '資料已轉移', 'تم نقل البيانات'],
+  ownSource: ['Your own luminous-ttv server', 'Ton propre serveur luminous-ttv', 'Tu propio servidor luminous-ttv', 'Il tuo server luminous-ttv', 'Твой сервер luminous-ttv', '你自己的 luminous-ttv 伺服器', 'خادم luminous-ttv الخاص بك'],
+  add: ['Add', 'Ajouter', 'Añadir', 'Aggiungi', 'Добавить', '新增', 'إضافة'],
+  badSource: ['Enter an address like https://my-server.com', 'Écris une adresse comme https://my-server.com', 'Escribe una dirección como https://my-server.com', 'Scrivi un indirizzo come https://my-server.com', 'Введи адрес вида https://my-server.com', '請輸入像 https://my-server.com 這樣的網址', 'اكتب عنوانًا مثل https://my-server.com'],
+  removeSource: ['Remove source', 'Retirer la source', 'Quitar fuente', 'Rimuovi sorgente', 'Удалить источник', '移除來源', 'إزالة المصدر'],
 } satisfies Record<string, string[]>
 
 type UiKey = keyof typeof UI

@@ -40,6 +40,38 @@ export function pickSource(id: string) {
   if (id !== onScreen?.source()) onScreen?.restart()
 }
 
+// ── your own servers, up to five ──
+
+/** null for the site's sources, and with no address */
+export const ownAddress = (id: string): string | null => api.customSourceFor(id)
+export const hasRoom = () => api.CUSTOM_SOURCE_IDS.some((id) => !ownAddress(id))
+
+function setAddress(id: string, address: string | null) {
+  const { prefs } = playerPrefs()
+  const [first, ...others] = api.CUSTOM_SOURCE_IDS.map((x) => (x === id ? address : ownAddress(x)))
+  prefs.customSource = first
+  prefs.customSources = others
+}
+
+/** goes first. false: not an address the site can ask */
+export function addSource(text: string) {
+  const address: string | null = api.customSourceBase(text)
+  if (!address) return false
+  const ids = api.CUSTOM_SOURCE_IDS
+  const id = ids.find((x) => ownAddress(x) === address) ?? ids.find((x) => !ownAddress(x))
+  if (!id) return false
+  setAddress(id, address)
+  pickSource(id)
+  return true
+}
+
+export function removeSource(id: string) {
+  const [first] = sourceOrder()
+  setAddress(id, null)
+  save(sourceOrder().filter((x) => x !== id))
+  if (id === first) onScreen?.restart()
+}
+
 // the server's list and the extension's proxies change it too
 const subscribe = (fn: () => void) => {
   const offPrefs = subscribePrefs(fn)
