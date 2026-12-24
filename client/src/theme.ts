@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { playerPrefs, subscribePrefs } from './engine'
+import { crossfade } from './lib/crossfade'
 
 /** names in i18n.js: accent_… and bg_… colors in themes.css */
 export const ACCENTS = ['twitch', 'blue', 'green', 'pink', 'orange', 'red', 'teal'] as const
@@ -36,9 +37,7 @@ function applyTheme() {
   const nextAccent = accent()
   const nextBg = shownBackground()
   if (nextAccent === shownAccent && nextBg === shownBg) return
-  const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches
-  if (isStill || !document.startViewTransition) return paint(nextAccent, nextBg)
-  document.startViewTransition(() => paint(nextAccent, nextBg))
+  crossfade(() => paint(nextAccent, nextBg))
 }
 
 /** index.html already painted the saved one. a backup or another tab can change it too */

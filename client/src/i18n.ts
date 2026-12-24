@@ -2,6 +2,7 @@
 import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { deviceLang, lang, setLang, t as engineT } from '../../public/assets/js/i18n.js'
+import { crossfade } from './lib/crossfade'
 
 const LANG_ORDER = ['en', 'fr', 'es', 'it', 'ru', 'zh-Hant', 'ar']
 
@@ -303,7 +304,5 @@ export function changeLang(id: string) {
     changes++
     for (const fn of listeners) fn()
   }
-  const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches
-  if (isStill || !document.startViewTransition) return apply()
-  document.startViewTransition(() => flushSync(apply))
+  crossfade(() => flushSync(apply))
 }

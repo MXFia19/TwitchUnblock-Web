@@ -512,6 +512,10 @@
   animation-duration: var(--text-soft-dur);
   animation-timing-function: var(--text-soft-ease);
 }
+/* the old picture leaves over the new one, without the videos (lib/crossfade.ts) */
+::view-transition-old(root) { z-index: 1; animation-name: page-out; mix-blend-mode: normal; clip-path: var(--fade-cut, none); }
+::view-transition-new(root) { animation-name: none; mix-blend-mode: normal; }
+@keyframes page-out { to { opacity: 0; } }
 
 /* ── text swap soft (34) for texts that share a place ── */
 .t-soft {
@@ -536,9 +540,8 @@
 /* same text in two sizes: both copies fill the box */
 ::view-transition-old(channel-name),
 ::view-transition-new(channel-name) { width: 100%; height: 100%; }
-::view-transition-old(channel-page) { animation: channel-page-out var(--page-fade-dur) var(--page-fade-ease) both; }
+::view-transition-old(channel-page) { animation: page-out var(--page-fade-dur) var(--page-fade-ease) both; }
 ::view-transition-new(channel-page) { animation: channel-page-in var(--page-slide-dur) var(--page-slide-ease) both; }
-@keyframes channel-page-out { to { opacity: 0; } }
 @keyframes channel-page-in { from { opacity: 0; transform: translateY(var(--page-slide-distance)); } }
 
 /* ── card resize (01) for theatre mode (lib/useTheatre.ts) ── */
