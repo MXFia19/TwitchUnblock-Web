@@ -776,7 +776,7 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
   .t-bell { filter: none !important; transition: none !important; }
 }
 
-/* the count of people in chat arrives after the rest */
+/* the numbers beside the time live */
 .live-stat { transition: opacity var(--reveal-dur) var(--reveal-ease); }
 @starting-style { .live-stat { opacity: 0; } }
 

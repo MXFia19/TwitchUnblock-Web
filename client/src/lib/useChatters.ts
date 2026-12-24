@@ -41,7 +41,8 @@ function countChatters(login: string) {
   })
 }
 
-/** how many accounts are connected to the chat. null when Twitch does not say */
+/** how many accounts are connected to the chat. null when Twitch does not say.
+    todo: not in use until it also works in big chats (components/LiveStats.tsx) */
 export function useChatters(login: string, viewers: number) {
   const [count, setCount] = useState<number | null>(null)
   const isListed = viewers <= MAX_VIEWERS

@@ -264,7 +264,8 @@ const UI = {
   everyChannel: ['Every channel', 'Toutes les chaînes', 'Todos los canales', 'Tutti i canali', 'Все каналы', '所有頻道', 'كل القنوات'],
   noDrops: ['No drops right now', 'Aucun drop pour l’instant', 'No hay drops por ahora', 'Nessun drop al momento', 'Сейчас дропов нет', '目前沒有掉寶', 'لا توجد Drops حاليًا'],
   linkGame: ['Link your game account', 'Lie ton compte de jeu', 'Vincula tu cuenta del juego', 'Collega l’account del gioco', 'Привяжите игровой аккаунт', '連結你的遊戲帳號', 'اربط حساب اللعبة'],
-  inChat: ['In chat', 'Dans le chat', 'En el chat', 'In chat', 'В чате', '在聊天室', 'في الدردشة'],
+  // todo: chatters counter (components/LiveStats.tsx)
+  // inChat: ['In chat', 'Dans le chat', 'En el chat', 'In chat', 'В чате', '在聊天室', 'في الدردشة'],
   timeLive: ['Time live', 'Durée du direct', 'Tiempo en vivo', 'Tempo in diretta', 'Время в эфире', '直播時間', 'مدة البث'],
   subscribe: ['Subscribe', 'S’abonner', 'Suscribirse', 'Abbonati', 'Подписаться', '訂閱', 'اشترك'],
   notifyOn: ['Turn on notifications', 'Activer les notifications', 'Activar notificaciones', 'Attiva le notifiche', 'Включить уведомления', '開啟通知', 'تفعيل الإشعارات'],
