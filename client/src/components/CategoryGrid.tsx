@@ -46,7 +46,7 @@ function CategoryContent({ categories }: { categories: Pages<Category> }) {
     return (
       <div className="rounded-2xl bg-panel px-6 py-10 text-center">
         <p className="text-pretty text-sm text-muted">{t('no_result')}</p>
-        <a href={PATHS.explore} className="press mt-4 inline-flex rounded-lg bg-fg px-3 py-1.5 text-sm font-medium text-bg">{ui('exploreCategories')}</a>
+        <a href={PATHS.explore} className="press mt-4 inline-flex rounded-lg bg-surface px-3 py-1.5 text-sm font-medium shadow-field hover:bg-raised">{ui('exploreCategories')}</a>
       </div>
     )
   }

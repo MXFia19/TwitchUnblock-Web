@@ -58,7 +58,7 @@ function Missing() {
   return (
     <div className="mx-4 mt-10 rounded-2xl bg-panel px-6 py-12 text-center md:mx-14">
       <h1 className="text-balance font-medium">{t('cat_not_found')}</h1>
-      <a href={PATHS.explore} className="press mt-5 inline-flex rounded-lg bg-fg px-3 py-1.5 text-sm font-medium text-bg">{ui('exploreCategories')}</a>
+      <a href={PATHS.explore} className="press mt-5 inline-flex rounded-lg bg-surface px-3 py-1.5 text-sm font-medium shadow-field hover:bg-raised">{ui('exploreCategories')}</a>
     </div>
   )
 }

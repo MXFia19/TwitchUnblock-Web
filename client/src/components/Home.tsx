@@ -64,7 +64,7 @@ function TopLive({ followed }: { followed: Async<Channel[]> }) {
     return (
       <div className="mx-4 rounded-2xl bg-panel px-6 py-12 text-center md:mx-14">
         <h2 className="text-balance font-medium">{top.status === 'error' ? ui('loadFailed') : t('no_live')}</h2>
-        <a href={PATHS.explore} className="press mt-5 inline-flex rounded-lg bg-fg px-3 py-1.5 text-sm font-medium text-bg">{ui('exploreCategories')}</a>
+        <a href={PATHS.explore} className="press mt-5 inline-flex rounded-lg bg-surface px-3 py-1.5 text-sm font-medium shadow-field hover:bg-raised">{ui('exploreCategories')}</a>
       </div>
     )
   }
