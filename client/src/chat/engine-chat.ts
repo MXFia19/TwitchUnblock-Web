@@ -3,6 +3,7 @@ import { ChatView } from '../../../public/assets/js/chat/view.js'
 import { applyStatic as rawApplyStatic } from '../../../public/assets/js/i18n.js'
 import { connect } from '../../../public/assets/js/connect.js'
 import { playerPrefs, subscribePrefs } from '../engine'
+import { sideScroll } from '../lib/sideScroll'
 import { followHidden } from '../lib/surface'
 import { navigate, PATHS } from '../router'
 import { subscribeLang, ui } from '../i18n'
@@ -63,9 +64,18 @@ function createShared() {
   shortLogin(chat, q('.chat-login')!)
   chatMotion(root, chat)
   connectMotion(chat, q('.cx-rewards')!, q('.chat-events')!, q('.chat-drops')!)
+  slideActions(q('.user-card')!)
   subscribePrefs((isMine) => { if (!isMine) chat.applyPrefs() })
   subscribeLang(() => { applyStatic(root); translateOpen(chat, q('.chat-status')) })
   return { root, chat, startLoading: chatLoading(root) }
+}
+
+/** the engine writes the card again for each person */
+function slideActions(card: HTMLElement) {
+  new MutationObserver(() => {
+    const row = card.querySelector<HTMLElement>(':scope > .user-card-actions')
+    if (row) sideScroll(row)
+  }).observe(card, { childList: true })
 }
 
 /** the engine explains why to log in: the button only says to do it */
