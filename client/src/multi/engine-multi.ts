@@ -1,5 +1,7 @@
-import { useSyncExternalStore } from 'react'
+import { createElement, useSyncExternalStore } from 'react'
+import { createRoot } from 'react-dom/client'
 import * as multi from '../../../public/assets/js/multi.js'
+import { OfflineArt } from '../components/OfflineArt'
 import { rememberVideo, savedProgress, saveProgress } from '../engine'
 import { subscribeLang, t } from '../i18n'
 import { blurIn } from '../lib/blurIn'
@@ -82,6 +84,14 @@ export function onTileTime(fn: (key: string, seconds: number) => void) {
   return () => { timeListeners.delete(fn) }
 }
 
+function drawOffline({ el, state: message }: EngineTile) {
+  if (message !== t('multi_offline')) return
+  const art = document.createElement('div')
+  art.className = 'mt-art'
+  createRoot(art).render(createElement(OfflineArt))
+  el.querySelector('.mt-state')?.prepend(art)
+}
+
 const refresh = () => update({ tiles: (multi.entries() as Entry[]).map(toTile) })
 
 export function startMulti() {
@@ -98,6 +108,7 @@ export function startMulti() {
         refresh()
       })
     },
+    onState: drawOffline,
     onList: () => { dress(); glide() },
     onUrl: (path: string | null) => replaceUrl(path ?? PATHS.multi()),
     onWatch: (e: Entry, at: number | null) => navigate(e.vod ? PATHS.video(e.vod, '', at ?? 0) : PATHS.channel(e.login ?? '')),

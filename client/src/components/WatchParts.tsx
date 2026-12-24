@@ -18,10 +18,11 @@ export function WatchLoading({ isLoading }: { isLoading: boolean }) {
   )
 }
 
-export function WatchMessage({ title, body, link, onRetry }: { title: string; body?: string; link?: { href: string; label: string }; onRetry?: () => void }) {
+export function WatchMessage({ art, title, body, link, onRetry }: { art?: ReactNode; title: string; body?: string; link?: { href: string; label: string }; onRetry?: () => void }) {
   return (
-    <div className="watch-message absolute inset-0 grid place-items-center bg-panel p-6 text-center">
+    <div className="watch-message @container absolute inset-0 grid place-items-center bg-panel p-6 text-center">
       <div className="max-w-sm">
+        {art && <div className="mx-auto mb-4 hidden w-52 @2xl:block">{art}</div>}
         <h2 className="text-balance font-medium">{title}</h2>
         {body && <p className="mt-2 whitespace-pre-line text-pretty text-sm text-muted">{body}</p>}
         {onRetry && <button type="button" onClick={onRetry} className="press mt-5 rounded-full bg-accent px-4 py-1.5 text-sm font-medium shadow-depth text-accent-fg hover:bg-accent-hover">{ui('retry')}</button>}

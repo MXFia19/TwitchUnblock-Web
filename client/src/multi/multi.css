@@ -117,6 +117,9 @@
 }
 .mt-state[hidden] { display: none; }
 .mt-state:has(p) { background: var(--color-panel); }
+.mt-state:has(p) ~ .mt-top { background: none; }
+.mt-art { width: min(60cqw - 110px, 220px); }
+.mt-art svg { width: 100%; }
 .mt-state .btn {
   display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 16px; border-radius: 999px;
   background: var(--color-surface); box-shadow: var(--shadow-field); color: var(--color-fg); font-weight: 500;
@@ -147,6 +150,8 @@
 /* narrow tiles */
 .mtile .player .p-bar { height: 40px; }
 @container (max-width: 456px) { .mtile .icon-btn { width: 34px; margin-inline: -1px; } }
+/* no room left for the drawing */
+@container (max-width: 360px) { .mt-art { display: none; } }
 @container (max-width: 280px) {
   .mt-top { gap: 8px; padding: 2px 8px 24px; }
   .mt-photo { width: 24px; height: 24px; font-size: 12px; }

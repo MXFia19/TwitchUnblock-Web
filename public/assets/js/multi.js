@@ -902,6 +902,7 @@ function setState(tile, what, retry = false) {
   } else if (what) {
     box.innerHTML = `<p>${esc(what)}</p>${retry ? `<button class="btn ghost sm" type="button" data-mt="retry">${icon('refresh', 15)}<span>${esc(t('refresh'))}</span></button>` : ''}`
   }
+  hooks.onState?.(tile)
 }
 
 function stopMedia(tile) {

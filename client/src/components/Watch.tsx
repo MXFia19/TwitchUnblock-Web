@@ -26,6 +26,7 @@ import { FollowButton } from './FollowButton'
 import { LiveStats } from './LiveStats'
 import { ShareButton } from './ShareButton'
 import { SubscribeLink } from './SubscribeLink'
+import { OfflineArt } from './OfflineArt'
 import { WatchHeader, WatchMessage } from './WatchParts'
 
 type Phase =
@@ -301,7 +302,7 @@ function Overlay({ phase, login, onRetry }: { phase: Phase; login: string; onRet
       const { raid } = phase
       return <WatchMessage title={t('live_ended')} body={t('chat_offline_hint')} link={raid ? { href: PATHS.channel(raid.login), label: ui('watchTarget', { u: raid.name }) } : vods} />
     }
-    case 'missing': return <WatchMessage title={t('not_found')} body={login} link={{ href: PATHS.home, label: ui('backHome') }} />
+    case 'missing': return <WatchMessage art={<OfflineArt />} title={t('not_found')} body={login} link={{ href: PATHS.home, label: ui('backHome') }} />
     case 'error': return phase.isGeoBlocked ? (
       <WatchMessage title={t('err_live')} body={t('err_geo_blocked')} link={{ href: `https://www.twitch.tv/${login}`, label: t('clip_open_twitch') }} />
     ) : <WatchMessage title={t('err_live')} body={t('err_live_sources')} onRetry={onRetry} />
@@ -318,7 +319,7 @@ function Offline({ info, link }: { info: LiveInfo; link: { href: string; label: 
   const [schedule, lastEnd] = times.status === 'ready' ? times.data : [null, null]
   const next = schedule && nextStreamLabel(schedule)
   const last = lastEnd && ui('lastLive', { ago: agoLabel(lastEnd) })
-  return <WatchMessage title={ui('offlineTitle', { c: info.name })} body={[last, next].filter(Boolean).join('\n') || t('chat_offline_hint')} link={link} />
+  return <WatchMessage art={<OfflineArt />} title={ui('offlineTitle', { c: info.name })} body={[last, next].filter(Boolean).join('\n') || t('chat_offline_hint')} link={link} />
 }
 
 const tagRow = (row: HTMLUListElement | null) => { if (row) sideScroll(row) }

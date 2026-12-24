@@ -10,7 +10,7 @@ import { popoverDropdown } from '../lib/surface'
 import { pagedMenu } from '../player/settings-menu'
 import { isTv } from '../tv/remote'
 
-export type EngineTile = { key: string; entry: { vod?: string }; el: HTMLElement; video: HTMLVideoElement }
+export type EngineTile = { key: string; entry: { vod?: string }; el: HTMLElement; video: HTMLVideoElement; state: string | null }
 
 const HIDE_AFTER_MS = 2800
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
