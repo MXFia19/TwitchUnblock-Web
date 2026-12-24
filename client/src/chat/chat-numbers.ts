@@ -39,7 +39,12 @@ function create(shape: string, parts: Part[]): Kept {
   label.className = 'sr-only'
   const flows: NumberFlow[] = []
   for (const part of parts) {
-    if (!isNum(part)) { digits.append(part); continue }
+    if (!isNum(part)) {
+      const words = document.createElement('span')
+      words.textContent = part
+      digits.append(words)
+      continue
+    }
     const flow = new NumberFlow()
     Object.assign(flow, { batched: true, locales: lang(), format: part.format, numberSuffix: part.suffix })
     flow.update(part.n)

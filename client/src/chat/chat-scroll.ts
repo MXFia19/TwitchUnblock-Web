@@ -1,3 +1,5 @@
+import { t } from '../i18n'
+import { cssEase, cssMs, isStill } from './chat-motion'
 import { roll, sentence } from './chat-numbers'
 import type { EngineChat } from './engine-chat'
 
@@ -18,7 +20,7 @@ const easeOut = (p: number) => 1 - (1 - p) ** 4
 export function smoothResume(list: HTMLElement, resume: HTMLElement, view: EngineChat) {
   const chat = view as Internals
   const jump = chat.scrollToBottom.bind(chat)
-  const showResume = chat.showResume.bind(chat)
+  const morph = pillMorph(resume)
   let frame = 0
   let timer = 0
   const bottom = () => list.scrollHeight - list.clientHeight
@@ -41,9 +43,12 @@ export function smoothResume(list: HTMLElement, resume: HTMLElement, view: Engin
   const count = () => {
     clearTimeout(timer)
     const { pending } = chat
-    showResume()
     const num = { n: Math.min(pending, MAX_COUNT), suffix: pending > MAX_COUNT ? '+' : undefined }
-    roll(resume, pending > 0 ? [{ id: 'new', el: resume.querySelector('span'), parts: sentence('chat_new', num) }] : [])
+    morph(pending > 0, (label) => {
+      roll(resume, pending > 0 ? [{ id: 'new', el: label, parts: sentence('chat_new', num) }] : [])
+      if (!pending) label.textContent = t('chat_paused')
+    })
+    resume.hidden = false
     timer = window.setTimeout(() => {
       timer = 0
       if (!resume.hidden && chat.pending !== pending) count()
@@ -69,4 +74,48 @@ export function smoothResume(list: HTMLElement, resume: HTMLElement, view: Engin
     chat.showResume()
   }
   for (const type of ['wheel', 'touchstart', 'pointerdown']) list.addEventListener(type, stop, { passive: true })
+}
+
+/** card resize (01) and text swap soft (34): the pill grows with its words, and "chat paused"
+ *  melts into the count */
+function pillMorph(pill: HTMLElement) {
+  const label = pill.querySelector('span')!
+  const words = () => label.querySelector<HTMLElement>('.rolling > span:last-child')
+  const wordsAt = () => (words()?.getBoundingClientRect().left ?? 0) - label.getBoundingClientRect().left
+  let isCount = false
+  let moves: Animation[] = []
+
+  return (willCount: boolean, change: (label: HTMLElement) => void) => {
+    const isSwap = willCount !== isCount
+    isCount = willCount
+    if (pill.hidden || isStill()) return change(label)
+    // as they look now, halfway through the last change too
+    const width = getComputedStyle(label).width
+    const left = wordsAt()
+    const old = isSwap ? pill.appendChild(leaving(label)) : null
+    change(label)
+    for (const move of moves) move.cancel()
+    const timing = { duration: cssMs('--resize-dur'), easing: cssEase('--resize-ease') }
+    moves = [label.animate([{ width }, { width: getComputedStyle(label).width }], timing)]
+    if (old) {
+      const soft = { duration: cssMs('--text-soft-dur'), easing: cssEase('--text-soft-ease') }
+      const gone = { opacity: 0, filter: 'blur(2px)' }
+      label.animate([gone, {}], soft)
+      old.animate([{}, gone], { ...soft, fill: 'forwards' }).onfinish = () => old.remove()
+      return
+    }
+    // a new digit pushes the words
+    const moved = left - wordsAt()
+    if (moved) moves.push(words()!.animate([{ transform: `translateX(${moved}px)` }, {}], timing))
+  }
+}
+
+/** what it said, in its place */
+function leaving(label: HTMLElement) {
+  const old = document.createElement('span')
+  old.className = 'resume-old'
+  old.ariaHidden = 'true'
+  old.style.left = `${label.offsetLeft}px`
+  old.textContent = label.querySelector('.sr-only')?.textContent ?? label.textContent
+  return old
 }
