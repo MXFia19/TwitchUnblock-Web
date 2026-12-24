@@ -75,7 +75,7 @@
 
 /* press feedback */
 .press {
-  transition: transform 160ms var(--ease-out-strong), color 150ms ease, background-color 150ms ease;
+  transition: transform 160ms var(--ease-out-strong), color 150ms ease, background-color 150ms ease, opacity 150ms ease;
 }
 .press:active { transform: scale(0.96); }
 
