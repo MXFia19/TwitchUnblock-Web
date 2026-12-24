@@ -97,7 +97,7 @@ function Header({ login, info, followed, next }: HeaderProps) {
       </div>
       <div className="flex shrink-0 gap-2 max-sm:w-full">
         <FollowButton login={login} followed={followed} isPlain={!info || Boolean(live)} />
-        {live && <a href={PATHS.channel(login)} className={cn(ACTION, 'bg-accent text-accent-fg shadow-depth hover:bg-accent-hi')}>{ui('watchLive')}</a>}
+        {live && <a href={PATHS.channel(login)} className={cn(ACTION, 'bg-accent text-accent-fg shadow-depth hover:bg-accent-hover')}>{ui('watchLive')}</a>}
       </div>
     </header>
   )

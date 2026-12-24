@@ -26,7 +26,7 @@ export function FollowButton(props: Props) {
 type ToggleProps = { isOn: boolean; isPlain?: boolean; isBusy?: boolean; onToggle: () => void }
 
 const Toggle = ({ isOn, isPlain, isBusy, onToggle }: ToggleProps) => (
-  <button type="button" aria-pressed={isOn} aria-disabled={isBusy} onClick={onToggle} className={cn(ACTION, !isOn && !isPlain && 'bg-accent text-accent-fg shadow-depth hover:bg-accent-hi')}>
+  <button type="button" aria-pressed={isOn} aria-disabled={isBusy} onClick={onToggle} className={cn(ACTION, !isOn && !isPlain && 'bg-accent text-accent-fg shadow-depth hover:bg-accent-hover')}>
     {isOn ? t('following') : t('follow')}
   </button>
 )

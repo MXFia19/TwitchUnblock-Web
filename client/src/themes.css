@@ -4,14 +4,15 @@
 /* tint: hovers and edges over any surface. the shades: how dark the shadows are */
 :root { --tint: 255 255 255; --shade-near: 0.4; --shade-far: 0.35; --shade-lift: 0.3; --field-edge: var(--color-surface); }
 
-/* --accent-light reads on dark, --accent-deep on light. --hue tints the dark backgrounds */
-:root, [data-accent='twitch'] { --hue: 299; --color-accent: #7c4ddf; --accent-light: #8d62ec; --accent-deep: #6a3bcf; }
-[data-accent='blue'] { --hue: 263; --color-accent: #2f66e0; --accent-light: #5b8bf5; --accent-deep: #2453c4; }
-[data-accent='green'] { --hue: 165; --color-accent: #0b7f5b; --accent-light: #1a9c73; --accent-deep: #086a4b; }
-[data-accent='pink'] { --hue: 356; --color-accent: #cf2f7f; --accent-light: #e85b9f; --accent-deep: #b0216a; }
-[data-accent='orange'] { --hue: 44; --color-accent: #c2500f; --accent-light: #dd6a24; --accent-deep: #a3410a; }
-[data-accent='red'] { --hue: 22; --color-accent: #cf3540; --accent-light: #ec5f68; --accent-deep: #b32631; }
-[data-accent='teal'] { --hue: 220; --color-accent: #0b7a94; --accent-light: #1894b2; --accent-deep: #08667c; }
+/* --accent-light reads on dark, --accent-deep on light. --hue tints the dark backgrounds.
+   the brightest ones take dark text (--color-accent-fg) */
+:root, [data-accent='twitch'] { --hue: 299; --color-accent: #7c4ddf; --accent-light: #8d62ec; --accent-deep: #6a3bcf; --color-accent-fg: #ffffff; }
+[data-accent='blue'] { --hue: 263; --color-accent: #1f6bff; --accent-light: #5c93ff; --accent-deep: #1550d6; --color-accent-fg: #ffffff; }
+[data-accent='green'] { --hue: 157; --color-accent: #10d084; --accent-light: #2fe39a; --accent-deep: #007a49; --color-accent-fg: #04170e; }
+[data-accent='pink'] { --hue: 356; --color-accent: #cf2f7f; --accent-light: #e85b9f; --accent-deep: #b0216a; --color-accent-fg: #ffffff; }
+[data-accent='orange'] { --hue: 48; --color-accent: #ff7a1a; --accent-light: #ff8f3d; --accent-deep: #b34700; --color-accent-fg: #1f0d02; }
+[data-accent='red'] { --hue: 25; --color-accent: #e81e2e; --accent-light: #ff5c67; --accent-deep: #c8101f; --color-accent-fg: #ffffff; }
+[data-accent='teal'] { --hue: 222; --color-accent: #0cc0ea; --accent-light: #3dd2f5; --accent-deep: #006f8f; --color-accent-fg: #03161c; }
 
 [data-bg='oled'] {
   --color-bg: oklch(0 0 var(--hue)); --color-panel: oklch(0.151 0.015 var(--hue));

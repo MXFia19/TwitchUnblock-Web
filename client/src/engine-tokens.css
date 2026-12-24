@@ -13,7 +13,7 @@
   --primary: var(--color-accent);
   --primary-hi: var(--color-accent-hi);
   --purple: var(--color-accent-hi);
-  --on-primary: #fff;
+  --on-primary: var(--color-accent-fg);
   --live: var(--color-live);
   --danger: #ff4f4d;
   --success: #00c878;

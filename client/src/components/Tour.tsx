@@ -108,7 +108,7 @@ export function Tour() {
                     <Icon name="chevron-left" className="size-[18px] rtl:-scale-x-100" />
                   </button>
                 )}
-                <button ref={next} type="button" onClick={forward} className={cn(BUTTON, 'bg-accent text-accent-fg shadow-depth hover:bg-accent-hi')}>
+                <button ref={next} type="button" onClick={forward} className={cn(BUTTON, 'bg-accent text-accent-fg shadow-depth hover:bg-accent-hover')}>
                   {isLast ? t('tour_done') : step ? t('next') : t('tour_start')}
                 </button>
               </div>

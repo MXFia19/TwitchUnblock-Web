@@ -14,7 +14,7 @@ import { Icon } from './Icon'
 const MOVE: Transition = { duration: 0.25, ease: [0.22, 1, 0.36, 1] }
 const FOLD = { initial: { height: 0, opacity: 0 }, animate: { height: 'auto', opacity: 1 }, exit: { height: 0, opacity: 0 }, className: 'overflow-hidden' }
 
-const MAIN = 'bg-accent text-accent-fg shadow-depth hover:bg-accent-hi'
+const MAIN = 'bg-accent text-accent-fg shadow-depth hover:bg-accent-hover'
 const OTHER = 'bg-surface shadow-field hover:bg-raised'
 const BUTTON = 'press inline-flex h-9 items-center gap-2 rounded-lg px-3 text-sm font-medium disabled:pointer-events-none disabled:opacity-50'
 

@@ -24,7 +24,7 @@ export function WatchMessage({ title, body, link, onRetry }: { title: string; bo
       <div className="max-w-sm">
         <h2 className="text-balance font-medium">{title}</h2>
         {body && <p className="mt-2 text-pretty text-sm text-muted">{body}</p>}
-        {onRetry && <button type="button" onClick={onRetry} className="press mt-5 rounded-lg bg-accent px-3 py-1.5 text-sm font-medium shadow-depth text-accent-fg hover:bg-accent-hi">{ui('retry')}</button>}
+        {onRetry && <button type="button" onClick={onRetry} className="press mt-5 rounded-lg bg-accent px-3 py-1.5 text-sm font-medium shadow-depth text-accent-fg hover:bg-accent-hover">{ui('retry')}</button>}
         {link && <a href={link.href} className="press mt-5 inline-flex rounded-lg bg-fg px-3 py-1.5 text-sm font-medium text-bg">{link.label}</a>}
       </div>
     </div>

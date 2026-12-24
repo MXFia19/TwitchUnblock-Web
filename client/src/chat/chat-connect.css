@@ -17,11 +17,11 @@
 .chat .cx-streak { display: none; }
 .chat .cx-claim {
   display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
-  background: var(--color-accent); color: #fff; box-shadow: var(--shadow-depth);
+  background: var(--color-accent); color: var(--color-accent-fg); box-shadow: var(--shadow-depth);
   transition: background-color 150ms ease, transform 160ms var(--ease-out-strong);
 }
 .chat .cx-claim[hidden] { display: none; }
-.chat .cx-claim:hover { background: var(--color-accent-hi); }
+.chat .cx-claim:hover { background: var(--color-accent-hover); }
 .chat .cx-claim:active { transform: scale(0.96); }
 .cx-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 

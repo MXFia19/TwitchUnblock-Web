@@ -76,7 +76,7 @@ html:not(.tv) .player:focus-visible, html:not(.tv) .player :focus-visible { outl
 .player .p-q-label:not(:empty) + .p-q-speed::before { content: none; }
 
 .player .p-big {
-  background: var(--color-accent); color: #fff; box-shadow: var(--shadow-depth);
+  background: var(--color-accent); color: var(--color-accent-fg); box-shadow: var(--shadow-depth);
   backdrop-filter: none; -webkit-backdrop-filter: none;
   transition: opacity 200ms ease-out, transform 200ms var(--ease-out-strong), visibility 200ms, background-color 150ms ease;
 }

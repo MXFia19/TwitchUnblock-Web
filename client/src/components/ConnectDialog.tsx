@@ -29,7 +29,7 @@ export function ConnectDialog() {
   )
 }
 
-const MAIN_LINK = 'press flex h-10 w-full items-center justify-center rounded-lg bg-accent px-3 text-sm font-medium text-accent-fg shadow-depth hover:bg-accent-hi'
+const MAIN_LINK = 'press flex h-10 w-full items-center justify-center rounded-lg bg-accent px-3 text-sm font-medium text-accent-fg shadow-depth hover:bg-accent-hover'
 
 const lightRows = (list: HTMLElement | null) => (list ? hoverBackground(list, 'button', 'inset-x-1.5 rounded-lg bg-raised') : undefined)
 

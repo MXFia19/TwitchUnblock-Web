@@ -192,7 +192,7 @@ export function Button({ onClick, children, isMain, isDisabled, isSubmit }: Butt
       disabled={isDisabled}
       className={cn(
         'press h-10 w-full rounded-lg px-3 text-sm font-medium disabled:pointer-events-none disabled:opacity-50',
-        isMain ? 'bg-accent text-accent-fg shadow-depth hover:bg-accent-hi' : 'bg-surface shadow-field hover:bg-raised',
+        isMain ? 'bg-accent text-accent-fg shadow-depth hover:bg-accent-hover' : 'bg-surface shadow-field hover:bg-raised',
       )}
     >
       {children}
