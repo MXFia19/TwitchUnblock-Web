@@ -568,6 +568,7 @@ export const ZH_HANT = {
   tpoll_done: '投票已計入',
   raid_bonus: '揪團獎勵',
   rewards_title: '頻道獎勵',
+  pts_use: '賺取並兌換點數',
   rewards_show: '查看獎勵',
   rewards_empty: '這個頻道沒有獎勵。',
   reward_paused: '已暫停',

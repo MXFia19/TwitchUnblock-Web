@@ -606,6 +606,7 @@ export const AR = {
   tpoll_done: "تم احتساب الصوت",
   raid_bonus: "مكافأة الغارة",
   rewards_title: "مكافآت القناة",
+  pts_use: "اكسب النقاط واستبدلها",
   rewards_show: "عرض المكافآت",
   rewards_empty: "لا توجد مكافآت في هذه القناة.",
   reward_paused: "موقوفة مؤقتاً",

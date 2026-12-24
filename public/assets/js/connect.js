@@ -418,7 +418,7 @@ function normPulse(d) {
 /** Couleur d'une récompense (elle finit dans un style) : #rgb à #rrggbbaa. */
 const color = (v) => (isStr(v) && /^#[0-9a-f]{3,8}$/i.test(v) ? v : null)
 
-function normRewards(d) {
+export function normRewards(d) {
   const balance = countOrNull(d.balance)
   if (balance === undefined || !Array.isArray(d.rewards)) return null
   const rewards = []

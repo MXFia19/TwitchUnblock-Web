@@ -575,6 +575,7 @@ export const IT = {
   tpoll_done: 'Voto registrato',
   raid_bonus: 'Bonus di raid',
   rewards_title: 'Ricompense del canale',
+  pts_use: 'Ottieni e riscatta punti',
   rewards_show: 'Vedi le ricompense',
   rewards_empty: 'Non ci sono ricompense su questo canale.',
   reward_paused: 'In pausa',

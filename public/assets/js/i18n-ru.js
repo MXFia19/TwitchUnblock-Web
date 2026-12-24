@@ -537,6 +537,7 @@ export const RU = {
   tpoll_done: 'Голос учтён',
   raid_bonus: 'Бонус за рейд',
   rewards_title: 'Награды канала',
+  pts_use: 'Получать и тратить баллы',
   rewards_show: 'Показать награды',
   rewards_empty: 'На этом канале нет наград.',
   reward_paused: 'На паузе',

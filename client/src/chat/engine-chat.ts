@@ -1,10 +1,12 @@
 // the engine's chat (chat/view.js), minimally typed
+import { getChannelPoints } from '../../../public/assets/js/api.js'
 import { ChatView } from '../../../public/assets/js/chat/view.js'
 import { applyStatic as rawApplyStatic } from '../../../public/assets/js/i18n.js'
 import { connect } from '../../../public/assets/js/connect.js'
 import { playerPrefs, subscribePrefs } from '../engine'
 import { sideScroll } from '../lib/sideScroll'
 import { followHidden } from '../lib/surface'
+import { canInstall, openConnect } from '../connect'
 import { navigate, PATHS } from '../router'
 import { subscribeLang, ui } from '../i18n'
 import { getSession, signIn, subscribeSession } from '../session'
@@ -51,6 +53,8 @@ function createShared() {
     connect,
     onLogin: signIn,
     onOpenClip: (slug: string) => { navigate(PATHS.clip(slug)) },
+    channelPoints: getChannelPoints,
+    onConnect: canInstall ? () => openConnect() : undefined,
     getDelay: () => active?.getDelay() ?? 0,
     isPlaying: () => active?.isPlaying() ?? false,
     onHide: () => active?.onHide(),
