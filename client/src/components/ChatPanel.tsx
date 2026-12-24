@@ -1,5 +1,6 @@
 import type { ReactNode, Ref } from 'react'
 import { cn } from '../lib/cn'
+import { WIDE } from '../lib/glide'
 
 type Props = {
   isOpen: boolean
@@ -12,7 +13,8 @@ type Props = {
 /** on phones it leaves the flow to slide down, so it keeps its height */
 function keepHeight(slide: HTMLElement | null) {
   if (!slide) return
-  const observer = new ResizeObserver(() => slide.style.setProperty('--chat-h', `${slide.offsetHeight}px`))
+  // every message inherits it: beside the video it isn't used, and there it stalled each click
+  const observer = new ResizeObserver(() => { if (!WIDE.matches) slide.style.setProperty('--chat-h', `${slide.offsetHeight}px`) })
   observer.observe(slide)
   return () => observer.disconnect()
 }

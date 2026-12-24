@@ -620,9 +620,24 @@ html:not(.tv) .t-side :focus-visible { outline: none; }
     opacity   var(--badge-fade-dur) var(--badge-pop-ease) 100ms,
     filter    var(--badge-pop-dur)  var(--badge-pop-ease) 100ms;
 }
-/* safari blurs each row on its own and loses half the frames. only it knows this property */
+/* safari makes a layer for each row that fades and starts late. there a single veil, of the panel's
+   color, covers all the texts. only safari knows this property */
 @supports (hanging-punctuation: first) {
   .side-puff, .side-dot { filter: none !important; }
+  .t-side li > a > .side-puff { opacity: 1; transform: none; transition: none; }
+  .t-side .t-skel::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    /* where the texts start */
+    inset-inline-start: 4rem;
+    z-index: 2;
+    background: var(--color-panel);
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity var(--reveal-dur) var(--resize-ease);
+  }
+  .t-side[data-collapsed="true"] .t-skel::after { opacity: 1; transition-duration: 200ms; }
 }
 @media (prefers-reduced-motion: reduce) {
   .side-puff, .side-dot { filter: none !important; transform: none !important; transition: opacity 150ms ease !important; }
