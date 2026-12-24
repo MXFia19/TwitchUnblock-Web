@@ -4,7 +4,7 @@ import { useId, type ReactNode } from 'react'
 import { openConnect } from '../connect'
 import { openFeedback } from '../feedback'
 import type { IconName } from '../icons'
-import { lang, t } from '../i18n'
+import { lang, t, ui } from '../i18n'
 import { cn } from '../lib/cn'
 import { changeVote, closeNews, isOver, pick, reportKinds, useNews, vote, type Announcement, type Poll } from '../news'
 import { seeRecap, useRecapYear } from '../recap'
@@ -61,11 +61,15 @@ const RecapCard = ({ year }: { year: number }) => (
   </Card>
 )
 
+/** the usual call for reports (worker.js) comes in english only, so the words are ours */
+const isHelpCall = (a: Announcement) => a.action === 'feedback' && /^Help (me|us) improve TwitchUnblock$/.test(a.title)
+
 function AnnouncementCard({ announcement: a }: { announcement: Announcement }) {
   const kinds = reportKinds(a)
+  const [title, message] = isHelpCall(a) ? [ui('helpTitle'), ui('helpText')] : [a.title, a.message]
   return (
-    <Card icon="megaphone" label="TwitchUnblock" title={a.title} onClose={() => closeNews('announcement', a.id)}>
-      {a.message && <p className="max-w-prose whitespace-pre-line text-pretty text-sm text-muted wrap-anywhere">{a.message}</p>}
+    <Card icon="megaphone" label="TwitchUnblock" title={title} onClose={() => closeNews('announcement', a.id)}>
+      {message && <p className="max-w-prose whitespace-pre-line text-pretty text-sm text-muted wrap-anywhere">{message}</p>}
       {(kinds.length > 0 || a.link) && (
         <div className="mt-3 flex flex-wrap gap-2">
           {kinds.map((kind, i) => (
