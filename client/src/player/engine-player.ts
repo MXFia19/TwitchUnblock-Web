@@ -8,6 +8,7 @@ import { playerPrefs } from '../engine'
 import { openFeedback } from '../feedback'
 import { subscribeLang } from '../i18n'
 import { countAdBreak } from '../usage'
+import { liveBadge } from './live-badge'
 import { clearMedia, showMedia, type Heading } from './media-keys'
 import { settingsMenu } from './settings-menu'
 import { addShortcuts } from './shortcuts'
@@ -123,6 +124,7 @@ function createShared() {
   addShortcuts(root, player, areKeysActive)
   spinnerPatience(root, player.video)
   volumeSlider(root)
+  liveBadge(root, player)
   mediaKeys(player)
   for (const el of root.querySelectorAll<HTMLElement>('.p-play, .p-big, .p-mute')) iconSwap(el)
   return { root, player }
