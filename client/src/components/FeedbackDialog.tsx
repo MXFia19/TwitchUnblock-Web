@@ -300,7 +300,7 @@ function Bubble({ message: m, report: r }: { message: Message; report: Report })
         <div className="my-1.5 flex flex-wrap gap-2">
           {m.ph.map((n) => {
             const src = feedbackPhotoUrl(r.id, n, r.token)
-            return <a key={n} href={src} target="_blank" rel="noopener noreferrer"><img src={src} alt="" loading="lazy" className="size-20 rounded-lg object-cover outline -outline-offset-1 outline-line" /></a>
+            return <a key={n} href={src} target="_blank" rel="noopener noreferrer"><img src={src} alt="" loading="lazy" decoding="async" className="size-20 rounded-lg object-cover outline -outline-offset-1 outline-line" /></a>
           })}
         </div>
       ) : null}

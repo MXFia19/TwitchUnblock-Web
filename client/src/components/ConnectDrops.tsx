@@ -27,7 +27,7 @@ function CampaignCard({ campaign: c, openedAt }: { campaign: Campaign; openedAt:
   return (
     <li className="rounded-xl bg-surface p-3 shadow-field">
       <div className="flex items-center gap-3">
-        {c.gameBoxArt && <img src={c.gameBoxArt} alt="" loading="lazy" className="aspect-3/4 w-9 shrink-0 rounded-md object-cover outline -outline-offset-1 outline-line" />}
+        {c.gameBoxArt && <img src={c.gameBoxArt} alt="" loading="lazy" decoding="async" className="aspect-3/4 w-9 shrink-0 rounded-md object-cover outline -outline-offset-1 outline-line" />}
         <div className="min-w-0 flex-1">
           <h3 title={c.name} className="truncate text-sm font-medium">{c.name}</h3>
           <p className="truncate text-xs text-muted">{[c.gameName, when].filter(Boolean).join(' · ')}</p>
@@ -64,7 +64,7 @@ function DropRow({ drop: d }: { drop: Drop }) {
     <li>
       <div className="flex items-center gap-3">
         <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg bg-raised text-muted">
-          {d.imageUrl ? <img src={d.imageUrl} alt="" loading="lazy" className="size-full object-contain" /> : <Icon name="gift" className="size-[18px]" />}
+          {d.imageUrl ? <img src={d.imageUrl} alt="" loading="lazy" decoding="async" className="size-full object-contain" /> : <Icon name="gift" className="size-[18px]" />}
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-3 text-sm">

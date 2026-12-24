@@ -84,6 +84,6 @@ function Cover({ src }: { src: string }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
   if (failedSrc === src) return <span className="block aspect-[3/4] w-full" aria-hidden="true" />
   return (
-    <img src={src} alt="" loading="lazy" onError={() => setFailedSrc(src)} className="img-edge aspect-[3/4] w-full rounded-xl object-cover" />
+    <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailedSrc(src)} className="img-edge aspect-[3/4] w-full rounded-xl object-cover" />
   )
 }

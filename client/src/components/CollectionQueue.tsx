@@ -59,7 +59,7 @@ function Row({ video: v, collection, isCurrent }: { video: Video; collection: st
         className={cn('flex gap-3 rounded-xl p-2 transition-colors duration-150 hover:bg-surface focus-visible:-outline-offset-2', isCurrent && 'bg-surface')}
       >
         <span className="relative aspect-video w-28 shrink-0 overflow-hidden rounded-lg bg-raised">
-          {v.thumb && <img src={v.thumb} alt="" loading="lazy" className="img-edge size-full rounded-lg object-cover" />}
+          {v.thumb && <img src={v.thumb} alt="" loading="lazy" decoding="async" className="img-edge size-full rounded-lg object-cover" />}
           {isCurrent
             ? <span className="absolute inset-0 grid place-items-center bg-black/60 text-white"><Icon name="play-fill" /></span>
             : v.length > 0 && <span className={`${PILL} bottom-1 left-1`}>{formatDuration(v.length)}</span>}

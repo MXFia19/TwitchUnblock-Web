@@ -25,6 +25,7 @@ export function Avatar({ src, name, className, isLazy = false }: Props) {
       src={src}
       alt=""
       loading={isLazy ? 'lazy' : undefined}
+      decoding="async"
       onError={() => setFailedSrc(src)}
       className={cn('img-edge shrink-0 rounded-full bg-surface object-cover', className)}
     />

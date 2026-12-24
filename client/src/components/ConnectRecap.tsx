@@ -52,7 +52,7 @@ export function ConnectRecap() {
                   <ul className="flex flex-wrap gap-4">
                     {viewer.emotes.map((e) => (
                       <li key={e.id} title={e.text} className="grid justify-items-center gap-1 text-xs tabular-nums text-muted">
-                        <img src={`https://static-cdn.jtvnw.net/emoticons/v2/${e.id}/default/dark/2.0`} alt={e.text} loading="lazy" className="size-10 object-contain" />
+                        <img src={`https://static-cdn.jtvnw.net/emoticons/v2/${e.id}/default/dark/2.0`} alt={e.text} loading="lazy" decoding="async" className="size-10 object-contain" />
                         {e.count > 0 && amount(e.count)}
                       </li>
                     ))}
@@ -100,7 +100,7 @@ function Categories({ title, rows }: { title: string; rows: { name: string; disp
       <ul className="grid grid-cols-4 gap-3 sm:grid-cols-5">
         {rows.map((c) => (
           <li key={c.name} title={c.displayName} className="min-w-0">
-            {c.boxArt && <img src={c.boxArt} alt="" loading="lazy" className="aspect-3/4 w-full rounded-lg object-cover outline -outline-offset-1 outline-line" />}
+            {c.boxArt && <img src={c.boxArt} alt="" loading="lazy" decoding="async" className="aspect-3/4 w-full rounded-lg object-cover outline -outline-offset-1 outline-line" />}
             <span className="mt-1.5 block truncate text-xs text-muted">{c.displayName}</span>
           </li>
         ))}
