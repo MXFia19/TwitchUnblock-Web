@@ -4,6 +4,7 @@ import { useSyncExternalStore } from 'react'
 import * as api from '../../public/assets/js/api.js'
 import { store } from '../../public/assets/js/store.js'
 import { savedLength, savedProgress, saveProgress, storedToken, subscribeWatched } from './engine'
+import { forgetPulled, isPulled, notePulled } from './lib/pulled'
 import { forget, read, write } from './lib/storage'
 import { getSession, subscribeSession } from './session'
 
@@ -58,6 +59,8 @@ function putAway(owner: string) {
   store.history = []
   store.saveHistory()
   forget(OWNER_KEY)
+  forgetPulled('progress')
+  forgetPulled('settings')
 }
 
 function takeBack(userId: string) {
@@ -124,6 +127,7 @@ async function pull() {
   if (copy) {
     takeCopy(userId, copy)
     readFor = userId
+    notePulled('progress', userId)
     isDirty = isDirty || pendingOf(userId).length > 0 || isAhead(copy)
   }
   askedFor = userId
@@ -156,9 +160,12 @@ function isAhead({ history = [], progress = {} }: Copy) {
   return list.some((h) => !history.some((x) => x.term === h.term)) || Object.entries(mine).some(([id, s]) => s > (progress[id] ?? 0))
 }
 
+/** videos waiting for the account */
+let waiting = 0
+
 /** before choosing where a video starts */
 export function progressReady(): Promise<void> {
-  if (askedFor && Date.now() - lastRead > FRESH_MS) {
+  if (Date.now() - lastRead > FRESH_MS) {
     askedFor = null
     void pull()
   }
@@ -167,11 +174,13 @@ export function progressReady(): Promise<void> {
     return status !== 'checking' && (!userId || askedFor === userId)
   }
   if (isReady()) return Promise.resolve()
+  waiting++
   return new Promise((resolve) => {
     const check = () => { if (isReady()) done() }
     const stops = [subscribe(check), subscribeSession(check)]
     const timer = setTimeout(done, READY_MS)
     function done() {
+      waiting--
       clearTimeout(timer)
       for (const stop of stops) stop()
       resolve()
@@ -196,7 +205,10 @@ function outgoing() {
 export async function flushProgress(after = 0) {
   const { userId } = getSession()
   if (!isDirty || !userId || !storedToken() || Date.now() - lastSend < after) return
-  if (readFor !== userId) return pull()
+  if (readFor !== userId) {
+    await pull()
+    if (readFor !== userId) return
+  }
   const reset = pendingOf(userId)
   const data = { ...outgoing(), gens: removalsOf(userId), ...(reset.length > 0 && { reset }) }
   const body = JSON.stringify(data)
@@ -260,7 +272,11 @@ export function addLeftVideos(videos: LeftVideo[]) {
 export const flushOnPause = () => void flushProgress(PAUSE_EVERY_MS)
 
 export function startProgressSync() {
-  subscribeWatched(() => { isDirty = true })
+  subscribeWatched(() => {
+    isDirty = true
+    // if the send never arrives, the next visit reads the account and finds out
+    forgetPulled('progress')
+  })
   let lastUser: string | null = null
   const tidy = () => {
     const owner = historyOwner()
@@ -276,9 +292,11 @@ export function startProgressSync() {
     askedFor = readFor = null
     isDirty = false
     lastBody = ''
+    lastRead = 0
     if (userId) {
       takeBack(userId)
-      void pull()
+      const canWait = !waiting && !pendingOf(userId).length && isPulled('progress', userId)
+      if (!canWait) void pull()
     }
     redraw()
   })

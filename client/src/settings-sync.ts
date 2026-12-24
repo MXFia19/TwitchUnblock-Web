@@ -8,6 +8,7 @@ import { DEFAULT_PREFS } from '../../public/assets/js/store.js'
 import { applyChatPrefs } from './chat/engine-chat'
 import { playerPrefs, storedToken, subscribePrefs } from './engine'
 import { mergeHidden, mergePins, type Stamps } from './lib/mergeLists'
+import { isPulled, notePulled } from './lib/pulled'
 import { read, write } from './lib/storage'
 import { MAX_CATEGORIES, MAX_CHANNELS, MAX_PINNED, type HiddenCategory, type HiddenChannel } from './lists'
 import { getSession, subscribeSession } from './session'
@@ -336,6 +337,7 @@ async function exchange({ isPull = false, isRetry = false }: Options) {
     if (at !== null) copies[n] = { at, data: mineOf(n) }
   }
   writeState(state)
+  notePulled('settings', userId)
   if (!Object.keys(copies).length) return
   if ((await send(userId, copies)) && !isRetry) queued = { isPull: true, isRetry: true }
 }
@@ -386,7 +388,7 @@ export function startSettingsSync() {
     const { userId } = getSession()
     if (userId === lastUser) return
     lastUser = userId
-    if (userId) syncSettings({ isPull: true })
+    if (userId) syncSettings({ isPull: readState().owner !== userId || !isPulled('settings', userId) })
   })
   document.addEventListener('visibilitychange', () => { if (document.hidden) void flushSettings() })
   window.addEventListener('pagehide', () => void flushSettings())

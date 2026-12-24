@@ -32,6 +32,8 @@ export const SKIP_KEYS = new Set([
   'tu_oauth_state', 'tu_force_verify', 'tu_errlog', 'tu_journal', 'tu_alive',
   // Jeton de séance du proxy (proxytoken.js) : propre à cet appareil.
   'tu_proxy_token',
+  // Dernières relectures du compte : elles parlent des données d'ici.
+  'tu_sync_pulled', 'tu_prefs_pulled',
 ])
 const KEY_RE = /^[A-Za-z0-9_.:-]{1,100}$/
 /** Taille maximale reçue (caractères) : le stockage local tient ~5 Mo. */
@@ -103,6 +105,9 @@ export function apply(items, storage = localStorage) {
     storage.setItem(k, v)
     n++
   }
+  // Le compte est relu et fusionné à la prochaine ouverture.
+  storage.removeItem('tu_sync_pulled')
+  storage.removeItem('tu_prefs_pulled')
   return n
 }
 
