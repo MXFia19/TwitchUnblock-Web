@@ -9,13 +9,11 @@ import { MAX_TILES } from '../multi/engine-multi'
 import { closeTour, goTo, useTour } from '../tour'
 import { isTv } from '../tv/remote'
 import { Icon } from './Icon'
-import { WelcomeArt } from './WelcomeArt'
 
-// at: the data-tour it points to, none for a centered card
-type Step = { at?: string; title: string; text: string }
+// at: the data-tour it points to
+type Step = { at: string; title: string; text: string }
 
 const steps = (): Step[] => [
-  { title: t('tour_welcome_title'), text: ui('tourWelcome') },
   { at: 'following', title: t('rail_title'), text: ui('tourFollowing') },
   { at: 'browse', title: new Intl.ListFormat(lang()).format([ui('explore'), t('multi_title')]), text: ui('tourBrowse', { n: String(MAX_TILES) }) },
   { at: 'search', title: t('tour_channel_title'), text: ui('tourChannel') },
@@ -35,11 +33,9 @@ export function Tour() {
   const all = steps()
   const { at, title, text } = all[step] ?? all[0]
   const isLast = step === all.length - 1
-  // without a target, the closed hole waits over the first one
-  const near = at ?? all[1].at
 
   const place = useEffectEvent(() => {
-    if (dialog.current?.open) placeTour(veil.current!, bubble.current!, near!, Boolean(at))
+    if (dialog.current?.open) placeTour(veil.current!, bubble.current!, at)
   })
 
   // every render: a new step changes its size
@@ -88,10 +84,9 @@ export function Tour() {
                 <MotionConfig reducedMotion="user" transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}>
                   <AnimatePresence initial={false} mode="popLayout" custom={side}>
                     <motion.div key={step} custom={side} variants={SLIDE} initial="from" animate="shown" exit="to" className="w-full">
-                      {!at && <WelcomeArt className="-mx-5 -mt-5 mb-5 h-40" />}
                       <div className="flex items-baseline gap-3">
                         <h2 id={titleId} className="min-w-0 flex-1 text-balance font-medium">{title}</h2>
-                        {at && <span className="text-xs tabular-nums text-subtle">{step}/{all.filter((s) => s.at).length}</span>}
+                        <span className="text-xs tabular-nums text-subtle">{step + 1}/{all.length}</span>
                       </div>
                       <p className="mt-1.5 text-pretty text-sm text-muted">{text}</p>
                     </motion.div>
@@ -107,7 +102,7 @@ export function Tour() {
                   </button>
                 )}
                 <button ref={next} type="button" onClick={forward} className={cn(BUTTON, 'bg-accent text-accent-fg shadow-depth hover:bg-accent-hover')}>
-                  {isLast ? t('tour_done') : step ? t('next') : t('tour_start')}
+                  {isLast ? t('tour_done') : t('next')}
                 </button>
               </div>
             </div>
@@ -127,13 +122,13 @@ const contentOf = (bubble: HTMLElement) => bubble.querySelector<HTMLElement>('.t
 // phones and computers have their own bars: the one on screen
 const find = (name: string) => [...document.querySelectorAll<HTMLElement>(`[data-tour~="${name}"]`)].find((el) => el.getClientRects().length)
 
-function placeTour(veil: HTMLElement, bubble: HTMLElement, name: string, isPointing: boolean) {
+function placeTour(veil: HTMLElement, bubble: HTMLElement, name: string) {
   const target = find(name)
   const r = target?.getBoundingClientRect() ?? new DOMRect(innerWidth / 2, innerHeight / 2)
   const width = bubble.offsetWidth
   // the height it is growing to
   const height = contentOf(bubble).offsetHeight
-  if (!target || !isPointing) {
+  if (!target) {
     veil.style.clipPath = hole(r.x + r.width / 2, r.y + r.height / 2, 0, 0, 0)
     bubble.style.transform = `translate(${(innerWidth - width) / 2}px, ${(innerHeight - height) / 2}px)`
     return

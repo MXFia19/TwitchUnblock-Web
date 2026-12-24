@@ -810,6 +810,18 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
   @keyframes scroll-mask { from { opacity: 0; } }
 }
 
+/* avatar group hover (11). the neighbours follow without JS */
+.t-avatars > li { transition: transform 320ms cubic-bezier(0.34, 3.85, 0.64, 1); }
+@media (hover: hover) and (pointer: fine) {
+  .t-avatars:hover > li { transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1); }
+  .t-avatars > li:hover { transform: translateY(-4px) scale(1.05); }
+  .t-avatars > li:has(+ :hover), .t-avatars > :hover + li { transform: translateY(-1.8px); }
+  .t-avatars > li:has(+ * + :hover), .t-avatars > :hover + * + li { transform: translateY(-0.8px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .t-avatars > li { transition: none !important; transform: none !important; }
+}
+
 /* the logo's name (HomeLink.tsx) */
 /* only transforms: text moved by the layout jumps from pixel to pixel */
 .t-logo-name, header > [data-tour="search"], header nav[data-tour="browse"] { --name-move: 500ms cubic-bezier(0.45, 0.05, 0.15, 1); }

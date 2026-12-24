@@ -8,6 +8,7 @@ import { NotificationsDialog } from './components/NotificationsDialog'
 import { Sidebar } from './components/Sidebar'
 import { TabBar } from './components/TabBar'
 import { TopBar } from './components/TopBar'
+import { SupportDialog } from './components/SupportDialog'
 import { Tour } from './components/Tour'
 import { Watch } from './components/Watch'
 import { WatchClip } from './components/WatchClip'
@@ -89,6 +90,7 @@ export default function App() {
       <FeedbackDialog />
       <HiddenDialog />
       <BackupDialog />
+      <SupportDialog />
       <Tour />
       <WhatsNewDialog />
       <ConnectDialog />
