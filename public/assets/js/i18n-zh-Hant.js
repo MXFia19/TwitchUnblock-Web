@@ -423,6 +423,7 @@ export const ZH_HANT = {
   accent_orange: '橘色',
   accent_red: '紅色',
   accent_teal: '藍綠色',
+  background_theme: '背景', bg_auto: '自動', bg_dark: '深色', bg_oled: 'OLED 黑', bg_slate: '石板灰', bg_light: '亮色',
   drops_notice_title: '觀看 {m} 分鐘可獲得 {r}',
   drops_notice_ends: '至 {d} 止',
   drops_notice_details: '詳細資料',

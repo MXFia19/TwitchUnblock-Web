@@ -459,6 +459,7 @@ export const AR = {
   accent_orange: "برتقالي",
   accent_red: "أحمر",
   accent_teal: "أخضر مزرقّ",
+  background_theme: "الخلفية", bg_auto: "تلقائي", bg_dark: "داكن", bg_oled: "أسود OLED", bg_slate: "رمادي مزرق", bg_light: "فاتح",
   drops_notice_title: "شاهد لمدة {m} دقيقة للحصول على {r}",
   drops_notice_ends: "حتى {d}",
   drops_notice_details: "التفاصيل",

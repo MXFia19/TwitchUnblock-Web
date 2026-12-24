@@ -430,6 +430,7 @@ export const IT = {
   accent_orange: 'Arancione',
   accent_red: 'Rosso',
   accent_teal: 'Verde petrolio',
+  background_theme: 'Sfondo', bg_auto: 'Automatico', bg_dark: 'Scuro', bg_oled: 'Nero OLED', bg_slate: 'Ardesia', bg_light: 'Chiaro',
   drops_notice_title: 'Guarda per {m} min per ottenere {r}',
   drops_notice_ends: 'Fino a {d}',
   drops_notice_details: 'Dettagli',

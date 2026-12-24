@@ -413,6 +413,7 @@ export const RU = {
   fb_notif_reply: 'Ответ на ваше обращение', fb_notif_status: 'Статус вашего обращения изменился',
   appearance: 'Оформление', accent_color: 'Цвет акцента',
   accent_twitch: 'Фиолетовый Twitch', accent_blue: 'Синий', accent_green: 'Зелёный', accent_pink: 'Розовый', accent_orange: 'Оранжевый', accent_red: 'Красный', accent_teal: 'Бирюзовый',
+  background_theme: 'Фон', bg_auto: 'Автоматически', bg_dark: 'Тёмный', bg_oled: 'Чёрный OLED', bg_slate: 'Сланцевый', bg_light: 'Светлый',
   drops_notice_title: 'Смотрите {m} мин, чтобы получить {r}', drops_notice_ends: 'До {d}', drops_notice_details: 'Подробнее', drops_notice_more: '+{n} награды',
   chat_info_copy: 'Скопировать название', chat_info_insert: 'Добавить в сообщение', chat_info_badge: 'Значок',
   emote_src_twitch: 'Смайлик Twitch', emote_src_bttv_personal: 'BetterTTV · личный смайлик (Pro)',
