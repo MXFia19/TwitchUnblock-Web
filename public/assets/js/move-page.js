@@ -49,6 +49,12 @@ const TEXT = {
     received: '資料已收到，這個視窗即將關閉。',
     bad: '這個頁面會把你的資料從 TwitchUnblock 的一個網址轉到另一個，需要從網站開啟。',
   },
+  ar: {
+    waiting: 'جارٍ نقل بياناتك…',
+    sent: 'تم إرسال البيانات. ستُغلق هذه النافذة.',
+    received: 'تم استلام البيانات. ستُغلق هذه النافذة.',
+    bad: 'تنقل هذه الصفحة بياناتك من أحد عنواني TwitchUnblock إلى الآخر. تُفتح من الموقع.',
+  },
 }
 
 /** Langue du site si elle est rangée ici, sinon celle de l'appareil. */
