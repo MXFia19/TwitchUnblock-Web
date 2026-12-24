@@ -3,9 +3,11 @@ import { t, ui } from '../i18n'
 import { cn } from '../lib/cn'
 import { popoverDropdown } from '../lib/surface'
 import { retrySession, signIn, signOut, useSession } from '../session'
+import { isTv } from '../tv/remote'
 import { Avatar } from './Avatar'
 import { CountBadge } from './CountBadge'
 import { Icon } from './Icon'
+import { ProjectLinks } from './ProjectLinks'
 import { Settings } from './Settings'
 
 const MENU_ID = 'account-menu'
@@ -69,6 +71,7 @@ function AccountMenu({ login, avatar }: { login: string | null; avatar: string }
           <div className="overflow-y-auto overscroll-contain p-2"><Settings /></div>
           <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-2 bg-surface [-webkit-mask-image:linear-gradient(to_top,black,transparent)]" />
         </div>
+        {!isTv && <ProjectLinks className="flex justify-around border-t border-line p-2 lg:hidden" />}
         {login && (
           <div className="border-t border-line p-2">
             <button

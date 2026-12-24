@@ -1,9 +1,11 @@
 import { t, ui } from '../i18n'
 import { useMulti } from '../multi/engine-multi'
 import { PATHS } from '../router'
+import { isTv } from '../tv/remote'
 import { AccountButton } from './AccountButton'
 import { DownloadStatus } from './DownloadStatus'
 import { Logo } from './Logo'
+import { ProjectLinks } from './ProjectLinks'
 import { SearchBox } from './SearchBox'
 
 const nav = (videos: string[]) => [
@@ -36,6 +38,7 @@ export function TopBar({ current }: { current: string }) {
 
       <div className="flex shrink-0 items-center justify-end gap-1">
         <DownloadStatus />
+        {!isTv && <ProjectLinks className="mr-1 flex max-lg:hidden" />}
         <div data-tour="account" className="flex items-center gap-1"><AccountButton /></div>
       </div>
     </header>
