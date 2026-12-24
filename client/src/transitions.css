@@ -655,6 +655,7 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .side-puff, .side-dot { filter: none !important; transform: none !important; transition: opacity 150ms ease !important; }
+  .t-side .t-skel::before { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; transition: none !important; }
 }
 
 /* ── card resize (01): the chat slides out of the window ── */
