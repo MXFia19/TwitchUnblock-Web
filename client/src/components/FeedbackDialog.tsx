@@ -1,4 +1,3 @@
-import { AnimatePresence, motion, MotionConfig } from 'motion/react'
 import { useEffect, useId, useState, type ClipboardEvent, type FormEvent, type ReactNode } from 'react'
 import { clearErrors, errorLines } from '../../../public/assets/js/errlog.js'
 import { clearTrace, journalLines, scrub, setDetailed, traceCount } from '../../../public/assets/js/journal.js'
@@ -10,7 +9,6 @@ import {
 } from '../feedback'
 import type { IconName } from '../icons'
 import { lang, t, ui } from '../i18n'
-import { SLIDE } from '../lib/slide'
 import { cn } from '../lib/cn'
 import { hoverBackground } from '../lib/hoverBackground'
 import { useSession } from '../session'
@@ -19,6 +17,7 @@ import { Dialog } from './Dialog'
 import { Button } from './DownloadSetup'
 import { Icon } from './Icon'
 import { PillRadios } from './PillRadios'
+import { SlidePages } from './SlidePages'
 import { Toggle } from './Toggle'
 
 /** the engine's texts start with an emoji */
@@ -28,45 +27,20 @@ const when = (at: number) => new Date(at).toLocaleString(lang(), { day: 'numeric
 
 const DEPTH: Record<View['name'], number> = { form: 0, mine: 1, log: 1, thread: 2 }
 
-/** the button that opened a page leaves with the old one */
-const takeFocus = (page: HTMLElement | null) => { if (page?.closest('dialog')?.open) page.focus({ preventScroll: true }) }
-
 /** problems and ideas for the author, the ones sent and their replies */
 export function FeedbackDialog() {
   const { isOpen, opened, view, reports } = useFeedback()
-  const [last, setLast] = useState({ view, side: 1 })
-  // kept while rendering: the page that leaves needs it too
-  if (last.view !== view) setLast({ view, side: DEPTH[view.name] < DEPTH[last.view.name] ? -1 : 1 })
   const thread = view.name === 'thread' ? reports.find((r) => r.id === view.id) : undefined
   const title = { form: t('feedback_short'), mine: t('fb_mine'), log: t('errlog_title'), thread: thread ? kindLabel(thread.kind) : t('fb_mine') }[view.name]
   const back = view.name === 'form' ? undefined : () => show({ name: view.name === 'thread' ? 'mine' : 'form' })
   return (
     <Dialog isDrawer isOpen={isOpen} onClose={closeFeedback} title={title} subtitle={thread && statusLabel(thread.status)} onBack={back}>
-      {opened > 0 && (
-        <MotionConfig reducedMotion="user" transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}>
-          {/* a new key each time it opens: the first page does not slide */}
-          <div key={opened} className="relative">
-            <AnimatePresence initial={false} mode="popLayout" custom={last.side}>
-              <motion.div
-                key={view.name === 'thread' ? view.id : view.name}
-                ref={takeFocus}
-                tabIndex={-1}
-                custom={last.side}
-                variants={SLIDE}
-                initial="from"
-                animate="shown"
-                exit="to"
-                className="w-full pt-5 outline-none"
-              >
-                {view.name === 'form' && <Form />}
-                {view.name === 'mine' && <Mine />}
-                {view.name === 'log' && <Log />}
-                {thread && <Thread key={thread.id} report={thread} />}
-              </motion.div>
-            </AnimatePresence>
-          </div>
-        </MotionConfig>
-      )}
+      <SlidePages opened={opened} id={view.name === 'thread' ? view.id : view.name} depth={DEPTH[view.name]}>
+        {view.name === 'form' && <Form />}
+        {view.name === 'mine' && <Mine />}
+        {view.name === 'log' && <Log />}
+        {thread && <Thread key={thread.id} report={thread} />}
+      </SlidePages>
     </Dialog>
   )
 }
