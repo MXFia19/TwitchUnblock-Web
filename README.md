@@ -21,7 +21,7 @@
 </div>
 
 > [!NOTE]
-> **New address since 21 November 2026:** twitchunblock-web.pages.dev (twitchunblock.vercel.app is paused by Vercel).
+> **New address since 21 November 2026:** [twitchunblock-web.pages.dev](https://twitchunblock-web.pages.dev) (twitchunblock.vercel.app is paused by Vercel).
 
 ## Features
 
