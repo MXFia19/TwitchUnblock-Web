@@ -4,7 +4,7 @@
 
 # TwitchUnblock
 
-**Twitch lives and VODs in your browser: no subscription, nothing to install, and the real chat.**
+**Watch Twitch in your browser. No subscription, no install, same chat.**
 
 [![Open the website](https://shieldcn.dev/badge/Open%20the%20website-7c3aed.svg?size=lg&logo=lu:Play)](https://twitchunblock-web.pages.dev)
 
