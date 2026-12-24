@@ -15,6 +15,7 @@ import { qualityNote } from '../player/quality-note'
 import { rewindTo } from '../player/rewind'
 import { navigate, PATHS } from '../router'
 import { followSources, isProxyFirst } from '../sources'
+import { isTv } from '../tv/remote'
 import { countLive, countPlay } from '../usage'
 import { ChannelAbout } from './ChannelAbout'
 import { WatchFrame, type FrameControls, type Hosts } from './WatchFrame'
@@ -22,6 +23,7 @@ import { ClipButton } from './ClipButton'
 import { FollowButton } from './FollowButton'
 import { Viewers } from './Viewers'
 import { ShareButton } from './ShareButton'
+import { SubscribeLink } from './SubscribeLink'
 import { WatchHeader, WatchMessage } from './WatchParts'
 
 type Phase =
@@ -341,6 +343,7 @@ function LiveHeader({ info, followed }: { info: LiveInfo; followed: Async<Channe
       actions={(
         <>
           <FollowButton key={info.login} login={info.login} followed={followed} />
+          {info.hasSubs && !isTv && <SubscribeLink login={info.login} />}
           {s && <ClipButton login={info.login} />}
           <ShareButton path={PATHS.channel(info.login)} />
         </>
