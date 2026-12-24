@@ -27,6 +27,7 @@ export function chatMotion(root: HTMLElement, view: EngineChat) {
   const q = (sel: string) => root.querySelector<HTMLElement>(sel)!
   followHidden(q('.chat-rules'), 'toast')
   followHidden(q('.chat-info'), 'dropdown', 'bottom-center')
+  followHidden(q('.chat-suggest'), 'dropdown', 'bottom-left')
   emotePicker(q('.emote-picker'), q('.emote-tabs'), q('.emote-grid'), root.querySelector<HTMLInputElement>('.chat-input')!, chat)
   pinnedMessage(q('.chat-pinned'))
   notices(q('.chat-events'), q('.chat-drops'), chat)
