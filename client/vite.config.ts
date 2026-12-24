@@ -28,6 +28,7 @@ export default defineConfig(({ mode }) => ({
     emptyOutDir: false,
     copyPublicDir: false,
     chunkSizeWarningLimit: 1200,
+    license: { fileName: 'assets/app/LICENSES.md' },
     rollupOptions: {
       output: {
         entryFileNames: 'assets/app/[name].js',
