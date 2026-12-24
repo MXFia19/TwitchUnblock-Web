@@ -71,6 +71,8 @@
   /* dragging over the page selects nothing. fields work as usual */
   html { -webkit-user-select: none; user-select: none; }
   input, textarea { -webkit-user-select: text; user-select: text; }
+  /* what is left to copy by hand if the browser refuses */
+  pre, .toast { -webkit-user-select: text; user-select: text; }
 }
 
 /* press feedback */
