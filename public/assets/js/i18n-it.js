@@ -550,6 +550,8 @@ export const IT = {
   pts_streak: 'Trasmissioni consecutive · {n}',
   pts_claim: 'Riscatta il forziere bonus',
   chat_connecting: 'Connessione alla chat…',
+  auto_raid: 'Segui i raid',
+  hide_commands: 'Nascondi i comandi',
   pts_gain: '+{n} punti',
   pred_pending: 'Risultato in sospeso',
   pred_bet_tag: 'Fai un pronostico',

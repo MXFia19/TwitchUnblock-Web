@@ -581,6 +581,8 @@ export const AR = {
   pts_streak: "سلسلة المشاهدة: {n}",
   pts_claim: "المطالبة بصندوق المكافأة",
   chat_connecting: "جارٍ الاتصال بالدردشة…",
+  auto_raid: "متابعة الغارات",
+  hide_commands: "إخفاء الأوامر",
   pts_gain: "+{n} نقطة",
   pred_pending: "في انتظار النتيجة",
   pred_bet_tag: "التوقع",

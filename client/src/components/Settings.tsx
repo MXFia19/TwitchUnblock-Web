@@ -23,7 +23,7 @@ import { ThemeMenu } from './ThemeMenu'
 import { Toggle } from './Toggle'
 
 /** engine preferences (store.js) that can change here */
-type PrefKey = 'lowLatency' | 'clickPause' | 'bgDataSaver' | 'adBackup' | 'chatSync' | 'timestamps' | 'hideBots' | 'hideGiftSubs' | 'hideWatchStreaks' | 'plainHighlights' | 'showRecommendations' | 'syncSettings' | 'shareUsage' | 'higherQualities' | 'subAdFree'
+type PrefKey = 'lowLatency' | 'clickPause' | 'bgDataSaver' | 'adBackup' | 'vodProgress' | 'autoRaid' | 'hideCommands' | 'chatSync' | 'timestamps' | 'hideBots' | 'hideGiftSubs' | 'hideWatchStreaks' | 'plainHighlights' | 'showRecommendations' | 'syncSettings' | 'shareUsage' | 'higherQualities' | 'subAdFree'
 
 /** label is an i18n.js key */
 type Row = { key: PrefKey; label: string; icon: IconName }
@@ -34,9 +34,12 @@ const SWITCHES: Row[] = [
   { key: 'clickPause', label: 'click_pause', icon: 'circle-pause' },
   { key: 'bgDataSaver', label: 'bg_saver', icon: 'leaf' },
   { key: 'adBackup', label: 'ad_backup', icon: 'megaphone-off' },
+  { key: 'vodProgress', label: 'continue_watching', icon: 'history' },
+  { key: 'autoRaid', label: 'auto_raid', icon: 'signpost' },
   { key: 'chatSync', label: 'chat_sync', icon: 'refresh-cw' },
   { key: 'timestamps', label: 'timestamps', icon: 'clock' },
   { key: 'hideBots', label: 'hide_bots', icon: 'bot-off' },
+  { key: 'hideCommands', label: 'hide_commands', icon: 'terminal' },
   { key: 'hideGiftSubs', label: 'hide_gift_subs', icon: 'gift' },
   { key: 'hideWatchStreaks', label: 'hide_watch_streaks', icon: 'flame-off' },
   { key: 'plainHighlights', label: 'plain_highlights', icon: 'highlighter' },
