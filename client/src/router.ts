@@ -111,6 +111,7 @@ const draw = () => { for (const fn of listeners) fn() }
 const LAYOUTS: Partial<Record<Route['page'], string>> = { channel: 'watch', video: 'recording', clip: 'recording', videos: 'channel', clips: 'channel', schedule: 'channel' }
 const here = () => LAYOUTS[routeOf(new URL(location.href))?.page ?? 'home'] ?? ''
 let shown = here()
+let running: ViewTransition | null = null
 
 /** between a channel's pages, its photo and name travel to their new place. from one stream to
  *  another, the page slides (transitions.css) */
@@ -124,9 +125,10 @@ function notify() {
   const root = document.documentElement
   root.setAttribute('data-channel-move', isNextStream ? 'next' : 'within')
   const move = document.startViewTransition(() => flushSync(draw))
+  running = move
   // rejects when another one interrupts it
   move.ready.catch(() => {})
-  void move.finished.finally(() => root.removeAttribute('data-channel-move'))
+  void move.finished.finally(() => { if (running === move) root.removeAttribute('data-channel-move') })
 }
 const subscribe = (fn: () => void) => {
   listeners.add(fn)
