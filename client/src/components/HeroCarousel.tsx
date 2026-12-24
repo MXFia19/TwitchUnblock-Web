@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type RefObject } from 'react'
+import { icon } from '../../../public/assets/js/util.js'
 import { startPreview, stopPreview, type Stream } from '../engine'
 import { t, ui } from '../i18n'
+import { iconSwap } from '../lib/iconSwap'
 import { PATHS } from '../router'
 import { Avatar } from './Avatar'
 import { Icon } from './Icon'
@@ -165,13 +167,21 @@ function StreamInfo({ stream: s }: { stream: Stream }) {
   )
 }
 
+const soundIcon = (isOn: boolean) => icon(isOn ? 'volume' : 'mute', 20)
+
+/** the engine only says if it is pressed */
+function followSound(button: HTMLButtonElement | null) {
+  if (!button) return
+  iconSwap(button)
+  const observer = new MutationObserver(() => { button.innerHTML = soundIcon(button.ariaPressed === 'true') })
+  observer.observe(button, { attributes: true, attributeFilter: ['aria-pressed'] })
+  return () => observer.disconnect()
+}
+
 /** the engine (chanpreview.js) shows it and toggles the sound */
 function SoundButton() {
   return (
-    <button type="button" hidden className="hero-sound press absolute left-3 top-[calc(var(--card)*9/16-3.25rem)] grid size-10 place-items-center rounded-full bg-black/60 text-white hover:bg-black/80">
-      <Icon name="volume-x" className="is-muted" />
-      <Icon name="volume" className="is-on" />
-    </button>
+    <button ref={followSound} dangerouslySetInnerHTML={{ __html: soundIcon(false) }} type="button" hidden className="hero-sound press absolute left-3 top-[calc(var(--card)*9/16-3.25rem)] grid size-10 place-items-center rounded-full bg-black/60 text-white *:[grid-area:1/1] hover:bg-black/80" />
   )
 }
 

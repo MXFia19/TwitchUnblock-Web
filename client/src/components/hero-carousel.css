@@ -62,7 +62,6 @@
 
 /* chanpreview.js shows it once the video starts */
 .hero-sound[hidden] { display: none; }
-.hero-sound[aria-pressed='true'] .is-muted, .hero-sound:not([aria-pressed='true']) .is-on { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .hero-slide, .hero-slide::after, .hero-badge, .hero-panel { transition: none; }
