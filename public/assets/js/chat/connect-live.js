@@ -525,8 +525,10 @@ export class ConnectLive {
     rw.loading = true
     this.renderRewards()
     try {
-      const d = isPublic ? await this.fetchLook() ?? this.look : await this.connect.request('rewards.get', { channel: this.channel })
+      const [d, look] = await Promise.all(isPublic ? [this.fetchLook().then((x) => x ?? this.look)]
+        : [this.connect.request('rewards.get', { channel: this.channel }), this.look ?? this.fetchLook().catch(() => null)])
       if (gen !== this.gen || this.rw !== rw || this.rewardsPublic !== isPublic) return
+      if (look) this.look = look
       this.rewards = isPublic ? d.rewards : this.withTwitchOnly(d.rewards)
       if (d.balance != null) this.setBalance(d.balance)
       rw.error = ''
@@ -557,7 +559,8 @@ export class ConnectLive {
     if (r.paused) return t('reward_paused')
     // Avant le stock : Twitch dit « épuisée » pendant une recharge.
     if (r.cooldownEndsAt && r.cooldownEndsAt > now) return t('reward_cooldown', { t: formatClock((r.cooldownEndsAt - now) / 1000) })
-    if (!r.inStock) return t('reward_out')
+    // Recharge finie depuis la lecture : de nouveau en stock.
+    if (!r.inStock && !r.cooldownEndsAt) return t('reward_out')
     if (bal != null && bal < r.cost) return t('reward_need', { n: fmt(r.cost - bal) })
     return ''
   }
@@ -613,11 +616,13 @@ export class ConnectLive {
           </${tag}>`
         }).join('') : `<p class="muted small">${esc(t('rewards_empty'))}</p>`)
     }
+    const top = r ? 0 : $('.cx-rw-list', box)?.scrollTop ?? 0
     box.innerHTML = `<div class="bot-cmds-head">${icon('gift', 16)}<b>${esc(t('rewards_title'))}</b>
         ${bal != null ? `<span class="cx-rw-bal">${icon('points', 12)}<span>${esc(fmt(bal))}</span></span>` : ''}
         <button class="icon-btn xs" type="button" data-cx-close aria-label="${esc(t('close'))}" title="${esc(t('close'))}">${icon('x', 16)}</button></div>
       <div class="bot-cmds-list cx-rw-list">${body}</div>
       ${this.canInvite() ? `<div class="cx-rw-foot"><button class="btn primary sm full" type="button" data-cx-connect>${esc(t('pts_use'))}</button></div>` : ''}`
+    $('.cx-rw-list', box).scrollTop = top
     // Recharges : le temps restant suit, tant que la liste est affichée.
     clearInterval(this.rwTimer)
     this.rwTimer = null

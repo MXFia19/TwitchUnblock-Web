@@ -424,6 +424,7 @@ export function normRewards(d) {
   const rewards = []
   for (const r of d.rewards.slice(0, 100)) {
     if (!isObj(r) || !ident(r.id) || count(r.cost) === null) return null
+    const ends = time(r.cooldownEndsAt)
     if (['requiresInput', 'enabled', 'paused', 'inStock'].some((k) => typeof r[k] !== 'boolean')) return null
     rewards.push({
       id: r.id,
@@ -434,7 +435,7 @@ export function normRewards(d) {
       enabled: r.enabled,
       paused: r.paused,
       inStock: r.inStock,
-      cooldownEndsAt: time(r.cooldownEndsAt),
+      cooldownEndsAt: ends > Date.now() ? ends : null,
       color: color(r.color),
       imageUrl: httpsUrl(r.imageUrl),
     })
