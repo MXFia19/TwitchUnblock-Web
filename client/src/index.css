@@ -2,6 +2,7 @@
 @layer surface-keep;
 @import "tailwindcss";
 @import "./engine-tokens.css";
+@import "./themes.css";
 
 @font-face {
   font-family: "Allo";
@@ -10,39 +11,39 @@
   font-display: swap;
 }
 
-/* near-black with a violet tint, and one strong violet */
+/* near-black tinted by the accent (--hue), and one strong violet. themes.css changes them */
 @theme {
   --font-sans: "Allo", ui-sans-serif, system-ui, sans-serif;
 
-  --color-bg: #0f0c16;
-  --color-panel: #17131f;
-  --color-surface: #1f1a29;
-  --color-raised: #2a2436;
+  --color-bg: oklch(0.163 0.021 var(--hue));
+  --color-panel: oklch(0.198 0.024 var(--hue));
+  --color-surface: oklch(0.231 0.029 var(--hue));
+  --color-raised: oklch(0.275 0.034 var(--hue));
   --color-line: rgb(255 255 255 / 0.08);
   --color-line-strong: rgb(255 255 255 / 0.16);
-  --color-fg: #f3f0f8;
-  --color-muted: #a8a1b6;
-  --color-subtle: #7d768a;
+  --color-fg: oklch(0.96 0.011 var(--hue));
+  --color-muted: oklch(0.722 0.031 var(--hue));
+  --color-subtle: oklch(0.579 0.031 var(--hue));
   --color-accent: #7c4ddf;
-  --color-accent-hi: #8d62ec;
+  --color-accent-hi: var(--accent-light);
   --color-accent-fg: #ffffff;
   --color-live: #eb0400;
 
   /* for floating surfaces. Tailwind's shadows vanish on dark */
-  --shadow-float: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.35);
+  --shadow-float: 0 1px 2px rgb(0 0 0 / var(--shade-near)), 0 8px 24px rgb(0 0 0 / var(--shade-far));
 
   /* depth: outer ring, shadow, inner light on top and a soft glow from the edge. violet for
      buttons, grey for fields */
   --shadow-depth:
-    0 0 0 1px var(--color-accent), 0 3px 6px rgb(0 0 0 / 0.3),
+    0 0 0 1px var(--color-accent), 0 3px 6px rgb(0 0 0 / var(--shade-lift)),
     inset 0 1px 0 rgb(255 255 255 / 0.25), inset 0 0 0 1px rgb(255 255 255 / 0.2),
     inset 0 0 6px 2px rgb(255 255 255 / 0.24);
   --shadow-field:
-    0 0 0 1px var(--color-surface), 0 3px 6px rgb(0 0 0 / 0.3),
+    0 0 0 1px var(--field-edge), 0 3px 6px rgb(0 0 0 / var(--shade-lift)),
     inset 0 1px 0 rgb(255 255 255 / 0.1), inset 0 0 0 1px rgb(255 255 255 / 0.09),
     inset 0 0 6px 2px rgb(255 255 255 / 0.04);
   --shadow-field-focus:
-    0 0 0 1px var(--color-accent-hi), 0 0 0 4px rgb(124 77 223 / 0.25),
+    0 0 0 1px var(--color-accent-hi), 0 0 0 4px color-mix(in srgb, var(--color-accent) 25%, transparent),
     inset 0 1px 0 rgb(255 255 255 / 0.1), inset 0 0 0 1px rgb(255 255 255 / 0.09),
     inset 0 0 6px 2px rgb(255 255 255 / 0.04);
 
@@ -75,7 +76,7 @@
 .press:active { transform: scale(0.96); }
 
 /* subtle edge, so dark images do not melt into the background */
-.img-edge { outline: 1px solid rgb(255 255 255 / 0.1); outline-offset: -1px; }
+.img-edge { outline: 1px solid rgb(var(--tint) / 0.1); outline-offset: -1px; }
 
 @media (prefers-reduced-motion: reduce) {
   .press:active { transform: none; }
