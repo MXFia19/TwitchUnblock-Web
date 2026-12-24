@@ -1592,6 +1592,7 @@ export class ChatView {
           for (const m of [...this.past, ...this.messages, ...this.queue, ...this.delayed.map((d) => d.msg)]) m.isDeleted = true
           for (const n of this.el.list.querySelectorAll('.msg:not(.sys)')) n.classList.add('deleted')
           for (const d of this.delayed.splice(0)) this.enqueue(d.msg)
+          this.redrawCard()
           this.enqueue(systemMessage(t('chat_cleared')))
         } else {
           this.clearList()
@@ -1662,6 +1663,7 @@ export class ChatView {
     this.past = []
     this.queue = []
     this.el.list.replaceChildren()
+    this.redrawCard()
     this.stick = true
     this.pending = 0
     this.el.resume.hidden = true
@@ -1675,6 +1677,7 @@ export class ChatView {
     // Pas encore affiché : retiré de la file aussi.
     this.queue = (this.queue ?? []).filter((m) => m.id !== id)
     this.delayed = this.delayed.filter((d) => d.msg.id !== id)
+    this.redrawCard()
   }
 
   setStatus(state) {
@@ -1758,7 +1761,11 @@ export class ChatView {
    *  on les regroupe par image pour ne recalculer la mise en page qu'une fois. */
   enqueue(msg) {
     this.queue.push(msg)
-    if (this.queue.length > QUEUE_MAX) this.shelve(this.queue.splice(0, this.queue.length - QUEUE_MAX))
+    if (this.queue.length > QUEUE_MAX) {
+      const out = this.queue.splice(0, this.queue.length - QUEUE_MAX)
+      this.shelve(out)
+      this.addToCard(out)
+    }
     if (!this.frame) this.frame = requestAnimationFrame(() => this.flush())
   }
 
@@ -1784,7 +1791,7 @@ export class ChatView {
     const conv = this.conv
     if (conv && !this.el.card.hidden && batch.some((m) => m.replyThreadId === conv.rootId || m.replyParentId === conv.rootId)) this.renderConversation()
     if (this.messages.length > MAX_NODES * 2) this.shelve(this.messages.splice(0, this.messages.length - MAX_NODES * 2))
-    this.addToCard(batch)
+    this.addToCard(all)
     this.el.list.appendChild(frag)
 
     const extra = this.el.list.childElementCount - MAX_NODES
@@ -1836,6 +1843,7 @@ export class ChatView {
     frag.appendChild(sep)
     this.el.list.prepend(frag)
     this.messages.unshift(...fresh)
+    this.redrawCard()
     if (this.stick) this.scrollToBottom()
   }
 
@@ -1948,7 +1956,9 @@ export class ChatView {
       if (this.o.prefs.keepDeleted) n.classList.add('deleted')
       else n.remove()
     }
-    for (const m of [...this.past, ...this.messages]) if (id ? m.id === id : m.userName === user) m.isDeleted = true
+    const hit = [...this.past, ...this.messages].filter((m) => (id ? m.id === id : m.userName === user))
+    for (const m of hit) m.isDeleted = true
+    if (hit.some((m) => m.userName === this.cardList()?.login)) this.redrawCard()
   }
 
   // ── Défilement ─────────────────────────────────────────────────────────
@@ -2627,9 +2637,18 @@ export class ChatView {
     if (atBottom) list.scrollTop = list.scrollHeight
   }
 
+  /** Fiche ouverte : sa liste refaite, sans bouger par rapport au bas. */
+  redrawCard() {
+    const open = this.cardList()
+    if (!open) return
+    const { login, list } = open
+    const fromBottom = list.scrollHeight - list.scrollTop
+    list.innerHTML = this.cardRows(this.messagesOf(login), this.el.card.dataset.msg)
+    list.scrollTop = list.scrollHeight - fromBottom
+  }
+
   /** Première fiche ouverte depuis la connexion : tout ce que garde le
-   *  service d'historique, au lieu des dernières lignes lues à l'ouverture.
-   *  La liste ne bouge pas : ils arrivent au-dessus. */
+   *  service d'historique, au lieu des dernières lignes lues à l'ouverture. */
   async loadPast() {
     const { client } = this
     if (this.mode !== 'live' || !client || this.pastOf === client || !this.o.prefs.loadHistory) return
@@ -2640,12 +2659,7 @@ export class ChatView {
     const known = new Set([...this.past, ...this.messages, ...this.queue, ...this.delayed.map((d) => d.msg)].map((m) => m.id))
     const older = recent.filter((m) => !known.has(m.id) && (this.o.prefs.keepDeleted || !m.isDeleted) && !this.isFiltered(m))
     this.past.unshift(...older)
-    const open = this.cardList()
-    if (!open) return
-    const { login, list } = open
-    const fromBottom = list.scrollHeight - list.scrollTop
-    list.insertAdjacentHTML('afterbegin', this.cardRows(older.filter((m) => m.userName === login && m.tokens.length)))
-    list.scrollTop = list.scrollHeight - fromBottom
+    this.redrawCard()
   }
 
   /** Filtres du chat (réglages) : utilisateurs masqués, bots, commandes,
