@@ -2,8 +2,9 @@ import { useRef, type MouseEvent } from 'react'
 import type { IconName } from '../icons'
 import { cn } from '../lib/cn'
 import { Icon } from './Icon'
+import { LiveNumber } from './LiveNumber'
 
-type Props = { name: string; label: string; options: { id: string; label: string; icon?: IconName }[]; value: string; onChange: (id: string) => void; isSmall?: boolean }
+type Props = { name: string; label: string; options: { id: string; label: string; icon?: IconName; count?: number }[]; value: string; onChange: (id: string) => void; isSmall?: boolean }
 
 export function PillRadios({ name, label, options, value, onChange, isSmall }: Props) {
   const isPointer = useRef(false)
@@ -26,6 +27,7 @@ export function PillRadios({ name, label, options, value, onChange, isSmall }: P
             <input type="radio" name={name} value={o.id} checked={o.id === value} onChange={() => onChange(o.id)} onClick={letGo} className="sr-only" />
             {o.icon && <Icon name={o.icon} className="size-[18px] shrink-0" />}
             <span className="truncate">{o.label}</span>
+            {o.count !== undefined && <span className="tabular-nums text-subtle"><LiveNumber value={o.count} isFull /></span>}
           </label>
         ))}
       </div>

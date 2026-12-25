@@ -7,6 +7,7 @@ import { agoLabel, capitalize, liveFor, viewersLabel } from '../lib/format'
 import { hoverBackground } from '../lib/hoverBackground'
 import { useViewers } from '../lib/viewers'
 import { t, ui, useLang } from '../i18n'
+import { isKick } from '../kick'
 import { PATHS } from '../router'
 import { usePinned } from '../lists'
 import { useRecs } from '../recs'
@@ -14,17 +15,21 @@ import { Avatar } from './Avatar'
 import { PinButton } from './CardButtons'
 import { LiveTime } from './LiveTime'
 import { PinMark } from './PinMark'
+import { KickMark } from './SiteMark'
 import { Viewers } from './Viewers'
 
 type Props = {
+  /** Kick's included */
   channels: Async<Channel[]>
+  twitch: Async<Channel[]>
+  hasKickFailed: boolean
   login: string | null
   isCollapsed: boolean
   onToggle: () => void
 }
 
 // the panel is two halves: lib/foldSidebar.ts slides the right one
-export function Sidebar({ channels, login, isCollapsed, onToggle }: Props) {
+export function Sidebar({ channels, twitch, hasKickFailed, login, isCollapsed, onToggle }: Props) {
   const isLoading = channels.status === 'loading'
   return (
     <div
@@ -71,7 +76,7 @@ export function Sidebar({ channels, login, isCollapsed, onToggle }: Props) {
             <SkeletonRows />
           </ul>
           <ul ref={slideBackground} data-moves aria-busy={isLoading} className="t-skel-content isolate overflow-x-clip overflow-y-auto overscroll-contain px-2 pb-4 pt-1">
-            {!isLoading && <SidebarBody channels={channels} login={login} />}
+            {!isLoading && <SidebarBody channels={channels} twitch={twitch} hasKickFailed={hasKickFailed} login={login} />}
           </ul>
           <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-4 bg-panel [-webkit-mask-image:linear-gradient(to_top,black,transparent)]" />
         </div>
@@ -122,17 +127,18 @@ function SkeletonRows() {
   ))
 }
 
-const SidebarBody = memo(function SidebarBody({ channels, login }: Pick<Props, 'channels' | 'login'>) {
+const SidebarBody = memo(function SidebarBody({ channels, twitch, hasKickFailed, login }: Pick<Props, 'channels' | 'twitch' | 'hasKickFailed' | 'login'>) {
   useLang()
   if (channels.status === 'loading') return null
   if (channels.status === 'error') {
     return <Note>{ui('loadFailed')}</Note>
   }
+  const hasFailed = hasKickFailed || twitch.status === 'error'
   if (!channels.data.length) {
     return (
       <>
-        <Note>{ui('noFollowed')}</Note>
-        <Recommended channels={channels} login={login} />
+        <Note>{ui(hasFailed ? 'loadFailed' : 'noFollowed')}</Note>
+        <Recommended channels={twitch} login={login} />
       </>
     )
   }
@@ -142,8 +148,9 @@ const SidebarBody = memo(function SidebarBody({ channels, login }: Pick<Props, '
   const row = (c: Channel) => <ChannelRow key={c.login} channel={c} button={<PinButton isQuiet login={c.login} name={c.name} className={ROW_BUTTON} />} />
   return (
     <>
+      {hasFailed && <Note>{ui('loadFailed')}</Note>}
       {channels.data.slice(0, live).map(row)}
-      <Recommended channels={channels} login={login} />
+      <Recommended channels={twitch} login={login} />
       {firstOffline >= 0 && <Label>{t('offline_channels')}</Label>}
       {channels.data.slice(live).map(row)}
     </>
@@ -247,6 +254,7 @@ function RowText({ channel: c, viewers, hasTime, hasButton }: { channel: Channel
       <span className="min-w-0 flex-1">
         <span className={cn('flex items-center gap-1.5 text-sm font-medium', !s && 'text-muted')}>
           <span className="truncate">{c.name}</span>
+          {isKick(c.login) && <KickMark className="size-3" />}
           <PinMark isOn={isPinned} className={cn('size-3 text-subtle', !isPinned && '-mr-4.5')} />
         </span>
         <span className="block truncate text-xs text-subtle">{s ? s.game || t('live_now') : c.lastEnd ? capitalize(agoLabel(c.lastEnd)) : t('offline')}</span>

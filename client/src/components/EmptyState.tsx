@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import type { IconName } from '../icons'
 import { Icon } from './Icon'
 
-type Props = { icon?: IconName; art?: ReactNode; title: string; link: { href: string; label: string } }
+type Props = { icon?: IconName; art?: ReactNode; title: string; link?: { href: string; label: string } }
 
 export function EmptyState({ icon, art, title, link }: Props) {
   return (
@@ -14,7 +14,7 @@ export function EmptyState({ icon, art, title, link }: Props) {
         </span>
       )}
       <p className="mt-4 text-balance font-medium">{title}</p>
-      <a href={link.href} className="press mt-5 inline-flex rounded-full bg-surface px-4 py-1.5 text-sm font-medium shadow-field hover:bg-raised">{link.label}</a>
+      {link && <a href={link.href} className="press mt-5 inline-flex rounded-full bg-surface px-4 py-1.5 text-sm font-medium shadow-field hover:bg-raised">{link.label}</a>}
     </div>
   )
 }

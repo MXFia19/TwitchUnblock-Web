@@ -885,3 +885,8 @@ header > [data-tour="search"] { transition: transform var(--name-move), box-shad
 @media (hover: hover) and (pointer: fine) {
   .watch-frame:not(:hover, :focus-within) > .frame-tools { opacity: 0; }
 }
+
+.kick-mark, .site-dot { color: #53fc18; }
+:root[data-bg='light'] .kick-mark { color: #1c8a00; }
+.site-dot { background: currentColor; }
+.site-dot[data-site='Twitch'] { color: #9146ff; }
