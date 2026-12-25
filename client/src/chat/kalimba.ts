@@ -2,7 +2,7 @@ const RATE = 44100
 const HZ = 587
 const NOTE_S = 0.7
 const ROOM_S = 0.5
-const VOLUME = 0.17
+const VOLUME = 0.34
 
 /** one note of a kalimba in a small room, ready to play */
 export function kalimba() {

@@ -1,0 +1,19 @@
+.mention-volume {
+  --side: right;
+  height: 1.5rem; margin: 0; appearance: none; background: none; outline: none; cursor: pointer;
+}
+.mention-volume:dir(rtl) { --side: left; }
+.mention-volume::-webkit-slider-runnable-track {
+  height: 6px; border-radius: 3px;
+  background: linear-gradient(to var(--side), var(--color-accent) calc(var(--at) * 100%), var(--color-line-strong) 0);
+}
+.mention-volume::-webkit-slider-thumb {
+  appearance: none; width: 18px; height: 18px; margin-top: -6px; border: 0; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+}
+.mention-volume::-moz-range-track { height: 6px; border-radius: 3px; background: var(--color-line-strong); }
+.mention-volume::-moz-range-progress { height: 6px; border-radius: 3px; background: var(--color-accent); }
+.mention-volume::-moz-range-thumb {
+  width: 18px; height: 18px; border: 0; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+}

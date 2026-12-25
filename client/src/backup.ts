@@ -37,6 +37,7 @@ export const SETTINGS: typeof SHARED = {
   audioCompressor: bool,
   liveProgress: bool,
   mentionSound: bool,
+  mentionVolume: (v) => (typeof v === 'number' && v >= 0 && v <= 1 ? v : undefined),
   groupMessages: bool,
   chatImages: bool,
   showRecommendations: bool,

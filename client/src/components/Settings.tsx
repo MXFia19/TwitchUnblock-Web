@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { openBackup } from '../backup'
 import { applyChatPrefs } from '../chat/engine-chat'
-import { playMention } from '../chat/mention-sound'
+import { previewMention } from '../chat/mention-sound'
 import { playerPrefs, subscribePrefs } from '../engine'
 import { canInstall, openConnect, useConnect } from '../connect'
 import { openFeedback, useUnread } from '../feedback'
@@ -19,6 +19,7 @@ import { Icon } from './Icon'
 import { openSources } from '../sources'
 import { HeaderMenu } from './HeaderMenu'
 import { LanguageMenu } from './LanguageMenu'
+import { MentionMenu } from './MentionMenu'
 import { SharedLayoutBg } from './SharedLayoutBg'
 import { ThemeMenu } from './ThemeMenu'
 import { Toggle } from './Toggle'
@@ -63,11 +64,11 @@ export function Settings() {
     <SharedLayoutBg data-tip-side="left">
       {/* phones have no sidebar */}
       {SWITCHES.map((r) => <div key={r.key} className={r.key === 'sidebarTime' ? 'max-md:hidden' : undefined}><PrefSwitch row={r} /></div>)}
-      {isSignedIn && <div key="mention"><PrefSwitch row={MENTION} onChange={(isOn) => { if (isOn) playMention() }} /></div>}
       {isSignedIn && <div key="sync"><PrefSwitch row={SYNC} onChange={(isOn) => { if (isOn) syncSettings({ isPull: true }) }} /></div>}
       <div key="usage"><PrefSwitch row={USAGE} onChange={onShareUsage} /></div>
       {line('menus')}
       <div key="theme"><ThemeMenu /></div>
+      {isSignedIn && <div key="mention">{isTv ? <MentionSwitch /> : <MentionMenu><MentionSwitch /></MentionMenu>}</div>}
       {!isTv && <div key="header"><HeaderMenu /></div>}
       <div key="language"><LanguageMenu /></div>
       {line('windows')}
@@ -82,6 +83,8 @@ export function Settings() {
     </SharedLayoutBg>
   )
 }
+
+const MentionSwitch = () => <PrefSwitch row={MENTION} onChange={(isOn) => { if (isOn) previewMention() }} />
 
 const HINTS = { lowLatency: 'lowLatencySub', bgDataSaver: 'bgSaverSub', adBackup: 'adBackupSub', chatSync: 'chatSyncSub', syncSettings: 'syncSettingsSub', shareUsage: 'shareUsageSub', higherQualities: 'higherQualitiesSub', subAdFree: 'subAdFreeSub', groupMessages: 'groupMessagesSub', chatImages: 'chatImagesSub' } as const
 // what leaves the device has to be readable without a mouse too
