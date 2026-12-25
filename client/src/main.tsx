@@ -14,6 +14,7 @@ import { startMulti } from './multi/engine-multi'
 import { startKeeping } from './lib/keep'
 import { adoptEngineToast } from './lib/surface'
 import { startTooltips } from './lib/tooltip'
+import { startAhead } from './ahead'
 import { startNews } from './news'
 import { startProgressSync } from './progress-sync'
 import { openNotification, startPush } from './push'
@@ -36,6 +37,7 @@ adoptEngineToast()
 startTooltips()
 startRouter()
 startKeeping()
+startAhead()
 followOtherTabs()
 startMulti()
 startSettingsSync()
