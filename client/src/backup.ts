@@ -38,6 +38,7 @@ export const SETTINGS: typeof SHARED = {
   liveProgress: bool,
   mentionSound: bool,
   showRecommendations: bool,
+  sidebarTime: bool,
   followSort: (v) => FOLLOW_SORTS.find((s) => s === v),
   themeAccent: (v) => ACCENTS.find((a) => a === v),
   hiddenHeader: list(LINKS.length, (s) => LINKS.find((l) => l.id === s)?.id ?? null),

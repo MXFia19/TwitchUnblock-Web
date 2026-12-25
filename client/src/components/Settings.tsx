@@ -23,7 +23,7 @@ import { SharedLayoutBg } from './SharedLayoutBg'
 import { ThemeMenu } from './ThemeMenu'
 import { Toggle } from './Toggle'
 
-type PrefKey = 'lowLatency' | 'clickPause' | 'bgDataSaver' | 'adBackup' | 'vodProgress' | 'autoRaid' | 'hideCommands' | 'chatSync' | 'timestamps' | 'hideBots' | 'hideGiftSubs' | 'hideWatchStreaks' | 'plainHighlights' | 'showRecommendations' | 'syncSettings' | 'shareUsage' | 'higherQualities' | 'subAdFree' | 'mentionSound'
+type PrefKey = 'lowLatency' | 'clickPause' | 'bgDataSaver' | 'adBackup' | 'vodProgress' | 'autoRaid' | 'hideCommands' | 'chatSync' | 'timestamps' | 'hideBots' | 'hideGiftSubs' | 'hideWatchStreaks' | 'plainHighlights' | 'showRecommendations' | 'syncSettings' | 'shareUsage' | 'higherQualities' | 'subAdFree' | 'mentionSound' | 'sidebarTime'
 
 type Row = { key: PrefKey; label: string; icon: IconName }
 
@@ -42,6 +42,7 @@ const SWITCHES: Row[] = [
   { key: 'hideWatchStreaks', label: 'hide_watch_streaks', icon: 'flame-off' },
   { key: 'plainHighlights', label: 'plain_highlights', icon: 'highlighter' },
   { key: 'showRecommendations', label: 'recs_setting', icon: 'compass' },
+  { key: 'sidebarTime', label: 'sidebarTime', icon: 'timer' },
 ]
 const SYNC: Row = { key: 'syncSettings', label: 'sync_settings', icon: 'cloud-check' }
 const USAGE: Row = { key: 'shareUsage', label: 'share_usage', icon: 'chart-column' }
@@ -58,7 +59,8 @@ export function Settings() {
   const hasConnect = canInstall || availability === 'on' || availability === 'off'
   return (
     <SharedLayoutBg data-tip-side="left">
-      {SWITCHES.map((r) => <div key={r.key}><PrefSwitch row={r} /></div>)}
+      {/* phones have no sidebar */}
+      {SWITCHES.map((r) => <div key={r.key} className={r.key === 'sidebarTime' ? 'max-md:hidden' : undefined}><PrefSwitch row={r} /></div>)}
       {isSignedIn && <div key="mention"><PrefSwitch row={MENTION} onChange={(isOn) => { if (isOn) playMention() }} /></div>}
       {isSignedIn && <div key="sync"><PrefSwitch row={SYNC} onChange={(isOn) => { if (isOn) syncSettings({ isPull: true }) }} /></div>}
       <div key="usage"><PrefSwitch row={USAGE} onChange={onShareUsage} /></div>
@@ -107,7 +109,7 @@ export function PrefSwitch({ row, onChange }: { row: Row; onChange?: (isOn: bool
     >
       <Icon name={row.icon} className="size-[18px] text-muted" />
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium">{row.key === 'adBackup' || row.key === 'mentionSound' ? ui(row.key) : t(row.label)}</span>
+        <span className="block text-sm font-medium">{row.key === 'adBackup' || row.key === 'mentionSound' || row.key === 'sidebarTime' ? ui(row.key) : t(row.label)}</span>
         {LEAVES_DEVICE.includes(row.key) && <span className="mt-0.5 hidden text-pretty text-xs text-muted pointer-coarse:block">{hint}</span>}
       </span>
       <Toggle isOn={isOn} />

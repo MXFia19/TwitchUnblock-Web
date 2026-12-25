@@ -1,9 +1,9 @@
 import { AnimatePresence, motion, MotionConfig } from 'motion/react'
 import { memo, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { knownChannel, subscribeKnown, type Channel, type Stream } from '../engine'
+import { knownChannel, playerPrefs, subscribeKnown, subscribePrefs, type Channel, type Stream } from '../engine'
 import type { Async } from '../lib/useAsync'
 import { cn } from '../lib/cn'
-import { agoLabel, capitalize, viewersLabel } from '../lib/format'
+import { agoLabel, capitalize, liveFor, viewersLabel } from '../lib/format'
 import { hoverBackground } from '../lib/hoverBackground'
 import { useViewers } from '../lib/viewers'
 import { t, ui, useLang } from '../i18n'
@@ -12,6 +12,7 @@ import { usePinned } from '../lists'
 import { useRecs } from '../recs'
 import { Avatar } from './Avatar'
 import { PinButton } from './CardButtons'
+import { LiveTime } from './LiveTime'
 import { PinMark } from './PinMark'
 import { Viewers } from './Viewers'
 
@@ -99,8 +100,11 @@ function PanelIcon() {
 const ROW_PX = 52
 const SKELETON_ROWS = Math.ceil(Math.max(screen.height, innerHeight) / ROW_PX)
 
+const useTimeOn = () => useSyncExternalStore(subscribePrefs, () => playerPrefs().prefs.sidebarTime !== false)
+
 // same measures as ChannelRow
 function SkeletonRows() {
+  const isTimeOn = useTimeOn()
   return Array.from({ length: SKELETON_ROWS }, (_, i) => (
     <li key={i} className={ROW}>
       <span className="size-8 shrink-0 rounded-full bg-raised" />
@@ -109,7 +113,10 @@ function SkeletonRows() {
           <span className="block h-5 py-1"><span className="block h-full w-3/4 rounded bg-raised" /></span>
           <span className="block h-4 py-1"><span className="block h-full w-1/2 rounded bg-raised" /></span>
         </span>
-        <span className="h-2 w-9 rounded bg-raised" />
+        <span className="flex w-9 flex-col gap-2.5">
+          <span className="h-2 rounded bg-raised" />
+          {isTimeOn && <span className="h-2 rounded bg-raised" />}
+        </span>
       </span>
     </li>
   ))
@@ -206,6 +213,9 @@ const ROW_BUTTON = cn('inset-y-0 right-2 my-auto pointer-coarse:hidden', WHEN_CO
 function ChannelRow({ channel: c, button }: { channel: Channel; button?: ReactNode }) {
   const s = c.stream
   const viewers = useViewers(c.login, s?.viewers ?? 0)
+  const isTimeOn = useTimeOn()
+  // isolated, or an Arabic line would split its digits
+  const time = isTimeOn && s?.startedAt && `\u2066${liveFor(s.startedAt)}\u2069`
   return (
     // rows off screen are not painted, so hundreds can collapse at once
     <li className="group/item relative [contain-intrinsic-height:52px] [content-visibility:auto]">
@@ -213,7 +223,7 @@ function ChannelRow({ channel: c, button }: { channel: Channel; button?: ReactNo
         href={PATHS.channel(c.login)}
         title={s?.title || c.name}
         data-tip-head={s ? [c.name, s.game].filter(Boolean).join(' · ') : undefined}
-        data-tip-foot={s ? `${t('live_now')} | ${viewersLabel(viewers)}` : undefined}
+        data-tip-foot={s ? [t('live_now'), time, viewersLabel(viewers)].filter(Boolean).join(' | ') : undefined}
         className={ROW}
       >
         <span className="relative shrink-0">
@@ -221,7 +231,7 @@ function ChannelRow({ channel: c, button }: { channel: Channel; button?: ReactNo
           {s && <span className="side-dot absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full bg-live ring-2 ring-panel" aria-hidden="true" />}
         </span>
         <span className={cn('side-puff flex items-center gap-3', ROW_TEXT)}>
-          <RowText channel={c} viewers={viewers} hasButton={Boolean(button)} />
+          <RowText channel={c} viewers={viewers} hasTime={Boolean(time)} hasButton={Boolean(button)} />
         </span>
       </a>
       {button}
@@ -229,7 +239,7 @@ function ChannelRow({ channel: c, button }: { channel: Channel; button?: ReactNo
   )
 }
 
-function RowText({ channel: c, viewers, hasButton }: { channel: Channel; viewers: number; hasButton: boolean }) {
+function RowText({ channel: c, viewers, hasTime, hasButton }: { channel: Channel; viewers: number; hasTime: boolean; hasButton: boolean }) {
   const s = c.stream
   const isPinned = usePinned().includes(c.login)
   return (
@@ -242,7 +252,15 @@ function RowText({ channel: c, viewers, hasButton }: { channel: Channel; viewers
         <span className="block truncate text-xs text-subtle">{s ? s.game || t('live_now') : c.lastEnd ? capitalize(agoLabel(c.lastEnd)) : t('offline')}</span>
       </span>
       {s && (
-        <Viewers value={viewers} className={cn('shrink-0 text-muted transition-opacity duration-150', hasButton && 'group-hover/item:opacity-0 tv:group-has-[button:focus-visible]/item:opacity-0')} />
+        <span className={cn('relative flex h-9 shrink-0 flex-col items-end transition-opacity duration-150', hasButton && 'group-hover/item:opacity-0 tv:group-has-[button:focus-visible]/item:opacity-0')}>
+          <Viewers value={viewers} className={cn('h-5 text-muted transition-transform duration-200 ease-out motion-reduce:transition-none', !hasTime && 'translate-y-2')} />
+          {/* out of the way at once, so the game gets its room */}
+          {s.startedAt && (
+            <span className={cn('whitespace-nowrap text-xs tabular-nums text-subtle transition-[opacity,visibility] duration-200 ease-out', !hasTime && 'invisible absolute bottom-0 right-0 opacity-0')}>
+              <LiveTime startedAt={s.startedAt} />
+            </span>
+          )}
+        </span>
       )}
     </>
   )

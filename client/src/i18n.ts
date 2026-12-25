@@ -293,6 +293,7 @@ const UI = {
   // inChat: ['In chat', 'Dans le chat', 'En el chat', 'In chat', 'В чате', '在聊天室', 'في الدردشة'],
   watchTime: ['watched', 'de visionnage', 'viendo este canal', 'di visione', 'просмотра', '觀看時間', 'من المشاهدة'],
   watchTimeNote: ['Counted in this browser', 'Compté dans ce navigateur', 'Se cuenta en este navegador', 'Contato in questo browser', 'Считается в этом браузере', '僅計算此瀏覽器', 'يُحسب في هذا المتصفح'],
+  sidebarTime: ['Time live in sidebar', 'Durée du direct dans la barre latérale', 'Tiempo en vivo en la barra lateral', 'Tempo in diretta nella barra laterale', 'Время в эфире на боковой панели', '側邊欄顯示直播時間', 'مدة البث في الشريط الجانبي'],
   timeLive: ['Time live', 'Durée du direct', 'Tiempo en vivo', 'Tempo in diretta', 'Время в эфире', '直播時間', 'مدة البث'],
   subscribe: ['Subscribe', 'S’abonner', 'Suscribirse', 'Abbonati', 'Подписаться', '訂閱', 'اشترك'],
   notifyOn: ['Turn on notifications', 'Activer les notifications', 'Activar notificaciones', 'Attiva le notifiche', 'Включить уведомления', '開啟通知', 'تفعيل الإشعارات'],
