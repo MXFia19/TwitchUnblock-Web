@@ -64,7 +64,7 @@ function useRows({ followed, above, popular }: Props) {
   // the rows on screen stay when the language changes: only the titles do
   const [language] = useState(lang)
   const load = useCallback(() => getShelves(language), [language])
-  const shelves = useAsync(load)
+  const shelves = useAsync(load, { key: `shelves:${language}` })
   const { forYou } = useRecs(followed, null)
   const isVisible = useVisible()
   const isReady = above !== null && followed.status !== 'loading' && shelves.status !== 'loading'
@@ -77,7 +77,7 @@ function useRows({ followed, above, popular }: Props) {
     setLiked([...new Set([...byCount(live), ...byCount(forYou), ...common])].slice(0, LIKED_CATEGORIES).join())
   }
   const loadLiked = useCallback(() => getLiked(liked ? liked.split(',') : [], CATEGORY_ROWS, language.split('-')[0]), [liked, language])
-  const mine = useAsync(liked === null ? null : loadLiked)
+  const mine = useAsync(liked === null ? null : loadLiked, { key: `liked:${language}:${liked}` })
   if (!isReady || mine.status === 'loading') return null
 
   const seen = new Set(above.map((s) => s.login))

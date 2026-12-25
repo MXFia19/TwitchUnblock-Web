@@ -28,9 +28,9 @@ type Props = { login: string; filter: VideoFilter | 'clips' | 'schedule'; range?
 const RANGE_LABELS: [ClipRange, string][] = [['24hr', 'period_day'], ['7d', 'period_week'], ['30d', 'period_month'], ['all', 'period_all']]
 
 export function ChannelPage({ login, filter, range = '7d', followed }: Props) {
-  const channel = useAsync(useCallback(() => getChannelInfo(login), [login]))
+  const channel = useAsync(useCallback(() => getChannelInfo(login), [login]), { key: `info:${login}`, isChecked: true })
   const id = channel.status === 'ready' ? channel.data?.id : undefined
-  const schedule = useAsync(useMemo(() => (id ? () => getSchedule(login, id) : null), [login, id]))
+  const schedule = useAsync(useMemo(() => (id ? () => getSchedule(login, id) : null), [login, id]), { key: `schedule:${login}` })
   const plans = schedule.status === 'ready' && hasSchedule(schedule.data) ? schedule.data : null
   if (channel.status === 'ready' && !channel.data) return <Missing login={login} />
   const info = channel.status === 'ready' ? channel.data : knownChannel(login)
@@ -111,10 +111,9 @@ type ListProps = { login: string; filter: 'archives' | 'highlights'; isChannelLo
 function VideoList({ login, filter, isChannelLoading, liveSince }: ListProps) {
   const isArchive = filter === 'archives'
   const load = useCallback((cursor: unknown) => (isArchive ? getVideos(login, cursor) : getHighlights(login)), [isArchive, login])
-  const pages = usePages(load, videoId)
-  const loadPast = useCallback(() => (isArchive ? getPastStreams(login) : Promise.resolve(NONE)), [isArchive, login])
-  const past = useAsync(loadPast)
-  const streams = past.status === 'ready' ? past.data : NONE
+  const pages = usePages(load, videoId, `${filter}:${login}`)
+  const past = useAsync(useMemo(() => (isArchive ? () => getPastStreams(login) : null), [isArchive, login]), { key: `past:${login}` })
+  const streams = isArchive && past.status === 'ready' ? past.data : NONE
   const { items, hasMore } = pages
   const videos = useMemo(
     () => [...items, ...unlistedVideos(streams, items, hasMore, liveSince)].sort((a, b) => b.date - a.date),
@@ -123,7 +122,7 @@ function VideoList({ login, filter, isChannelLoading, liveSince }: ListProps) {
   if (pages.first.status === 'error') return <p className="text-pretty text-sm text-muted">{ui('loadFailed')}</p>
   return (
     <VideoGrid
-      isLoading={isChannelLoading || pages.first.status === 'loading' || past.status === 'loading'}
+      isLoading={isChannelLoading || pages.first.status === 'loading' || (isArchive && past.status === 'loading')}
       videos={videos}
       empty={isArchive
         ? <EmptyState icon="video" title={t('no_vod')} link={{ href: PATHS.clips(login), label: ui('seeClips') }} />

@@ -51,7 +51,7 @@ function useHero(channels: Async<Channel[]>): HeroState {
   const load = useCallback(() => getTopStreams(language.split('-')[0]), [language])
   const live = channels.status === 'ready' ? channels.data.flatMap((c): Stream[] => (c.stream ? [c.stream] : [])) : []
   const isTop = channels.status !== 'loading' && !live.length
-  const top = useAsync(load)
+  const top = useAsync(load, { key: `top:${language}` })
   const hidden = useHiddenCategories()
   const popular = useVisibleStreams(top.status === 'ready' ? top.data : [], channels).filter((s) => !hidden.some((c) => c.id === s.gameId))
   if (live.length) return { status: 'ready', streams: live.slice(0, MAX_LIVE_SLIDES), popular, isTop }

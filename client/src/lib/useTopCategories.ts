@@ -24,4 +24,4 @@ async function getByName(cursor: unknown = null) {
   return { items: left.slice(0, PER_PAGE), cursor: left.length > PER_PAGE ? left.slice(PER_PAGE) : null }
 }
 
-export const useTopCategories = (isByName = false): Pages<Category> => usePages(isByName ? getByName : getTopCategories, categoryId)
+export const useTopCategories = (isByName = false): Pages<Category> => usePages(isByName ? getByName : getTopCategories, categoryId, isByName ? 'named' : 'categories')

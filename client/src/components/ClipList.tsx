@@ -15,7 +15,7 @@ const clipId = (c: Clip) => c.slug
 
 export function ClipList({ login, range }: { login: string; range: ClipRange }) {
   const load = useCallback((cursor: unknown) => getClips(login, range, cursor), [login, range])
-  const pages = usePages(load, clipId)
+  const pages = usePages(load, clipId, `clips:${login}:${range}`)
   if (pages.first.status === 'error') return <p className="text-pretty text-sm text-muted">{ui('loadFailed')}</p>
   return (
     <SkeletonReveal isLoading={pages.first.status === 'loading'} skeleton={<StreamSkeleton hasPhoto={false} />}>

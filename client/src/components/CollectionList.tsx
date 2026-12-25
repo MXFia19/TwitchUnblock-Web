@@ -12,7 +12,7 @@ import { GRID, StreamSkeleton } from './StreamGrid'
 import { VideoCard } from './VideoGrid'
 
 export function CollectionList({ login }: { login: string }) {
-  const lists = useAsync(useCallback(() => getCollections(login), [login]))
+  const lists = useAsync(useCallback(() => getCollections(login), [login]), { key: `collections:${login}` })
   if (lists.status === 'error') return <p className="text-pretty text-sm text-muted">{ui('loadFailed')}</p>
   return (
     <SkeletonReveal isLoading={lists.status === 'loading'} skeleton={<StreamSkeleton hasPhoto={false} />}>

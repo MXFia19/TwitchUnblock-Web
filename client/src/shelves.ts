@@ -1,8 +1,9 @@
 import { GQL_CLIENT_ID } from '../../public/assets/js/api.js'
-import { acceptLanguage, cleanStream } from '../../public/assets/js/recs.js'
+import { acceptLanguage, cleanStream, createRecs } from '../../public/assets/js/recs.js'
+import { lang } from '../../public/assets/js/i18n.js'
 import { thumb } from '../../public/assets/js/util.js'
-import { getCategoriesByIds, getCategoryStreams, type Category, type Stream } from './engine'
-import { deviceId } from './recs'
+import type { Category, Stream } from './engine'
+import { getCategoriesByIds, getCategoryStreams } from './twitch-lists'
 
 export type Shelf = { id: string; title: string; streams: Stream[] }
 /** rows of Twitch's own home, for someone without an account */
@@ -49,7 +50,12 @@ const toCategory = (g: RawItem): Category[] => (g.id && g.slug
   ? [{ id: g.id, name: g.displayName ?? '', slug: g.slug, box: g.boxArtURL ?? '', viewers: g.viewersCount ?? null }]
   : [])
 
-async function askShelves(language: string): Promise<Shelves> {
+// throws when the browser blocks the site's data
+const storage = (() => { try { return localStorage } catch { return null } })()
+// recs.ts reads the same id, but it waits for the extension
+const { deviceId } = createRecs({ storage, connect: { onChange() {} }, lang })
+
+export async function getShelves(language: string): Promise<Shelves> {
   const res = await fetch('https://gql.twitch.tv/gql', {
     method: 'POST',
     // text/plain and the device id: as recs.js, or Twitch answers with a list for nobody
@@ -72,24 +78,14 @@ async function askShelves(language: string): Promise<Shelves> {
   }
 }
 
-const KEEP_MS = 5 * 60_000
-let kept: { language: string; at: number; answer: Promise<Shelves> } | null = null
-
-export function getShelves(language: string) {
-  if (kept?.language === language && Date.now() - kept.at < KEEP_MS) return kept.answer
-  const answer = askShelves(language)
-  const mine = { language, at: Date.now(), answer }
-  kept = mine
-  answer.catch(() => { if (kept === mine) kept = null })
-  return answer
-}
-
 /** the liked categories, and the lives of the first ones */
 export async function getLiked(ids: string[], rows: number, language: string) {
   const [categories, ...lives] = await Promise.all([
-    ids.length ? getCategoriesByIds(ids).catch(() => []) : [],
+    ids.length ? getCategoriesByIds(ids) : [],
     ...ids.slice(0, rows).map((id) => getCategoryStreams(id, null, language).then((p) => p.items, () => [])),
   ])
+  // the engine answers some failures with an empty list
+  if (ids.length && !categories.length) throw new Error('liked')
   const byId = new Map(categories.map((c) => [c.id, c]))
   return {
     categories: ids.flatMap((id) => byId.get(id) ?? []),

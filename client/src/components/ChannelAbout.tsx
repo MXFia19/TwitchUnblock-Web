@@ -16,7 +16,7 @@ const isWeb = (url: string | null): url is string => /^https?:\/\//i.test(url ??
 
 export function ChannelAbout({ login, name }: { login: string | null; name: string }) {
   const load = useCallback(() => getChannelAbout(login!), [login])
-  const about = useAsync(login ? load : null)
+  const about = useAsync(login ? load : null, { key: `about:${login}` })
   if (about.status === 'error' || (about.status === 'ready' && !about.data)) return null
   const data = about.status === 'ready' ? about.data : null
   return (

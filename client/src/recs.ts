@@ -4,6 +4,7 @@ import { thumb } from '../../public/assets/js/util.js'
 import { connect, wasHere } from './connect'
 import { getTopStreams, playerPrefs, subscribePrefs, type Channel, type Stream } from './engine'
 import { lang } from './i18n'
+import { keep, recall } from './lib/keep'
 import { moveItems } from './lib/moveItems'
 import { useAsync, type Async } from './lib/useAsync'
 import { hasTag, useHiddenCategories, useHiddenChannels, useHiddenTags } from './lists'
@@ -26,8 +27,6 @@ const engine = createRecs({
   onUpdate: () => { for (const fn of listeners) fn() },
 })
 
-export const deviceId = () => engine.deviceId()
-
 type Recs = { /** the channel similar is about */ login: string; similar: Stream[]; forYou: Stream[] }
 const NONE: Recs = { login: '', similar: [], forYou: [] }
 // whole rows of 1, 2, 3 and 4 cards
@@ -39,11 +38,12 @@ export const useRecsOn = () => useSyncExternalStore(subscribePrefs, isOn)
 
 export function useRecs(followed: Async<Channel[]>, login: string | null, isShown = true): Recs {
   const isAsked = useRecsOn() && isShown && followed.status === 'ready'
-  const [recs, setRecs] = useState(NONE)
+  const [recs, setRecs] = useState<Recs>(() => ({ ...NONE, forYou: recall('recs') ?? [] }))
   useEffect(() => {
     if (!isAsked) return
     const read = (isAnswer: boolean) => {
       const forYou = engine.forYou() as Stream[] | null
+      if (forYou) keep('recs', forYou)
       const similar = login ? (engine.similar(login) as Stream[] | null) : []
       setRecs((was) => ({
         forYou: forYou ?? was.forYou,
@@ -79,7 +79,7 @@ export function useForYou(followed: Async<Channel[]>): Stream[] {
   // fixed, so the cards on screen stay when the language changes
   const [language] = useState(lang)
   const load = useCallback(() => getTopStreams(language.split('-')[0]), [language])
-  const top = useAsync(hasSome ? load : null)
+  const top = useAsync(hasSome ? load : null, { key: `top:${language}` })
   const channels = useHiddenChannels()
   const categories = useHiddenCategories()
   const tags = useHiddenTags()

@@ -11,6 +11,7 @@ import './transitions.css'
 import { t } from './i18n'
 import { startJournal } from './journal'
 import { startMulti } from './multi/engine-multi'
+import { startKeeping } from './lib/keep'
 import { adoptEngineToast } from './lib/surface'
 import { startTooltips } from './lib/tooltip'
 import { startNews } from './news'
@@ -34,6 +35,7 @@ startJournal()
 adoptEngineToast()
 startTooltips()
 startRouter()
+startKeeping()
 followOtherTabs()
 startMulti()
 startSettingsSync()

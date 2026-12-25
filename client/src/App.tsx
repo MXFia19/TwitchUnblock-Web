@@ -59,7 +59,7 @@ export default function App() {
   const { follows } = useConnectDrawer()
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const load = useCallback(() => loadFollowed(userId, local), [userId, local, follows])
-  const loaded = useAsync(session.status === 'checking' ? null : load, CHANNELS_EVERY_MS)
+  const loaded = useAsync(session.status === 'checking' ? null : load, { everyMs: CHANNELS_EVERY_MS })
   const pins = usePinned()
   const sort = useFollowSort()
   const channels = useMemo(() => (loaded.status === 'ready' ? { ...loaded, data: pinnedFirst(sortFollowed(loaded.data, sort), pins) } : loaded), [loaded, sort, pins])

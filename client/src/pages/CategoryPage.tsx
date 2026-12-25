@@ -14,10 +14,10 @@ const streamId = (s: Stream) => s.login
 
 export function CategoryPage({ slug, followed }: { slug: string; followed: Async<Channel[]> }) {
   const findCategory = useCallback(() => getCategoryBySlug(slug), [slug])
-  const category = useAsync(findCategory)
+  const category = useAsync(findCategory, { key: `category:${slug}` })
   const cat = category.status === 'ready' ? category.data : null
   const load = useCallback((cursor: unknown) => getCategoryStreams(cat!.id, cursor), [cat])
-  const streams = usePages(cat ? load : null, streamId)
+  const streams = usePages(cat ? load : null, streamId, `lives:${slug}`)
   const visible = useVisibleStreams(streams.items, followed)
 
   if (category.status === 'error' || (category.status === 'ready' && !cat)) {

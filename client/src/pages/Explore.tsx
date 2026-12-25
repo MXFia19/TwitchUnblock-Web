@@ -48,7 +48,7 @@ const Categories = ({ isByName }: { isByName: boolean }) => <CategoryGrid catego
 const streamId = (s: Stream) => s.login
 
 function LiveChannels({ sort, followed }: { sort: StreamSort; followed: Async<Channel[]> }) {
-  const streams = usePages(useCallback((cursor: unknown) => getLiveStreams(sort, cursor), [sort]), streamId)
+  const streams = usePages(useCallback((cursor: unknown) => getLiveStreams(sort, cursor), [sort]), streamId, `live:${sort}`)
   const hidden = useHiddenCategories()
   const visible = useVisibleStreams(streams.items, followed).filter((s) => !hidden.some((c) => c.id === s.gameId))
   if (streams.first.status === 'error') return <p className="text-pretty text-sm text-muted">{ui('loadFailed')}</p>
