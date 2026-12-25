@@ -1,18 +1,38 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { searchCategories, searchChannels, type Category, type ChannelHit } from '../engine'
+import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { getLiveStreams, getTopCategories, searchCategories, searchChannels, type Category, type ChannelHit } from '../engine'
 import { t, ui } from '../i18n'
 import { cn } from '../lib/cn'
-import { viewersShort } from '../lib/format'
+import { askOnce } from '../lib/keep'
 import { pastedPath } from '../lib/pastedPath'
 import { popoverDropdown, resizeToContent } from '../lib/surface'
+import { useAsync } from '../lib/useAsync'
+import { useViewers } from '../lib/viewers'
+import { hasTag, useHiddenCategories, useHiddenChannels, useHiddenTags } from '../lists'
 import { navigate, PATHS } from '../router'
+import { isTv } from '../tv/remote'
 import { Avatar } from './Avatar'
 import { Icon } from './Icon'
 import { SharedLayoutBg } from './SharedLayoutBg'
 import { Spinner } from './Spinner'
+import { Viewers } from './Viewers'
 
 const RESULTS_ID = 'search-results'
 const MAX_CATEGORIES = 5
+const MAX_POPULAR = 5
+const MIN_WIDTH_PX = 360
+const MARGIN_PX = 16
+const WARM_MS = 1000
+
+// the same names the browse pages use
+const LIVES_KEY = 'live:VIEWER_COUNT'
+const CATEGORIES_KEY = 'categories'
+const loadLives = () => getLiveStreams('VIEWER_COUNT')
+const loadCategories = () => getTopCategories()
+
+function warm() {
+  askOnce(LIVES_KEY, loadLives).catch(() => {})
+  askOnce(CATEGORIES_KEY, loadCategories).catch(() => {})
+}
 
 type Results = { q: string; channels: ChannelHit[]; categories: Category[] } | null
 
@@ -23,9 +43,19 @@ export function SearchBox() {
   const pop = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
   const query = q.trim()
-  const isOpen = query.length >= 2
+  const isSearching = query.length >= 2
+  const [isOpen, setIsOpen] = useState(false)
+  // apart from the text, so it does not change while it closes
+  const [isPopular, setIsPopular] = useState(false)
   const pasted = pastedPath(query)
-  const isStale = isOpen && !pasted && results?.q !== query
+  const isStale = isSearching && !pasted && results?.q !== query
+
+  // ready before the first click, once the page has what it needs
+  useEffect(() => {
+    if (isTv) return
+    const timer = setTimeout(warm, WARM_MS)
+    return () => clearTimeout(timer)
+  }, [])
 
   useEffect(() => {
     if (query.length < 2 || pasted) return
@@ -41,24 +71,54 @@ export function SearchBox() {
     const el = pop.current
     const r = box.current?.getBoundingClientRect()
     if (!el || !r || el.matches(':popover-open')) return
-    Object.assign(el.style, { top: `${r.bottom + 8}px`, left: `${r.left}px`, width: `${r.width}px` })
+    setIsPopular(!isSearching)
+    // on a phone the field is too narrow for the names
+    const width = Math.max(r.width, Math.min(innerWidth - 2 * MARGIN_PX, MIN_WIDTH_PX))
+    const left = Math.min(r.left, innerWidth - MARGIN_PX - width)
+    Object.assign(el.style, { top: `${r.bottom + 8}px`, left: `${left}px`, width: `${width}px` })
     el.showPopover()
   }
   const close = () => pop.current?.matches(':popover-open') && pop.current.hidePopover()
   const pick = () => { close(); setQ('') }
-  const clear = () => { pick(); input.current?.focus() }
+  // on a tv an open menu keeps the remote inside
+  const suggest = () => { if (isSearching || !isTv) open() }
+  const clear = () => {
+    setQ('')
+    input.current?.focus()
+    if (isTv) return void close()
+    open()
+    setIsPopular(true)
+  }
 
   const onType = (value: string) => {
+    const isShort = value.trim().length < 2
     setQ(value)
-    if (value.trim().length < 2) return void close()
+    if (isShort && isTv) return void close()
     // refining a search keeps the old results until the new ones land
-    if (!isOpen) setResults(null)
+    if (!isSearching) setResults(null)
     open()
+    setIsPopular(isShort)
+  }
+
+  const onFocus = (e: FocusEvent<HTMLInputElement>) => {
+    // a press opens on its click: opened before the pointer is up, the browser closes it
+    if (!isSearching || box.current?.matches(':active')) return
+    // the menu gives the focus back as it closes
+    if (!pop.current?.contains(e.relatedTarget)) open()
   }
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'ArrowDown') { e.preventDefault(); pop.current?.querySelector<HTMLAnchorElement>('a')?.focus() }
-    if (e.key !== 'Enter' || !isOpen || isStale) return
+    // the browser would only clear it, and leave the menu open
+    if (e.key === 'Escape' && q) {
+      e.preventDefault()
+      return pick()
+    }
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      if (!isOpen) return suggest()
+      pop.current?.querySelector<HTMLAnchorElement>('a')?.focus()
+    }
+    if (e.key !== 'Enter' || !isSearching || isStale) return
     const first = pop.current?.querySelector<HTMLAnchorElement>('a')
     if (!first) return
     navigate(first.href)
@@ -67,7 +127,7 @@ export function SearchBox() {
 
   return (
     <>
-      <label ref={box} data-tour="search" className="flex h-10 min-w-0 flex-1 cursor-text items-center gap-2 rounded-full bg-surface pl-4 pr-3 text-sm text-subtle shadow-field transition-shadow duration-150 focus-within:shadow-field-focus">
+      <label ref={box} data-tour="search" onPointerEnter={isTv ? undefined : warm} className="flex h-10 min-w-0 flex-1 cursor-text items-center gap-2 rounded-full bg-surface pl-4 pr-3 text-sm text-subtle shadow-field transition-shadow duration-150 focus-within:shadow-field-focus">
         <span className="sr-only">{t('search')}</span>
         {/* the blank placeholder lets :placeholder-shown tell when it is empty */}
         <span className="relative flex min-w-0 flex-1">
@@ -80,7 +140,8 @@ export function SearchBox() {
             aria-controls={RESULTS_ID}
             aria-expanded={isOpen}
             onChange={(e) => onType(e.target.value)}
-            onFocus={() => isOpen && open()}
+            onFocus={onFocus}
+            onClick={suggest}
             onKeyDown={onKeyDown}
             className="peer min-w-0 flex-1 cursor-text bg-transparent text-fg outline-none [&::-webkit-search-cancel-button]:hidden"
           />
@@ -106,12 +167,13 @@ export function SearchBox() {
         id={RESULTS_ID}
         ref={(el) => { pop.current = el; return popoverDropdown(el) }}
         popover="auto"
+        onBeforeToggle={(e) => setIsOpen(e.newState === 'open')}
         data-origin="top-center"
         className="t-dropdown fixed inset-auto m-0 overflow-hidden rounded-xl border border-line-strong bg-surface p-0 text-fg shadow-float"
       >
         <div ref={resizeToContent} className="t-resize overflow-hidden">
           <div aria-busy={isStale}>
-            {pasted ? <PastedLink href={pasted} onPick={pick} /> : <SearchResults results={results} isStale={isStale} onPick={pick} />}
+            {isPopular ? <Popular isOpen={isOpen} onPick={pick} /> : pasted ? <PastedLink href={pasted} onPick={pick} /> : <SearchResults results={results} isStale={isStale} onPick={pick} />}
           </div>
         </div>
       </div>
@@ -133,28 +195,53 @@ function PastedLink({ href, onPick }: { href: string; onPick: () => void }) {
   )
 }
 
+/** the most watched right now, before anything is typed */
+function Popular({ isOpen, onPick }: { isOpen: boolean; onPick: () => void }) {
+  const lives = useAsync(isOpen ? loadLives : null, { key: LIVES_KEY })
+  const top = useAsync(isOpen ? loadCategories : null, { key: CATEGORIES_KEY })
+  const channels = useHiddenChannels()
+  const categories = useHiddenCategories()
+  const tags = useHiddenTags()
+  const isHidden = (id: string) => categories.some((c) => c.id === id)
+  if (lives.status === 'loading' || top.status === 'loading') return <Loading />
+  const streams = lives.status === 'ready' ? lives.data.items : []
+  const games = top.status === 'ready' ? top.data.items : []
+  if (!streams.length && !games.length) return <Message>{ui('loadFailed')}</Message>
+  return (
+    <Lists
+      channels={streams.filter((s) => !channels.some((c) => c.login === s.login) && !isHidden(s.gameId) && !hasTag(s, tags)).slice(0, MAX_POPULAR)}
+      categories={games.filter((c) => !isHidden(c.id)).slice(0, MAX_POPULAR)}
+      onPick={onPick}
+    />
+  )
+}
+
 function SearchResults({ results, isStale, onPick }: { results: Results; isStale: boolean; onPick: () => void }) {
-  if (!results) {
-    return <p role="status" className="grid h-16 place-items-center"><Spinner /><span className="sr-only">{t('loading')}</span></p>
-  }
+  if (!results) return <Loading />
   const categories = results.categories.slice(0, MAX_CATEGORIES)
-  if (!results.channels.length && !categories.length) {
-    return <p className="text-pretty px-4 py-3 text-sm text-muted" role="status">{t('no_result')}</p>
-  }
+  if (!results.channels.length && !categories.length) return <Message>{t('no_result')}</Message>
+  return <Lists channels={results.channels} categories={categories} isStale={isStale} onPick={onPick} />
+}
+
+const Loading = () => <p role="status" className="grid h-16 place-items-center"><Spinner /><span className="sr-only">{t('loading')}</span></p>
+
+const Message = ({ children }: { children: ReactNode }) => <p className="text-pretty px-4 py-3 text-sm text-muted" role="status">{children}</p>
+
+type ListsProps = { channels: ChannelHit[]; categories: Category[]; isStale?: boolean; onPick: () => void }
+
+function Lists({ channels, categories, isStale, onPick }: ListsProps) {
   return (
     <div className={cn('relative transition-opacity duration-150', isStale && 'opacity-60')}>
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-4 bg-surface [-webkit-mask-image:linear-gradient(to_bottom,black,transparent)]" />
       <div className="max-h-[min(70dvh,480px)] overflow-y-auto overscroll-contain p-1.5">
-        {results.channels.length > 0 && (
+        {channels.length > 0 && (
           <Group title={ui('channels')}>
-            {results.channels.map((c) => (
+            {channels.map((c) => (
               <li key={c.login}>
                 <ResultLink href={PATHS.channel(c.login)} onPick={onPick}>
                   <Avatar src={c.avatar} name={c.name} className="size-8 text-sm" />
                   <span className="min-w-0 flex-1 truncate">{c.name}</span>
-                  <span className="shrink-0 text-xs tabular-nums text-muted">
-                    {c.viewers == null ? t('offline') : <><span className="mr-1.5 inline-block size-2 rounded-full bg-live" aria-hidden="true" />{viewersShort(c.viewers)}</>}
-                  </span>
+                  {c.viewers == null ? <span className="shrink-0 text-xs text-muted">{t('offline')}</span> : <LiveViewers login={c.login} viewers={c.viewers} />}
                 </ResultLink>
               </li>
             ))}
@@ -167,6 +254,7 @@ function SearchResults({ results, isStale, onPick }: { results: Results; isStale
                 <ResultLink href={PATHS.category(c.slug)} onPick={onPick}>
                   {c.box ? <img src={c.box} alt="" className="img-edge h-10 w-[30px] shrink-0 rounded object-cover" /> : <span className="h-10 w-[30px] shrink-0 rounded bg-raised" />}
                   <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                  {c.viewers != null && <Viewers value={c.viewers} className="shrink-0 text-muted" />}
                 </ResultLink>
               </li>
             ))}
@@ -178,7 +266,11 @@ function SearchResults({ results, isStale, onPick }: { results: Results; isStale
   )
 }
 
-function Group({ title, children }: { title: string; children: React.ReactNode }) {
+function LiveViewers({ login, viewers }: { login: string; viewers: number }) {
+  return <Viewers value={useViewers(login, viewers)} className="shrink-0 text-muted" />
+}
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="py-1">
       <h3 className="px-2.5 pb-1 pt-2 text-xs font-medium text-subtle">{title}</h3>
@@ -187,7 +279,7 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
   )
 }
 
-function ResultLink({ href, onPick, children }: { href: string; onPick: () => void; children: React.ReactNode }) {
+function ResultLink({ href, onPick, children }: { href: string; onPick: () => void; children: ReactNode }) {
   return (
     <a href={href} onClick={onPick} className="flex items-center gap-3 rounded-lg px-2.5 py-1.5 text-sm">
       {children}
