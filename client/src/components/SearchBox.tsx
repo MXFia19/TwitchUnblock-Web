@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type 
 import { getLiveStreams, getTopCategories, searchCategories, searchChannels, type Category, type ChannelHit } from '../engine'
 import { t, ui } from '../i18n'
 import { cn } from '../lib/cn'
+import { kickLogin, searchKick, type KickHit } from '../kick'
 import { askOnce } from '../lib/keep'
 import { pastedPath } from '../lib/pastedPath'
 import { popoverDropdown, resizeToContent } from '../lib/surface'
@@ -22,6 +23,8 @@ const MAX_POPULAR = 5
 const MIN_WIDTH_PX = 360
 const MARGIN_PX = 16
 const WARM_MS = 1000
+// a slow answer from Kick does not hold Twitch's
+const KICK_WAIT_MS = 800
 
 // the same names the browse pages use
 const LIVES_KEY = 'live:VIEWER_COUNT'
@@ -34,7 +37,7 @@ function warm() {
   askOnce(CATEGORIES_KEY, loadCategories).catch(() => {})
 }
 
-type Results = { q: string; channels: ChannelHit[]; categories: Category[] } | null
+type Results = { q: string; channels: ChannelHit[]; categories: Category[]; kick: KickHit[] } | null
 
 export function SearchBox() {
   const [q, setQ] = useState('')
@@ -61,8 +64,15 @@ export function SearchBox() {
     if (query.length < 2 || pasted) return
     let isCurrent = true
     const timer = setTimeout(() => {
+      const kick = searchKick(query).catch(() => [])
+      const soon = Promise.race([kick, new Promise<KickHit[]>((done) => { setTimeout(done, KICK_WAIT_MS, []) })])
       Promise.all([searchChannels(query).catch(() => []), searchCategories(query).catch(() => [])])
-        .then(([channels, categories]) => isCurrent && setResults({ q: query, channels, categories }))
+        .then(async ([channels, categories]) => {
+          const onKick = await (channels.length || categories.length ? soon : kick)
+          if (!isCurrent) return
+          setResults({ q: query, channels, categories, kick: onKick })
+          void kick.then((late) => { if (isCurrent && late !== onKick) setResults({ q: query, channels, categories, kick: late }) })
+        })
     }, 250)
     return () => { isCurrent = false; clearTimeout(timer) }
   }, [query, pasted])
@@ -219,17 +229,17 @@ function Popular({ isOpen, onPick }: { isOpen: boolean; onPick: () => void }) {
 function SearchResults({ results, isStale, onPick }: { results: Results; isStale: boolean; onPick: () => void }) {
   if (!results) return <Loading />
   const categories = results.categories.slice(0, MAX_CATEGORIES)
-  if (!results.channels.length && !categories.length) return <Message>{t('no_result')}</Message>
-  return <Lists channels={results.channels} categories={categories} isStale={isStale} onPick={onPick} />
+  if (!results.channels.length && !categories.length && !results.kick.length) return <Message>{t('no_result')}</Message>
+  return <Lists channels={results.channels} categories={categories} kick={results.kick} isStale={isStale} onPick={onPick} />
 }
 
 const Loading = () => <p role="status" className="grid h-16 place-items-center"><Spinner /><span className="sr-only">{t('loading')}</span></p>
 
 const Message = ({ children }: { children: ReactNode }) => <p className="text-pretty px-4 py-3 text-sm text-muted" role="status">{children}</p>
 
-type ListsProps = { channels: ChannelHit[]; categories: Category[]; isStale?: boolean; onPick: () => void }
+type ListsProps = { channels: ChannelHit[]; categories: Category[]; kick?: KickHit[]; isStale?: boolean; onPick: () => void }
 
-function Lists({ channels, categories, isStale, onPick }: ListsProps) {
+function Lists({ channels, categories, kick = [], isStale, onPick }: ListsProps) {
   return (
     <div className={cn('relative transition-opacity duration-150', isStale && 'opacity-60')}>
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-4 bg-surface [-webkit-mask-image:linear-gradient(to_bottom,black,transparent)]" />
@@ -242,6 +252,19 @@ function Lists({ channels, categories, isStale, onPick }: ListsProps) {
                   <Avatar src={c.avatar} name={c.name} className="size-8 text-sm" />
                   <span className="min-w-0 flex-1 truncate">{c.name}</span>
                   {c.viewers == null ? <span className="shrink-0 text-xs text-muted">{t('offline')}</span> : <LiveViewers login={c.login} viewers={c.viewers} />}
+                </ResultLink>
+              </li>
+            ))}
+          </Group>
+        )}
+        {kick.length > 0 && (
+          <Group title="Kick">
+            {kick.map((c) => (
+              <li key={c.slug}>
+                <ResultLink href={PATHS.channel(kickLogin(c.slug))} onPick={onPick}>
+                  <Avatar src={c.avatar} name={c.name} className="size-8 text-sm" />
+                  <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                  <span className={cn('shrink-0 text-xs', c.isLive ? 'font-medium text-live-hi' : 'text-muted')}>{t(c.isLive ? 'live_now' : 'offline')}</span>
                 </ResultLink>
               </li>
             ))}
