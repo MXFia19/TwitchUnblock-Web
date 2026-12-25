@@ -8,7 +8,7 @@ import { hoverBackground } from '../lib/hoverBackground'
 import { useViewers } from '../lib/viewers'
 import { t, ui, useLang } from '../i18n'
 import { PATHS } from '../router'
-import { useKickSaved, usePinned } from '../lists'
+import { usePinned } from '../lists'
 import { useRecs } from '../recs'
 import { Avatar } from './Avatar'
 import { PinButton } from './CardButtons'
@@ -219,7 +219,6 @@ const ROW_BUTTON = cn('inset-y-0 right-2 my-auto pointer-coarse:hidden', WHEN_CO
 function ChannelRow({ channel: c, button }: { channel: Channel; button?: ReactNode }) {
   const s = c.stream
   const viewers = useViewers(c.login, s?.viewers ?? 0)
-  const hasSites = useKickSaved().length > 0
   const isTimeOn = useTimeOn()
   // isolated, or an Arabic line would split its digits
   const time = isTimeOn && s?.startedAt && `\u2066${liveFor(s.startedAt)}\u2069`
@@ -235,8 +234,8 @@ function ChannelRow({ channel: c, button }: { channel: Channel; button?: ReactNo
       >
         <span className="relative shrink-0">
           <Avatar src={c.avatar} name={c.name} isLazy className={cn('size-8 text-sm', !s && 'opacity-50 grayscale')} />
-          {s && <span className={cn('side-dot absolute -right-0.5 size-2.5 rounded-full bg-live ring-2 ring-panel', hasSites ? '-top-0.5' : '-bottom-0.5')} aria-hidden="true" />}
-          {hasSites && <SiteBadge login={c.login} className="ring-panel" />}
+          {s && <span className="side-dot absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-live ring-2 ring-panel" aria-hidden="true" />}
+          <SiteBadge login={c.login} className="ring-panel" />
         </span>
         <span className={cn('side-puff flex items-center gap-3', ROW_TEXT)}>
           <RowText channel={c} viewers={viewers} hasTime={Boolean(time)} hasButton={Boolean(button)} />

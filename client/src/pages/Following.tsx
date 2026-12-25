@@ -40,8 +40,7 @@ type Props = {
 }
 
 export function Following({ site, channels, twitch, kick }: Props) {
-  const hasSites = useKickSaved().length > 0
-  const hasFilter = hasSites || site !== 'all'
+  const hasFilter = useKickSaved().length > 0 || site !== 'all'
   const [search, setSearch] = useState('')
   const sort = useFollowSort()
   const forYou = useForYou(twitch)
@@ -71,7 +70,7 @@ export function Following({ site, channels, twitch, kick }: Props) {
         {channels.status !== 'error' && (
           <StreamGrid
             isLoading={channels.status === 'loading' || (site === 'kick' && kick.isLoading)}
-            hasSites={hasSites}
+            hasSites
             streams={live}
             button={(s) => <PinButton login={s.login} name={s.name} className={ON_TITLE} />}
             empty={q
@@ -84,16 +83,16 @@ export function Following({ site, channels, twitch, kick }: Props) {
         {!q && site !== 'kick' && forYou.length > 0 && (
           <motion.section key="for-you" aria-labelledby="following-for-you" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
             <h2 id="following-for-you" className="mb-4 text-balance text-lg font-medium">{t('recs_for_you')}</h2>
-            <StreamGrid isLoading={false} hasSites={hasSites} streams={forYou} empty={null} />
+            <StreamGrid isLoading={false} hasSites streams={forYou} empty={null} />
           </motion.section>
         )}
       </AnimatePresence>
-      {offline.length > 0 && <OfflineList channels={offline} hasSites={hasSites} />}
+      {offline.length > 0 && <OfflineList channels={offline} />}
     </div>
   )
 }
 
-function OfflineList({ channels, hasSites }: { channels: Channel[]; hasSites: boolean }) {
+function OfflineList({ channels }: { channels: Channel[] }) {
   return (
     <section aria-labelledby="following-offline">
       <h2 id="following-offline" className="mb-4 text-balance text-lg font-medium">{t('offline_channels')}</h2>
@@ -103,7 +102,7 @@ function OfflineList({ channels, hasSites }: { channels: Channel[]; hasSites: bo
             <a href={PATHS.channel(c.login)} title={c.name} className="flex items-center gap-2 rounded-lg p-2 pr-8 transition-colors duration-150 hover:bg-surface max-md:pl-0">
               <span className="relative shrink-0">
                 <Avatar src={c.avatar} name={c.name} isLazy className="size-9 text-sm opacity-60 grayscale" />
-                {hasSites && <SiteBadge login={c.login} />}
+                <SiteBadge login={c.login} />
               </span>
               <span className="min-w-0">
                 <span className="block truncate text-sm text-muted">{c.name}</span>
