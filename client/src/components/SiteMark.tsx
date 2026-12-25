@@ -16,8 +16,8 @@ export function SiteIcon({ site, className }: { site: Site; className?: string }
 export function SiteBadge({ login, className }: { login: string; className?: string }) {
   const site = isKick(login) ? 'kick' : 'twitch'
   return (
-    <span data-site={site} className={cn('site-badge absolute -bottom-1 -right-1 grid size-4 place-items-center rounded-full ring-2 ring-bg', className)}>
-      <SiteIcon site={site} className="size-2.5" />
+    <span data-site={site} className={cn('site-badge absolute -bottom-0.5 -right-0.5 grid size-3 place-items-center rounded-full ring-2 ring-bg', className)}>
+      <SiteIcon site={site} className="size-2" />
       <span className="sr-only">{SITES[site].name}</span>
     </span>
   )

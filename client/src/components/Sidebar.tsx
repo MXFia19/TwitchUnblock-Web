@@ -234,7 +234,7 @@ function ChannelRow({ channel: c, button }: { channel: Channel; button?: ReactNo
       >
         <span className="relative shrink-0">
           <Avatar src={c.avatar} name={c.name} isLazy className={cn('size-8 text-sm', !s && 'opacity-50 grayscale')} />
-          {s && <span className="side-dot absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-live ring-2 ring-panel" aria-hidden="true" />}
+          {s && <span className="side-dot absolute -right-0.5 -top-0.5 size-3 rounded-full bg-live ring-2 ring-panel" aria-hidden="true" />}
           <SiteBadge login={c.login} className="ring-panel" />
         </span>
         <span className={cn('side-puff flex items-center gap-3', ROW_TEXT)}>
