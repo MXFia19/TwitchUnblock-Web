@@ -1,8 +1,10 @@
+import { useState } from 'react'
 import { t, ui } from '../i18n'
 import { cn } from '../lib/cn'
 import { LINKS } from '../project-links'
 import { socialIcon } from '../socialIcons'
 import { closeSupport, REPO_URL, useSupport, type Contributor } from '../support'
+import { Avatar } from './Avatar'
 import { Dialog } from './Dialog'
 import { WelcomeArt } from './WelcomeArt'
 
@@ -28,13 +30,36 @@ const Contributors = ({ people }: { people: Contributor[] }) => (
       {people.map(({ id, login }) => (
         <li key={id}>
           <a href={`https://github.com/${login}`} target="_blank" rel="noopener" title={login} aria-label={login} className="block rounded-full">
-            <img src={`https://avatars.githubusercontent.com/u/${id}?v=4&s=96`} alt="" width="44" height="44" className="size-11 rounded-full bg-surface object-cover outline -outline-offset-1 outline-fg/10" />
+            <Photo src={`https://avatars.githubusercontent.com/u/${id}?v=4&s=96`} name={login} />
           </a>
         </li>
       ))}
     </ul>
   </section>
 )
+
+function Photo({ src, name }: { src: string; name: string }) {
+  const [isReady, setIsReady] = useState(false)
+  const [hasFailed, setHasFailed] = useState(false)
+  const show = () => setIsReady(true)
+  if (hasFailed) return <Avatar src="" name={name} className="size-11 text-base" />
+  return (
+    <span className={cn('t-skel is-long block size-11', isReady && 'is-revealed')}>
+      <span aria-hidden="true" className={cn('t-skel-skeleton', !isReady && 'is-pulsing')}>
+        <span className="block size-full rounded-full bg-raised" />
+      </span>
+      <img
+        // from the cache: no skeleton
+        ref={(img) => { if (img?.complete && img.naturalWidth) show() }}
+        src={src}
+        alt=""
+        onLoad={(e) => { e.currentTarget.decode().then(show, show) }}
+        onError={() => setHasFailed(true)}
+        className="t-skel-content size-full rounded-full bg-surface object-cover outline -outline-offset-1 outline-fg/10"
+      />
+    </span>
+  )
+}
 
 const Link = ({ url, label, isMain }: { url: string; label: string; isMain?: boolean }) => (
   <a
