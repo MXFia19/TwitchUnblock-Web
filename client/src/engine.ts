@@ -6,7 +6,7 @@ import { logError } from '../../public/assets/js/errlog.js'
 import { initLang } from '../../public/assets/js/i18n.js'
 import { store as rawStore } from '../../public/assets/js/store.js'
 import { saveFile } from './lib/saveFile'
-import { noteViewers } from './lib/viewers'
+import { noteEnd, noteViewers } from './lib/viewers'
 export { formatClock, formatDuration, isIOS, toast, twitchTime } from '../../public/assets/js/util.js'
 
 export type Stream = {
@@ -168,6 +168,7 @@ export async function getChannelInfo(login: string): Promise<LiveInfo | null> {
   }
   known.set(info.login, info)
   if (s) noteViewers([{ login: info.login, viewers: s.viewersCount }])
+  else noteEnd(info.login)
   for (const fn of knownListeners) fn()
   return info
 }

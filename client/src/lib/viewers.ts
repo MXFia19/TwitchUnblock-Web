@@ -22,6 +22,11 @@ export function noteViewers(channels: { login: string; viewers: number }[], isEv
   for (const fn of listeners) fn()
 }
 
+export const noteEnd = (login: string) => { counts.delete(login) }
+
+/** a list said so a moment ago */
+export const isLiveNow = (login: string) => fresh(login) !== null
+
 const subscribe = (fn: () => void) => {
   listeners.add(fn)
   return () => { listeners.delete(fn) }

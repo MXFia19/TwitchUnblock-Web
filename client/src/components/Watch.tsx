@@ -1,21 +1,22 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useState, useSyncExternalStore } from 'react'
 import { sourceName } from '../../../public/assets/js/i18n.js'
 import { followSession, mountChat } from '../chat/engine-chat'
 import { liveEvents, type RaidTarget } from '../chat/live-events'
-import { followMainRelay, getChannelInfo, getChannels, getLive, getSchedule, hasOtherWorker, isGeoBlocked, knownChannel, linksAvoiding, playerPrefs, toast, type Channel, type LiveInfo, type LiveLinks } from '../engine'
+import { followMainRelay, getChannelInfo, getChannels, getLive, getSchedule, hasOtherWorker, isGeoBlocked, knownChannel, linksAvoiding, playerPrefs, subscribeKnown, toast, type Channel, type LiveInfo, type LiveLinks } from '../engine'
 import { t, ui } from '../i18n'
 import { logError, logPlaybackStop } from '../journal'
 import { agoLabel } from '../lib/format'
 import { nextStreamLabel } from '../lib/schedule'
 import { sideScroll } from '../lib/sideScroll'
 import { useAsync, type Async } from '../lib/useAsync'
-import { noteViewers, useViewers } from '../lib/viewers'
+import { isLiveNow, noteEnd, noteViewers, useViewers } from '../lib/viewers'
 import { accountStream } from '../player/account-stream'
 import { dodgeAds } from '../player/ad-backup'
 import { mountPlayer, playerReport, type EnginePlayer } from '../player/engine-player'
 import { qualityNote } from '../player/quality-note'
 import { restoreView, rewindTo } from '../player/rewind'
 import { navigate, PATHS } from '../router'
+import { getSession } from '../session'
 import { followSources, isProxyFirst } from '../sources'
 import { isTv } from '../tv/remote'
 import { countLive, countPlay } from '../usage'
@@ -57,7 +58,9 @@ export function Watch({ login, followed }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [login, attempt],
   )
-  const info = 'info' in phase ? phase.info : phase.kind === 'loading' ? knownChannel(login) : null
+  // the title does not wait for the video
+  const known = useSyncExternalStore(subscribeKnown, () => knownChannel(login))
+  const info = 'info' in phase ? phase.info : phase.kind === 'loading' ? known : null
   return (
     <WatchFrame
       mount={mount}
@@ -164,6 +167,7 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
 
   const endLive = (info: LiveInfo) => {
     if (!isPlaying) return
+    noteEnd(login)
     clearInterval(infoTimer)
     isPlaying = false
     ads.stop()
@@ -206,7 +210,15 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     onFollow: (target) => { navigate(PATHS.channel(target)) },
   })
 
-  startLive(login, player, current, account, () => isCurrent).then((p) => {
+  // nor does the chat, unless Twitch is still checking the account: it would open twice
+  let isChatLive = false
+  const openChat = (info: LiveInfo) => {
+    if (isChatLive) return
+    isChatLive = true
+    chat.openLive({ channel: login, channelId: info.id })
+  }
+  const openEarly = (info: LiveInfo) => { if (getSession().status !== 'checking') openChat(info) }
+  startLive(login, player, current, account, () => isCurrent, openEarly).then((p) => {
     if (!isCurrent || !p) return
     cb.setPhase(p)
     isPlaying = p.kind === 'playing'
@@ -214,7 +226,7 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     if (p.kind === 'playing') infoTimer = window.setInterval(refreshInfo, INFO_EVERY_MS)
     if (p.kind === 'playing') {
       rewindTo(player, p.info, cb.isChatOpen)
-      chat.openLive({ channel: login, channelId: p.info.id })
+      openChat(p.info)
       stopEvents = startEvents(p.info)
     }
     if (p.kind === 'offline') {
@@ -265,14 +277,21 @@ const setHeading = (player: EnginePlayer, { name, avatar, stream }: LiveInfo) =>
   player.setHeading({ name, title: stream?.title, game: stream?.game, avatar })
 
 // fills `current` with the links. null if the page is gone
-async function startLive(login: string, player: EnginePlayer, current: LiveLinks, account: ReturnType<typeof accountStream>, isCurrent: () => boolean): Promise<Phase | null> {
+async function startLive(login: string, player: EnginePlayer, current: LiveLinks, account: ReturnType<typeof accountStream>, isCurrent: () => boolean, openChat: (info: LiveInfo) => void): Promise<Phase | null> {
+  let error: unknown = null
+  const find = () => {
+    account.ask()
+    return getLive(login).catch((e: unknown) => { error = e; return null })
+  }
+  // both at once, but nothing is looked up for a channel that may be offline
+  const early = isLiveNow(login) ? find() : null
   try {
     const info = await getChannelInfo(login)
+    if (!isCurrent()) return null
     if (!info) return { kind: 'missing' }
     if (!info.stream) return { kind: 'offline', info }
-    account.ask()
-    let error: unknown = null
-    const live = await getLive(login).catch((e: unknown) => { error = e; return null })
+    openChat(info)
+    const live = await (early ?? find())
     if (!isCurrent()) return null
     if (live?.links && Object.keys(live.links).length) Object.assign(current, live)
     await account.choose()
