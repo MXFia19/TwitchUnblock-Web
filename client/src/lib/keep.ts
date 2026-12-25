@@ -13,6 +13,10 @@ const SAVED = /^(top|categories|shelves|liked|recs|followed)(:|$)/
 /** gone with the account */
 const OF_ACCOUNT = /^(recs$|followed:@)/
 
+declare global {
+  interface Window { unblockFirst?: Record<string, Promise<unknown>> }
+}
+
 type Kept = { at: number; data: unknown }
 
 // the lists carry a Set of what they already brought
@@ -75,6 +79,11 @@ export function forgetAccount() {
 export function askOnce<T>(key: string, load: () => Promise<T>): Promise<T> {
   const known = recall<T>(key)
   return known === undefined ? ask(key, load) : Promise.resolve(known)
+}
+
+/** what first.ts asked is still on its way */
+export function takeFirst() {
+  for (const [key, answer] of Object.entries(window.unblockFirst ?? {})) ask(key, () => answer).catch(() => {})
 }
 
 export function startKeeping() {

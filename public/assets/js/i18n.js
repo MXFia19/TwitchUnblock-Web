@@ -564,7 +564,7 @@ export const LANGS = [
 ]
 
 let current = 'en'
-const known = (l) => typeof l === 'string' && Object.prototype.hasOwnProperty.call(STRINGS, l)
+const known = (l) => LANGS.some((x) => x.id === l)
 
 /** Langue de l'appareil : la première de ses langues préférées que le site
  *  connaît (navigator.languages est déjà triée par préférence). */
