@@ -102,6 +102,7 @@ const UI = {
   lastLive: ['Last live: {ago}', 'Dernier live : {ago}', 'Último directo: {ago}', 'Ultima diretta: {ago}', 'Последний эфир: {ago}', '上次直播：{ago}', 'آخر بث: {ago}'],
   liveDelay: ['Behind live', 'Retard sur le live', 'Retraso del directo', 'Ritardo sulla diretta', 'Отставание от эфира', '直播延遲', 'التأخر عن البث'],
   mentionSound: ['Sound on mentions', 'Son quand on te mentionne', 'Sonido al mencionarte', 'Suono quando ti menzionano', 'Звук при упоминании', '被提及時播放音效', 'صوت عند الإشارة إليك'],
+  clickToSend: ['{k} + click to send', '{k} + clic pour envoyer', '{k} + clic para enviar', '{k} + clic per inviare', '{k} + клик, чтобы отправить', '{k} + 點擊即可傳送', '{k} + نقرة للإرسال'],
   mentions: ['Mentions', 'Mentions', 'Menciones', 'Menzioni', 'Упоминания', '提及', 'الإشارات'],
   volume: ['Volume', 'Volume', 'Volumen', 'Volume', 'Громкость', '音量', 'مستوى الصوت'],
   playSound: ['Play', 'Écouter', 'Escuchar', 'Ascolta', 'Прослушать', '播放', 'تشغيل'],

@@ -16,6 +16,7 @@ import { chatLoading } from './chat-loading'
 import { chatMotion } from './chat-motion'
 import { lightMentioned } from './mention-light'
 import { soundOnMention } from './mention-sound'
+import { sendOnClick } from './send-emote'
 import { usedRow } from './used-row'
 
 export type EngineChat = {
@@ -73,6 +74,7 @@ function createShared() {
   chatMotion(root, chat)
   connectMotion(chat, root)
   usedRow(root, chat)
+  sendOnClick(root, chat)
   groupMessages(root, q('.chat-list')!, chat)
   linkImages(q('.chat-list')!, chat)
   lightMentioned(root, q('.chat-list')!)

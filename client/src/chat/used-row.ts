@@ -1,8 +1,10 @@
 // the emotes you send the most, over the picker's tabs
 import { emoteCatalog, ownEmoteGroups } from '../../../public/assets/js/chat/emotes.js'
 import { playerPrefs } from '../engine'
-import { subscribeLang, t } from '../i18n'
+import { subscribeLang, t, ui } from '../i18n'
+import { isTv } from '../tv/remote'
 import type { EngineChat } from './engine-chat'
+import { SEND_KEY } from './send-emote'
 import { countEmotes, usedEmotes } from './used-emotes'
 
 type Emote = { name: string; url: string; id?: string; source?: string }
@@ -32,9 +34,9 @@ export function usedRow(root: HTMLElement, view: EngineChat) {
   tabs.before(row)
   const label = () => row.setAttribute('aria-label', t('rc_top_emotes'))
   label()
-  subscribeLang(label)
 
   let shown = ''
+  subscribeLang(() => { label(); shown = '' })
   const draw = () => {
     const here = usable(chat)
     const list = usedEmotes().flatMap((name) => here.get(name) ?? [])
@@ -80,7 +82,7 @@ function usable({ client, channel: login, emoteScope }: Internals) {
 function cell({ name, url, id = '', source = '' }: Emote) {
   const button = document.createElement('button')
   button.type = 'button'
-  button.title = name
+  button.title = isTv ? name : `${name} · ${ui('clickToSend', { k: SEND_KEY })}`
   Object.assign(button.dataset, { emote: name, emoteSrc: source, emoteId: id })
   const img = new Image()
   img.alt = name
