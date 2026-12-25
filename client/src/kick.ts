@@ -1,6 +1,6 @@
 // Kick's public data, asked from the browser and without an account
 import { useCallback, useMemo } from 'react'
-import type { About, Category, Channel, Page, Stream, StreamSort } from './engine'
+import type { About, Category, Channel, ChannelHit, Page, Stream, StreamSort } from './engine'
 import { useAsync } from './lib/useAsync'
 import { useKickSaved, type KickSaved } from './lists'
 import { noteLive } from './twitch-lists'
@@ -139,13 +139,14 @@ export async function getKickCategory(slug: string): Promise<Category | null> {
   return found && categoryOf(found)
 }
 
-export type KickHit = { slug: string; name: string; avatar: string; isLive: boolean }
+/** the search does not say how many are watching */
+export type KickHit = ChannelHit & { isLive: boolean }
 
 export async function searchKick(q: string): Promise<KickHit[]> {
   type Raw = { channels?: { slug: string; isLive?: boolean; user: { username: string; profilePic?: string | null } }[] }
   const found = await ask<Raw>(`api/search?searched_word=${encodeURIComponent(q)}`)
   return (found?.channels ?? []).slice(0, MAX_HITS)
-    .map((c) => ({ slug: c.slug, name: c.user.username, avatar: c.user.profilePic ?? '', isLive: Boolean(c.isLive) }))
+    .map((c) => ({ login: kickLogin(c.slug), name: c.user.username, avatar: c.user.profilePic ?? '', viewers: null, isLive: Boolean(c.isLive) }))
 }
 
 // what each channel was a moment ago, so following one more does not ask for all
