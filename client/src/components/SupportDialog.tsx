@@ -11,7 +11,7 @@ const KOFI_URL = LINKS.find(({ id }) => id === 'kofi')!.url
 export function SupportDialog() {
   const { isOpen, contributors } = useSupport()
   return (
-    <Dialog className="text-center" isOpen={isOpen} onClose={closeSupport} title={ui('supportTitle')} art={<WelcomeArt className="h-40" />}>
+    <Dialog className="t-dialog-soft text-center" isOpen={isOpen} onClose={closeSupport} title={ui('supportTitle')} art={<WelcomeArt className="h-40" />}>
       {contributors.length > 0 && <Contributors people={contributors} />}
       <div className="mt-6 flex flex-wrap gap-2">
         <Link url={KOFI_URL} label={t('kofi_support')} isMain />

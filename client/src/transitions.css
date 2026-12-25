@@ -65,6 +65,12 @@
   .t-dialog[open] { transform: scale(var(--modal-scale)); }
 }
 
+/* slower, from blurred to sharp (SupportDialog.tsx) */
+.t-dialog-soft { --modal-open-dur: 700ms; --modal-close-dur: 300ms; }
+.t-dialog.t-dialog-soft { transition-property: opacity, transform, filter; }
+.t-dialog-soft[data-closing] { filter: blur(8px); }
+@starting-style { .t-dialog-soft[open] { filter: blur(8px); } }
+
 /* panel reveal (07) for a drawer */
 .t-drawer { --modal-open-dur: 400ms; --modal-close-dur: 300ms; --modal-ease: cubic-bezier(0.32, 0.72, 0, 1); --modal-close-ease: var(--modal-ease); }
 .t-dialog.t-drawer[data-closing] { opacity: 1; transform: translateY(100%); }
