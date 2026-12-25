@@ -1,11 +1,11 @@
 // Kick's public data, asked from the browser and without an account
 import { useCallback, useMemo } from 'react'
-import type { About, Channel, Stream } from './engine'
+import type { About, Category, Channel, Page, Stream, StreamSort } from './engine'
 import { useAsync } from './lib/useAsync'
 import { useKickSaved, type KickSaved } from './lists'
 import { noteLive } from './twitch-lists'
 
-const API = 'https://kick.com/api'
+const KICK = 'https://kick.com'
 const TIMEOUT_MS = 10_000
 const LIVES_EVERY_MS = 120_000
 const FRESH_MS = 60_000
@@ -18,7 +18,7 @@ export const kickLogin = (slug: string) => `${PREFIX}${slug}`
 export const isKick = (login: string) => login.startsWith(PREFIX)
 
 async function ask<T>(path: string): Promise<T | null> {
-  const res = await fetch(`${API}/${path}`, { signal: AbortSignal.timeout(TIMEOUT_MS), credentials: 'omit' })
+  const res = await fetch(`${KICK}/${path}`, { signal: AbortSignal.timeout(TIMEOUT_MS), credentials: 'omit' })
   if (res.status === 404) return null
   if (!res.ok) throw new Error(`kick: ${res.status}`)
   return res.json() as Promise<T>
@@ -32,7 +32,7 @@ const isoOf = (date: string) => (date.includes('T') ? date : `${date.replace(' '
 type RawUser = { username: string; bio?: string | null; profile_pic?: string | null } & Partial<Record<(typeof SOCIALS)[number][0], string | null>>
 type RawLive = {
   channel_id: number; session_title: string | null; start_time: string; viewer_count: number
-  categories: { name: string }[]; tags: string[] | null
+  categories: { name: string; slug: string }[]; tags: string[] | null
 }
 type RawChannel = {
   id: number; slug: string; followers_count: number | string
@@ -65,6 +65,7 @@ export type KickChannel = {
   about: About
   badges: { months: number; url: string }[]
   stream: Stream | null
+  gameSlug: string
 }
 
 function streamOf(c: Pick<KickChannel, 'id' | 'login' | 'name' | 'avatar'>, live: { title: string | null; startedAt: string; viewers: number; game?: string; tags?: string[] | null }): Stream {
@@ -76,7 +77,7 @@ function streamOf(c: Pick<KickChannel, 'id' | 'login' | 'name' | 'avatar'>, live
 
 /** null: there is no such channel */
 export async function getKickChannel(slug: string): Promise<KickChannel | null> {
-  const raw = await ask<RawChannel>(`v2/channels/${slug}`)
+  const raw = await ask<RawChannel>(`api/v2/channels/${slug}`)
   if (!raw) return null
   const { user, livestream: live } = raw
   const channel = { id: raw.id, slug: raw.slug, login: kickLogin(raw.slug), name: user.username, avatar: user.profile_pic ?? '' }
@@ -85,6 +86,7 @@ export async function getKickChannel(slug: string): Promise<KickChannel | null> 
   return {
     ...channel,
     stream,
+    gameSlug: live?.categories[0]?.slug ?? '',
     about: {
       description: user.bio ?? '',
       followers: Number(raw.followers_count) || 0,
@@ -95,11 +97,53 @@ export async function getKickChannel(slug: string): Promise<KickChannel | null> 
   }
 }
 
+const PER_PAGE = 32
+
+type RawPage<T> = { data: T[]; next_page_url: string | null }
+type RawCard = Omit<RawLive, 'channel_id'> & { channel: { id: number; slug: string; user: { username: string; profilepic?: string | null } } }
+
+/** of one category, or of all */
+export async function getKickLives(sort: StreamSort, cursor: unknown = null, category = ''): Promise<Page<Stream>> {
+  const page = (cursor as number | null) ?? 1
+  const query = new URLSearchParams({ page: `${page}`, limit: `${PER_PAGE}`, sort: sort === 'VIEWER_COUNT_ASC' ? 'asc' : 'desc' })
+  if (category) query.set('subcategory', category)
+  const found = await ask<RawPage<RawCard>>(`stream/livestreams/en?${query}`)
+  const items = (found?.data ?? []).map(({ channel: { id, slug, user }, ...live }) => streamOf(
+    { id, login: kickLogin(slug), name: user.username, avatar: user.profilepic ?? '' },
+    { title: live.session_title, startedAt: live.start_time, viewers: live.viewer_count, game: live.categories[0]?.name, tags: live.tags },
+  ))
+  noteLive(items.map((stream) => ({ login: stream.login, name: stream.name, avatar: stream.avatar, lastEnd: null, stream })))
+  return { items, cursor: found?.next_page_url ? page + 1 : null }
+}
+
+type RawCategory = { id: number; name: string; slug: string; viewers: number; banner: { responsive?: string; srcset?: string } | null }
+
+const COVER_WIDTH = 280
+
+// "https://… 408w, https://… 341w", the largest first
+function coverOf(banner: RawCategory['banner']) {
+  const sizes = (banner?.responsive ?? banner?.srcset ?? '').split(', ').map((s) => s.split(' '))
+  return (sizes.findLast(([, width]) => parseInt(width) >= COVER_WIDTH) ?? sizes[0])[0]
+}
+
+const categoryOf = (c: RawCategory): Category => ({ id: kickLogin(`${c.id}`), name: c.name, slug: c.slug, box: coverOf(c.banner), viewers: c.viewers })
+
+export async function getKickCategories(cursor: unknown = null): Promise<Page<Category>> {
+  const page = (cursor as number | null) ?? 1
+  const found = await ask<RawPage<RawCategory>>(`api/v1/subcategories?limit=${PER_PAGE}&page=${page}`)
+  return { items: (found?.data ?? []).map(categoryOf), cursor: found?.next_page_url ? page + 1 : null }
+}
+
+export async function getKickCategory(slug: string): Promise<Category | null> {
+  const found = await ask<RawCategory>(`api/v1/subcategories/${encodeURIComponent(slug)}`)
+  return found && categoryOf(found)
+}
+
 export type KickHit = { slug: string; name: string; avatar: string; isLive: boolean }
 
 export async function searchKick(q: string): Promise<KickHit[]> {
   type Raw = { channels?: { slug: string; isLive?: boolean; user: { username: string; profilePic?: string | null } }[] }
-  const found = await ask<Raw>(`search?searched_word=${encodeURIComponent(q)}`)
+  const found = await ask<Raw>(`api/search?searched_word=${encodeURIComponent(q)}`)
   return (found?.channels ?? []).slice(0, MAX_HITS)
     .map((c) => ({ slug: c.slug, name: c.user.username, avatar: c.user.profilePic ?? '', isLive: Boolean(c.isLive) }))
 }
@@ -120,7 +164,7 @@ async function readLive({ id, slug, name, avatar }: KickSaved): Promise<Channel 
   const before = known.get(login)
   if (before && Date.now() - before.at < FRESH_MS) return before.channel
   try {
-    const live = (await ask<RawLiveOnly>(`v2/channels/${slug}/livestream`))?.data
+    const live = (await ask<RawLiveOnly>(`api/v2/channels/${slug}/livestream`))?.data
     const stream = live ? streamOf({ id, login, name, avatar }, { title: live.session_title, startedAt: live.created_at, viewers: live.viewers, game: live.category?.name }) : null
     noteKick({ login, name, avatar, lastEnd: null, stream })
   } catch { /* the last answer stays, if any */ }
