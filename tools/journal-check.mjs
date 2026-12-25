@@ -192,6 +192,7 @@ test('Site : rien réglage coupé, 400 lignes au plus réglage actif, erreurs m�
 test('Site : adresses sans paramètres ni signature, opération GQL, en-têtes retirés', () => {
   assert.equal(journal.describeRequest('https://usher.ttvnw.net/api/channel/hls/somebody.m3u8?sig=abc&token=x'), 'usher.ttvnw.net/api/channel/hls/somebody.m3u8')
   assert.equal(journal.describeRequest(`https://video-weaver.fra05.hls.ttvnw.net/v1/playlist/${'C'.repeat(60)}.m3u8`), 'video-weaver.fra05.hls.ttvnw.net/v1/playlist/…')
+  assert.equal(journal.describeRequest('https://kick.com/api/v2/channels/somebody/livestream'), 'kick.com/api/v2/channels/…/livestream')
   assert.equal(journal.describeRequest('https://gql.twitch.tv/gql', JSON.stringify({ operationName: 'PlaybackAccessToken', variables: {} })), 'gql.twitch.tv/gql (PlaybackAccessToken)')
   assert.equal(journal.describeRequest('/api/live?login=x'), 'twitchunblock.test/api/live')
   assert.equal(journal.scrub('Authorization: OAuth abcdefghijklmnop'), 'Authorization: OAuth …')

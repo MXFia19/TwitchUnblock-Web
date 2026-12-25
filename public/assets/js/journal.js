@@ -136,11 +136,13 @@ function deviceSummary() {
 
 /** Adresse d'une requête pour le journal : hôte et chemin, sans les
  *  paramètres (jetons, signatures) ; morceaux de plus de 40 caractères
- *  masqués (signature d'une playlist de Twitch) ; opération GQL. */
+ *  masqués (signature d'une playlist de Twitch) ; opération GQL. Les
+ *  chaînes Kick suivies restent sur l'appareil : leur nom est masqué. */
 export function describeRequest(url, body) {
   let u
   try { u = new URL(String(url), location.href) } catch { return '?' }
-  const path = u.pathname.split('/').map((p) => (p.length > 40 ? '…' : p)).join('/')
+  const pathname = u.host === 'kick.com' ? u.pathname.replace(/(\/channels\/)[^/]+/, '$1…') : u.pathname
+  const path = pathname.split('/').map((p) => (p.length > 40 ? '…' : p)).join('/')
   let out = `${u.host}${path}`.slice(0, 120)
   if (u.host === 'gql.twitch.tv' && typeof body === 'string' && body.length < 32768) {
     const op = /"operationName"\s*:\s*"([A-Za-z0-9_]{1,60})"/.exec(body)
