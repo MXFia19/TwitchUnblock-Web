@@ -22,16 +22,17 @@ import { Explore } from './pages/Explore'
 import { Following } from './pages/Following'
 import { MultiLive } from './pages/MultiLive'
 import { useConnectDrawer } from './connect'
-import { followedLogins, getAccountFollows, getChannels, subscribeFollows, type Channel } from './engine'
+import { followedLogins, getAccountFollows, subscribeFollows, type Channel } from './engine'
+import { askFollowed, followedKey, knownFollows, rememberFollows, withLocal } from './followed'
 import { foldSidebar } from './lib/foldSidebar'
-import { asFollowed, sortFollowed, useFollowSort } from './lib/sortFollowed'
+import { sortFollowed, useFollowSort } from './lib/sortFollowed'
 import { t, useLang } from './i18n'
 import { read, write } from './lib/storage'
 import { useAsync, type Async } from './lib/useAsync'
 import { pinnedFirst, usePinned } from './lists'
 import { followsRead } from './push'
 import { PATHS, routeOf, useHref, type Route } from './router'
-import { useSession } from './session'
+import { getSession, useSession } from './session'
 
 const CHANNELS_EVERY_MS = 60_000
 
@@ -41,11 +42,16 @@ const NAV_OF: Partial<Record<Route['page'], string>> = { home: PATHS.home, follo
 
 const WATCH_PAGES: Route['page'][] = ['channel', 'video', 'clip', 'multi']
 
-async function loadFollowed(userId: string | null, local: string[]) {
-  const account = userId ? await getAccountFollows(userId).catch(() => null) : []
+async function loadFollowed(userId: string | null, local: string[], hasAccount: boolean) {
+  if (!userId) {
+    followsRead(null, [])
+    return askFollowed(withLocal(hasAccount ? knownFollows() : [], local), hasAccount)
+  }
+  const { token } = getSession()
+  const account = await getAccountFollows(userId).catch(() => null)
   followsRead(userId, account)
-  const follows = [...new Set([...(account ?? []), ...local])]
-  return asFollowed(await getChannels(follows), follows)
+  if (account && getSession().token === token) rememberFollows(account)
+  return askFollowed(withLocal(account ?? knownFollows(), local), true)
 }
 
 export default function App() {
@@ -57,9 +63,14 @@ export default function App() {
   const local = useSyncExternalStore(subscribeFollows, followedLogins)
   // the extension can follow on Twitch, and then the list loads again
   const { follows } = useConnectDrawer()
+  const hasAccount = session.status !== 'out'
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const load = useCallback(() => loadFollowed(userId, local), [userId, local, follows])
-  const loaded = useAsync(session.status === 'checking' ? null : load, { everyMs: CHANNELS_EVERY_MS })
+  const load = useCallback(() => loadFollowed(userId, local, hasAccount), [userId, local, hasAccount, follows])
+  // while Twitch checks the account, the channels it followed last time
+  const known = hasAccount && !userId ? knownFollows() : []
+  const isWaiting = session.status === 'checking' && !known.length
+  const key = userId || isWaiting ? undefined : followedKey(withLocal(known, local), hasAccount)
+  const loaded = useAsync(isWaiting ? null : load, { everyMs: CHANNELS_EVERY_MS, key, isChecked: true })
   const pins = usePinned()
   const sort = useFollowSort()
   const channels = useMemo(() => (loaded.status === 'ready' ? { ...loaded, data: pinnedFirst(sortFollowed(loaded.data, sort), pins) } : loaded), [loaded, sort, pins])

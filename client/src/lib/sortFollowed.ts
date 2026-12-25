@@ -15,12 +15,6 @@ export function setFollowSort(sort: FollowSort) {
   savePrefs()
 }
 
-/** the order as you followed them, for the ones offline */
-export function asFollowed(channels: Channel[], follows: string[]) {
-  const rank = new Map(follows.map((login, i) => [login, i]))
-  return channels.toSorted((a, b) => rank.get(a.login)! - rank.get(b.login)!)
-}
-
 const time = (date?: string | null) => (date ? Date.parse(date) || 0 : 0)
 
 function comparer(sort: FollowSort): (a: Channel, b: Channel) => number {

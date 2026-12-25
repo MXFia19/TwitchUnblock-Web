@@ -6,6 +6,7 @@ import {
   getAvatar, loginUrl, markSignedOut, rememberModTools, revokeToken, setStoredToken, storedToken, validateToken,
   type LoginOptions,
 } from './engine'
+import { forgetFollows } from './followed'
 import { flushProgress } from './progress-sync'
 import { flushSettings } from './settings-sync'
 import { pingSignedIn } from './usage'
@@ -32,6 +33,7 @@ const listeners = new Set<() => void>()
 
 function update(next: Omit<Session, 'canChat' | 'needRescope'>) {
   const canChat = Boolean(next.token && next.login && next.scopes.includes('chat:read') && next.scopes.includes('chat:edit'))
+  if (next.status === 'out') forgetFollows()
   current = { ...next, canChat, needRescope: Boolean(next.token) && !canChat }
   for (const fn of listeners) fn()
 }
@@ -59,6 +61,8 @@ async function adopt(token: string) {
     update(SIGNED_OUT)
     return
   }
+  // another account
+  if (token !== storedToken()) forgetFollows()
   setStoredToken(token)
   if (v.offline) {
     retryTimer = window.setTimeout(retrySession, RETRY_MS)
@@ -118,4 +122,5 @@ export function startSession() {
   window.addEventListener('online', retrySession)
   const token = storedToken()
   if (token) void adopt(token)
+  else forgetFollows()
 }

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <!-- Scripts permis : voir tools/csp-check.mjs (--fix pour la réécrire). -->
-    <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-8EzEsCNklYHeL8q2/WNEV8Mo5GW2tW6musl4hkdVD9I=' 'sha256-RckGwGUSbD2Fj+H9ZTAFp8HqAMWeBNS+BvIkbqa5edc=' 'sha256-2Mn4WnwXghT+pDnXjFQviO/2vNmPLY/j8tbPQao+d8c=' 'sha256-7HCSQTkCR4js1HvtOpHhyJzYzUpwxPEKmBQ7d94JXAI=' 'unsafe-hashes' 'sha256-9f8ZK5epjuMsYtXFjPqrgJI0L4QOAUYmJdHtT+RSH/c=' 'sha256-HEtgAEnR39SNMgVKr/R3ondtleYyoCfgCR4MmOCP4KU=' https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.20/hls.min.js; worker-src 'self' blob:; object-src 'none'; base-uri 'none'">
+    <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-hibRn9jWPtnhoM/ngOA+nlBtwZ97LO9icTp89lW+uOI=' 'sha256-RckGwGUSbD2Fj+H9ZTAFp8HqAMWeBNS+BvIkbqa5edc=' 'sha256-2Mn4WnwXghT+pDnXjFQviO/2vNmPLY/j8tbPQao+d8c=' 'sha256-7HCSQTkCR4js1HvtOpHhyJzYzUpwxPEKmBQ7d94JXAI=' 'unsafe-hashes' 'sha256-9f8ZK5epjuMsYtXFjPqrgJI0L4QOAUYmJdHtT+RSH/c=' 'sha256-HEtgAEnR39SNMgVKr/R3ondtleYyoCfgCR4MmOCP4KU=' https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.20/hls.min.js; worker-src 'self' blob:; object-src 'none'; base-uri 'none'">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#0f0c16" />
     <meta name="description" content="Regarder les lives et VODs Twitch sans abonnement, avec le chat." />
@@ -72,7 +72,7 @@
           window.close()
           return
         }
-        try { localStorage.removeItem('tu_oauth_state'); localStorage.setItem('twitch_token', token) } catch (e) {}
+        try { localStorage.removeItem('tu_oauth_state'); localStorage.setItem('twitch_token', token); localStorage.removeItem('unblock.follows'); localStorage.removeItem('unblock.kept') } catch (e) {}
         var loginBack = back()
         if (loginBack) history.replaceState(null, '', loginBack)
       })()
