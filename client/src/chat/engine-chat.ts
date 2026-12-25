@@ -14,6 +14,7 @@ import { groupMessages } from './chat-groups'
 import { linkImages } from './chat-images'
 import { chatLoading } from './chat-loading'
 import { chatMotion } from './chat-motion'
+import { lightMentioned } from './mention-light'
 import { soundOnMention } from './mention-sound'
 import { usedRow } from './used-row'
 
@@ -74,6 +75,7 @@ function createShared() {
   usedRow(root, chat)
   groupMessages(root, q('.chat-list')!, chat)
   linkImages(q('.chat-list')!, chat)
+  lightMentioned(root, q('.chat-list')!)
   soundOnMention(chat)
   subscribePrefs((isMine) => { if (!isMine) chat.applyPrefs() })
   subscribeLang(() => { applyStatic(root); translateOpen(chat, q('.chat-status')) })
