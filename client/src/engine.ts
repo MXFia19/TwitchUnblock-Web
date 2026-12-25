@@ -8,6 +8,7 @@ import { store as rawStore } from '../../public/assets/js/store.js'
 import { saveFile } from './lib/saveFile'
 import { noteEnd, noteViewers } from './lib/viewers'
 export { formatClock, formatDuration, isIOS, toast, twitchTime } from '../../public/assets/js/util.js'
+export { getCategoriesByIds, getCategoryBySlug, getCategoryStreams, getChannels, getLiveStreams, getTopCategories, getTopStreams } from './twitch-lists'
 
 export type Stream = {
   login: string
@@ -104,28 +105,7 @@ export function followOtherTabs() {
   })
 }
 
-export async function getChannels(logins: string[]) {
-  const channels = (await api.getChannelsByLogins(logins)) as Channel[]
-  noteViewers(channels.flatMap(({ login, stream }) => (stream ? { login, viewers: stream.viewers } : [])))
-  return channels
-}
-
-export async function getTopStreams(language: string | null): Promise<Stream[]> {
-  const page = (await api.getTopStreams(language)) as { items?: Stream[] }
-  return page.items ?? []
-}
-
 export type StreamSort = 'VIEWER_COUNT' | 'VIEWER_COUNT_ASC' | 'RECENT'
-
-export async function getLiveStreams(sort: StreamSort, cursor: unknown = null): Promise<Page<Stream>> {
-  const page = (await api.getTopStreams(null, cursor as null, [], sort)) as { items?: Stream[]; cursor?: unknown }
-  return { items: page.items ?? [], cursor: page.cursor ?? null }
-}
-
-export async function getTopCategories(cursor: unknown = null): Promise<Page<Category>> {
-  const page = (await api.getTopCategories(cursor as null)) as { items?: Category[]; cursor?: unknown }
-  return { items: page.items ?? [], cursor: page.cursor ?? null }
-}
 
 // stream
 
@@ -594,12 +574,3 @@ export async function searchChannels(q: string): Promise<ChannelHit[]> {
 }
 
 export const searchCategories = (q: string) => api.searchCategories(q) as Promise<Category[]>
-
-export const getCategoryBySlug = (slug: string) => api.getCategoryBySlug(slug) as Promise<Category | null>
-
-export const getCategoriesByIds = (ids: string[]) => api.getCategoriesByIds(ids) as Promise<Category[]>
-
-export async function getCategoryStreams(id: string, cursor: unknown = null, language: string | null = null): Promise<Page<Stream>> {
-  const page = (await api.getCategoryStreams(id, cursor as null, language as null)) as { items?: Stream[]; cursor?: unknown }
-  return { items: page.items ?? [], cursor: page.cursor ?? null }
-}
