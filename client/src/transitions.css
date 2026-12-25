@@ -739,6 +739,14 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
 .t-copy:is(.copied, .copied *) > svg:first-child { opacity: 0; transform: scale(0.25); filter: blur(4px); }
 @media (prefers-reduced-motion: reduce) { .t-copy > svg { transition: opacity 150ms ease-out; transform: none !important; filter: none !important; } }
 
+/* icon swap (09) for the arrow of a menu with more below (MenuScroll.tsx) */
+.t-more { transition: opacity 250ms var(--ease-out-strong), visibility 250ms; }
+.t-more > button { transition: transform 250ms var(--ease-out-strong); }
+.t-more.is-on > button { pointer-events: auto; }
+.t-more:not(.is-on) { opacity: 0; visibility: hidden; }
+.t-more:not(.is-on) > button { transform: translateY(4px) scale(0.8); }
+@media (prefers-reduced-motion: reduce) { .t-more, .t-more > button { transition: opacity 150ms ease-out; transform: none !important; } }
+
 /* icon swap (09) for the bell, and for the heart under the pointer */
 .t-pair { display: inline-grid; place-items: center; }
 .t-heart { display: grid; flex: none; width: 2.25rem; height: 2.25rem; place-items: center; }

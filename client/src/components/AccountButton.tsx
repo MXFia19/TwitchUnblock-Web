@@ -7,6 +7,7 @@ import { isTv } from '../tv/remote'
 import { Avatar } from './Avatar'
 import { CountBadge } from './CountBadge'
 import { Icon } from './Icon'
+import { MenuScroll } from './MenuScroll'
 import { ProjectLinks } from './ProjectLinks'
 import { Settings } from './Settings'
 
@@ -64,11 +65,7 @@ function AccountMenu({ login, avatar }: { login: string | null; avatar: string }
             <span title={login} className="min-w-0 truncate text-sm font-medium">{login}</span>
           </p>
         )}
-        <div className="relative flex min-h-0 flex-1 flex-col">
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-2 bg-surface [-webkit-mask-image:linear-gradient(to_bottom,black,transparent)]" />
-          <div className="overflow-y-auto overscroll-contain p-2"><Settings /></div>
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-2 bg-surface [-webkit-mask-image:linear-gradient(to_top,black,transparent)]" />
-        </div>
+        <MenuScroll><Settings /></MenuScroll>
         {!isTv && <ProjectLinks className="xl:hidden" listClassName="border-t border-line p-2" />}
         {login && (
           <div className="border-t border-line p-2">
