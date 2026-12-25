@@ -9,7 +9,6 @@ import { isBusy, SEEN_KEY, showUnseen } from './whats-new'
 
 // the first visit was not to home, so the tour waits for one
 const PENDING_KEY = 'tu_tour_pending'
-const ARRIVED_KEY = 'tu_arrived'
 const START_MS = 900
 
 // read on load, before the site writes anything
@@ -17,14 +16,11 @@ const isReturning = (() => {
   try { return [SEEN_KEY, 'tu_prefs', 'twitch_token', 'twitch_vod_history'].some((k) => localStorage.getItem(k)) } catch { return true }
 })()
 
-// a reload, a link opened from the site or its other address is the same visit
-const isArriving = (() => {
-  try {
-    const isSame = sessionStorage.getItem(ARRIVED_KEY) || [location.origin, ...SITES].some((site) => document.referrer.startsWith(`${site}/`))
-    sessionStorage.setItem(ARRIVED_KEY, '1')
-    return !isSame && !isTv
-  } catch { return false }
-})()
+const isReload = () => (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload'
+// a link opened from the site or its other address, or back from signing in
+const isInside = () => [location.origin, ...SITES, 'https://id.twitch.tv'].some((site) => document.referrer.startsWith(`${site}/`))
+// a reload keeps the referrer it had
+const isGreeted = !isTv && (isReload() || !isInside())
 
 type Tour = { isOpen: boolean; step: number; /** 1 forward, -1 back */ side: number }
 let current: Tour = { isOpen: false, step: 0, side: 1 }
@@ -65,12 +61,12 @@ function showTour() {
 
 export async function startWelcome() {
   const [contributors] = await Promise.all([
-    isArriving ? loadContributors() : [],
+    isGreeted ? loadContributors() : [],
     new Promise((done) => { setTimeout(done, START_MS) }),
   ])
   const isNew = isNewcomer()
   if (isNew === null) return
   const next = isNew ? showTour : showUnseen
-  if (isArriving && !isBusy()) openSupport(contributors, next)
+  if (isGreeted && !isBusy()) openSupport(contributors, next)
   else void next()
 }
