@@ -118,7 +118,7 @@ function KickHeader({ channel: c }: { channel: KickChannel }) {
       href={pageOf(c.slug)}
       isLive={Boolean(s)}
       title={s?.title}
-      meta={s?.game && <span className="truncate text-muted">{s.game}</span>}
+      meta={s?.game && <a href={PATHS.category(c.gameSlug, 'kick')} title={s.game} className="truncate text-accent-hi transition-colors duration-150 hover:text-fg max-sm:max-w-3/5 max-sm:shrink-0">{s.game}</a>}
       actions={(
         <>
           <KickFollow channel={c} />

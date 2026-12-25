@@ -1,6 +1,7 @@
 import { t, ui } from '../i18n'
 import { useMulti } from '../multi/engine-multi'
 import { PATHS } from '../router'
+import { lastSite } from '../site'
 import { isTv } from '../tv/remote'
 import { AccountButton } from './AccountButton'
 import { DownloadStatus } from './DownloadStatus'
@@ -10,7 +11,7 @@ import { SearchBox } from './SearchBox'
 
 const nav = (videos: string[]) => [
   { page: PATHS.following, href: PATHS.following, label: t('home_followed') },
-  { page: PATHS.explore, href: PATHS.explore, label: ui('explore') },
+  { page: PATHS.explore, href: PATHS.categories(undefined, lastSite()), label: ui('explore') },
   { page: PATHS.multi(), href: PATHS.multi(videos), label: t('multi_title') },
 ]
 

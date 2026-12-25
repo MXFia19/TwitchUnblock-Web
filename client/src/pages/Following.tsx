@@ -5,21 +5,22 @@ import { PinButton } from '../components/CardButtons'
 import { ChannelsArt } from '../components/ChannelsArt'
 import { EmptyState } from '../components/EmptyState'
 import { FilterField } from '../components/FilterField'
-import { PillRadios } from '../components/PillRadios'
 import { SiteBadge } from '../components/SiteMark'
+import { SitePills } from '../components/SitePills'
 import { SEARCH_FROM } from '../components/NotificationsDialog'
 import { SortButton, type SortOption } from '../components/SortButton'
 import { ON_TITLE, StreamGrid } from '../components/StreamGrid'
 import type { Channel, Stream } from '../engine'
 import { t, ui } from '../i18n'
 import { isKick } from '../kick'
+import { cn } from '../lib/cn'
 import { agoLabel, capitalize } from '../lib/format'
 import { moveItems } from '../lib/moveItems'
 import { setFollowSort, useFollowSort, type FollowSort } from '../lib/sortFollowed'
 import type { Async } from '../lib/useAsync'
 import { useKickSaved } from '../lists'
 import { useForYou } from '../recs'
-import { PATHS } from '../router'
+import { PATHS, replaceUrl, type FollowedSite } from '../router'
 
 const sorts = (): SortOption<FollowSort>[] => [
   { id: 'viewers', icon: 'users', label: ui('sortMost') },
@@ -28,26 +29,25 @@ const sorts = (): SortOption<FollowSort>[] => [
   { id: 'name', icon: 'a-arrow-down', label: ui('sortName') },
 ]
 
-type Site = 'all' | 'twitch' | 'kick'
-const isFrom = (site: Site, login: string) => site === 'all' || isKick(login) === (site === 'kick')
+const isFrom = (site: FollowedSite, login: string) => site === 'all' || isKick(login) === (site === 'kick')
 
 type Props = {
+  site: FollowedSite
   /** both sites, in order */
   channels: Async<Channel[]>
   twitch: Async<Channel[]>
   kick: { isLoading: boolean; hasFailed: boolean }
 }
 
-export function Following({ channels, twitch, kick }: Props) {
-  const hasKick = useKickSaved().length > 0
-  const [picked, setSite] = useState<Site>('all')
-  const site = hasKick ? picked : 'all'
+export function Following({ site, channels, twitch, kick }: Props) {
+  const hasSites = useKickSaved().length > 0
+  const hasFilter = hasSites || site !== 'all'
   const [search, setSearch] = useState('')
   const sort = useFollowSort()
   const forYou = useForYou(twitch)
   const everyone = channels.status === 'ready' ? channels.data : []
   const all = everyone.filter((c) => isFrom(site, c.login))
-  const count = (id: Site) => everyone.filter((c) => c.stream && isFrom(id, c.login)).length
+  const count = (id: FollowedSite) => everyone.filter((c) => c.stream && isFrom(id, c.login)).length
   const hasFailed = (site !== 'kick' && twitch.status === 'error') || (site !== 'twitch' && kick.hasFailed)
   const hasSearch = everyone.length >= SEARCH_FROM
   const q = hasSearch ? search.trim().toLowerCase() : ''
@@ -55,35 +55,28 @@ export function Following({ channels, twitch, kick }: Props) {
   const live = list.flatMap((c): Stream[] => (c.stream ? [c.stream] : []))
   const offline = list.filter((c) => !c.stream)
   return (
-    <div className="relative mx-auto flex max-w-[1600px] flex-col gap-10 px-4 pb-10 pt-4 md:px-14 md:pt-6">
+    <div className="@container relative mx-auto flex max-w-[1600px] flex-col gap-10 px-4 pb-10 pt-4 md:px-14 md:pt-6">
       <section aria-labelledby="following-live">
-        <div className="mb-6 flex min-h-10 items-center gap-3 max-sm:flex-wrap">
-          <h1 id="following-live" className="flex-1 text-balance text-2xl font-medium">{t('home_followed')}</h1>
-          {hasKick && (
-            <div className="w-72 max-sm:order-1 max-sm:w-full">
-              <PillRadios
-                isSmall
-                name="following-site"
-                label={ui('channels')}
-                options={[{ id: 'all', label: ui('allSites'), count: count('all') }, { id: 'twitch', label: 'Twitch', count: count('twitch') }, { id: 'kick', label: 'Kick', count: count('kick') }]}
-                value={site}
-                onChange={(id) => moveItems(() => setSite(id as Site))}
-              />
+        <div className="mb-6 flex min-h-10 items-center gap-3 @max-4xl:flex-wrap">
+          <h1 id="following-live" className={cn('flex-1 text-balance text-2xl font-medium', hasFilter && '@max-4xl:basis-3/5')}>{t('home_followed')}</h1>
+          {hasFilter && (
+            <div className="w-80 shrink-0 @max-4xl:order-1 @max-md:w-full">
+              <SitePills name="following-site" ids={['all', 'twitch', 'kick']} value={site} count={count} onPick={(id) => moveItems(() => replaceUrl(PATHS.followingOn(id)))} />
             </div>
           )}
-          {hasSearch && <FilterField value={search} onChange={(value) => moveItems(() => setSearch(value))} className="w-64 min-w-0 max-sm:order-1 max-sm:w-full" />}
+          {hasSearch && <FilterField value={search} onChange={(value) => moveItems(() => setSearch(value))} className={cn('w-64 min-w-0 @max-md:order-1 @max-md:w-full', hasFilter && '@max-4xl:order-1')} />}
           {everyone.length > 1 && <SortButton options={sorts()} value={sort} onPick={(next) => moveItems(() => setFollowSort(next))} />}
         </div>
         {hasFailed && <p className="mb-6 text-pretty text-sm text-muted">{ui('loadFailed')}</p>}
         {channels.status !== 'error' && (
           <StreamGrid
             isLoading={channels.status === 'loading' || (site === 'kick' && kick.isLoading)}
-            hasSites={hasKick}
+            hasSites={hasSites}
             streams={live}
             button={(s) => <PinButton login={s.login} name={s.name} className={ON_TITLE} />}
             empty={q
               ? !list.length && <p role="status" className="text-sm text-muted">{t('no_result')}</p>
-              : !hasFailed && <EmptyState art={<ChannelsArt mark={all.length ? 'moon' : 'heart'} className="w-60 max-w-full" />} title={all.length ? t(site === 'all' ? 'no_live_followed' : 'no_live') : ui('noFollowed')} link={site === 'kick' ? undefined : { href: PATHS.explore, label: ui('exploreCategories') }} />}
+              : !hasFailed && <EmptyState art={<ChannelsArt mark={all.length ? 'moon' : 'heart'} className="w-60 max-w-full" />} title={all.length ? t(site === 'all' ? 'no_live_followed' : 'no_live') : ui('noFollowed')} link={{ href: PATHS.categories(undefined, site === 'all' ? undefined : site), label: ui('exploreCategories') }} />}
           />
         )}
       </section>
@@ -91,11 +84,11 @@ export function Following({ channels, twitch, kick }: Props) {
         {!q && site !== 'kick' && forYou.length > 0 && (
           <motion.section key="for-you" aria-labelledby="following-for-you" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
             <h2 id="following-for-you" className="mb-4 text-balance text-lg font-medium">{t('recs_for_you')}</h2>
-            <StreamGrid isLoading={false} hasSites={hasKick} streams={forYou} empty={null} />
+            <StreamGrid isLoading={false} hasSites={hasSites} streams={forYou} empty={null} />
           </motion.section>
         )}
       </AnimatePresence>
-      {offline.length > 0 && <OfflineList channels={offline} hasSites={hasKick} />}
+      {offline.length > 0 && <OfflineList channels={offline} hasSites={hasSites} />}
     </div>
   )
 }

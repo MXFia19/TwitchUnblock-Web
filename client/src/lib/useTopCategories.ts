@@ -1,16 +1,20 @@
-import { getTopCategories, type Category } from '../engine'
+import { getTopCategories, type Category, type Page } from '../engine'
 import { lang } from '../i18n'
+import { getKickCategories } from '../kick'
+import type { Site } from '../site'
 import { usePages, type Pages } from './usePages'
 
 const categoryId = (c: Category) => c.id
-// Twitch does not order by name, so the most watched ones are ordered here
+// neither site orders by name, so the most watched ones are ordered here
 const NAMED = 300
 const PER_PAGE = 42
 
-async function loadByName(): Promise<Category[]> {
-  let { items, cursor } = await getTopCategories()
+type Loader = (cursor?: unknown) => Promise<Page<Category>>
+
+async function loadByName(getTop: Loader): Promise<Category[]> {
+  let { items, cursor } = await getTop()
   while (cursor && items.length < NAMED) {
-    const page = await getTopCategories(cursor).catch(() => null)
+    const page = await getTop(cursor).catch(() => null)
     if (!page) break
     items = [...items, ...page.items]
     cursor = page.cursor
@@ -19,9 +23,18 @@ async function loadByName(): Promise<Category[]> {
   return items.toSorted((a, b) => compare(a.name, b.name))
 }
 
-async function getByName(cursor: unknown = null) {
-  const left = (cursor as Category[] | null) ?? await loadByName()
+const byName = (getTop: Loader): Loader => async (cursor = null) => {
+  const left = (cursor as Category[] | null) ?? await loadByName(getTop)
   return { items: left.slice(0, PER_PAGE), cursor: left.length > PER_PAGE ? left.slice(PER_PAGE) : null }
 }
 
-export const useTopCategories = (isByName = false): Pages<Category> => usePages(isByName ? getByName : getTopCategories, categoryId, isByName ? 'named' : 'categories')
+// keys ahead.ts and first.ts also use
+const LISTS = {
+  twitch: { categories: getTopCategories, named: byName(getTopCategories) },
+  kick: { 'kick:categories': getKickCategories, 'kick:named': byName(getKickCategories) },
+}
+
+export function useTopCategories(isByName = false, site: Site = 'twitch'): Pages<Category> {
+  const [key, load] = Object.entries(LISTS[site])[isByName ? 1 : 0]
+  return usePages(load, categoryId, key)
+}

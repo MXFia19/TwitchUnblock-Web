@@ -1,21 +1,25 @@
 import { useState } from 'react'
 import type { Category } from '../engine'
 import { t, ui } from '../i18n'
+import { isKick } from '../kick'
 import { cardEntrance } from '../lib/cardEntrance'
 import { viewersLabel, viewersShort } from '../lib/format'
 import type { Pages } from '../lib/usePages'
 import { useVisibleCategories } from '../lists'
 import { PATHS } from '../router'
+import type { Site } from '../site'
 import { LoadMore } from './LoadMore'
 import { Picture } from './Picture'
 import { SkeletonReveal } from './SkeletonReveal'
 
 const GRID = 'card-grid grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 md:gap-4'
 
-export function CategoryGrid({ categories }: { categories: Pages<Category> }) {
+type Props = { categories: Pages<Category>; site: Site }
+
+export function CategoryGrid({ categories, site }: Props) {
   return (
     <SkeletonReveal isLoading={categories.first.status === 'loading'} skeleton={<CategorySkeleton />}>
-      <CategoryContent categories={categories} />
+      <CategoryContent categories={categories} site={site} />
     </SkeletonReveal>
   )
 }
@@ -37,7 +41,7 @@ function CategorySkeleton() {
   )
 }
 
-function CategoryContent({ categories }: { categories: Pages<Category> }) {
+function CategoryContent({ categories, site }: Props) {
   const visible = useVisibleCategories(categories.items)
   if (categories.first.status === 'error') {
     return <p className="text-pretty text-sm text-muted">{ui('loadFailed')}</p>
@@ -46,7 +50,7 @@ function CategoryContent({ categories }: { categories: Pages<Category> }) {
     return (
       <div className="rounded-2xl bg-panel px-6 py-10 text-center">
         <p className="text-pretty text-sm text-muted">{t('no_result')}</p>
-        <a href={PATHS.explore} className="press mt-4 inline-flex rounded-full bg-surface px-4 py-1.5 text-sm font-medium shadow-field hover:bg-raised">{ui('exploreCategories')}</a>
+        <a href={PATHS.categories(undefined, site)} className="press mt-4 inline-flex rounded-full bg-surface px-4 py-1.5 text-sm font-medium shadow-field hover:bg-raised">{ui('exploreCategories')}</a>
       </div>
     )
   }
@@ -63,7 +67,7 @@ function CategoryContent({ categories }: { categories: Pages<Category> }) {
 export function CategoryCard({ category: c, className }: { category: Category; className?: string }) {
   return (
     <li className={className}>
-      <a href={PATHS.category(c.slug)} className="group block">
+      <a href={PATHS.category(c.slug, isKick(c.id) ? 'kick' : 'twitch')} className="group block">
         <span className="block overflow-hidden rounded-xl bg-surface ring-2 ring-transparent transition-[box-shadow] duration-150 group-hover:ring-accent">
           <Cover src={c.box} />
         </span>

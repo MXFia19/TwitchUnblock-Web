@@ -2,6 +2,7 @@
 import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { CLIP_RANGES, isUnlisted, twitchTime, type ClipRange, type StreamSort } from './engine'
+import type { Site } from './site'
 
 export type Sort = StreamSort | 'NAME'
 /** the first one is the default. Twitch only orders categories by viewers */
@@ -9,15 +10,20 @@ export const EXPLORE_SORTS = {
   categories: ['VIEWER_COUNT', 'NAME'],
   live: ['VIEWER_COUNT', 'RECENT', 'VIEWER_COUNT_ASC'],
 } as const satisfies Record<string, readonly Sort[]>
-export type ExploreRoute = { page: 'explore'; tab: keyof typeof EXPLORE_SORTS; sort: Sort }
+type ExploreTab = keyof typeof EXPLORE_SORTS
+export type ExploreRoute = { page: 'explore'; tab: ExploreTab; sort: Sort; site: Site }
+/** Kick has no order by start */
+export const sortsOf = (tab: ExploreTab, site: Site): Sort[] => EXPLORE_SORTS[tab].filter((s) => site === 'twitch' || s !== 'RECENT')
+
+export type FollowedSite = Site | 'all'
 
 export type Route =
   | { page: 'home' }
-  | { page: 'following' }
+  | { page: 'following'; site: FollowedSite }
   | ExploreRoute
   /** logins and v:<video>~<seconds>. none: the ones saved on this device */
   | { page: 'multi'; videos: string[] }
-  | { page: 'category'; slug: string }
+  | { page: 'category'; slug: string; site: Site }
   | { page: 'channel'; login: string }
   | { page: 'kick'; slug: string }
   | { page: 'videos'; login: string; filter: VideoFilter }
@@ -30,16 +36,22 @@ export type Route =
 const VIDEO_FILTERS = ['archives', 'highlights', 'collections'] as const
 export type VideoFilter = (typeof VIDEO_FILTERS)[number]
 
-const sortQuery = (sort: Sort = 'VIEWER_COUNT') => (sort === 'VIEWER_COUNT' ? '' : `?sort=${sort}`)
+function exploreQuery(sort: Sort = 'VIEWER_COUNT', site: Site = 'twitch') {
+  const query = new URLSearchParams()
+  if (sort !== 'VIEWER_COUNT') query.set('sort', sort)
+  if (site === 'kick') query.set('site', site)
+  return query.size ? `?${query}` : ''
+}
 
 export const PATHS = {
   home: '/',
   following: '/directory/following',
+  followingOn: (site: FollowedSite) => `/directory/following${site === 'all' ? '' : `?site=${site}`}`,
   explore: '/directory',
-  categories: (sort?: Sort) => `/directory${sortQuery(sort)}`,
-  live: (sort?: Sort) => `/directory/all${sortQuery(sort)}`,
+  categories: (sort?: Sort, site?: Site) => `/directory${exploreQuery(sort, site)}`,
+  live: (sort?: Sort, site?: Site) => `/directory/all${exploreQuery(sort, site)}`,
   multi: (videos: string[] = []) => `/?multi=${videos.join(',')}`,
-  category: (slug: string) => `/directory/category/${encodeURIComponent(slug)}`,
+  category: (slug: string, site: Site = 'twitch') => `/directory/category/${encodeURIComponent(slug)}${site === 'kick' ? '?site=kick' : ''}`,
   channel: (login: string) => `/${login}`,
   videos: (login: string, filter: VideoFilter = 'archives') => `/${login}/videos${filter === 'archives' ? '' : `?filter=${filter}`}`,
   video: (id: string, login: string, at = 0) => (isUnlisted(id) ? `/${login}/videos/${id}` : `/videos/${id}`) + (at ? `?t=${Math.floor(at)}s` : ''),
@@ -63,6 +75,8 @@ const KICK_SLUG = /^[\w-]{1,60}$/
 
 const clipRoute = (slug: string, login = ''): Route | null => (CLIP_SLUG.test(slug) ? { page: 'clip', slug, login } : null)
 
+const SITES = ['twitch', 'kick'] as const
+
 const decoded = (s: string) => { try { return decodeURIComponent(s) } catch { return s } }
 
 /** null: not ours, load it as a separate page */
@@ -78,18 +92,20 @@ export function routeOf(url: URL): Route | null {
   const collection = COLLECTION_ID.test(list) ? list : ''
   const query = url.searchParams.get('id') ?? url.searchParams.get('vod')
   if (query !== null) return VIDEO_ID.test(query) ? { page: 'video', id: query, login: '', at, collection } : null
+  const askedSite = SITES.find((s) => s === url.searchParams.get('site'))
   const [a = '', b = '', c = ''] = url.pathname.split('/').filter(Boolean)
   const first = a.toLowerCase()
   if (first === 'videos') return VIDEO_ID.test(b) ? { page: 'video', id: b, login: '', at, collection } : null
   if (first === 'clip') return clipRoute(b)
   if (!first || first === 'discover' || first === 'discovery') return { page: 'home' }
-  if (first === 'following') return { page: 'following' }
+  if (first === 'following') return { page: 'following', site: askedSite ?? 'all' }
   if (first === 'directory') {
-    if ((b === 'category' || b === 'game') && c) return { page: 'category', slug: decoded(c).toLowerCase() }
-    if (b === 'following') return { page: 'following' }
+    if ((b === 'category' || b === 'game') && c) return { page: 'category', slug: decoded(c).toLowerCase(), site: askedSite ?? 'twitch' }
+    if (b === 'following') return { page: 'following', site: askedSite ?? 'all' }
     const tab = b === 'all' ? 'live' : 'categories'
+    const site = askedSite ?? 'twitch'
     const asked = url.searchParams.get('sort')
-    return { page: 'explore', tab, sort: EXPLORE_SORTS[tab].find((s) => s === asked) ?? 'VIEWER_COUNT' }
+    return { page: 'explore', tab, site, sort: sortsOf(tab, site).find((s) => s === asked) ?? 'VIEWER_COUNT' }
   }
   if (OTHER_PAGES.includes(first) || !/^[a-z0-9_]{1,25}$/.test(first)) return null
   if (first === 'kick' && KICK_SLUG.test(b) && !CHANNEL_TABS.includes(b.toLowerCase())) return { page: 'kick', slug: b.toLowerCase() }
@@ -105,6 +121,12 @@ export function routeOf(url: URL): Route | null {
   }
   if (b.toLowerCase() === 'schedule' && !c) return { page: 'schedule', login: first }
   return { page: 'channel', login: first }
+}
+
+/** whose colors the page wears */
+export function siteOf(route: Route | null): Site {
+  if (route?.page === 'kick') return 'kick'
+  return route && 'site' in route && route.site === 'kick' ? 'kick' : 'twitch'
 }
 
 const listeners = new Set<() => void>()
@@ -130,12 +152,12 @@ function notify() {
   move.ready.catch(() => {})
   void move.finished.finally(() => { if (running === move) root.removeAttribute('data-channel-move') })
 }
-const subscribe = (fn: () => void) => {
+export const subscribeRoute = (fn: () => void) => {
   listeners.add(fn)
   return () => { listeners.delete(fn) }
 }
 
-export const useHref = () => useSyncExternalStore(subscribe, () => location.pathname + location.search)
+export const useHref = () => useSyncExternalStore(subscribeRoute, () => location.pathname + location.search)
 
 export function navigate(href: string) {
   const url = new URL(href, location.origin)

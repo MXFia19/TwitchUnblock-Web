@@ -51,6 +51,7 @@ const UI = {
   supportTitle: ['Support TwitchUnblock', 'Soutiens TwitchUnblock', 'Apoya a TwitchUnblock', 'Sostieni TwitchUnblock', 'Поддержите TwitchUnblock', '支持 TwitchUnblock', 'ادعم TwitchUnblock'],
   contributors: ['Contributors', 'Contributeurs', 'Contribuidores', 'Contributori', 'Участники', '貢獻者', 'المساهمون'],
   starUs: ['Star on GitHub', 'Étoile sur GitHub', 'Dar estrella en GitHub', 'Stella su GitHub', 'Звезда на GitHub', '在 GitHub 加星', 'نجمة على GitHub'],
+  site: ['Site', 'Site', 'Sitio', 'Sito', 'Сайт', '網站', 'الموقع'],
   allSites: ['All', 'Toutes', 'Todos', 'Tutti', 'Все', '全部', 'الكل'],
   kickLink: ['Kick link', 'Lien Kick', 'Enlace de Kick', 'Link di Kick', 'Ссылка на Kick', 'Kick 連結', 'رابط Kick'],
   openKick: ['Open on Kick', 'Ouvrir sur Kick', 'Abrir en Kick', 'Apri su Kick', 'Открыть на Kick', '在 Kick 開啟', 'الفتح على Kick'],

@@ -35,7 +35,7 @@ export function Home({ channels }: Props) {
 
         <section aria-labelledby="trending-title" className="px-4 md:px-14">
           <h2 id="trending-title" className="mb-4 text-balance text-lg font-medium">{ui('trending')}</h2>
-          <CategoryGrid categories={categories} />
+          <CategoryGrid site="twitch" categories={categories} />
         </section>
       </div>
     </ScrollMask>

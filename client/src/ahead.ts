@@ -7,12 +7,13 @@ import {
   type StreamSort,
 } from './engine'
 import { askOnce as get } from './lib/keep'
-import { routeOf, type Route } from './router'
+import { routeOf, siteOf, type Route } from './router'
 
 const STAY_MS = 70
 
 // the same names the pages use
 async function askFor(route: Route): Promise<unknown> {
+  if (siteOf(route) === 'kick') return
   switch (route.page) {
     case 'channel':
       openSource()
