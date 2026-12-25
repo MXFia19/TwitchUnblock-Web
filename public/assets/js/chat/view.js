@@ -1851,7 +1851,7 @@ export class ChatView {
   /** Mentionné (avec ou sans @) ou mot-clé surveillé : surligné. */
   mentionsMe(m) {
     if (m.isSelf || m.systemMsg) return false
-    const me = this.o.session().login
+    const me = this.client?.isKick ? null : this.o.session().login
     const words = this.o.prefs.highlightWords ?? []
     const watched = words.length ? watchedWords(words) : null
     return m.tokens.some((tk) => {
@@ -1875,7 +1875,7 @@ export class ChatView {
       return div
     }
 
-    const me = this.o.session().login
+    const me = this.client?.isKick ? null : this.o.session().login
     // « msg-announce », pas « announce » : cette classe-là est celle de la
     // bannière d'annonce du site (mise en page en colonnes, bordure) — le
     // message en héritait et le pseudo s'écrasait sur plusieurs lignes.
@@ -2679,7 +2679,7 @@ export class ChatView {
     if (m.isSelf || (m.userId === 'system' && !m.userName)) return false
     const p = this.o.prefs
     const login = String(m.userName || '').toLowerCase()
-    if (login && p.blockedUsers?.includes(login)) return true
+    if (login && !this.client?.isKick && p.blockedUsers?.includes(login)) return true
     if (p.hideBots && KNOWN_BOTS.has(login)) return true
     const text = m.tokens.map((tk) => tk.value ?? tk.emote?.name ?? '').join(' ')
     if (p.hideCommands && text.trimStart().startsWith('!')) return true
@@ -2748,6 +2748,8 @@ export class ChatView {
     if (!this.centerOn(list)) list.scrollTop = list.scrollHeight
     this.loadPast()
 
+    // Sur Kick, ce pseudo est celui de quelqu'un d'autre sur Twitch.
+    if (this.client?.isKick) return
     // L'avatar n'est qu'un plus : chargé à part, sans retarder la fiche.
     // L'identifiant vient avec (modération d'une personne citée).
     try {

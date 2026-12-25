@@ -28,6 +28,8 @@ export type EngineChat = {
   /** the stream ended: the extension stops asking about it */
   stopConnect: () => void
   sessionChanged: () => void
+  /** hidden unless a live is open */
+  refreshComposer: () => void
   applyPrefs: () => void
   /** the Connect extension */
   cx: { accountEvent: (e: unknown) => void; dropsStale: () => void } | null

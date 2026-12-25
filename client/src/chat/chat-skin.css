@@ -344,3 +344,6 @@
 @media (prefers-reduced-motion: reduce) {
   .chat :is(.icon-btn, .btn):active { transform: none; }
 }
+
+/* the bots and the emote picker are Twitch's */
+.is-kick :is(.chat-cmds-btn, .ci-fav) { display: none; }
