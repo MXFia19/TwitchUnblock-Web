@@ -11,7 +11,7 @@ export function ThemeMenu() {
   const accent = useAccent()
   const background = useBackground()
   return (
-    <SubMenu id="theme-menu" icon="palette" label={t('appearance')} value={<span className="block size-4 rounded-full bg-accent" />} fullHeight={300} className="w-64">
+    <SubMenu id="theme-menu" icon="palette" label={t('appearance')} value={<span data-accent={accent} className="block size-4 rounded-full bg-accent" />} fullHeight={300} className="w-64">
       <div role="radiogroup" aria-label={t('accent_color')} className="flex pb-1">
         {ACCENTS.map((a) => (
           <label key={a} title={accentName(a)} className="press grid h-10 flex-1 cursor-pointer place-items-center">

@@ -10,6 +10,11 @@
 [data-accent='orange'] { --hue: 48; --color-accent: #ff7a1a; --accent-light: #ff8f3d; --accent-deep: #b34700; --color-accent-fg: #1f0d02; }
 [data-accent='red'] { --hue: 25; --color-accent: #e81e2e; --accent-light: #ff5c67; --accent-deep: #c8101f; --color-accent-fg: #ffffff; }
 [data-accent='teal'] { --hue: 222; --color-accent: #0cc0ea; --accent-light: #3dd2f5; --accent-deep: #006f8f; --color-accent-fg: #03161c; }
+/* not in the picker: worn by Kick's pages */
+[data-accent='kick'] { --hue: 142; --color-accent: #53fc18; --accent-light: #6dff38; --accent-deep: #1c7a00; --color-accent-fg: #0a1a04; }
+/* white does not show on that green, nor the green on white */
+:root[data-accent='kick']:not([data-bg='light']) .t-toggle[data-on='true'] .t-toggle-thumb { background: var(--color-accent-fg); }
+:root[data-accent='kick'][data-bg='light'] .t-toggle[data-on='true'] { background: var(--accent-deep); }
 
 [data-bg='oled'] {
   --color-bg: oklch(0 0 var(--hue)); --color-panel: oklch(0.151 0.015 var(--hue));

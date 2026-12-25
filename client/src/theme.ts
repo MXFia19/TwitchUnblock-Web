@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { playerPrefs, subscribePrefs } from './engine'
 import { crossfade } from './lib/crossfade'
+import { routeOf, siteOf, subscribeRoute } from './router'
 
 /** names in i18n.js (accent_…, bg_…), colors in themes.css */
 export const ACCENTS = ['twitch', 'blue', 'green', 'pink', 'orange', 'red', 'teal'] as const
@@ -19,6 +20,9 @@ function shownBackground() {
   return deviceIsLight.matches ? 'light' : 'dark'
 }
 
+// Kick's pages wear its green, the rest the picked color
+const shownAccent = () => (siteOf(routeOf(new URL(location.href))) === 'kick' ? 'kick' : accent())
+
 export const useAccent = () => useSyncExternalStore(subscribePrefs, accent)
 export const useBackground = () => useSyncExternalStore(subscribePrefs, background)
 
@@ -31,17 +35,22 @@ function paint(nextAccent: string, nextBg: string) {
 }
 
 function applyTheme() {
-  const { accent: shownAccent, bg: shownBg } = document.documentElement.dataset
-  const nextAccent = accent()
+  const root = document.documentElement
+  const { accent: accentNow, bg: bgNow } = root.dataset
+  const nextAccent = shownAccent()
   const nextBg = shownBackground()
-  if (nextAccent === shownAccent && nextBg === shownBg) return
-  crossfade(() => paint(nextAccent, nextBg))
+  if (nextAccent === accentNow && nextBg === bgNow) return
+  // a second transition would cut the one between channels
+  if (root.hasAttribute('data-channel-move')) return paint(nextAccent, nextBg)
+  // read again: the page can change before it runs
+  crossfade(() => paint(shownAccent(), shownBackground()))
 }
 
 /** index.html already painted the saved theme, before anything shows */
 export function startTheme() {
-  paint(accent(), shownBackground())
+  paint(shownAccent(), shownBackground())
   subscribePrefs(applyTheme)
+  subscribeRoute(applyTheme)
   deviceIsLight.addEventListener('change', applyTheme)
 }
 
