@@ -8,6 +8,7 @@ import { PATHS } from '../router'
 import { Avatar } from './Avatar'
 import { LiveBadge } from './Badge'
 import { Icon } from './Icon'
+import { Picture } from './Picture'
 import { Viewers } from './Viewers'
 import './hero-carousel.css'
 
@@ -123,7 +124,7 @@ function Slide({ stream: s, place, onPick }: { stream: Stream; place: number; on
   return (
     <div ref={box} aria-hidden={!isCenter} data-pos={Math.max(-REACH, Math.min(REACH, place))} onClick={pick} className="hero-slide">
       <div className="hero-media">
-        {hasImage && <img src={thumbAt(s.thumb, '880x496')} alt="" draggable={false} />}
+        {hasImage && <Picture src={thumbAt(s.thumb, '880x496')} loading="eager" draggable={false} />}
         <video muted playsInline disablePictureInPicture aria-hidden="true" />
       </div>
       <a

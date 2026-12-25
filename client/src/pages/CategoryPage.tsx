@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import { EmptyState } from '../components/EmptyState'
 import { LoadMore } from '../components/LoadMore'
+import { Picture } from '../components/Picture'
 import { StreamGrid } from '../components/StreamGrid'
 import { getCategoryBySlug, getCategoryStreams, type Category, type Channel, type Stream } from '../engine'
 import { t, ui } from '../i18n'
@@ -41,7 +42,7 @@ function CategoryHeader({ category: c }: { category: Category | null }) {
   return (
     <header className="mb-8 flex items-end gap-4">
       {c?.box ? (
-        <img src={c.box} alt="" className="img-edge aspect-[3/4] w-20 shrink-0 rounded-xl object-cover md:w-24" />
+        <Picture src={c.box} className="img-edge aspect-[3/4] w-20 shrink-0 rounded-xl object-cover md:w-24" />
       ) : (
         <span className="aspect-[3/4] w-20 shrink-0 rounded-xl bg-surface md:w-24" />
       )}

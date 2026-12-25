@@ -817,6 +817,17 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
   .is-arriving { filter: none; }
 }
 
+/* a picture waits until it is loaded (components/Picture.tsx) */
+.t-picture {
+  transition:
+    opacity var(--reveal-dur) var(--ease-out-strong),
+    filter  var(--reveal-dur) var(--reveal-ease);
+}
+.t-picture[data-arriving] { opacity: 0; filter: blur(6px); transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .t-picture { transition: none; }
+}
+
 /* one by one as they come into view (lib/cardEntrance.ts) */
 @media (prefers-reduced-motion: no-preference) {
   .card-grid > li {

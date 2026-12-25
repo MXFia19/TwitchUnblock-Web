@@ -11,6 +11,7 @@ import { LiveBadge, PILL } from './Badge'
 import { LivePreview } from './CardPreview'
 import { LiveNumber } from './LiveNumber'
 import { LiveTime } from './LiveTime'
+import { Picture } from './Picture'
 import { SkeletonReveal } from './SkeletonReveal'
 
 export const GRID = 'card-grid grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4'
@@ -70,7 +71,7 @@ export function StreamCard({ stream: s, button, className }: { stream: Stream; b
     <li className={cn('group/item relative', className)}>
       <a href={PATHS.channel(s.login)} className="group block">
         <span className="relative block aspect-video overflow-hidden rounded-xl bg-surface ring-2 ring-transparent transition-[box-shadow] duration-150 group-hover:ring-accent">
-          {s.thumb && <img src={s.thumb} alt="" loading="lazy" decoding="async" className="img-edge size-full rounded-xl object-cover" />}
+          {s.thumb && <Picture src={s.thumb} className="img-edge size-full rounded-xl object-cover" />}
           {s.thumb && <LivePreview thumb={s.thumb} />}
           <LiveBadge className="left-2 top-2" />
           <span className={`${PILL} bottom-2 left-2`}>

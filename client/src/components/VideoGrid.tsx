@@ -8,6 +8,7 @@ import { PATHS } from '../router'
 import { PILL } from './Badge'
 import { VideoPreview } from './CardPreview'
 import { Icon } from './Icon'
+import { Picture } from './Picture'
 import { SkeletonReveal } from './SkeletonReveal'
 import { GRID, StreamSkeleton } from './StreamGrid'
 
@@ -52,7 +53,7 @@ export function CardContent({ href, title, thumb, length, views, meta, isStack, 
       <a href={href} className="group relative isolate block">
         {isStack && <span aria-hidden="true" className="absolute inset-x-3 -top-1.5 -z-10 h-6 rounded-xl bg-raised" />}
         <span className="relative block aspect-video overflow-hidden rounded-xl bg-surface ring-2 ring-transparent transition-[box-shadow] duration-150 group-hover/card:ring-accent">
-          {thumb && <img src={thumb} alt="" loading="lazy" decoding="async" className="img-edge size-full rounded-xl object-cover" />}
+          {thumb && <Picture src={thumb} className="img-edge size-full rounded-xl object-cover" />}
           {preview}
           {length && <span className={`${PILL} bottom-2 left-2`}>{length}</span>}
           {views != null && <span className={`${PILL} bottom-2 right-2`}>{ui('views', { n: viewersShort(views) })}</span>}

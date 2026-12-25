@@ -7,6 +7,7 @@ import type { Pages } from '../lib/usePages'
 import { useVisibleCategories } from '../lists'
 import { PATHS } from '../router'
 import { LoadMore } from './LoadMore'
+import { Picture } from './Picture'
 import { SkeletonReveal } from './SkeletonReveal'
 
 const GRID = 'card-grid grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 md:gap-4'
@@ -83,6 +84,6 @@ function Cover({ src }: { src: string }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null)
   if (failedSrc === src) return <span className="block aspect-[3/4] w-full" aria-hidden="true" />
   return (
-    <img src={src} alt="" loading="lazy" decoding="async" onError={() => setFailedSrc(src)} className="img-edge aspect-[3/4] w-full rounded-xl object-cover" />
+    <Picture src={src} onError={() => setFailedSrc(src)} className="img-edge aspect-[3/4] w-full rounded-xl object-cover" />
   )
 }
