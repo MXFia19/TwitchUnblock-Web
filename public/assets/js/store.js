@@ -92,6 +92,8 @@ export const DEFAULT_PREFS = {
   highlightWords: [],
   // Messages de suite de la même personne : son nom une seule fois.
   groupMessages: true,
+  // Images des liens du chat (sites connus seulement).
+  chatImages: false,
   hideBots: false,
   // « X a offert un sub à Y » masqués (le résumé d'un lot reste). Coupé par défaut.
   hideGiftSubs: false,

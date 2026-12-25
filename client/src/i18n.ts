@@ -192,6 +192,16 @@ const UI = {
     '同一人連續傳送訊息時，名稱只顯示一次。',
     'يعرض الاسم مرة واحدة عندما يرسل شخص عدة رسائل متتالية.',
   ],
+  chatImages: ['Images in chat', 'Images dans le chat', 'Imágenes en el chat', 'Immagini in chat', 'Картинки в чате', '聊天室圖片', 'الصور في الدردشة'],
+  chatImagesSub: [
+    'Shows the image under links from known sites, like Imgur or Discord.',
+    'Affiche l’image sous les liens de sites connus, comme Imgur ou Discord.',
+    'Muestra la imagen bajo los enlaces de sitios conocidos, como Imgur o Discord.',
+    'Mostra l’immagine sotto i link di siti noti, come Imgur o Discord.',
+    'Показывает картинки по ссылкам с известных сайтов, например Imgur или Discord.',
+    '在知名網站（如 Imgur 或 Discord）的連結下方顯示圖片。',
+    'يعرض الصورة تحت روابط المواقع المعروفة، مثل Imgur أو Discord.',
+  ],
   chatSyncSub: ['Delays the chat to match the video.', 'Retarde le chat pour suivre la vidéo.', 'Retrasa el chat para que vaya con la imagen.', 'Ritarda la chat per seguire il video.', 'Задерживает чат, чтобы он совпадал с видео.', '延遲聊天室，與影片同步。', 'يؤخر الدردشة لتطابق الفيديو.'],
   shareUsageSub: [
     'Visits, plays and ads, with your language, device, Connect extension and, if you’re logged in, Twitch account. Never which channels. Turning it off deletes it all.',

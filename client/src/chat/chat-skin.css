@@ -156,6 +156,18 @@
 /* clipped at its full size, the TV remote skips tiny targets */
 .chat.is-grouped .msg.is-again > .msg-name:not(:focus-visible) { position: absolute; clip-path: inset(50%); }
 .chat .msg-colon { color: var(--muted); }
+/* the height is set before it loads, so the chat does not jump */
+.chat .link-img {
+  display: block; width: fit-content; min-width: 120px; max-width: 100%; height: 120px; margin: 4px 0 2px;
+  overflow: hidden; border-radius: 8px; background: var(--card-hi);
+}
+.chat .link-img.is-loaded { min-width: 0; background: none; }
+.chat .link-img img {
+  display: block; max-width: 100%; height: 100%; object-fit: contain; object-position: left; border-radius: inherit;
+  opacity: 0; transition: opacity var(--reveal-dur) var(--reveal-ease);
+}
+.chat .link-img.is-loaded img { opacity: 1; }
+.chat .msg.deleted .link-img { display: none; }
 .chat .badge { width: 16px; height: 16px; margin-right: 4px; vertical-align: -2px; border-radius: 4px; }
 .chat .mention { padding: 0 4px; border-radius: 5px; font-weight: 600; background: rgb(var(--tint) / 0.08); }
 .chat .mention.self { background: color-mix(in srgb, var(--color-accent) 35%, transparent); color: var(--color-fg); }

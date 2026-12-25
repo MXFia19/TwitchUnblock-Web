@@ -7,7 +7,7 @@ import { initLang } from '../../public/assets/js/i18n.js'
 import { store as rawStore } from '../../public/assets/js/store.js'
 import { saveFile } from './lib/saveFile'
 import { noteViewers } from './lib/viewers'
-export { formatClock, formatDuration, toast, twitchTime } from '../../public/assets/js/util.js'
+export { formatClock, formatDuration, isIOS, toast, twitchTime } from '../../public/assets/js/util.js'
 
 export type Stream = {
   login: string

@@ -11,6 +11,7 @@ import { subscribeLang, ui } from '../i18n'
 import { getSession, signIn, subscribeSession } from '../session'
 import { connectMotion } from './chat-connect'
 import { groupMessages } from './chat-groups'
+import { linkImages } from './chat-images'
 import { chatLoading } from './chat-loading'
 import { chatMotion } from './chat-motion'
 import { soundOnMention } from './mention-sound'
@@ -72,6 +73,7 @@ function createShared() {
   connectMotion(chat, root)
   usedRow(root, chat)
   groupMessages(root, q('.chat-list')!, chat)
+  linkImages(q('.chat-list')!, chat)
   soundOnMention(chat)
   subscribePrefs((isMine) => { if (!isMine) chat.applyPrefs() })
   subscribeLang(() => { applyStatic(root); translateOpen(chat, q('.chat-status')) })

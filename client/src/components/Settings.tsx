@@ -23,7 +23,7 @@ import { SharedLayoutBg } from './SharedLayoutBg'
 import { ThemeMenu } from './ThemeMenu'
 import { Toggle } from './Toggle'
 
-type PrefKey = 'lowLatency' | 'clickPause' | 'bgDataSaver' | 'adBackup' | 'vodProgress' | 'autoRaid' | 'hideCommands' | 'chatSync' | 'timestamps' | 'hideBots' | 'hideGiftSubs' | 'hideWatchStreaks' | 'plainHighlights' | 'showRecommendations' | 'syncSettings' | 'shareUsage' | 'higherQualities' | 'subAdFree' | 'mentionSound' | 'sidebarTime' | 'groupMessages'
+type PrefKey = 'lowLatency' | 'clickPause' | 'bgDataSaver' | 'adBackup' | 'vodProgress' | 'autoRaid' | 'hideCommands' | 'chatSync' | 'timestamps' | 'hideBots' | 'hideGiftSubs' | 'hideWatchStreaks' | 'plainHighlights' | 'showRecommendations' | 'syncSettings' | 'shareUsage' | 'higherQualities' | 'subAdFree' | 'mentionSound' | 'sidebarTime' | 'groupMessages' | 'chatImages'
 
 type Row = { key: PrefKey; label: string; icon: IconName }
 
@@ -37,6 +37,7 @@ const SWITCHES: Row[] = [
   { key: 'chatSync', label: 'chat_sync', icon: 'refresh-cw' },
   { key: 'timestamps', label: 'timestamps', icon: 'clock' },
   { key: 'groupMessages', label: 'groupMessages', icon: 'messages-square' },
+  { key: 'chatImages', label: 'chatImages', icon: 'image' },
   { key: 'hideBots', label: 'hide_bots', icon: 'bot-off' },
   { key: 'hideCommands', label: 'hide_commands', icon: 'terminal' },
   { key: 'hideGiftSubs', label: 'hide_gift_subs', icon: 'gift' },
@@ -82,7 +83,7 @@ export function Settings() {
   )
 }
 
-const HINTS = { lowLatency: 'lowLatencySub', bgDataSaver: 'bgSaverSub', adBackup: 'adBackupSub', chatSync: 'chatSyncSub', syncSettings: 'syncSettingsSub', shareUsage: 'shareUsageSub', higherQualities: 'higherQualitiesSub', subAdFree: 'subAdFreeSub', groupMessages: 'groupMessagesSub' } as const
+const HINTS = { lowLatency: 'lowLatencySub', bgDataSaver: 'bgSaverSub', adBackup: 'adBackupSub', chatSync: 'chatSyncSub', syncSettings: 'syncSettingsSub', shareUsage: 'shareUsageSub', higherQualities: 'higherQualitiesSub', subAdFree: 'subAdFreeSub', groupMessages: 'groupMessagesSub', chatImages: 'chatImagesSub' } as const
 // what leaves the device has to be readable without a mouse too
 const LEAVES_DEVICE: PrefKey[] = ['syncSettings', 'shareUsage']
 
@@ -110,7 +111,7 @@ export function PrefSwitch({ row, onChange }: { row: Row; onChange?: (isOn: bool
     >
       <Icon name={row.icon} className="size-[18px] text-muted" />
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium">{row.key === 'adBackup' || row.key === 'mentionSound' || row.key === 'sidebarTime' || row.key === 'groupMessages' ? ui(row.key) : t(row.label)}</span>
+        <span className="block text-sm font-medium">{row.key === 'adBackup' || row.key === 'mentionSound' || row.key === 'sidebarTime' || row.key === 'groupMessages' || row.key === 'chatImages' ? ui(row.key) : t(row.label)}</span>
         {LEAVES_DEVICE.includes(row.key) && <span className="mt-0.5 hidden text-pretty text-xs text-muted pointer-coarse:block">{hint}</span>}
       </span>
       <Toggle isOn={isOn} />

@@ -38,6 +38,7 @@ export const SETTINGS: typeof SHARED = {
   liveProgress: bool,
   mentionSound: bool,
   groupMessages: bool,
+  chatImages: bool,
   showRecommendations: bool,
   sidebarTime: bool,
   followSort: (v) => FOLLOW_SORTS.find((s) => s === v),
