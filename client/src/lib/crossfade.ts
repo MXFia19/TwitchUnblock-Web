@@ -48,6 +48,9 @@ export function crossfade(change: () => void) {
   root.style.setProperty('--fade-cut', videos.length ? pageWithoutVideos(videos) : 'none')
   const fade = document.startViewTransition(change)
   running = fade
+  // a busy page delays the picture, and the change with it
+  const limit = setTimeout(() => fade.skipTransition(), 150)
+  fade.ready.catch(() => {}).then(() => clearTimeout(limit))
   // a quick second change ends this one early and has its own cut
   fade.finished.finally(() => { if (running === fade) root.style.removeProperty('--fade-cut') })
 }
