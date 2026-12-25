@@ -100,6 +100,7 @@ const UI = {
   emotesFollower: ['Followers', 'Followers', 'Seguidores', 'Follower', 'Фолловеры', '追隨者', 'المتابعون'],
   chooseChannels: ['Choose channels', 'Choisir des chaînes', 'Elegir canales', 'Scegli i canali', 'Выбрать каналы', '選擇頻道', 'اختر القنوات'],
   lastLive: ['Last live: {ago}', 'Dernier live : {ago}', 'Último directo: {ago}', 'Ultima diretta: {ago}', 'Последний эфир: {ago}', '上次直播：{ago}', 'آخر بث: {ago}'],
+  liveDelay: ['Behind live', 'Retard sur le live', 'Retraso del directo', 'Ritardo sulla diretta', 'Отставание от эфира', '直播延遲', 'التأخر عن البث'],
   mentionSound: ['Sound on mentions', 'Son quand on te mentionne', 'Sonido al mencionarte', 'Suono quando ti menzionano', 'Звук при упоминании', '被提及時播放音效', 'صوت عند الإشارة إليك'],
   adBackup: ['Avoid ads', 'Éviter les pubs', 'Evitar anuncios', 'Evita le pubblicità', 'Обходить рекламу', '避開廣告', 'تجنّب الإعلانات'],
   adBackupSub: [

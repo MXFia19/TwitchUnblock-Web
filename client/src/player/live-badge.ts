@@ -1,6 +1,7 @@
 import { cssEase, isStill } from '../chat/chat-motion'
 import { cssMs } from '../lib/cssMs'
 import type { EnginePlayer } from './engine-player'
+import { canCatchUp } from './live-delay'
 
 // as long as the release of .p-live in player-skin.css
 const RELEASE_MS = 160
@@ -10,7 +11,7 @@ export function liveBadge(root: HTMLElement, player: EnginePlayer) {
   const badge = root.querySelector<HTMLElement>('.p-live.live-only')
   if (!badge) return
   const engine = player as EnginePlayer & Record<'goLive' | 'onTime', () => void>
-  const isBehind = () => badge.classList.contains('behind') || player.video.paused
+  const isBehind = () => badge.classList.contains('behind') || player.video.paused || canCatchUp(player)
 
   let timer = 0
   badge.addEventListener('click', (e) => {

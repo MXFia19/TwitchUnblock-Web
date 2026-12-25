@@ -12,6 +12,7 @@ import { subscribeLang } from '../i18n'
 import { countAdBreak } from '../usage'
 import { liveBadge } from './live-badge'
 import { liveBar } from './live-bar'
+import { liveDelay } from './live-delay'
 import { clearMedia, showMedia, type Heading } from './media-keys'
 import type { QualityNote } from './quality-note'
 import { settingsMenu } from './settings-menu'
@@ -132,6 +133,7 @@ function createShared() {
   volumeSlider(root)
   liveBadge(root, player)
   liveBar(root, player)
+  liveDelay(root, player)
   mediaKeys(player)
   for (const el of root.querySelectorAll<HTMLElement>('.p-time, .p-live-text, .p-adbreak-sub')) rollWrites(el)
   for (const el of root.querySelectorAll<HTMLElement>('.p-play, .p-big, .p-mute')) iconSwap(el)
