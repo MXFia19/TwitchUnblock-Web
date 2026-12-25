@@ -9,7 +9,7 @@ import { changeLang } from './i18n'
 import { mergeHidden, mergePins } from './lib/mergeLists'
 import { saveFile } from './lib/saveFile'
 import { FOLLOW_SORTS } from './lib/sortFollowed'
-import { MAX_CATEGORIES, MAX_CHANNELS, MAX_PINNED, type HiddenCategory, type HiddenChannel } from './lists'
+import { MAX_CATEGORIES, MAX_CHANNELS, MAX_KICK, MAX_PINNED, type HiddenCategory, type HiddenChannel, type KickSaved } from './lists'
 import { addLeftVideos, leftVideos, type LeftVideo } from './progress-sync'
 import { LINKS } from './project-links'
 import { accountFollows } from './push'
@@ -65,6 +65,7 @@ export function exportBackup() {
     follows: followedLogins(),
     accountFollows: accountFollows(),
     followedCategories: prefs.followedCategories ?? [],
+    kick: { follows: prefs.kickFollows ?? [], pinned: prefs.kickPinned ?? [] },
     hidden: { channels: prefs.hiddenChannels ?? [], categories: prefs.hiddenCategories ?? [] },
     settings: Object.fromEntries(['pinned', ...Object.keys(SETTINGS)].map((k) => [k, prefs[k]])),
     continueWatching: leftVideos(),
@@ -84,7 +85,7 @@ export async function importBackup(file: File): Promise<Added | null> {
 
   const mine = new Set(accountFollows())
   const follows = [backup.follows, backup.accountFollows].flatMap((v) => list(Infinity, login)(v) ?? [])
-  const channels = addFollows(follows.filter((l) => !mine.has(l)))
+  const channels = addFollows(follows.filter((l) => !mine.has(l))) + addKick(prefs as Lists, fields(backup.kick))
 
   for (const [key, valid] of Object.entries(SETTINGS)) {
     const value = Object.hasOwn(settings, key) ? valid(settings[key]) : undefined
@@ -108,10 +109,29 @@ async function readBackup(file: File): Promise<Fields | null> {
 }
 
 type Lists = {
+  kickFollows?: KickSaved[]
+  kickPinned?: string[]
   pinned?: string[]
   followedCategories?: { id: string; name: string; box: string }[]
   hiddenChannels?: HiddenChannel[]
   hiddenCategories?: HiddenCategory[]
+}
+
+function addKick(prefs: Lists, kick: Fields) {
+  const mine = prefs.kickFollows ?? []
+  const added = rows(kick.follows).flatMap(({ id, slug: raw, name, avatar }): KickSaved[] => {
+    const slug = text(raw, 61).toLowerCase()
+    if (typeof id !== 'number' || !/^[\w-]{1,60}$/.test(slug)) return []
+    const photo = text(avatar, 500)
+    return [{ id, slug, name: text(name, 100) || slug, avatar: photo.startsWith('https://') ? photo : '' }]
+  })
+  const bySlug = new Map(mine.map((c) => [c.slug, c]))
+  for (const c of added) if (!bySlug.has(c.slug)) bySlug.set(c.slug, c)
+  const follows = [...bySlug.values()].slice(0, MAX_KICK)
+  const theirs = list(MAX_KICK, (s) => (follows.some((c) => `kick/${c.slug}` === s) ? s : null))(kick.pinned) ?? []
+  prefs.kickFollows = follows
+  prefs.kickPinned = mergePins(prefs.kickPinned ?? [], theirs, null, MAX_KICK)
+  return follows.length - mine.length
 }
 
 // nothing here is lost, and what is followed does not stay hidden
