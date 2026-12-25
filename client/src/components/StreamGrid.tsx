@@ -12,7 +12,7 @@ import { LivePreview } from './CardPreview'
 import { LiveNumber } from './LiveNumber'
 import { LiveTime } from './LiveTime'
 import { Picture } from './Picture'
-import { SiteDot } from './SiteMark'
+import { SiteBadge } from './SiteMark'
 import { SkeletonReveal } from './SkeletonReveal'
 
 export const GRID = 'card-grid grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4'
@@ -84,7 +84,7 @@ export function StreamCard({ stream: s, button, hasSite, className }: { stream: 
         <span className="mt-3 flex gap-3">
           <span className="relative h-fit shrink-0">
             <Avatar src={s.avatar} name={s.name} isLazy className="size-9 text-sm" />
-            {hasSite && <SiteDot login={s.login} />}
+            {hasSite && <SiteBadge login={s.login} />}
           </span>
           <span className={cn('min-w-0 flex-1', button && 'pr-8')}>
             <span title={s.title || s.name} className="block truncate text-sm font-medium">{s.title || s.name}</span>

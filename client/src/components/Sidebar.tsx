@@ -7,15 +7,14 @@ import { agoLabel, capitalize, liveFor, viewersLabel } from '../lib/format'
 import { hoverBackground } from '../lib/hoverBackground'
 import { useViewers } from '../lib/viewers'
 import { t, ui, useLang } from '../i18n'
-import { isKick } from '../kick'
 import { PATHS } from '../router'
-import { usePinned } from '../lists'
+import { useKickSaved, usePinned } from '../lists'
 import { useRecs } from '../recs'
 import { Avatar } from './Avatar'
 import { PinButton } from './CardButtons'
 import { LiveTime } from './LiveTime'
 import { PinMark } from './PinMark'
-import { KickMark } from './SiteMark'
+import { SiteBadge } from './SiteMark'
 import { Viewers } from './Viewers'
 
 type Props = {
@@ -220,6 +219,7 @@ const ROW_BUTTON = cn('inset-y-0 right-2 my-auto pointer-coarse:hidden', WHEN_CO
 function ChannelRow({ channel: c, button }: { channel: Channel; button?: ReactNode }) {
   const s = c.stream
   const viewers = useViewers(c.login, s?.viewers ?? 0)
+  const hasSites = useKickSaved().length > 0
   const isTimeOn = useTimeOn()
   // isolated, or an Arabic line would split its digits
   const time = isTimeOn && s?.startedAt && `\u2066${liveFor(s.startedAt)}\u2069`
@@ -235,7 +235,8 @@ function ChannelRow({ channel: c, button }: { channel: Channel; button?: ReactNo
       >
         <span className="relative shrink-0">
           <Avatar src={c.avatar} name={c.name} isLazy className={cn('size-8 text-sm', !s && 'opacity-50 grayscale')} />
-          {s && <span className="side-dot absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full bg-live ring-2 ring-panel" aria-hidden="true" />}
+          {s && <span className={cn('side-dot absolute -right-0.5 size-2.5 rounded-full bg-live ring-2 ring-panel', hasSites ? '-top-0.5' : '-bottom-0.5')} aria-hidden="true" />}
+          {hasSites && <SiteBadge login={c.login} className="ring-panel" />}
         </span>
         <span className={cn('side-puff flex items-center gap-3', ROW_TEXT)}>
           <RowText channel={c} viewers={viewers} hasTime={Boolean(time)} hasButton={Boolean(button)} />
@@ -254,7 +255,6 @@ function RowText({ channel: c, viewers, hasTime, hasButton }: { channel: Channel
       <span className="min-w-0 flex-1">
         <span className={cn('flex items-center gap-1.5 text-sm font-medium', !s && 'text-muted')}>
           <span className="truncate">{c.name}</span>
-          {isKick(c.login) && <KickMark className="size-3" />}
           <PinMark isOn={isPinned} className={cn('size-3 text-subtle', !isPinned && '-mr-4.5')} />
         </span>
         <span className="block truncate text-xs text-subtle">{s ? s.game || t('live_now') : c.lastEnd ? capitalize(agoLabel(c.lastEnd)) : t('offline')}</span>

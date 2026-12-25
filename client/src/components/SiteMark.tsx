@@ -1,25 +1,24 @@
 import { isKick } from '../kick'
 import { cn } from '../lib/cn'
+import type { Site } from '../site'
 import { socialIcon } from '../socialIcons'
 
-const KICK_ICON = socialIcon('https://kick.com')!
-
-/** beside a name, where most are from Twitch */
-export function KickMark({ className }: { className?: string }) {
-  return (
-    <span title="Kick" className={cn('kick-mark shrink-0', className)}>
-      <svg viewBox="0 0 24 24" aria-hidden="true" className="size-full" dangerouslySetInnerHTML={{ __html: KICK_ICON }} />
-      <span className="sr-only">Kick</span>
-    </span>
-  )
+const SITES = {
+  twitch: { name: 'Twitch', icon: socialIcon('https://twitch.tv')! },
+  kick: { name: 'Kick', icon: socialIcon('https://kick.com')! },
 }
 
-/** on a photo, where both are mixed */
-export function SiteDot({ login }: { login: string }) {
-  const site = isKick(login) ? 'Kick' : 'Twitch'
+export function SiteIcon({ site, className }: { site: Site; className?: string }) {
+  return <svg viewBox="0 0 24 24" aria-hidden="true" className={cn('shrink-0', className)} dangerouslySetInnerHTML={{ __html: SITES[site].icon }} />
+}
+
+/** on a photo, where both sites are mixed */
+export function SiteBadge({ login, className }: { login: string; className?: string }) {
+  const site = isKick(login) ? 'kick' : 'twitch'
   return (
-    <span title={site} data-site={site} className="site-dot absolute -bottom-0.5 -right-0.5 size-3 rounded-full ring-2 ring-bg">
-      <span className="sr-only">{site}</span>
+    <span data-site={site} className={cn('site-badge absolute -bottom-1 -right-1 grid size-4 place-items-center rounded-full ring-2 ring-bg', className)}>
+      <SiteIcon site={site} className="size-2.5" />
+      <span className="sr-only">{SITES[site].name}</span>
     </span>
   )
 }
