@@ -176,11 +176,11 @@ type Stage = { player: EnginePlayer; chat: EngineChat; current: Playback; cb: Ca
 async function startVideo({ id, login, at }: Source, { player, chat, current, cb, isCurrent }: Stage) {
   const [links, info] = await Promise.all([
     getVideoLinks(id, login).catch((e: { status?: number }): Status => (e.status ? 'missing' : 'error')),
-    getVideoInfo(id, login).catch(() => null),
+    // the title does not wait for the video
+    getVideoInfo(id, login).catch(() => null).then((found) => { if (isCurrent()) cb.setInfo(found); return found }),
     at === null && progressReady(),
   ])
   if (!isCurrent()) return
-  cb.setInfo(info)
   if (!isUnlisted(id)) countPlay(typeof links !== 'string' && hasLinks(links) ? 'vod' : 'vod_fail')
   if (typeof links === 'string' || !hasLinks(links)) {
     logError('vod', `${id} : ${typeof links === 'string' ? links : links.error || 'aucun lien'}`)
