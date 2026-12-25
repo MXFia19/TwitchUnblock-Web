@@ -10,6 +10,7 @@ import { openFeedback } from '../feedback'
 import { pickSource } from '../sources'
 import { subscribeLang } from '../i18n'
 import { countAdBreak } from '../usage'
+import { airedAt } from './aired-at'
 import { liveBadge } from './live-badge'
 import { liveBar } from './live-bar'
 import { liveDelay } from './live-delay'
@@ -134,6 +135,7 @@ function createShared() {
   liveBadge(root, player)
   liveBar(root, player)
   liveDelay(root, player)
+  airedAt(root, player)
   mediaKeys(player)
   for (const el of root.querySelectorAll<HTMLElement>('.p-time, .p-live-text, .p-adbreak-sub')) rollWrites(el)
   for (const el of root.querySelectorAll<HTMLElement>('.p-play, .p-big, .p-mute')) iconSwap(el)

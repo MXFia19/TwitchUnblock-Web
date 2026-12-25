@@ -100,6 +100,7 @@ const UI = {
   emotesFollower: ['Followers', 'Followers', 'Seguidores', 'Follower', 'Фолловеры', '追隨者', 'المتابعون'],
   chooseChannels: ['Choose channels', 'Choisir des chaînes', 'Elegir canales', 'Scegli i canali', 'Выбрать каналы', '選擇頻道', 'اختر القنوات'],
   lastLive: ['Last live: {ago}', 'Dernier live : {ago}', 'Último directo: {ago}', 'Ultima diretta: {ago}', 'Последний эфир: {ago}', '上次直播：{ago}', 'آخر بث: {ago}'],
+  airedAt: ['Aired {when}', 'Diffusé : {when}', 'Se transmitió: {when}', 'Trasmesso: {when}', 'Вышло в эфир: {when}', '直播時間：{when}', 'وقت البث: {when}'],
   liveDelay: ['Behind live', 'Retard sur le live', 'Retraso del directo', 'Ritardo sulla diretta', 'Отставание от эфира', '直播延遲', 'التأخر عن البث'],
   mentionSound: ['Sound on mentions', 'Son quand on te mentionne', 'Sonido al mencionarte', 'Suono quando ti menzionano', 'Звук при упоминании', '被提及時播放音效', 'صوت عند الإشارة إليك'],
   clickToSend: ['{k} + click to send', '{k} + clic pour envoyer', '{k} + clic para enviar', '{k} + clic per inviare', '{k} + клик, чтобы отправить', '{k} + 點擊即可傳送', '{k} + نقرة للإرسال'],
