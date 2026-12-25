@@ -11,7 +11,7 @@ const KOFI_URL = LINKS.find(({ id }) => id === 'kofi')!.url
 export function SupportDialog() {
   const { isOpen, contributors } = useSupport()
   return (
-    <Dialog isOpen={isOpen} onClose={closeSupport} title={ui('supportTitle')} art={<WelcomeArt className="h-40" />}>
+    <Dialog className="text-center" isOpen={isOpen} onClose={closeSupport} title={ui('supportTitle')} art={<WelcomeArt className="h-40" />}>
       {contributors.length > 0 && <Contributors people={contributors} />}
       <div className="mt-6 flex flex-wrap gap-2">
         <Link url={KOFI_URL} label={t('kofi_support')} isMain />
@@ -24,7 +24,7 @@ export function SupportDialog() {
 const Contributors = ({ people }: { people: Contributor[] }) => (
   <section aria-labelledby="contributors">
     <h3 id="contributors" className="mt-5 text-sm font-medium">{ui('contributors')}</h3>
-    <ul className="t-avatars mt-3 flex flex-wrap gap-2">
+    <ul className="t-avatars mt-3 flex flex-wrap justify-center gap-2">
       {people.map(({ id, login }) => (
         <li key={id}>
           <a href={`https://github.com/${login}`} target="_blank" rel="noopener" title={login} aria-label={login} className="block rounded-full">

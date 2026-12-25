@@ -4,9 +4,9 @@ import { cn } from '../lib/cn'
 import { closeDialog, openDialog, resizeToContent } from '../lib/surface'
 import { Icon } from './Icon'
 
-type Props = { isOpen: boolean; onClose: () => void; title: string; subtitle?: string; onBack?: () => void; isDrawer?: boolean; /** fills the top, edge to edge */ art?: ReactNode; children: ReactNode }
+type Props = { isOpen: boolean; onClose: () => void; title: string; subtitle?: string; onBack?: () => void; isDrawer?: boolean; /** fills the top, edge to edge */ art?: ReactNode; className?: string; children: ReactNode }
 
-export function Dialog({ isOpen, onClose, title, subtitle, onBack, isDrawer, art, children }: Props) {
+export function Dialog({ isOpen, onClose, title, subtitle, onBack, isDrawer, art, className, children }: Props) {
   const titleId = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   useEffect(() => {
@@ -25,6 +25,7 @@ export function Dialog({ isOpen, onClose, title, subtitle, onBack, isDrawer, art
       className={cn(
         't-dialog m-auto w-[min(480px,calc(100vw-24px))] overflow-hidden rounded-2xl bg-panel text-fg shadow-float ring-1 ring-line',
         isDrawer && 't-drawer mb-0 w-full max-w-none rounded-b-none pb-[env(safe-area-inset-bottom)] sm:w-[520px]',
+        className,
       )}
     >
       <div className="relative">
