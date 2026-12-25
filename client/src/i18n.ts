@@ -54,6 +54,7 @@ const UI = {
   allSites: ['All', 'Toutes', 'Todos', 'Tutti', 'Все', '全部', 'الكل'],
   kickLink: ['Kick link', 'Lien Kick', 'Enlace de Kick', 'Link di Kick', 'Ссылка на Kick', 'Kick 連結', 'رابط Kick'],
   openKick: ['Open on Kick', 'Ouvrir sur Kick', 'Abrir en Kick', 'Apri su Kick', 'Открыть на Kick', '在 Kick 開啟', 'الفتح على Kick'],
+  followingHome: ['Start on Following', 'Démarrer sur Suivis', 'Empezar en Siguiendo', 'Inizia da Seguito', 'Начинать с «Отслеживаемого»', '從「追隨中」開始', 'البدء من «قنوات تتابعها»'],
   showChat: ['Show chat', 'Afficher le chat', 'Mostrar chat', 'Mostra chat', 'Показать чат', '顯示聊天室', 'إظهار الدردشة'],
   hideChat: ['Hide chat', 'Masquer le chat', 'Ocultar chat', 'Nascondi chat', 'Скрыть чат', '隱藏聊天室', 'إخفاء الدردشة'],
   theatreMode: ['Theatre mode', 'Mode Studio', 'Modo teatro', 'Modalità teatro', 'Режим кинотеатра', '劇院模式', 'وضع المسرح'],

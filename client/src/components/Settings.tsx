@@ -24,7 +24,7 @@ import { SharedLayoutBg } from './SharedLayoutBg'
 import { ThemeMenu } from './ThemeMenu'
 import { Toggle } from './Toggle'
 
-type PrefKey = 'lowLatency' | 'clickPause' | 'bgDataSaver' | 'adBackup' | 'vodProgress' | 'autoRaid' | 'hideCommands' | 'chatSync' | 'timestamps' | 'hideBots' | 'hideGiftSubs' | 'hideWatchStreaks' | 'plainHighlights' | 'showRecommendations' | 'syncSettings' | 'shareUsage' | 'higherQualities' | 'subAdFree' | 'mentionSound' | 'sidebarTime' | 'groupMessages' | 'chatImages'
+type PrefKey = 'lowLatency' | 'clickPause' | 'bgDataSaver' | 'adBackup' | 'vodProgress' | 'autoRaid' | 'hideCommands' | 'chatSync' | 'timestamps' | 'hideBots' | 'hideGiftSubs' | 'hideWatchStreaks' | 'plainHighlights' | 'showRecommendations' | 'syncSettings' | 'shareUsage' | 'higherQualities' | 'subAdFree' | 'mentionSound' | 'sidebarTime' | 'groupMessages' | 'chatImages' | 'followingHome'
 
 type Row = { key: PrefKey; label: string; icon: IconName }
 
@@ -45,6 +45,7 @@ const SWITCHES: Row[] = [
   { key: 'hideWatchStreaks', label: 'hide_watch_streaks', icon: 'flame-off' },
   { key: 'plainHighlights', label: 'plain_highlights', icon: 'highlighter' },
   { key: 'showRecommendations', label: 'recs_setting', icon: 'compass' },
+  { key: 'followingHome', label: 'followingHome', icon: 'users' },
   { key: 'sidebarTime', label: 'sidebarTime', icon: 'timer' },
 ]
 const SYNC: Row = { key: 'syncSettings', label: 'sync_settings', icon: 'cloud-check' }
@@ -114,7 +115,7 @@ export function PrefSwitch({ row, onChange }: { row: Row; onChange?: (isOn: bool
     >
       <Icon name={row.icon} className="size-[18px] text-muted" />
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium">{row.key === 'adBackup' || row.key === 'mentionSound' || row.key === 'sidebarTime' || row.key === 'groupMessages' || row.key === 'chatImages' ? ui(row.key) : t(row.label)}</span>
+        <span className="block text-sm font-medium">{row.key === 'adBackup' || row.key === 'mentionSound' || row.key === 'sidebarTime' || row.key === 'groupMessages' || row.key === 'chatImages' || row.key === 'followingHome' ? ui(row.key) : t(row.label)}</span>
         {LEAVES_DEVICE.includes(row.key) && <span className="mt-0.5 hidden text-pretty text-xs text-muted pointer-coarse:block">{hint}</span>}
       </span>
       <Toggle isOn={isOn} />

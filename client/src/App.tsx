@@ -23,7 +23,7 @@ import { Explore } from './pages/Explore'
 import { Following } from './pages/Following'
 import { MultiLive } from './pages/MultiLive'
 import { useConnectDrawer } from './connect'
-import { followedLogins, getAccountFollows, subscribeFollows, type Channel } from './engine'
+import { followedLogins, getAccountFollows, playerPrefs, subscribeFollows, subscribePrefs, type Channel } from './engine'
 import { askFollowed, followedKey, knownFollows, rememberFollows, withLocal } from './followed'
 import { foldSidebar } from './lib/foldSidebar'
 import { sortFollowed, useFollowSort } from './lib/sortFollowed'
@@ -87,6 +87,8 @@ export default function App() {
   }, [channels, kick.channels, kick.isLoading, inOrder])
   const route = routeOf(new URL(href, location.origin)) ?? { page: 'home' }
   const login = route.page === 'channel' || route.page === 'videos' || route.page === 'clips' || route.page === 'schedule' ? route.login : null
+  const isFollowingHome = useSyncExternalStore(subscribePrefs, () => Boolean(playerPrefs().prefs.followingHome))
+  const nav = route.page === 'home' && isFollowingHome ? PATHS.following : NAV_OF[route.page] ?? ''
   const title = login ? `${login} - TwitchUnblock` : route.page === 'kick' ? `${route.slug} - TwitchUnblock` : route.page === 'multi' ? `${t('multi_title')} - TwitchUnblock` : 'TwitchUnblock'
   useEffect(() => { document.title = title }, [title])
   const [isCollapsed, setIsCollapsed] = useState(() => read<number>(SIDEBAR_KEY, 0) === 1)
@@ -98,17 +100,17 @@ export default function App() {
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-bg">
-      <TopBar current={NAV_OF[route.page] ?? ''} />
+      <TopBar current={nav} />
       <div className="flex min-h-0 flex-1">
         <Sidebar channels={everywhere} twitch={channels} hasKickFailed={kick.hasFailed} login={login} isCollapsed={isCollapsed} onToggle={toggleSidebar} />
         {/* reaches under the sidebar, so nothing is cut on its way */}
         <main key={pageKey(route, href)} className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden md:-ms-[276px] md:ps-[276px]">
-          {route.page === 'following'
+          {route.page === 'following' || (route.page === 'home' && isFollowingHome)
             ? <Following channels={everywhere} twitch={channels} kick={kick} />
             : <Page route={route} channels={channels} />}
         </main>
       </div>
-      {!WATCH_PAGES.includes(route.page) && <TabBar current={NAV_OF[route.page] ?? ''} />}
+      {!WATCH_PAGES.includes(route.page) && <TabBar current={nav} />}
       <DownloadDialog />
       <NotificationsDialog channels={channels} />
       <FeedbackDialog />
