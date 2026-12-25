@@ -90,6 +90,8 @@ export const DEFAULT_PREFS = {
   // n'est lu ni écrit (ce qui était gardé reste, pour le jour où il revient).
   vodProgress: true,
   highlightWords: [],
+  // Messages de suite de la même personne : son nom une seule fois.
+  groupMessages: true,
   hideBots: false,
   // « X a offert un sub à Y » masqués (le résumé d'un lot reste). Coupé par défaut.
   hideGiftSubs: false,

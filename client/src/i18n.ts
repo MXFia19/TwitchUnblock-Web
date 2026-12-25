@@ -182,6 +182,16 @@ const UI = {
     'تأخير نحو 4 ث بدلًا من 10. قد يتقطّع البث.',
   ],
   bgSaverSub: ['Lowers the quality while the tab is hidden.', 'Baisse la qualité quand l’onglet est caché.', 'Baja la calidad mientras la pestaña está oculta.', 'Riduce la qualità quando la scheda è nascosta.', 'Снижает качество, пока вкладка скрыта.', '分頁隱藏時降低畫質。', 'يخفض الجودة عندما تكون علامة التبويب مخفية.'],
+  groupMessages: ['Group messages', 'Regrouper les messages', 'Agrupar mensajes', 'Raggruppa i messaggi', 'Группировать сообщения', '合併連續訊息', 'تجميع الرسائل'],
+  groupMessagesSub: [
+    'Shows the name once when someone sends several in a row.',
+    'Affiche le nom une seule fois quand quelqu’un en envoie plusieurs de suite.',
+    'Muestra el nombre una sola vez cuando alguien envía varios seguidos.',
+    'Mostra il nome una sola volta quando qualcuno ne invia più di fila.',
+    'Показывает имя один раз, если кто-то пишет несколько подряд.',
+    '同一人連續傳送訊息時，名稱只顯示一次。',
+    'يعرض الاسم مرة واحدة عندما يرسل شخص عدة رسائل متتالية.',
+  ],
   chatSyncSub: ['Delays the chat to match the video.', 'Retarde le chat pour suivre la vidéo.', 'Retrasa el chat para que vaya con la imagen.', 'Ritarda la chat per seguire il video.', 'Задерживает чат, чтобы он совпадал с видео.', '延遲聊天室，與影片同步。', 'يؤخر الدردشة لتطابق الفيديو.'],
   shareUsageSub: [
     'Visits, plays and ads, with your language, device, Connect extension and, if you’re logged in, Twitch account. Never which channels. Turning it off deletes it all.',
