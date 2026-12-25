@@ -32,7 +32,7 @@ export function Dialog({ isOpen, onClose, title, subtitle, onBack, isDrawer, art
         <div className="max-h-[calc(100dvh-24px)] overflow-y-auto overscroll-contain">
           <div ref={resizeToContent} className="t-resize overflow-hidden">
             {/* one child: the resize measures it */}
-            <div>
+            <div className="relative">
               {art}
               <div className="p-5">
                 <div className="flex items-start gap-3">
@@ -41,7 +41,7 @@ export function Dialog({ isOpen, onClose, title, subtitle, onBack, isDrawer, art
                     <h2 id={titleId} className="text-balance text-lg font-medium">{title}</h2>
                     {subtitle && <p title={subtitle} className="truncate text-sm text-muted">{subtitle}</p>}
                   </div>
-                  <button type="button" onClick={onClose} aria-label={t('close')} className="press -mr-1.5 -mt-1 grid size-9 shrink-0 place-items-center rounded-full text-muted hover:text-fg"><Icon name="x" /></button>
+                  <button type="button" onClick={onClose} aria-label={t('close')} className={cn('press grid shrink-0 place-items-center rounded-full', art ? 'absolute end-3 top-3 size-8 bg-black/30 text-white hover:bg-black/50' : '-mr-1.5 -mt-1 size-9 text-muted hover:text-fg')}><Icon name="x" /></button>
                 </div>
                 {children}
               </div>
