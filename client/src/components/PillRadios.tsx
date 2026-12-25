@@ -4,9 +4,9 @@ import { cn } from '../lib/cn'
 import { Icon } from './Icon'
 import { LiveNumber } from './LiveNumber'
 
-type Props = { name: string; label: string; options: { id: string; label: string; icon?: IconName; mark?: ReactNode; count?: number }[]; value: string; onChange: (id: string) => void; isSmall?: boolean }
+type Props = { name: string; label: string; options: { id: string; label: string; icon?: IconName; mark?: ReactNode; count?: number }[]; value: string; onChange: (id: string) => void; isSmall?: boolean; isSite?: boolean }
 
-export function PillRadios({ name, label, options, value, onChange, isSmall }: Props) {
+export function PillRadios({ name, label, options, value, onChange, isSmall, isSite }: Props) {
   const isPointer = useRef(false)
   const picked = options.findIndex((o) => o.id === value)
   // a click gives the keys back to the player
@@ -16,7 +16,7 @@ export function PillRadios({ name, label, options, value, onChange, isSmall }: P
   }
   return (
     <fieldset aria-label={label} onPointerDown={() => { isPointer.current = true }} className="min-w-0">
-      <div className="relative isolate flex rounded-full bg-surface p-1 shadow-field">
+      <div data-site={isSite ? value : undefined} className={cn('relative isolate flex rounded-full bg-surface p-1 shadow-field', isSite && 'site-pills')}>
         <span
           aria-hidden="true"
           className="t-tabs-pill absolute inset-y-1 left-1 -z-10 rounded-full bg-raised shadow-field"

@@ -886,5 +886,19 @@ header > [data-tour="search"] { transition: transform var(--name-move), box-shad
   .watch-frame:not(:hover, :focus-within) > .frame-tools { opacity: 0; }
 }
 
-.site-badge { background: #9146ff; color: #ffffff; }
-.site-badge[data-site='kick'] { background: #53fc18; color: #000000; }
+/* registered, or a gradient would jump from one site's color to the other's */
+@property --site-top { syntax: '<color>'; inherits: false; initial-value: transparent; }
+@property --site-bottom { syntax: '<color>'; inherits: false; initial-value: transparent; }
+.site-badge, .site-pills[data-site] > .t-tabs-pill {
+  background: linear-gradient(var(--site-top), var(--site-bottom));
+  box-shadow:
+    0 0 0 1px var(--site-bottom), 0 2px 5px rgb(0 0 0 / var(--shade-lift)),
+    inset 0 1px 0 rgb(255 255 255 / 0.3), inset 0 0 0 1px rgb(255 255 255 / 0.16);
+}
+[data-site='twitch'].site-badge, .site-pills[data-site='twitch'] > .t-tabs-pill { --site-top: #9d63ff; --site-bottom: #6f2be0; }
+[data-site='kick'].site-badge, .site-pills[data-site='kick'] > .t-tabs-pill { --site-top: #8bff5e; --site-bottom: #35d600; }
+[data-site='all'].site-pills > .t-tabs-pill { --site-top: var(--color-raised); --site-bottom: var(--color-raised); box-shadow: var(--shadow-field); }
+[data-site='twitch'].site-badge, .site-pills[data-site='twitch'] label:has(:checked) { color: #ffffff; }
+[data-site='kick'].site-badge, .site-pills[data-site='kick'] label:has(:checked) { color: #0a1a04; }
+.site-pills label:has(:checked) .text-subtle { color: inherit; opacity: 0.8; }
+.site-pills > .t-tabs-pill { transition-property: transform, width, box-shadow, --site-top, --site-bottom; }

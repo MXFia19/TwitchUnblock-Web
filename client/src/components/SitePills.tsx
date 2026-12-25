@@ -11,5 +11,5 @@ export function SitePills<T extends 'all' | 'twitch' | 'kick'>({ name, ids, valu
     mark: id !== 'all' && <SiteIcon site={id === 'kick' ? 'kick' : 'twitch'} className="size-3.5" />,
     count: count?.(id),
   }))
-  return <PillRadios isSmall name={name} label={ui('site')} options={options} value={value} onChange={(id) => onPick(id as T)} />
+  return <PillRadios isSmall isSite name={name} label={ui('site')} options={options} value={value} onChange={(id) => onPick(id as T)} />
 }
