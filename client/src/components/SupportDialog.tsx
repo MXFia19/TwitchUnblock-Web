@@ -12,7 +12,6 @@ export function SupportDialog() {
   const { isOpen, contributors } = useSupport()
   return (
     <Dialog isOpen={isOpen} onClose={closeSupport} title={ui('supportTitle')} art={<WelcomeArt className="h-40" />}>
-      <p className="text-pretty text-sm text-muted">{ui('supportText')}</p>
       {contributors.length > 0 && <Contributors people={contributors} />}
       <div className="mt-6 flex flex-wrap gap-2">
         <Link url={KOFI_URL} label={t('kofi_support')} isMain />
