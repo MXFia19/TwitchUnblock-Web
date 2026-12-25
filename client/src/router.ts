@@ -19,6 +19,7 @@ export type Route =
   | { page: 'multi'; videos: string[] }
   | { page: 'category'; slug: string }
   | { page: 'channel'; login: string }
+  | { page: 'kick'; slug: string }
   | { page: 'videos'; login: string; filter: VideoFilter }
   | { page: 'schedule'; login: string }
   | { page: 'clips'; login: string; range: ClipRange }
@@ -51,10 +52,14 @@ export const PATHS = {
 // site pages, never a channel name
 const OTHER_PAGES = ['apps', 'stats', 'dashboard', 'move', 'videos', 'clip']
 
+// Twitch has a channel called kick too
+const CHANNEL_TABS = ['videos', 'clips', 'clip', 'schedule']
+
 const VIDEO_ID = /^\d{6,}$/
 const UNLISTED_ID = /^\d+-\d+$/
 const COLLECTION_ID = /^[\w-]{6,40}$/
 const CLIP_SLUG = /^[\w-]{3,100}$/
+const KICK_SLUG = /^[\w-]{1,60}$/
 
 const clipRoute = (slug: string, login = ''): Route | null => (CLIP_SLUG.test(slug) ? { page: 'clip', slug, login } : null)
 
@@ -87,6 +92,7 @@ export function routeOf(url: URL): Route | null {
     return { page: 'explore', tab, sort: EXPLORE_SORTS[tab].find((s) => s === asked) ?? 'VIEWER_COUNT' }
   }
   if (OTHER_PAGES.includes(first) || !/^[a-z0-9_]{1,25}$/.test(first)) return null
+  if (first === 'kick' && KICK_SLUG.test(b) && !CHANNEL_TABS.includes(b.toLowerCase())) return { page: 'kick', slug: b.toLowerCase() }
   if (b.toLowerCase() === 'videos') {
     if (c) return VIDEO_ID.test(c) || UNLISTED_ID.test(c) ? { page: 'video', id: c, login: first, at, collection } : null
     const asked = url.searchParams.get('filter')
@@ -104,7 +110,7 @@ export function routeOf(url: URL): Route | null {
 const listeners = new Set<() => void>()
 const draw = () => { for (const fn of listeners) fn() }
 
-const LAYOUTS: Partial<Record<Route['page'], string>> = { channel: 'watch', video: 'recording', clip: 'recording', videos: 'channel', clips: 'channel', schedule: 'channel' }
+const LAYOUTS: Partial<Record<Route['page'], string>> = { channel: 'watch', kick: 'watch', video: 'recording', clip: 'recording', videos: 'channel', clips: 'channel', schedule: 'channel' }
 const here = () => LAYOUTS[routeOf(new URL(location.href))?.page ?? 'home'] ?? ''
 let shown = here()
 let running: ViewTransition | null = null

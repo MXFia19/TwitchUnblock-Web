@@ -11,6 +11,7 @@ import { TopBar } from './components/TopBar'
 import { SupportDialog } from './components/SupportDialog'
 import { Tour } from './components/Tour'
 import { Watch } from './components/Watch'
+import { WatchKick } from './components/WatchKick'
 import { WatchClip } from './components/WatchClip'
 import { WatchVideo } from './components/WatchVideo'
 import { WhatsNewDialog } from './components/WhatsNewDialog'
@@ -40,7 +41,7 @@ const SIDEBAR_KEY = 'unblock.sidebarCollapsed'
 
 const NAV_OF: Partial<Record<Route['page'], string>> = { home: PATHS.home, following: PATHS.following, explore: PATHS.explore, multi: PATHS.multi() }
 
-const WATCH_PAGES: Route['page'][] = ['channel', 'video', 'clip', 'multi']
+const WATCH_PAGES: Route['page'][] = ['channel', 'kick', 'video', 'clip', 'multi']
 
 async function loadFollowed(userId: string | null, local: string[], hasAccount: boolean) {
   if (!userId) {
@@ -76,7 +77,7 @@ export default function App() {
   const channels = useMemo(() => (loaded.status === 'ready' ? { ...loaded, data: pinnedFirst(sortFollowed(loaded.data, sort), pins) } : loaded), [loaded, sort, pins])
   const route = routeOf(new URL(href, location.origin)) ?? { page: 'home' }
   const login = route.page === 'channel' || route.page === 'videos' || route.page === 'clips' || route.page === 'schedule' ? route.login : null
-  const title = login ? `${login} - TwitchUnblock` : route.page === 'multi' ? `${t('multi_title')} - TwitchUnblock` : 'TwitchUnblock'
+  const title = login ? `${login} - TwitchUnblock` : route.page === 'kick' ? `${route.slug} - TwitchUnblock` : route.page === 'multi' ? `${t('multi_title')} - TwitchUnblock` : 'TwitchUnblock'
   useEffect(() => { document.title = title }, [title])
   const [isCollapsed, setIsCollapsed] = useState(() => read<number>(SIDEBAR_KEY, 0) === 1)
 
@@ -122,6 +123,7 @@ function pageKey(route: Route, href: string) {
 
 function Page({ route, channels }: { route: Route; channels: Async<Channel[]> }) {
   if (route.page === 'channel') return <Watch login={route.login} followed={channels} />
+  if (route.page === 'kick') return <WatchKick slug={route.slug} />
   if (route.page === 'videos') return <ChannelPage login={route.login} filter={route.filter} followed={channels} />
   if (route.page === 'clips') return <ChannelPage login={route.login} filter="clips" range={route.range} followed={channels} />
   if (route.page === 'schedule') return <ChannelPage login={route.login} filter="schedule" followed={channels} />

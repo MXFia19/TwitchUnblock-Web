@@ -32,7 +32,7 @@ export async function openChangelog() {
 
 export const isBusy = () => Boolean(document.querySelector('dialog[open], [popover="auto"]:popover-open'))
 
-const WATCHING: Route['page'][] = ['channel', 'video', 'clip', 'multi']
+const WATCHING: Route['page'][] = ['channel', 'kick', 'video', 'clip', 'multi']
 const isWatching = () => WATCHING.includes(routeOf(new URL(location.href))?.page ?? 'home')
 
 export async function showUnseen() {

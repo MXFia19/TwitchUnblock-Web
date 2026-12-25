@@ -3,9 +3,10 @@ import { connect, connectError, followsChanged, useAnswer, useFollowingLogin } f
 import { followedLogins, subscribeFollows, toast, toggleFollow, type Channel } from '../engine'
 import { t, ui } from '../i18n'
 import { cn } from '../lib/cn'
+import type { KickChannel } from '../kick'
 import type { Async } from '../lib/useAsync'
 import { useWidthOf } from '../lib/useWidthOf'
-import { showChannel } from '../lists'
+import { showChannel, toggleKick, useKickSaved } from '../lists'
 import { Dialog } from './Dialog'
 import { Button, MAIN_LINK } from './DownloadSetup'
 import { Icon } from './Icon'
@@ -25,9 +26,9 @@ export function FollowButton(props: Props) {
   return me ? <TwitchFollow {...props} /> : <DeviceFollow {...props} />
 }
 
-type ToggleProps = { login: string; isOn: boolean; isUnknown?: boolean; isPlain?: boolean; isBusy?: boolean; onToggle: () => void }
+type ToggleProps = { login: string; isOn: boolean; isUnknown?: boolean; isPlain?: boolean; isBusy?: boolean; hasBell?: boolean; onToggle: () => void }
 
-function Toggle({ login, isOn, isUnknown, isPlain, isBusy, onToggle }: ToggleProps) {
+function Toggle({ login, isOn, isUnknown, isPlain, isBusy, hasBell = true, onToggle }: ToggleProps) {
   return (
     <span aria-hidden={isUnknown} className="t-soft inline-flex shrink-0">
       <button
@@ -45,9 +46,14 @@ function Toggle({ login, isOn, isUnknown, isPlain, isBusy, onToggle }: TogglePro
         </span>
         <span aria-hidden={isOn} className={cn('t-soft whitespace-pre pe-4', isOn && 'absolute start-9')}>{t('follow')}</span>
       </button>
-      <NotifyBell login={login} isShown={isOn && !isUnknown} />
+      {hasBell && <NotifyBell login={login} isShown={isOn && !isUnknown} />}
     </span>
   )
+}
+
+export function KickFollow({ channel: { id, slug, login, name, avatar } }: { channel: KickChannel }) {
+  const isOn = useKickSaved().some((c) => c.slug === slug)
+  return <Toggle login={login} isOn={isOn} hasBell={false} onToggle={() => toggleKick({ id, slug, name, avatar })} />
 }
 
 function UnfollowDialog({ login, text, children, isOpen, onClose }: { login: string; text: string; children: ReactNode; isOpen: boolean; onClose: () => void }) {

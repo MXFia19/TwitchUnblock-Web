@@ -67,7 +67,7 @@ function back() {
     root.classList.remove('ui')
     focusEl(root, { reveal: false })
   }
-  else if ($('main .player, main .mtile') && document.documentElement.hasAttribute('data-theatre')) { escape(document.body); later() }
+  else if ($('main .player, main .mtile, main .watch-frame') && document.documentElement.hasAttribute('data-theatre')) { escape(document.body); later() }
   else if (routeOf(new URL(location.href))?.page === 'home') leaveHome()
   else historyBack()
   return true

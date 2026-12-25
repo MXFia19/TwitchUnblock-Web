@@ -879,3 +879,9 @@ header > [data-tour="search"] { transition: transform var(--name-move), box-shad
 @media (prefers-reduced-motion: reduce) {
   .t-logo-name > span, header nav[data-tour="browse"], header > [data-tour="search"] { transition: none; }
 }
+
+/* over a player from another site, which keeps its own controls */
+.frame-tools { opacity: 1; transition: opacity 200ms ease-out; }
+@media (hover: hover) and (pointer: fine) {
+  .watch-frame:not(:hover, :focus-within) > .frame-tools { opacity: 0; }
+}

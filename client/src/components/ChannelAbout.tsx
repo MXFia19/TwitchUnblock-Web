@@ -20,7 +20,7 @@ export function ChannelAbout({ login, name }: { login: string | null; name: stri
   if (about.status === 'error' || (about.status === 'ready' && !about.data)) return null
   const data = about.status === 'ready' ? about.data : null
   return (
-    <section aria-label={t('about_channel', { u: name })} className="mx-auto max-w-[calc((100dvh-200px)*16/9)] px-4 pb-6 lg:px-0">
+    <section aria-label={t('about_channel', { u: name })} className={SECTION}>
       <SkeletonReveal isLoading={!data} skeleton={<div className="t-skel-bar h-36 rounded-2xl bg-surface" />}>
         {data && (
           <>
@@ -35,6 +35,13 @@ export function ChannelAbout({ login, name }: { login: string | null; name: stri
       </SkeletonReveal>
     </section>
   )
+}
+
+const SECTION = 'mx-auto max-w-[calc((100dvh-200px)*16/9)] px-4 pb-6 lg:px-0'
+
+/** a channel from another site has no panels */
+export function PlainAbout({ about, login, name }: { about: About; login: string; name: string }) {
+  return <section aria-label={t('about_channel', { u: name })} className={SECTION}><Bio about={about} login={login} name={name} /></section>
 }
 
 function Bio({ about, login, name }: { about: About; login: string; name: string }) {

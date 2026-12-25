@@ -39,9 +39,11 @@ type Props = {
   path: string
   /** seconds into the video */
   position?: () => number
+  /** instead of Twitch's */
+  outside?: { url: string; label: string }
 }
 
-export function ShareButton({ path, position }: Props) {
+export function ShareButton({ path, position, outside }: Props) {
   const button = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const [at, setAt] = useState(0)
@@ -69,8 +71,8 @@ export function ShareButton({ path, position }: Props) {
 
   if (isTv) return null
 
-  const share = async (origin: string) => {
-    const url = `${origin}${path}${at ? `?t=${stamp(at)}` : ''}`
+  const share = async (link: string) => {
+    const url = `${link}${at ? `?t=${stamp(at)}` : ''}`
     if (hasShareSheet()) {
       try {
         await navigator.share({ url })
@@ -79,12 +81,12 @@ export function ShareButton({ path, position }: Props) {
         if (e instanceof Error && e.name === 'AbortError') return
       }
     }
-    navigator.clipboard.writeText(url).then(() => setCopied(origin), () => toast(url, 'copy', 8000))
+    navigator.clipboard.writeText(url).then(() => setCopied(link), () => toast(url, 'copy', 8000))
   }
 
   const rows = [
-    { origin: 'https://www.twitch.tv', label: t('share_twitch') },
-    { origin: location.origin, label: t('share_site') },
+    outside ?? { url: `https://www.twitch.tv${path}`, label: t('share_twitch') },
+    { url: `${location.origin}${path}`, label: t('share_site') },
   ]
   return (
     <>
@@ -108,11 +110,11 @@ export function ShareButton({ path, position }: Props) {
       >
         {at > 0 && <p className="px-2.5 pb-1 pt-1.5 text-xs tabular-nums text-muted">{t('share_at', { t: formatClock(at) })}</p>}
         <SharedLayoutBg as="ul">
-          {rows.map(({ origin, label }) => (
-            <li key={origin}>
-              <button type="button" onClick={() => void share(origin)} className="flex h-9 w-full items-center gap-3 rounded-lg px-2.5 text-left text-sm">
+          {rows.map(({ url, label }) => (
+            <li key={url}>
+              <button type="button" onClick={() => void share(url)} className="flex h-9 w-full items-center gap-3 rounded-lg px-2.5 text-left text-sm">
                 <span className="min-w-0 flex-1 truncate">{label}</span>
-                <span className={cn('t-check', copied === origin ? 'is-on' : 'is-off')}>
+                <span className={cn('t-check', copied === url ? 'is-on' : 'is-off')}>
                   <span className="grid size-5 place-items-center text-muted"><Icon name="copy" className="size-4" /></span>
                   <Icon name="check" className="size-5 rounded-full bg-accent p-0.5 text-accent-fg" />
                 </span>

@@ -34,6 +34,8 @@ export function WatchMessage({ art, title, body, link, onRetry }: { art?: ReactN
 
 type HeaderProps = {
   channel: { login: string; name: string; avatar: string }
+  /** its page on another site */
+  href?: string
   isLive?: boolean
   title?: string
   meta?: ReactNode
@@ -59,18 +61,18 @@ export function HeaderSkeleton() {
   )
 }
 
-export function WatchHeader({ channel: c, isLive, title, meta, actions, stats }: HeaderProps) {
-  const href = PATHS.videos(c.login)
+export function WatchHeader({ channel: c, href: site, isLive, title, meta, actions, stats }: HeaderProps) {
+  const link = site ? { href: site, target: '_blank', rel: 'noopener noreferrer' } : { href: PATHS.videos(c.login) }
   return (
     <div className={cn(HEADER, '@container')}>
       <header className={COLUMNS}>
-        <a data-glide href={href} tabIndex={-1} aria-hidden="true" className="press relative h-fit shrink-0">
+        <a data-glide {...link} tabIndex={-1} aria-hidden="true" className="press relative h-fit shrink-0">
           <span className="channel-photo block rounded-full"><Avatar src={c.avatar} name={c.name} className="size-16 text-2xl" /></span>
           {isLive && <LiveBadge className="-bottom-1 left-1/2 -translate-x-1/2 py-0 ring-2 ring-bg" />}
         </a>
         <div data-glide className="min-w-0 flex-1">
           <h1 title={c.name} className="flex font-medium">
-            <a href={href} className="channel-name truncate transition-colors duration-150 hover:text-accent-hi">{c.name}</a>
+            <a {...link} className="channel-name truncate transition-colors duration-150 hover:text-accent-hi">{c.name}</a>
           </h1>
           {title && <p title={title} className="line-clamp-2 text-pretty text-sm [overflow-wrap:anywhere]">{title}</p>}
           {meta && <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm max-sm:has-[ul]:flex-nowrap">{meta}</div>}

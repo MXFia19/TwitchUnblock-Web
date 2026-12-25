@@ -8,6 +8,7 @@ import { useTheatre } from '../lib/useTheatre'
 import '../player/player-base.css'
 import '../player/player-skin.css'
 import { ChatPanel } from './ChatPanel'
+import { FrameTools } from './FrameTools'
 import { SkeletonReveal } from './SkeletonReveal'
 import { HeaderSkeleton, WatchLoading } from './WatchParts'
 
@@ -26,9 +27,11 @@ type Props = {
   isLoading: boolean
   header: ReactNode
   about: ReactNode
+  /** for a player that cannot have our buttons inside */
+  hasTools?: boolean
 }
 
-export function WatchFrame({ mount, overlay, isLoading, header, about }: Props) {
+export function WatchFrame({ mount, overlay, isLoading, header, about, hasTools }: Props) {
   const frame = useRef<HTMLDivElement>(null)
   const playerHost = useRef<HTMLDivElement>(null)
   const chatHost = useRef<HTMLElement>(null)
@@ -58,6 +61,13 @@ export function WatchFrame({ mount, overlay, isLoading, header, about }: Props) 
     return unmount
   }, [mount, toggleTheatre])
 
+  const toggleChat = () => {
+    isChatOpenRef.current = !isChatOpenRef.current
+    const draw = () => setIsChatOpen(isChatOpenRef.current)
+    if (WIDE.matches) glide(draw)
+    else draw()
+  }
+
   return (
     <div className={cn('relative flex h-full flex-col overflow-clip md:-ms-[276px] md:ps-[276px] lg:flex-row lg:pb-3 lg:pe-3 lg:ps-[288px]', isTheatre && 'lg:bg-black lg:pb-0 lg:pe-0 lg:ps-[276px]')}>
       {/* reaches under the sidebar and the chat: the video is not cut while they move */}
@@ -73,6 +83,7 @@ export function WatchFrame({ mount, overlay, isLoading, header, about }: Props) 
           <div ref={playerHost} className="contents" />
           <WatchLoading isLoading={isLoading} />
           {overlay}
+          {hasTools && <FrameTools isChatOpen={isChatOpen} isTheatre={isTheatre} onChat={toggleChat} onTheatre={toggleTheatre} />}
         </div>
         <div className={cn(isTheatre && 'lg:hidden')}>
           {(isLoading || header) && <SkeletonReveal isLoading={!header} skeleton={<HeaderSkeleton />}>{header}</SkeletonReveal>}

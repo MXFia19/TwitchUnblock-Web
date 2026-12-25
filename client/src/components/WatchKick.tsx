@@ -1,0 +1,131 @@
+import { useCallback, useState } from 'react'
+import { mountChat } from '../chat/engine-chat'
+import { openKickChat } from '../chat/kick-chat'
+import { t, ui } from '../i18n'
+import { getKickChannel, type KickChannel } from '../kick'
+import { useViewers } from '../lib/viewers'
+import { PATHS } from '../router'
+import { PlainAbout } from './ChannelAbout'
+import { KickFollow } from './FollowButton'
+import { LiveStats } from './LiveStats'
+import { OfflineArt } from './OfflineArt'
+import { ShareButton } from './ShareButton'
+import { WatchFrame, type FrameControls, type Hosts } from './WatchFrame'
+import { WatchHeader, WatchLoading, WatchMessage } from './WatchParts'
+
+type Phase = { kind: 'loading' | 'missing' | 'error' } | { kind: 'ready'; channel: KickChannel }
+
+const INFO_EVERY_MS = 60_000
+
+const pageOf = (slug: string) => `https://kick.com/${slug}`
+
+export function WatchKick({ slug }: { slug: string }) {
+  const [phase, setPhase] = useState<Phase>({ kind: 'loading' })
+  const [attempt, setAttempt] = useState(0)
+  const retry = () => {
+    setPhase({ kind: 'loading' })
+    setAttempt((n) => n + 1)
+  }
+  const mount = useCallback(
+    (hosts: Hosts, controls: FrameControls) => mountKick(hosts, slug, controls, setPhase),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [slug, attempt],
+  )
+  const channel = phase.kind === 'ready' ? phase.channel : null
+  return (
+    <WatchFrame
+      mount={mount}
+      overlay={<Overlay phase={phase} slug={slug} onRetry={retry} />}
+      isLoading={phase.kind === 'loading'}
+      header={channel && <KickHeader channel={channel} />}
+      about={channel && <PlainAbout about={channel.about} login={channel.login} name={channel.name} />}
+      hasTools
+    />
+  )
+}
+
+function mountKick(hosts: Hosts, slug: string, controls: FrameControls, setPhase: (p: Phase) => void) {
+  let isCurrent = true
+  let isChatOpen = false
+  let misses = 0
+  const { chat, release } = mountChat(hosts.chat, {
+    getDelay: () => 0,
+    isPlaying: () => false,
+    onHide: () => controls.setChat(false),
+    onOpenChannel: () => {},
+  })
+  // the field of the last Twitch live can still be there
+  chat.refreshComposer()
+  const show = (channel: KickChannel) => {
+    if (!isChatOpen) openKickChat(chat, channel)
+    isChatOpen = true
+    setPhase({ kind: 'ready', channel })
+  }
+  getKickChannel(slug).then((channel) => {
+    if (!isCurrent) return
+    if (channel) return show(channel)
+    controls.setChat(false)
+    setPhase({ kind: 'missing' })
+  }, () => { if (isCurrent) setPhase({ kind: 'error' }) })
+
+  const timer = setInterval(async () => {
+    if (document.hidden || !isChatOpen) return
+    const channel = await getKickChannel(slug).catch(() => null)
+    if (!isCurrent || !channel) return
+    // a single miss can be a short drop
+    misses = channel.stream ? 0 : misses + 1
+    if (misses !== 1) show(channel)
+  }, INFO_EVERY_MS)
+  return () => {
+    isCurrent = false
+    clearInterval(timer)
+    release()
+  }
+}
+
+function Overlay({ phase, slug, onRetry }: { phase: Phase; slug: string; onRetry: () => void }) {
+  switch (phase.kind) {
+    case 'loading': return null
+    case 'missing': return <WatchMessage art={<OfflineArt />} title={t('not_found')} body={slug} link={{ href: PATHS.home, label: ui('backHome') }} />
+    case 'error': return <WatchMessage title={ui('loadFailed')} onRetry={onRetry} link={{ href: pageOf(slug), label: ui('openKick') }} />
+    case 'ready': return phase.channel.stream
+      ? <KickPlayer slug={phase.channel.slug} />
+      : <WatchMessage art={<OfflineArt />} title={ui('offlineTitle', { c: phase.channel.name })} link={{ href: pageOf(slug), label: ui('openKick') }} />
+  }
+}
+
+// before a first click the browser only lets it start muted
+const playerUrl = (slug: string) => `https://player.kick.com/${slug}?autoplay=true&muted=${!navigator.userActivation?.hasBeenActive}`
+
+function KickPlayer({ slug }: { slug: string }) {
+  const [src] = useState(() => playerUrl(slug))
+  const [isLoaded, setLoaded] = useState(false)
+  return (
+    <>
+      <iframe onLoad={() => setLoaded(true)} src={src} aria-label={`Kick: ${slug}`} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen className="absolute inset-0 size-full" />
+      {/* the frame is white until then */}
+      <WatchLoading isLoading={!isLoaded} />
+    </>
+  )
+}
+
+function KickHeader({ channel: c }: { channel: KickChannel }) {
+  const s = c.stream
+  const viewers = useViewers(c.login, s?.viewers ?? 0)
+  return (
+    <WatchHeader
+      channel={c}
+      href={pageOf(c.slug)}
+      isLive={Boolean(s)}
+      title={s?.title}
+      meta={s?.game && <span className="truncate text-muted">{s.game}</span>}
+      actions={(
+        <>
+          <KickFollow channel={c} />
+          <ShareButton path={PATHS.channel(c.login)} outside={{ url: pageOf(c.slug), label: ui('kickLink') }} />
+        </>
+      )}
+      stats={s?.startedAt && <LiveStats key={c.login} viewers={viewers} startedAt={s.startedAt} />}
+    />
+  )
+}
