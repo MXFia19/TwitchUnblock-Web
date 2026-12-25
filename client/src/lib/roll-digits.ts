@@ -7,11 +7,11 @@ type Kept = { shape: string; digits: HTMLElement; label: HTMLElement; flows: Num
 const kept = new WeakMap<Element, Kept>()
 const owned = new WeakSet<Element>()
 
-// 1:04:32 is three numbers, and a zero in front only shows after a separator
+// 1:04:32 is three numbers, and 3 h 04 keeps its zero
 function readRuns(text: string): Run[] {
   return [...text.matchAll(/\d+/g)].map(({ 0: digits, index }) => {
     const before = text[index - 1] ?? ''
-    return { value: Number(digits), places: /[:.,]/.test(before) ? digits.length : 1, isSixty: before === ':' }
+    return { value: Number(digits), places: /[:.,]/.test(before) || digits.startsWith('0') ? digits.length : 1, isSixty: before === ':' }
   })
 }
 

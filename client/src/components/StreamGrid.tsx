@@ -10,6 +10,7 @@ import { Avatar } from './Avatar'
 import { LiveBadge, PILL } from './Badge'
 import { LivePreview } from './CardPreview'
 import { LiveNumber } from './LiveNumber'
+import { LiveTime } from './LiveTime'
 import { SkeletonReveal } from './SkeletonReveal'
 
 export const GRID = 'card-grid grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4'
@@ -76,6 +77,7 @@ export function StreamCard({ stream: s, button, className }: { stream: Stream; b
             <LiveNumber value={viewers} />
             <span className="sr-only">{viewersLabel(viewers)}</span>
           </span>
+          {s.startedAt && <span title={ui('timeLive')} className={`${PILL} bottom-2 right-2`}><LiveTime startedAt={s.startedAt} /></span>}
         </span>
         <span className="mt-3 flex gap-3">
           <Avatar src={s.avatar} name={s.name} isLazy className="size-9 text-sm" />

@@ -1,3 +1,4 @@
+import { formatDuration } from '../engine'
 import { lang, t } from '../i18n'
 
 export const COMPACT = { notation: 'compact', maximumFractionDigits: 1 } as const
@@ -19,6 +20,9 @@ export const viewersLabel = (n: number) => t('raid_viewers', { n: formatNumber(n
 export const dateLabel = (ms: number) => new Intl.DateTimeFormat(lang(), { day: 'numeric', month: 'short', year: 'numeric' }).format(ms)
 
 export const hoursLabel = (minutes: number) => (minutes < 60 ? '' : `${Math.floor(minutes / 60)} h `) + `${minutes % 60} min`
+
+/** "3 h 04", like the length of a video */
+export const liveFor = (startedAt: string, now = Date.now()) => formatDuration((now - Date.parse(startedAt)) / 1000)
 
 const UNITS = [['year', 31_536_000], ['month', 2_592_000], ['week', 604_800], ['day', 86_400], ['hour', 3600], ['minute', 60]] as const
 const agoFormats = new Map<string, Intl.RelativeTimeFormat>()
