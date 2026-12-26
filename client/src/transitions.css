@@ -284,8 +284,9 @@
   --toggle-ease: cubic-bezier(0.34, 1.35, 0.64, 1);
 }
 
-.t-toggle { transition: background var(--toggle-track) var(--toggle-ease); }
-.t-toggle-thumb { translate: 0 0; will-change: translate; }
+/* no bounce in the color */
+.t-toggle { transition: background var(--toggle-track) ease; }
+.t-toggle-thumb { translate: 0 0; transition: background var(--toggle-track) ease; }
 .t-toggle[data-on="true"] .t-toggle-thumb { translate: var(--toggle-travel) 0; }
 .t-toggle.is-init[data-on="true"] .t-toggle-thumb { animation: t-toggle-on var(--toggle-dur) var(--toggle-ease) both; }
 .t-toggle.is-init[data-on="false"] .t-toggle-thumb { animation: t-toggle-off var(--toggle-dur) var(--toggle-ease) both; }
@@ -599,7 +600,7 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
 .t-skel.is-long { --pulse-count: infinite; }
 
 /* 36 px track, 16 px thumb, 2 px of air */
-:root { --toggle-travel: 16px; --toggle-track: 150ms; }
+:root { --toggle-travel: 16px; --toggle-track: 200ms; }
 
 /* text swap soft (34) for the whole page. no blur: it would be the entire window */
 :root { --text-soft-dur: 300ms; --text-soft-ease: ease-in-out; }

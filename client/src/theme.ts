@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { playerPrefs, subscribePrefs } from './engine'
 import { crossfade } from './lib/crossfade'
 import { routeOf, siteOf, subscribeRoute } from './router'
-import { shownSites } from './site'
+import { shownSites, subscribeShown } from './site'
 
 /** names in i18n.js (accent_…, bg_…), colors in themes.css */
 export const ACCENTS = ['twitch', 'blue', 'green', 'pink', 'orange', 'red', 'teal'] as const
@@ -31,7 +31,7 @@ const shownAccent = () => {
   return picked === 'twitch' ? siteAccent() : picked
 }
 const subscribeSite = (fn: () => void) => {
-  const stops = [subscribePrefs(fn), subscribeRoute(fn)]
+  const stops = [subscribeShown(fn), subscribeRoute(fn)]
   return () => { for (const stop of stops) stop() }
 }
 
@@ -62,7 +62,7 @@ function applyTheme() {
 /** index.html already painted the saved theme, before anything shows */
 export function startTheme() {
   paint(shownAccent(), shownBackground())
-  subscribePrefs(applyTheme)
+  subscribeShown(applyTheme)
   subscribeRoute(applyTheme)
   deviceIsLight.addEventListener('change', applyTheme)
 }

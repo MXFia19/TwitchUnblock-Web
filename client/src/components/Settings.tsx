@@ -6,7 +6,6 @@ import { playerPrefs, subscribePrefs } from '../engine'
 import { canInstall, openConnect, useConnect } from '../connect'
 import { openFeedback, useUnread } from '../feedback'
 import { t, ui } from '../i18n'
-import { moveItems } from '../lib/moveItems'
 import { openHidden, useHasHidden } from '../lists'
 import { openNotifications } from '../push'
 import { useSession } from '../session'
@@ -17,7 +16,7 @@ import { onShareUsage } from '../usage'
 import { openChangelog } from '../whats-new'
 import type { IconName } from '../icons'
 import { Icon } from './Icon'
-import type { Site } from '../site'
+import { pickSites, type Site } from '../site'
 import { openSources } from '../sources'
 import { HeaderMenu } from './HeaderMenu'
 import { LanguageMenu } from './LanguageMenu'
@@ -119,7 +118,7 @@ export function PrefSwitch({ row, onChange }: { row: Row; onChange?: (isOn: bool
       type="button"
       role="switch"
       aria-checked={isOn}
-      onClick={() => (site ? moveItems(toggle) : toggle())}
+      onClick={() => (site ? pickSites(toggle) : toggle())}
       title={hint}
       className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left"
     >
