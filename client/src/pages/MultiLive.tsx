@@ -18,6 +18,8 @@ import '../multi/multi.css'
 import { askKick } from '../multi/tile-header'
 import { navigate, PATHS } from '../router'
 
+const RETRY_MS = 10_000
+
 type Props = {
   /** from the address: logins and v:<video>~<seconds> */
   videos: string[]
@@ -94,6 +96,7 @@ function TileChat({ tile, onHide }: { tile: Tile; onHide: () => void }) {
 
 function mountTileChat(host: HTMLElement, { key, vod, login }: Omit<Tile, 'name'>, onHide: () => void) {
   let isCurrent = true
+  let retry = 0
   const { chat, release } = mountChat(host, {
     getDelay: () => 0,
     isPlaying: () => isCurrent,
@@ -105,8 +108,11 @@ function mountTileChat(host: HTMLElement, { key, vod, login }: Omit<Tile, 'name'
   const open = async () => {
     if (isKick(login)) {
       chat.refreshComposer()
-      const channel = await askKick(login).catch(() => null)
-      if (isCurrent && channel) openKickChat(chat, channel)
+      const channel = await askKick(login).catch(() => undefined)
+      if (!isCurrent) return
+      if (channel) openKickChat(chat, channel)
+      // null: there is no such channel
+      else if (channel === undefined) retry = window.setTimeout(open, RETRY_MS)
       return
     }
     const channel = vod ? (await getVideoInfo(vod, login).catch(() => null))?.channel : await getChannelInfo(login).catch(() => null)
@@ -117,6 +123,7 @@ function mountTileChat(host: HTMLElement, { key, vod, login }: Omit<Tile, 'name'
   void open()
   return () => {
     isCurrent = false
+    clearTimeout(retry)
     stopSession()
     stopTime()
     release()
