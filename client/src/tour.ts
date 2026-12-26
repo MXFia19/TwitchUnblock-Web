@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { SITES } from '../../public/assets/js/move.js'
 import { SITE_VERSION } from '../../public/assets/js/usage.js'
+import { isBackFromKick } from './kick-session'
 import { navigate, PATHS } from './router'
 import { siteDefaults } from './site-defaults'
 import { loadContributors, openSupport } from './support'
@@ -20,7 +21,7 @@ const isReload = () => (performance.getEntriesByType('navigation')[0] as Perform
 // a link opened from the site or its other address, or back from signing in
 const isInside = () => [location.origin, ...SITES, 'https://id.twitch.tv'].some((site) => document.referrer.startsWith(`${site}/`))
 // a reload keeps the referrer it had
-const isGreeted = !isTv && (isReload() || !isInside())
+const isGreeted = !isTv && (isReload() || !(isInside() || isBackFromKick))
 
 type Tour = { isOpen: boolean; step: number; /** 1 forward, -1 back */ side: number }
 let current: Tour = { isOpen: false, step: 0, side: 1 }

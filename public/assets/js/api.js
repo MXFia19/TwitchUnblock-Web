@@ -39,7 +39,7 @@ const CUSTOM = normalizeWorker(store.prefs.customWorker)
 const CUSTOM_ALL = Boolean(CUSTOM && store.prefs.customWorkerAll)
 export const CUSTOM_WORKER = CUSTOM
 
-const OFFICIAL_URL = CFG.apiUrl === 'same-origin' ? location.origin : (CFG.apiUrl || 'https://test2.kurzmathis4.workers.dev')
+export const OFFICIAL_URL = CFG.apiUrl === 'same-origin' ? location.origin : (CFG.apiUrl || 'https://test2.kurzmathis4.workers.dev')
 export const API_URL = CUSTOM_ALL ? CUSTOM : OFFICIAL_URL
 
 // ── Workers de secours ─────────────────────────────────────────────────────

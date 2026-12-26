@@ -32,6 +32,8 @@ export const SKIP_KEYS = new Set([
   'tu_oauth_state', 'tu_force_verify', 'tu_errlog', 'tu_journal', 'tu_alive',
   // Jeton de séance du proxy (proxytoken.js) : propre à cet appareil.
   'tu_proxy_token',
+  // Compte Kick : son jeton ne sert qu'une fois, deux adresses se le prendraient.
+  'unblock.kick',
   // Dernières relectures du compte : elles parlent des données d'ici.
   'tu_sync_pulled', 'tu_prefs_pulled',
 ])

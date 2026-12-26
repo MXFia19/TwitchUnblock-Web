@@ -10,6 +10,7 @@ import './index.css'
 import './transitions.css'
 import { t } from './i18n'
 import { startJournal } from './journal'
+import { startKick } from './kick-session'
 import { startMulti } from './multi/engine-multi'
 import { startKeeping, takeFirst } from './lib/keep'
 import { adoptEngineToast } from './lib/surface'
@@ -35,6 +36,7 @@ startTheme()
 startJournal()
 adoptEngineToast()
 startTooltips()
+startKick()
 startRouter()
 startKeeping()
 takeFirst()
