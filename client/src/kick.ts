@@ -3,6 +3,7 @@ import { useCallback, useMemo } from 'react'
 import type { About, Category, Channel, ChannelHit, Page, Stream, StreamSort } from './engine'
 import { useAsync } from './lib/useAsync'
 import { useKickSaved, type KickSaved } from './lists'
+import { useKickOn } from './site'
 import { noteLive } from './twitch-lists'
 
 const KICK = 'https://kick.com'
@@ -184,10 +185,12 @@ async function readLives(saved: KickSaved[]) {
 }
 
 const NONE: Channel[] = []
+const NOT_SAVED: KickSaved[] = []
 
 /** the ones followed on this device */
 export function useKickChannels() {
-  const saved = useKickSaved()
+  const followed = useKickSaved()
+  const saved = useKickOn() ? followed : NOT_SAVED
   const load = useCallback(() => readLives(saved), [saved])
   const lives = useAsync(saved.length ? load : null, { everyMs: LIVES_EVERY_MS })
   const all = lives.status === 'ready' ? lives.data : NONE

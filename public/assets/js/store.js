@@ -83,6 +83,8 @@ export const DEFAULT_PREFS = {
   // « Chaînes live pour toi » et « Les spectateurs de … regardent aussi »
   // (recs.js), sur cet appareil : pas synchronisé avec l'app.
   showRecommendations: true,
+  // Chaînes de Kick : navigation, recherche, colonne et chaînes suivies.
+  showKick: true,
   // Durée du direct sous les spectateurs, dans la colonne des chaînes suivies.
   sidebarTime: true,
   // « Reprendre les VODs » : position retenue dans chaque VOD, rangée

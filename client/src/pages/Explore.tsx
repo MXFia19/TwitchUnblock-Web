@@ -14,7 +14,7 @@ import { usePages } from '../lib/usePages'
 import { useTopCategories } from '../lib/useTopCategories'
 import { useHiddenCategories, useVisibleStreams } from '../lists'
 import { PATHS, replaceUrl, sortsOf, type ExploreRoute, type Sort } from '../router'
-import { rememberSite, type Site } from '../site'
+import { rememberSite, useKickOn, type Site } from '../site'
 
 type Props = { route: ExploreRoute; followed: Async<Channel[]> }
 
@@ -26,7 +26,9 @@ const sortOption = (id: Sort): SortOption<Sort> => ({
 } as const)[id]
 
 export function Explore({ route, followed }: Props) {
-  const { tab, sort, site } = route
+  const { tab, sort } = route
+  const isKickShown = useKickOn()
+  const site = isKickShown ? route.site : 'twitch'
   const pathOf = tab === 'live' ? PATHS.live : PATHS.categories
   const pickSite = (next: Site) => {
     rememberSite(next)
@@ -43,9 +45,11 @@ export function Explore({ route, followed }: Props) {
         <h1 className="text-2xl font-medium max-md:sr-only @max-md:sr-only">{ui('explore')}</h1>
         {/* wide enough to push the switch to its own row */}
         <div className="min-w-0 flex-1 @max-[820px]:basis-1/2"><Tabs tabs={tabs} label={ui('explore')} /></div>
-        <div className="w-48 shrink-0 @max-[820px]:order-1 @max-md:w-full">
-          <SitePills name="explore-site" ids={['twitch', 'kick']} value={site} onPick={pickSite} />
-        </div>
+        {isKickShown && (
+          <div className="w-48 shrink-0 @max-[820px]:order-1 @max-md:w-full">
+            <SitePills name="explore-site" ids={['twitch', 'kick']} value={site} onPick={pickSite} />
+          </div>
+        )}
         <SortButton options={sortsOf(tab, site).map(sortOption)} value={sort} onPick={(next) => replaceUrl(pathOf(next, site))} />
       </div>
       {tab === 'live'

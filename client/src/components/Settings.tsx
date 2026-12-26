@@ -6,6 +6,7 @@ import { playerPrefs, subscribePrefs } from '../engine'
 import { canInstall, openConnect, useConnect } from '../connect'
 import { openFeedback, useUnread } from '../feedback'
 import { t, ui } from '../i18n'
+import { moveItems } from '../lib/moveItems'
 import { openHidden, useHasHidden } from '../lists'
 import { openNotifications } from '../push'
 import { useSession } from '../session'
@@ -21,14 +22,16 @@ import { HeaderMenu } from './HeaderMenu'
 import { LanguageMenu } from './LanguageMenu'
 import { MentionMenu } from './MentionMenu'
 import { SharedLayoutBg } from './SharedLayoutBg'
+import { SiteIcon } from './SiteMark'
 import { ThemeMenu } from './ThemeMenu'
 import { Toggle } from './Toggle'
 
-type PrefKey = 'lowLatency' | 'clickPause' | 'bgDataSaver' | 'adBackup' | 'vodProgress' | 'autoRaid' | 'hideCommands' | 'chatSync' | 'timestamps' | 'hideBots' | 'hideGiftSubs' | 'hideWatchStreaks' | 'plainHighlights' | 'showRecommendations' | 'syncSettings' | 'shareUsage' | 'higherQualities' | 'subAdFree' | 'mentionSound' | 'sidebarTime' | 'groupMessages' | 'chatImages' | 'followingHome'
+type PrefKey = 'lowLatency' | 'clickPause' | 'bgDataSaver' | 'adBackup' | 'vodProgress' | 'autoRaid' | 'hideCommands' | 'chatSync' | 'timestamps' | 'hideBots' | 'hideGiftSubs' | 'hideWatchStreaks' | 'plainHighlights' | 'showRecommendations' | 'syncSettings' | 'shareUsage' | 'higherQualities' | 'subAdFree' | 'mentionSound' | 'sidebarTime' | 'groupMessages' | 'chatImages' | 'followingHome' | 'showKick'
 
 type Row = { key: PrefKey; label: string; icon: IconName }
 
 const SWITCHES: Row[] = [
+  { key: 'showKick', label: 'showKick', icon: 'radio' },
   { key: 'lowLatency', label: 'low_latency', icon: 'zap' },
   { key: 'clickPause', label: 'click_pause', icon: 'circle-pause' },
   { key: 'bgDataSaver', label: 'bg_saver', icon: 'leaf' },
@@ -109,13 +112,13 @@ export function PrefSwitch({ row, onChange }: { row: Row; onChange?: (isOn: bool
       type="button"
       role="switch"
       aria-checked={isOn}
-      onClick={toggle}
+      onClick={() => (row.key === 'showKick' ? moveItems(toggle) : toggle())}
       title={hint}
       className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left"
     >
-      <Icon name={row.icon} className="size-[18px] text-muted" />
+      {row.key === 'showKick' ? <SiteIcon site="kick" className="size-[18px] text-muted" /> : <Icon name={row.icon} className="size-[18px] text-muted" />}
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium">{row.key === 'adBackup' || row.key === 'mentionSound' || row.key === 'sidebarTime' || row.key === 'groupMessages' || row.key === 'chatImages' || row.key === 'followingHome' ? ui(row.key) : t(row.label)}</span>
+        <span className="block text-sm font-medium">{row.key === 'adBackup' || row.key === 'mentionSound' || row.key === 'sidebarTime' || row.key === 'groupMessages' || row.key === 'chatImages' || row.key === 'followingHome' || row.key === 'showKick' ? ui(row.key) : t(row.label)}</span>
         {LEAVES_DEVICE.includes(row.key) && <span className="mt-0.5 hidden text-pretty text-xs text-muted pointer-coarse:block">{hint}</span>}
       </span>
       <Toggle isOn={isOn} />

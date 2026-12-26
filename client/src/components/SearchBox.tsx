@@ -10,6 +10,7 @@ import { useAsync } from '../lib/useAsync'
 import { useViewers } from '../lib/viewers'
 import { hasTag, useHiddenCategories, useHiddenChannels, useHiddenTags } from '../lists'
 import { navigate, PATHS } from '../router'
+import { isKickOn } from '../site'
 import { isTv } from '../tv/remote'
 import { Avatar } from './Avatar'
 import { Icon } from './Icon'
@@ -77,7 +78,7 @@ export function SearchBox() {
     if (query.length < 2 || pasted) return
     let isCurrent = true
     const timer = setTimeout(() => {
-      const kick = searchKick(query).catch(() => [])
+      const kick = isKickOn() ? searchKick(query).catch(() => []) : Promise.resolve([])
       const soon = Promise.race([kick, new Promise<KickHit[]>((done) => { setTimeout(done, KICK_WAIT_MS, []) })])
       Promise.all([searchChannels(query).catch(() => []), searchCategories(query).catch(() => [])])
         .then(async ([twitch, categories]) => {
