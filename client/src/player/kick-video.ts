@@ -7,6 +7,8 @@ const SETTLE_MS = 2200
 const UNDO_MS = 300
 // passing over the speaker is not asking for it
 const HOVER_MS = 200
+// with sound, a click there is most likely ours, to mute it
+const HOVER_LOUD_MS = 600
 const HANDED_MS = 10_000
 
 // puts its speaker under ours
@@ -16,7 +18,7 @@ const MIN_WIDTH = 800
 // how far its volume goes from the corner of the picture
 const VOLUME = { width: 184, height: 56 }
 
-const FAKED = ['paused', 'muted', 'play', 'pause', 'webkitEnterFullscreen']
+const FAKED = ['paused', 'muted', 'readyState', 'play', 'pause', 'webkitEnterFullscreen']
 
 // Safari keeps a new player muted unless the click is inside it
 const isSafari = 'GestureEvent' in window
@@ -39,6 +41,12 @@ export function playKick(video: HTMLVideoElement, slug: string, speaker: HTMLEle
   sizes.observe(host)
 
   const tell = (...types: string[]) => { for (const type of types) video.dispatchEvent(new Event(type)) }
+  const isOn = () => Boolean(frame?.matches('.is-on'))
+  const setMuted = (value: boolean) => {
+    if (value === isMuted) return
+    isMuted = value
+    tell('volumechange')
+  }
   const clear = (kept?: Element | null) => {
     for (const el of host.querySelectorAll(':scope > .kick-frame')) if (el !== kept) el.remove()
   }
@@ -47,18 +55,27 @@ export function playKick(video: HTMLVideoElement, slug: string, speaker: HTMLEle
     // the muted picture stays until the one with sound is there
     clear(isMuted ? null : host.querySelector(':scope > .kick-frame.is-on'))
     const next = document.createElement('iframe')
+    const startsMuted = isMuted
     frame = next
     next.className = 'kick-frame'
     next.ariaLabel = `Kick: ${slug}`
     next.tabIndex = -1
     next.allow = 'autoplay; fullscreen; picture-in-picture; encrypted-media'
     next.src = `https://player.kick.com/${slug}?autoplay=true&muted=${isMuted}`
-    next.addEventListener('load', () => setTimeout(() => {
-      if (frame !== next) return
-      next.classList.add('is-on')
-      clear(next)
-      tell('loadeddata', 'playing', 'timeupdate')
-    }, SETTLE_MS))
+    next.addEventListener('load', () => {
+      // moving its tile made it start again
+      if (frame === next && isOn()) {
+        next.classList.remove('is-on')
+        setMuted(startsMuted)
+        tell('waiting')
+      }
+      setTimeout(() => {
+        if (frame !== next) return
+        next.classList.add('is-on')
+        clear(next)
+        tell('loadeddata', 'playing', 'timeupdate')
+      }, SETTLE_MS)
+    })
     video.after(next)
     tell('waiting')
   }
@@ -71,7 +88,7 @@ export function playKick(video: HTMLVideoElement, slug: string, speaker: HTMLEle
 
   /** Kick's own controls, the only ones that set its volume. `where`: only around the speaker */
   const handOver = (where: 'corner' | 'all') => {
-    if (!frame?.matches('.is-on') || host.matches('.is-handed')) return
+    if (!frame || !isOn() || host.matches('.is-handed')) return
     const handed = new AbortController()
     const shield = document.createElement('div')
     shield.className = 'kick-shield'
@@ -87,22 +104,24 @@ export function playKick(video: HTMLVideoElement, slug: string, speaker: HTMLEle
       frame.after(shield)
     }
     const timer = setTimeout(() => takeBack(), HANDED_MS)
+    const isInKick = () => Boolean(document.activeElement?.matches('.kick-frame'))
+    // it does not say what was clicked: most likely, its speaker
+    const onClick = () => { if (isInKick()) setMuted(false) }
     takeBack = () => {
       takeBack = () => {}
       handed.abort()
       clearTimeout(timer)
       shield.remove()
       host.classList.remove('is-handed')
-      if (!document.activeElement?.matches('.kick-frame')) return
-      // or the keys would stay with Kick
-      (document.activeElement as HTMLElement).blur()
-      // it does not say what was clicked: most likely, its speaker
-      if (!isMuted) return
-      isMuted = false
-      tell('volumechange')
+      if (!isInKick()) return
+      onClick()
+      // or the keys would stay with Kick. Safari only lets go of its frame this way
+      speaker.focus({ preventScroll: true })
+      speaker.blur()
     }
     host.classList.add('is-handed')
     const back = () => takeBack()
+    window.addEventListener('blur', () => setTimeout(onClick), { signal: handed.signal })
     shield.addEventListener('pointerenter', back)
     host.addEventListener('pointerleave', back, { signal: handed.signal })
     document.addEventListener('fullscreenchange', back, { signal: handed.signal })
@@ -113,7 +132,7 @@ export function playKick(video: HTMLVideoElement, slug: string, speaker: HTMLEle
   let hover = 0
   speaker.addEventListener('pointerenter', (e) => {
     // in a small picture its speaker is not under ours
-    if (e.pointerType === 'mouse' && !isPaused && host.clientWidth >= MIN_WIDTH * SCALE) hover = window.setTimeout(handOver, HOVER_MS, 'corner')
+    if (e.pointerType === 'mouse' && !isPaused && host.clientWidth >= MIN_WIDTH * SCALE) hover = window.setTimeout(handOver, isMuted ? HOVER_MS : HOVER_LOUD_MS, 'corner')
   }, { signal })
   for (const type of ['pointerleave', 'click']) speaker.addEventListener(type, () => clearTimeout(hover), { signal })
 
@@ -125,21 +144,25 @@ export function playKick(video: HTMLVideoElement, slug: string, speaker: HTMLEle
       set: (value: boolean) => {
         if (value === isMuted) return
         // it stays muted until Kick's speaker is clicked
-        if (!value && isSafari && !isPaused) return handOver('all')
-        isMuted = value
-        tell('volumechange')
-        if (!isPaused) load()
+        if (!value && isSafari && !isPaused) handOver('all')
+        else {
+          setMuted(value)
+          if (isPaused) drop()
+          else load()
+        }
       },
     },
+    // what counts as watching. 0 while paused, or coming back to the tab would play it
+    readyState: { configurable: true, get: () => (!isPaused && isOn() ? HTMLMediaElement.HAVE_ENOUGH_DATA : HTMLMediaElement.HAVE_NOTHING) },
     play: {
       configurable: true,
       value: async () => {
         if (!isPaused) return
-        if (!isMuted && !canSound()) throw new DOMException('', 'NotAllowedError')
+        if (!isMuted && !isOn() && !canSound()) throw new DOMException('', 'NotAllowedError')
         isPaused = false
         clearTimeout(undo)
         tell('play')
-        if (frame?.matches('.is-on')) tell('playing')
+        if (isOn()) tell('playing')
         else load()
       },
     },
@@ -150,6 +173,8 @@ export function playKick(video: HTMLVideoElement, slug: string, speaker: HTMLEle
         isPaused = true
         undo = window.setTimeout(drop, UNDO_MS)
         tell('pause')
+        // or it would look like it is still loading
+        if (!isOn()) tell('canplay')
       },
     },
     // iPhones only make a video of the page itself fullscreen

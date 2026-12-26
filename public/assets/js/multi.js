@@ -384,7 +384,10 @@ function sync() {
   list.forEach((entry, i) => {
     if (!tiles.has(keyOf(entry))) mountTile(entry)
     const { el } = tiles.get(keyOf(entry))
-    if (grid.children[i] !== el) grid.insertBefore(el, grid.children[i] ?? null)
+    if (grid.children[i] === el) return
+    // moved in place, Kick's player goes on
+    if (grid.moveBefore) grid.moveBefore(el, grid.children[i] ?? null)
+    else grid.insertBefore(el, grid.children[i] ?? null)
   })
   grid.className = `multi-grid n${list.length}`
   const form = $('#multi-add-form')
@@ -482,7 +485,10 @@ async function startLive(tile, { avoid = null, known = null } = {}) {
     setState(tile, null)
   }
   v.onwaiting = () => { if (tile.token === token) setState(tile, 'loading') }
-  if (isKick) return play(tile)
+  if (isKick) {
+    v.oncanplay = () => { if (tile.token === token) setState(tile, null) }
+    return play(tile)
+  }
 
   const Hls = await loadHls()
   if (tile.token !== token) return
@@ -827,7 +833,12 @@ export function togglePlay(key) {
     // a stream comes back at its live edge
     const edge = tile.entry.vod ? 0 : tile.hls?.liveSyncPosition
     if (edge > v.currentTime) v.currentTime = edge
-    v.play().catch(() => {})
+    v.play().catch((err) => {
+      if (v.muted || err?.name !== 'NotAllowedError') return
+      v.muted = true
+      refreshSound()
+      v.play().catch(() => {})
+    })
   } else {
     tile.userPaused = true
     v.pause()
@@ -918,7 +929,7 @@ function stopMedia(tile) {
   tile.hls?.destroy()
   tile.hls = null
   const v = tile.video
-  v.onplaying = v.onwaiting = v.onplay = v.onpause = v.ontimeupdate = v.onended = v.onerror = null
+  v.onplaying = v.onwaiting = v.oncanplay = v.onplay = v.onpause = v.ontimeupdate = v.onended = v.onerror = null
   v.pause()
   v.removeAttribute('src')
   v.load()

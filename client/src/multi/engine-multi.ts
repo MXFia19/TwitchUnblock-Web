@@ -110,6 +110,8 @@ export function startMulti() {
       if (isKick(login)) {
         tile.el.querySelector('.player')!.classList.add('is-kick')
         playKick(tile.video, login.slice(5), tile.el.querySelector<HTMLElement>('.p-mute')!)
+        // Kick's speaker can turn it on too
+        tile.video.addEventListener('volumechange', () => { if (!tile.video.muted && state.audible !== tile.key) listenTo(tile.key) })
       }
       void tileHeader(tile.el, tile.entry, ({ name, avatar }, title) => {
         owners.set(tile.key, { name, avatar, title })
