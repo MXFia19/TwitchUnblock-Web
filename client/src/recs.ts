@@ -4,7 +4,7 @@ import { thumb } from '../../public/assets/js/util.js'
 import { connect, wasHere } from './connect'
 import { getTopStreams, playerPrefs, subscribePrefs, type Channel, type Stream } from './engine'
 import { lang } from './i18n'
-import { getKickTop, kickLogin } from './kick'
+import { getKickTop, getKickTopOf, kickLogin } from './kick'
 import { askOnce, keep, recall } from './lib/keep'
 import { moveItems } from './lib/moveItems'
 import { useAsync, type Async } from './lib/useAsync'
@@ -80,6 +80,7 @@ const KICK_ONLY_ROWS = 12
 const inEnglish = new Intl.DisplayNames(['en'], { type: 'language' })
 export const kickTopKey = (language: string) => `recs:kick:${language}`
 export const loadKickTop = (language: string) => getKickTop(inEnglish.of(language) ?? '')
+export const loadKickTopOf = (slug: string, language: string) => askOnce(`recs:kick:${language}:${slug}`, () => getKickTopOf(slug, inEnglish.of(language) ?? ''))
 
 /** Kick recommends nothing without an account: its most watched, in the language first */
 export function useKickForYou(isShown: boolean): Stream[] {

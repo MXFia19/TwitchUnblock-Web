@@ -1,11 +1,15 @@
 import { useCallback, useState } from 'react'
 import type { Category, Channel, Stream } from '../engine'
 import { lang, ui } from '../i18n'
+import { inTurns } from '../lib/inTurns'
+import { soon } from '../lib/mixPages'
 import { useAsync, type Async } from '../lib/useAsync'
+import { firstOnKick } from '../lib/useTopCategories'
 import { hasTag, useHiddenCategories, useHiddenChannels, useHiddenTags } from '../lists'
-import { useRecs, useRecsOn } from '../recs'
+import { loadKickTopOf, useRecs, useRecsOn } from '../recs'
 import { PATHS } from '../router'
 import { getLiked, getShelves, type Shelf } from '../shelves'
+import { getCategoriesByIds } from '../twitch-lists'
 import { CategoryCard } from './CategoryGrid'
 import { Rail, RAIL_CARD } from './Rail'
 import { SkeletonReveal } from './SkeletonReveal'
@@ -16,13 +20,15 @@ const MAX_CARDS = 12
 const MIN_CARDS = 4
 const CATEGORY_ROWS = 2
 const COLLECTION_ROWS = 3
+const COLLECTION_GAMES = 2
+const NO_SHELVES: Shelf[] = []
 const LIKED_CATEGORIES = 8
 const MAX_CATEGORIES = 16
 // its lives are the ones of the Just Chatting row
 const JUST_CHATTING = { category: '509658', collection: 'just-chatting-irl-streams' }
 const CATEGORY_CARD = 'w-32 snap-start sm:w-40'
 
-type Props = { followed: Async<Channel[]>; /** what the carousel above shows, null until it is known */ above: Stream[] | null; /** the most watched, to fill the first row */ popular: Stream[] }
+type Props = { followed: Async<Channel[]>; /** what the carousel above shows, null until it is known */ above: Stream[] | null; /** the most watched, to fill the first row */ popular: Stream[]; /** Kick's most watched, null until it answers */ kick: Stream[] | null }
 
 export function HomeRows(props: Props) {
   return useRecsOn() ? <Rows {...props} /> : null
@@ -60,14 +66,14 @@ export function StreamRow({ id, title, href, streams }: Shelf & { href?: string 
   )
 }
 
-function useRows({ followed, above, popular }: Props) {
+function useRows({ followed, above, popular, kick }: Props) {
   // the rows on screen stay when the language changes: only the titles do
   const [language] = useState(lang)
   const load = useCallback(() => getShelves(language), [language])
   const shelves = useAsync(load, { key: `shelves:${language}` })
   const { forYou } = useRecs(followed, null)
   const isVisible = useVisible()
-  const isReady = above !== null && followed.status !== 'loading' && shelves.status !== 'loading'
+  const isReady = above !== null && kick !== null && followed.status !== 'loading' && shelves.status !== 'loading'
 
   // read once, or the rows would change under the pointer as channels go live
   const [liked, setLiked] = useState<string | null>(null)
@@ -76,39 +82,71 @@ function useRows({ followed, above, popular }: Props) {
     const common = shelves.status === 'ready' ? shelves.data.categories.map((c) => c.id) : []
     setLiked([...new Set([...byCount(live), ...byCount(forYou), ...common])].slice(0, LIKED_CATEGORIES).join())
   }
-  const loadLiked = useCallback(() => getLiked(liked ? liked.split(',') : [], CATEGORY_ROWS, language.split('-')[0]), [liked, language])
-  const mine = useAsync(liked === null ? null : loadLiked, { key: `liked:${language}:${liked}` })
+  // off, or it did not answer: not worth waiting again
+  const hasKick = Boolean(kick?.length)
+  const collections = shelves.status === 'ready' ? shelves.data.collections : NO_SHELVES
+  const loadLiked = useCallback(async () => {
+    const code = language.split('-')[0]
+    const found = await getLiked(liked ? liked.split(',') : [], CATEGORY_ROWS, code)
+    if (!hasKick) return { ...found, kick: {}, kickCategories: [] }
+    const onKick = (c: Category) => soon(loadKickTopOf(c.slug, code)).catch(() => [])
+    const [kickCategories, rows, shared] = await Promise.all([
+      soon(firstOnKick()).then((p) => p.items, () => []),
+      Promise.all(found.rows.map(async (r) => [r.category.id, await onKick(r.category)] as const)),
+      soon(kickOfCollections(collections, found.rows.map((r) => r.category.id), onKick)).catch(() => []),
+    ])
+    return { ...found, kick: Object.fromEntries<Stream[]>([...rows, ...shared]), kickCategories }
+  }, [liked, language, hasKick, collections])
+  const mine = useAsync(liked === null ? null : loadLiked, { key: `liked:${hasKick ? 'all' : 'twitch'}:${language}:${liked}` })
   if (!isReady || mine.status === 'loading') return null
 
   const seen = new Set(above.map((s) => s.login))
   // each live only in the first row that has it
-  const take = (streams: Stream[]) => {
-    const row = streams.filter((s, i) => !seen.has(s.login) && isVisible(s) && streams.findIndex((x) => x.login === s.login) === i).slice(0, MAX_CARDS)
+  const fresh = (streams: Stream[]) => streams.filter((s, i) => !seen.has(s.login) && isVisible(s) && streams.findIndex((x) => x.login === s.login) === i)
+  const take = (streams: Stream[], onKick: Stream[]) => {
+    const row = inTurns(fresh(streams), fresh(onKick)).slice(0, MAX_CARDS)
     if (row.length < MIN_CARDS) return null
     for (const s of row) seen.add(s.login)
     return row
   }
   const twitch = shelves.status === 'ready' ? shelves.data : { live: [], categories: [], collections: [] }
-  const own = mine.status === 'ready' ? mine.data : { rows: [], categories: [] }
-  const withStreams = <T extends { streams: Stream[] }>(row: T): T[] => { const streams = take(row.streams); return streams ? [{ ...row, streams }] : [] }
+  const own = mine.status === 'ready' ? mine.data : { rows: [], categories: [], kick: {} as Record<string, Stream[]>, kickCategories: [] }
+  const withStreams = <T extends { streams: Stream[]; onKick: Stream[] }>(row: T): T[] => { const streams = take(row.streams, row.onKick); return streams ? [{ ...row, streams }] : [] }
 
   // Twitch names them in the site's language, the engine in the browser's
   const names = new Map(twitch.categories.map((c) => [c.id, c.name]))
   const named = ({ category: c, streams }: (typeof own.rows)[number]) => {
     const name = names.get(c.id) ?? c.name
-    return { category: { ...c, name }, streams: streams.map((s) => ({ ...s, game: name })) }
+    const inName = (list: Stream[]) => list.map((s) => ({ ...s, game: name }))
+    return { category: { ...c, name }, streams: inName(streams), onKick: inName(own.kick[c.id] ?? []) }
   }
 
-  const likes = take([...forYou, ...twitch.live, ...popular])
-  const byCategory = own.rows.filter((r) => isVisible(r.category)).map(named).flatMap(withStreams)
+  const likes = take([...forYou, ...twitch.live, ...popular], kick)
+  const byCategory = own.rows.map(named).filter((r) => isVisible(r.category)).flatMap(withStreams)
   const hasChatting = byCategory.some((r) => r.category.id === JUST_CHATTING.category)
-  const categories = [...new Map([...own.categories, ...twitch.categories].map((c) => [c.id, c])).values()].filter(isVisible).slice(0, MAX_CATEGORIES)
+  const onTwitch = [...new Map([...own.categories, ...twitch.categories].map((c) => [c.id, c])).values()].filter(isVisible)
+  // the same ones first, then its most watched
+  const isShared = (c: Category) => onTwitch.some((x) => x.slug === c.slug)
+  const onKick = own.kickCategories.filter(isVisible).toSorted((a, b) => Number(isShared(b)) - Number(isShared(a)))
+  const categories = inTurns(onTwitch, onKick).slice(0, MAX_CATEGORIES)
   return {
     likes,
     byCategory,
     categories: categories.length >= MIN_CARDS ? categories : null,
-    collections: twitch.collections.filter((s) => !(hasChatting && s.id === JUST_CHATTING.collection)).flatMap(withStreams).slice(0, COLLECTION_ROWS),
+    collections: twitch.collections.filter((s) => !(hasChatting && s.id === JUST_CHATTING.collection)).map((s) => ({ ...s, onKick: own.kick[s.id] ?? [] })).flatMap(withStreams).slice(0, COLLECTION_ROWS),
   }
+}
+
+/** Kick has no collections: its lives of their most common games */
+async function kickOfCollections(all: Shelf[], shown: string[], onKick: (c: Category) => Promise<Stream[]>) {
+  const collections = all.filter((s) => !(s.id === JUST_CHATTING.collection && shown.includes(JUST_CHATTING.category))).slice(0, COLLECTION_ROWS)
+  const games = collections.map((s) => byCount(s.streams).slice(0, COLLECTION_GAMES))
+  const ids = [...new Set(games.flat())]
+  const categories = ids.length ? await getCategoriesByIds(ids) : []
+  return Promise.all(collections.map(async (s, i) => {
+    const lives = await Promise.all(categories.filter((c) => games[i].includes(c.id)).map(onKick))
+    return [s.id, lives.reduce<Stream[]>(inTurns, [])] as const
+  }))
 }
 
 /** the categories of these lives, the most common first */

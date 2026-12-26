@@ -34,7 +34,7 @@ function TwitchHome({ site, channels, everywhere }: Props & { site: 'twitch' | '
   const hero = useHero(everywhere, site === 'all')
   return (
     <Layout site={site} hero={hero} below={<ContinueWatching />}>
-      <HomeRows followed={channels} above={hero.status === 'loading' ? null : hero.streams} popular={hero.popular} />
+      <HomeRows followed={channels} above={hero.status === 'loading' ? null : hero.streams} popular={hero.popular} kick={hero.kick} />
     </Layout>
   )
 }
@@ -75,7 +75,7 @@ function Layout({ site, hero, below, children }: { site: AnySite; hero: HeroStat
   )
 }
 
-type HeroState = { status: Async<unknown>['status']; streams: Stream[]; popular: Stream[]; isTop: boolean }
+type HeroState = { status: Async<unknown>['status']; streams: Stream[]; popular: Stream[]; /** null until it answers */ kick: Stream[] | null; isTop: boolean }
 
 /** the followed channels that are live, or the most watched in the language */
 function useHero(channels: Async<Channel[]>, hasKick: boolean): HeroState {
@@ -93,11 +93,13 @@ function useHero(channels: Async<Channel[]>, hasKick: boolean): HeroState {
   const onKick = useVisibleStreams(hasKick && kick.status === 'ready' ? kick.data : [], channels)
   const hidden = useHiddenCategories()
   const popular = useVisibleStreams(top.status === 'ready' ? top.data : [], channels).filter((s) => !hidden.some((c) => c.id === s.gameId))
-  if (live.length) return { status: 'ready', streams: live.slice(0, MAX_LIVE_SLIDES), popular, isTop }
-  const isWaiting = channels.status === 'loading' || (hasKick && kick.status === 'loading')
+  const isKickWaiting = hasKick && kick.status === 'loading'
+  const rest = { popular, kick: isKickWaiting ? null : onKick, isTop }
+  if (live.length) return { status: 'ready', streams: live.slice(0, MAX_LIVE_SLIDES), ...rest }
+  const isWaiting = channels.status === 'loading' || isKickWaiting
   // one site is enough
   const status = isWaiting ? 'loading' : onKick.length && top.status === 'error' ? 'ready' : top.status
-  return { status, streams: inTurns(popular, onKick).slice(0, MAX_LIVE_SLIDES), popular, isTop }
+  return { status, streams: inTurns(popular, onKick).slice(0, MAX_LIVE_SLIDES), ...rest }
 }
 
 function useKickHero(followed: Async<Channel[]>): HeroState {
@@ -108,7 +110,7 @@ function useKickHero(followed: Async<Channel[]>): HeroState {
   const popular = useVisibleStreams(top.status === 'ready' ? top.data : [], followed)
   const isTop = !live.length
   const streams = isTop ? popular.slice(0, MAX_KICK_SLIDES) : live.slice(0, MAX_LIVE_SLIDES)
-  return { status: isTop && followed.status !== 'loading' ? top.status : followed.status, streams, popular, isTop }
+  return { status: isTop && followed.status !== 'loading' ? top.status : followed.status, streams, popular, kick: null, isTop }
 }
 
 function Hero({ hero: { status, streams, isTop } }: { hero: HeroState }) {

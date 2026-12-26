@@ -131,7 +131,22 @@ const TOP_PAGES = [1, 2]
 /** the most watched, without 18+. `language` in English, its own go first */
 export async function getKickTop(language: string): Promise<Stream[]> {
   const pages = await Promise.all(TOP_PAGES.map((page) => ask<RawPage<RawCard>>(`stream/livestreams/en?page=${page}&limit=${PER_PAGE}&sort=desc`)))
-  const cards = pages.flatMap((p) => p?.data ?? []).filter((c) => !c.is_mature)
+  return inOrder(pages.flatMap((p) => p?.data ?? []), language)
+}
+
+// the rest go by the same slug as on Twitch
+const OWN_SLUGS: Record<string, string> = { music: 'live-music' }
+
+/** the same, of one of Twitch's categories */
+export async function getKickTopOf(twitchSlug: string, language: string): Promise<Stream[]> {
+  const slug = OWN_SLUGS[twitchSlug] ?? twitchSlug
+  const page = await ask<RawPage<RawCard>>(`stream/livestreams/en?page=1&limit=${PER_PAGE}&sort=desc&subcategory=${encodeURIComponent(slug)}`)
+  // a category Kick lacks answers with any live
+  return inOrder((page?.data ?? []).filter((c) => c.categories.some((x) => x.slug === slug)), language)
+}
+
+function inOrder(all: RawCard[], language: string) {
+  const cards = all.filter((c) => !c.is_mature)
   const isTheirs = (c: RawCard) => c.language === language
   const streams = [...cards.filter(isTheirs), ...cards.filter((c) => !isTheirs(c))].map(cardOf)
   noteCards(streams)

@@ -16,11 +16,12 @@ import { t, ui } from '../i18n'
 import { isKick } from '../kick'
 import { cn } from '../lib/cn'
 import { agoLabel, capitalize } from '../lib/format'
+import { inTurns } from '../lib/inTurns'
 import { moveItems } from '../lib/moveItems'
 import { setFollowSort, useFollowSort, type FollowSort } from '../lib/sortFollowed'
 import type { Async } from '../lib/useAsync'
 import { useKickSaved } from '../lists'
-import { useForYou } from '../recs'
+import { useForYou, useKickForYou } from '../recs'
 import { PATHS, replaceUrl } from '../router'
 import { useShownSites, type AnySite } from '../site'
 
@@ -30,6 +31,9 @@ const sorts = (): SortOption<FollowSort>[] => [
   { id: 'recent', icon: 'clock', label: ui('sortRecent') },
   { id: 'name', icon: 'a-arrow-down', label: ui('sortName') },
 ]
+
+// whole rows of 1, 2, 3 and 4 cards
+const MAX_FOR_YOU = 12
 
 const isFrom = (site: AnySite, login: string) => site === 'all' || isKick(login) === (site === 'kick')
 
@@ -49,7 +53,9 @@ export function Following({ site: asked, channels, twitch, kick }: Props) {
   const [search, setSearch] = useState('')
   const page = useRef<HTMLDivElement>(null)
   const sort = useFollowSort()
-  const forYou = useForYou(twitch)
+  const recs = useForYou(twitch)
+  const onKick = useKickForYou(site === 'all')
+  const forYou = recs.length ? inTurns(recs, onKick).slice(0, MAX_FOR_YOU) : recs
   const everyone = channels.status === 'ready' ? channels.data : []
   const all = everyone.filter((c) => isFrom(site, c.login))
   const count = (id: AnySite) => everyone.filter((c) => c.stream && isFrom(id, c.login)).length
