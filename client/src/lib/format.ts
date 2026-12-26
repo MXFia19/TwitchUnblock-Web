@@ -44,7 +44,3 @@ export function initial(name: string) {
   const first = graphemes.segment(name.trim())[Symbol.iterator]().next().value
   return first ? first.segment.toLocaleUpperCase() : '?'
 }
-
-export const languageIn = (locale: string, code: string) => new Intl.DisplayNames([locale], { type: 'language' }).of(code.replace('_', '-')) ?? code
-/** as Kick writes them */
-export const englishName = (code: string) => languageIn('en', code.split('_')[0])
