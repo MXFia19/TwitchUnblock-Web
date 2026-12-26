@@ -74,7 +74,6 @@ function LiveChannels({ site, sort, followed }: { site: AnySite; sort: StreamSor
   return (
     <StreamGrid
       isLoading={streams.first.status === 'loading'}
-      hasSites={site === 'all'}
       streams={visible}
       empty={<EmptyState icon="radio" title={t('no_live')} link={{ href: PATHS.categories(undefined, site), label: ui('exploreCategories') }} />}
       footer={<LoadMore pages={streams} />}

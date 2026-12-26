@@ -276,7 +276,10 @@ function Lists({ channels, categories, isStale, onPick }: ListsProps) {
             {categories.map((c) => (
               <li key={c.id}>
                 <ResultLink href={PATHS.category(c.slug, isKick(c.id) ? 'kick' : 'twitch')} onPick={onPick}>
-                  {c.box ? <img src={c.box} alt="" className="img-edge h-10 w-[30px] shrink-0 rounded object-cover" /> : <span className="h-10 w-[30px] shrink-0 rounded bg-raised" />}
+                  <span className="relative shrink-0">
+                    {c.box ? <img src={c.box} alt="" className="img-edge h-10 w-[30px] rounded object-cover" /> : <span className="block h-10 w-[30px] rounded bg-raised" />}
+                    <SiteBadge login={c.id} className="ring-surface" />
+                  </span>
                   <span className="min-w-0 flex-1 truncate">{c.name}</span>
                   {c.viewers != null && <Viewers value={c.viewers} className="shrink-0 text-muted" />}
                 </ResultLink>

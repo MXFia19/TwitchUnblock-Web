@@ -74,7 +74,6 @@ export function Following({ site: asked, channels, twitch, kick }: Props) {
         {channels.status !== 'error' && (
           <StreamGrid
             isLoading={channels.status === 'loading' || (site === 'kick' && kick.isLoading)}
-            hasSites
             streams={live}
             button={(s) => <PinButton login={s.login} name={s.name} className={ON_TITLE} />}
             empty={q
@@ -87,7 +86,7 @@ export function Following({ site: asked, channels, twitch, kick }: Props) {
         {!q && site !== 'kick' && forYou.length > 0 && (
           <motion.section key="for-you" aria-labelledby="following-for-you" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
             <h2 id="following-for-you" className="mb-4 text-balance text-lg font-medium">{t('recs_for_you')}</h2>
-            <StreamGrid isLoading={false} hasSites streams={forYou} empty={null} />
+            <StreamGrid isLoading={false} streams={forYou} empty={null} />
           </motion.section>
         )}
       </AnimatePresence>

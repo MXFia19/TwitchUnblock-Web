@@ -20,15 +20,15 @@ export const GRID = 'card-grid grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 l
 
 export const ON_TITLE = '-right-1.5 bottom-[26px]'
 
-type Props = { isLoading: boolean; streams: Stream[]; empty: ReactNode; footer?: ReactNode; button?: (s: Stream) => ReactNode; /** tells Twitch from Kick */ hasSites?: boolean }
+type Props = { isLoading: boolean; streams: Stream[]; empty: ReactNode; footer?: ReactNode; button?: (s: Stream) => ReactNode }
 
-export function StreamGrid({ isLoading, streams, empty, footer, button, hasSites }: Props) {
+export function StreamGrid({ isLoading, streams, empty, footer, button }: Props) {
   return (
     <SkeletonReveal isLoading={isLoading} skeleton={<StreamSkeleton />}>
       {streams.length ? (
         <>
           <ul ref={cardEntrance} data-moves className={GRID}>
-            {streams.map((s) => <StreamCard key={s.login} stream={s} button={button?.(s)} hasSite={hasSites} />)}
+            {streams.map((s) => <StreamCard key={s.login} stream={s} button={button?.(s)} />)}
           </ul>
           {footer}
         </>
@@ -67,7 +67,7 @@ export function CardSkeleton({ hasPhoto = true, className }: { hasPhoto?: boolea
   )
 }
 
-export function StreamCard({ stream: s, button, hasSite, className }: { stream: Stream; button?: ReactNode; hasSite?: boolean; className?: string }) {
+export function StreamCard({ stream: s, button, className }: { stream: Stream; button?: ReactNode; className?: string }) {
   const viewers = useViewers(s.login, s.viewers)
   return (
     <li className={cn('group/item relative', className)}>
@@ -85,7 +85,7 @@ export function StreamCard({ stream: s, button, hasSite, className }: { stream: 
         <span className="mt-3 flex gap-3">
           <span className="relative h-fit shrink-0">
             <Avatar src={s.avatar} name={s.name} isLazy className="size-9 text-sm" />
-            {hasSite && <SiteBadge login={s.login} />}
+            <SiteBadge login={s.login} />
           </span>
           <span className={cn('min-w-0 flex-1', button && 'pr-8')}>
             <span title={s.title || s.name} className="block truncate text-sm font-medium">{s.title || s.name}</span>

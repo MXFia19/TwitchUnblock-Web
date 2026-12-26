@@ -58,20 +58,20 @@ function CategoryContent({ categories, site }: Props) {
   return (
     <>
       <ul ref={cardEntrance} data-moves className={GRID}>
-        {visible.map((c) => <CategoryCard key={c.id} category={c} hasSite={site === 'all'} />)}
+        {visible.map((c) => <CategoryCard key={c.id} category={c} />)}
       </ul>
       <LoadMore pages={categories} />
     </>
   )
 }
 
-export function CategoryCard({ category: c, hasSite, className }: { category: Category; hasSite?: boolean; className?: string }) {
+export function CategoryCard({ category: c, className }: { category: Category; className?: string }) {
   return (
     <li className={className}>
       <a href={PATHS.category(c.slug, isKick(c.id) ? 'kick' : 'twitch')} className="group block">
         <span data-accent={isKick(c.id) ? 'kick' : undefined} className="relative block overflow-hidden rounded-xl bg-surface ring-2 ring-transparent transition-[box-shadow] duration-150 group-hover:ring-accent">
           <Cover src={c.box} />
-          {hasSite && <SiteBadge login={c.id} className="bottom-1.5 right-1.5 size-5 ring-0 [&>svg]:size-3" />}
+          <SiteBadge login={c.id} className="bottom-1.5 right-1.5 size-5 ring-0 [&>svg]:size-3" />
         </span>
         <span title={c.name} className="mt-2 block truncate text-sm font-medium">{c.name}</span>
         {c.viewers != null && (

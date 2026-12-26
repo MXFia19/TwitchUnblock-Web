@@ -7,6 +7,7 @@ import { PATHS } from '../router'
 import { VideoPreview } from './CardPreview'
 import { Icon } from './Icon'
 import { Rail, RAIL_CARD } from './Rail'
+import { SiteBadge } from './SiteMark'
 import { CARD, CardContent, WatchedBar } from './VideoGrid'
 
 const MAX_VIDEOS = 12
@@ -67,6 +68,8 @@ function Card({ video: v }: { video: UnfinishedVideo }) {
       preview={<VideoPreview id={v.id} length={v.length} />}
       action={<RemoveButton video={v} />}
     >
+      {/* Kick's videos do not play here */}
+      <SiteBadge login="" className="bottom-2 right-2 size-5 ring-0 [&>svg]:size-3" />
       <WatchedBar ratio={v.length ? v.at / v.length : 0} />
     </CardContent>
   )
