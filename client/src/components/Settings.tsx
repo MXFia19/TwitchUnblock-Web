@@ -26,7 +26,7 @@ import { SiteIcon } from './SiteMark'
 import { ThemeMenu } from './ThemeMenu'
 import { Toggle } from './Toggle'
 
-type PrefKey = 'lowLatency' | 'clickPause' | 'bgDataSaver' | 'adBackup' | 'vodProgress' | 'autoRaid' | 'hideCommands' | 'chatSync' | 'timestamps' | 'hideBots' | 'hideGiftSubs' | 'hideWatchStreaks' | 'plainHighlights' | 'showRecommendations' | 'syncSettings' | 'shareUsage' | 'higherQualities' | 'subAdFree' | 'mentionSound' | 'sidebarTime' | 'groupMessages' | 'chatImages' | 'followingHome' | 'showTwitch' | 'showKick'
+type PrefKey = 'lowLatency' | 'clickPause' | 'bgDataSaver' | 'adBackup' | 'vodProgress' | 'autoRaid' | 'hideCommands' | 'chatSync' | 'timestamps' | 'hideBots' | 'hideGiftSubs' | 'hideWatchStreaks' | 'plainHighlights' | 'showRecommendations' | 'syncSettings' | 'shareUsage' | 'higherQualities' | 'subAdFree' | 'mentionSound' | 'sidebarTime' | 'miniPlayer' | 'groupMessages' | 'chatImages' | 'followingHome' | 'showTwitch' | 'showKick'
 
 type Row = { key: PrefKey; label: string; icon: IconName }
 
@@ -35,6 +35,7 @@ const SWITCHES: Row[] = [
   { key: 'showKick', label: 'showKick', icon: 'radio' },
   { key: 'lowLatency', label: 'low_latency', icon: 'zap' },
   { key: 'clickPause', label: 'click_pause', icon: 'circle-pause' },
+  { key: 'miniPlayer', label: 'miniPlayer', icon: 'picture-in-picture' },
   { key: 'bgDataSaver', label: 'bg_saver', icon: 'leaf' },
   { key: 'adBackup', label: 'ad_backup', icon: 'megaphone-off' },
   { key: 'vodProgress', label: 'continue_watching', icon: 'history' },
@@ -68,7 +69,7 @@ export function Settings() {
   return (
     <SharedLayoutBg data-tip-side="left">
       {/* phones have no sidebar */}
-      {SWITCHES.map((r) => <div key={r.key} className={r.key === 'sidebarTime' ? 'max-md:hidden' : undefined}><PrefSwitch row={r} /></div>)}
+      {SWITCHES.map((r) => <div key={r.key} className={r.key === 'sidebarTime' ? 'max-md:hidden' : r.key === 'miniPlayer' && isTv ? 'hidden' : undefined}><PrefSwitch row={r} /></div>)}
       {isSignedIn && <div key="sync"><PrefSwitch row={SYNC} onChange={(isOn) => { if (isOn) syncSettings({ isPull: true }) }} /></div>}
       <div key="usage"><PrefSwitch row={USAGE} onChange={onShareUsage} /></div>
       {line('menus')}
@@ -124,7 +125,7 @@ export function PrefSwitch({ row, onChange }: { row: Row; onChange?: (isOn: bool
     >
       {site ? <SiteIcon site={site} className="size-[18px] text-muted" /> : <Icon name={row.icon} className="size-[18px] text-muted" />}
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-medium">{row.key === 'adBackup' || row.key === 'mentionSound' || row.key === 'sidebarTime' || row.key === 'groupMessages' || row.key === 'chatImages' || row.key === 'followingHome' || row.key === 'showTwitch' || row.key === 'showKick' ? ui(row.key) : t(row.label)}</span>
+        <span className="block text-sm font-medium">{row.key === 'adBackup' || row.key === 'mentionSound' || row.key === 'sidebarTime' || row.key === 'miniPlayer' || row.key === 'groupMessages' || row.key === 'chatImages' || row.key === 'followingHome' || row.key === 'showTwitch' || row.key === 'showKick' ? ui(row.key) : t(row.label)}</span>
         {LEAVES_DEVICE.includes(row.key) && <span className="mt-0.5 hidden text-pretty text-xs text-muted pointer-coarse:block">{hint}</span>}
       </span>
       <Toggle isOn={isOn} />
