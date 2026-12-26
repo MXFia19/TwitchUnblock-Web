@@ -13,6 +13,8 @@ import { usePinned } from '../lists'
 import { useKickForYou, useRecs } from '../recs'
 import { Avatar } from './Avatar'
 import { PinButton } from './CardButtons'
+import { ChannelsArt } from './ChannelsArt'
+import { EmptyState } from './EmptyState'
 import { LiveTime } from './LiveTime'
 import { PinMark } from './PinMark'
 import { SiteBadge } from './SiteMark'
@@ -137,7 +139,7 @@ const SidebarBody = memo(function SidebarBody({ channels, twitch, hasKickFailed,
   if (!channels.data.length) {
     return (
       <>
-        <Note>{ui(hasFailed ? 'loadFailed' : 'noFollowed')}</Note>
+        {hasFailed ? <Note>{ui('loadFailed')}</Note> : <NoChannels />}
         <Recommended channels={twitch} login={login} />
       </>
     )
@@ -212,6 +214,21 @@ function Note({ children }: { children: ReactNode }) {
   return (
     <li className="side-fold side-note px-3 text-sm text-muted">
       <div><p className="side-puff w-[224px] py-2 text-pretty">{children}</p></div>
+    </li>
+  )
+}
+
+function NoChannels() {
+  return (
+    <li className="side-fold side-note px-3">
+      <div>
+        <div className="side-puff w-[224px]">
+          {/* folded, its link would sit over the rows below */}
+          <div className="transition-[visibility] duration-200 group-data-[collapsed=true]/side:invisible">
+            <EmptyState art={<ChannelsArt mark="heart" className="w-44" />} title={ui('noFollowed')} link={{ href: PATHS.explore, label: ui('exploreCategories') }} className="px-0 pb-4 pt-3 text-sm" />
+          </div>
+        </div>
+      </div>
     </li>
   )
 }
