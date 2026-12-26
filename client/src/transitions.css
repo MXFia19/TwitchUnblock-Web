@@ -274,6 +274,17 @@
   .t-resize { transition: none !important; }
 }
 
+/* accordion (21-accordion.md) for a row */
+.t-fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition: grid-template-rows var(--resize-dur) var(--resize-ease), opacity var(--resize-dur) var(--resize-ease), visibility var(--resize-dur);
+}
+.t-fold[data-open="true"] { grid-template-rows: 1fr; opacity: 1; visibility: visible; }
+@media (prefers-reduced-motion: reduce) { .t-fold { transition: none; } }
+
 /* toggle (27-toggle.md) */
 :root {
   --toggle-dur: 350ms;

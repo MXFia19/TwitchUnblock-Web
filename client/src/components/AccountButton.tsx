@@ -5,10 +5,11 @@ import { t, ui } from '../i18n'
 import { disconnectKick, useKickSession } from '../kick-session'
 import { popoverDropdown } from '../lib/surface'
 import { retrySession, signOut, useSession } from '../session'
-import { useKickOn } from '../site'
+import { usePickedSites } from '../site'
 import { isTv } from '../tv/remote'
 import { Avatar } from './Avatar'
 import { CountBadge } from './CountBadge'
+import { Fold } from './Fold'
 import { Icon } from './Icon'
 import { LogOutDialog, type Account } from './LogOutDialog'
 import { MenuScroll } from './MenuScroll'
@@ -26,7 +27,7 @@ export function AccountButton() {
   const unread = useUnread()
   const kick = useKickSession()
   // the other account connects from the menu
-  const isInKick = useKickOn() && kick !== null && !isTv
+  const isInKick = kick !== null && !isTv
 
   if (session.status === 'checking') {
     return <span className="size-9 animate-pulse rounded-full bg-surface" aria-label={t('loading')} />
@@ -74,8 +75,8 @@ function SlidingButton() {
 }
 
 function AccountMenu({ login, avatar }: { login: string | null; avatar: string }) {
-  const kickSession = useKickSession()
-  const kick = useKickOn() ? kickSession : null
+  const kick = useKickSession()
+  const shown = usePickedSites()
   const [isAsking, setIsAsking] = useState(false)
   // kept while it closes, when they are already gone
   const [accounts, setAccounts] = useState<{ twitch: Account; kick: Account } | null>(null)
@@ -97,15 +98,17 @@ function AccountMenu({ login, avatar }: { login: string | null; avatar: string }
         className="t-dropdown inset-auto right-[max(1rem,env(safe-area-inset-right))] top-16 m-0 w-88 max-w-[calc(100vw-2rem)] rounded-2xl overflow-visible border border-line bg-surface p-0 text-fg shadow-float"
       >
         <div className="flex max-h-[calc(100dvh-5rem)] flex-col overflow-hidden rounded-[inherit]">
-          {login && (
-            <p className="flex items-center gap-3 border-b border-line px-4 py-3">
-              <span className="relative shrink-0">
-                <Avatar src={avatar} name={login} className="size-9 text-sm" />
-                {kick && <SiteBadge login={login} className="ring-surface" />}
-              </span>
-              <span title={login} className="min-w-0 truncate text-sm font-medium">{login}</span>
-            </p>
-          )}
+          <Fold isOpen={login !== null && shown !== 'kick'}>
+            {login && (
+              <p className="flex items-center gap-3 border-b border-line px-4 py-3">
+                <span className="relative shrink-0">
+                  <Avatar src={avatar} name={login} className="size-9 text-sm" />
+                  {kick && <SiteBadge isAccount login={login} className="ring-surface" />}
+                </span>
+                <span title={login} className="min-w-0 truncate text-sm font-medium">{login}</span>
+              </p>
+            )}
+          </Fold>
           <OtherAccounts menuId={MENU_ID} />
           <MenuScroll><Settings /></MenuScroll>
           {!isTv && <ProjectLinks className="xl:hidden" listClassName="border-t border-line p-2" />}

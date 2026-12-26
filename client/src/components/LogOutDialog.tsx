@@ -31,7 +31,7 @@ function Choice({ account: { name, avatar }, login, onClick }: { account: Accoun
     <button type="button" onClick={onClick} className="flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left hover:bg-surface">
       <span className="relative shrink-0">
         <Avatar src={avatar} name={name} className="size-9 text-sm" />
-        <SiteBadge login={login} className="ring-panel" />
+        <SiteBadge isAccount login={login} className="ring-panel" />
       </span>
       <span className="min-w-0 truncate text-sm font-medium">{name}</span>
     </button>
