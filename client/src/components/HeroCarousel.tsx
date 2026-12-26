@@ -10,6 +10,7 @@ import { Avatar } from './Avatar'
 import { LiveBadge } from './Badge'
 import { Icon } from './Icon'
 import { Picture } from './Picture'
+import { SiteBadge } from './SiteMark'
 import { Viewers } from './Viewers'
 import './hero-carousel.css'
 
@@ -150,7 +151,10 @@ function StreamInfo({ stream: s }: { stream: Stream }) {
   return (
     <span className="flex h-full flex-col gap-3 overflow-hidden p-3 @min-[40rem]:p-4">
       <span className="flex items-start gap-3">
-        <Avatar src={s.avatar} name={s.name} className="size-10 text-base" />
+        <span className="relative shrink-0">
+          <Avatar src={s.avatar} name={s.name} className="size-10 text-base" />
+          <SiteBadge login={s.login} className="ring-0" />
+        </span>
         <span className="min-w-0 flex-1">
           <span title={s.name} className="block truncate text-sm font-medium">{s.name}</span>
           <span title={s.game || undefined} className="block truncate text-xs text-white/80">{s.game || ui('noCategory')}</span>

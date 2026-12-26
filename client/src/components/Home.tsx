@@ -1,12 +1,15 @@
 import { useCallback, useState, type ReactNode } from 'react'
 import { getTopStreams, type Channel, type Stream } from '../engine'
 import { lang, t, ui } from '../i18n'
+import { inTurns } from '../lib/inTurns'
+import { askOnce } from '../lib/keep'
+import { soon } from '../lib/mixPages'
 import { useAsync, type Async } from '../lib/useAsync'
 import { useTopCategories } from '../lib/useTopCategories'
 import { useHiddenCategories, useVisibleStreams } from '../lists'
 import { kickTopKey, loadKickTop, useRecsOn } from '../recs'
 import { PATHS } from '../router'
-import { useShownSites, type Site } from '../site'
+import { useShownSites, type AnySite } from '../site'
 import { CategoryGrid } from './CategoryGrid'
 import { ContinueWatching } from './ContinueWatching'
 import { HeroCarousel, HeroSkeleton } from './HeroCarousel'
@@ -22,13 +25,15 @@ const MAX_ROW = 12
 type Props = { channels: Async<Channel[]>; everywhere: Async<Channel[]> }
 
 export function Home({ channels, everywhere }: Props) {
-  return useShownSites() === 'kick' ? <KickHome followed={everywhere} /> : <TwitchHome channels={channels} />
+  const sites = useShownSites()
+  return sites === 'kick' ? <KickHome followed={everywhere} /> : <TwitchHome key={sites} site={sites} channels={channels} everywhere={everywhere} />
 }
 
-function TwitchHome({ channels }: { channels: Async<Channel[]> }) {
-  const hero = useHero(channels)
+/** Kick mixed in, unless it is off */
+function TwitchHome({ site, channels, everywhere }: Props & { site: 'twitch' | 'all' }) {
+  const hero = useHero(everywhere, site === 'all')
   return (
-    <Layout site="twitch" hero={hero} below={<ContinueWatching />}>
+    <Layout site={site} hero={hero} below={<ContinueWatching />}>
       <HomeRows followed={channels} above={hero.status === 'loading' ? null : hero.streams} popular={hero.popular} />
     </Layout>
   )
@@ -46,7 +51,7 @@ function KickHome({ followed }: { followed: Async<Channel[]> }) {
   )
 }
 
-function Layout({ site, hero, below, children }: { site: Site; hero: HeroState; below?: ReactNode; children: ReactNode }) {
+function Layout({ site, hero, below, children }: { site: AnySite; hero: HeroState; below?: ReactNode; children: ReactNode }) {
   const categories = useTopCategories(false, site)
   return (
     <ScrollMask>
@@ -73,17 +78,26 @@ function Layout({ site, hero, below, children }: { site: Site; hero: HeroState; 
 type HeroState = { status: Async<unknown>['status']; streams: Stream[]; popular: Stream[]; isTop: boolean }
 
 /** the followed channels that are live, or the most watched in the language */
-function useHero(channels: Async<Channel[]>): HeroState {
+function useHero(channels: Async<Channel[]>, hasKick: boolean): HeroState {
   // the streams on screen stay when the language changes: only the texts do
   const [language] = useState(lang)
   const load = useCallback(() => getTopStreams(language.split('-')[0]), [language])
   const live = channels.status === 'ready' ? channels.data.flatMap((c): Stream[] => (c.stream ? [c.stream] : [])) : []
   const isTop = channels.status !== 'loading' && !live.length
   const top = useAsync(load, { key: `top:${language}` })
+  const loadKick = useCallback(() => {
+    const code = language.split('-')[0]
+    return soon(askOnce(kickTopKey(code), () => loadKickTop(code)))
+  }, [language])
+  const kick = useAsync(hasKick ? loadKick : null, { key: `top:kick:${language}` })
+  const onKick = useVisibleStreams(hasKick && kick.status === 'ready' ? kick.data : [], channels)
   const hidden = useHiddenCategories()
   const popular = useVisibleStreams(top.status === 'ready' ? top.data : [], channels).filter((s) => !hidden.some((c) => c.id === s.gameId))
   if (live.length) return { status: 'ready', streams: live.slice(0, MAX_LIVE_SLIDES), popular, isTop }
-  return { status: channels.status === 'loading' ? 'loading' : top.status, streams: popular.slice(0, MAX_LIVE_SLIDES), popular, isTop }
+  const isWaiting = channels.status === 'loading' || (hasKick && kick.status === 'loading')
+  // one site is enough
+  const status = isWaiting ? 'loading' : onKick.length && top.status === 'error' ? 'ready' : top.status
+  return { status, streams: inTurns(popular, onKick).slice(0, MAX_LIVE_SLIDES), popular, isTop }
 }
 
 function useKickHero(followed: Async<Channel[]>): HeroState {

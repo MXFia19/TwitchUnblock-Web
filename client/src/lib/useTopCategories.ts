@@ -2,6 +2,7 @@ import { getTopCategories, type Category, type Page } from '../engine'
 import { lang } from '../i18n'
 import { getKickCategories } from '../kick'
 import type { AnySite } from '../site'
+import { askOnce } from './keep'
 import { mixPages, soon } from './mixPages'
 import { usePages, type Pages } from './usePages'
 
@@ -36,11 +37,14 @@ const byName = (getTop: Loader): Loader => async (cursor = null) => {
 const named = [byName(getTopCategories), byName(getKickCategories)]
 const mostViewers = (a: Category, b: Category) => (b.viewers ?? 0) - (a.viewers ?? 0)
 
+// the first page may already be here, from first.ts
+const onTwitch: Loader = (cursor) => (cursor ? getTopCategories(cursor) : askOnce('categories', () => getTopCategories(null)))
+
 // keys ahead.ts and first.ts also use
 export const LISTS = {
   twitch: { categories: getTopCategories, named: named[0] },
   kick: { 'kick:categories': getKickCategories, 'kick:named': named[1] },
-  all: { 'all:categories': mixPages([getTopCategories, (c) => soon(getKickCategories(c))], mostViewers), 'all:named': (cursor: unknown) => mixPages(named, nameOrder())(cursor) },
+  all: { 'all:categories': mixPages([onTwitch, (c) => soon(getKickCategories(c))], mostViewers), 'all:named': (cursor: unknown) => mixPages(named, nameOrder())(cursor) },
 }
 
 export function useTopCategories(isByName = false, site: AnySite = 'twitch'): Pages<Category> {
