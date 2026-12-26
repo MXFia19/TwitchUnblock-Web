@@ -1,7 +1,8 @@
 import { getTopCategories, type Category, type Page } from '../engine'
 import { lang } from '../i18n'
 import { getKickCategories } from '../kick'
-import type { Site } from '../site'
+import type { AnySite } from '../site'
+import { mixPages } from './mixPages'
 import { usePages, type Pages } from './usePages'
 
 const categoryId = (c: Category) => c.id
@@ -11,6 +12,11 @@ const PER_PAGE = 42
 
 type Loader = (cursor?: unknown) => Promise<Page<Category>>
 
+function nameOrder() {
+  const { compare } = new Intl.Collator(lang(), { numeric: true })
+  return (a: Category, b: Category) => compare(a.name, b.name)
+}
+
 async function loadByName(getTop: Loader): Promise<Category[]> {
   let { items, cursor } = await getTop()
   while (cursor && items.length < NAMED) {
@@ -19,8 +25,7 @@ async function loadByName(getTop: Loader): Promise<Category[]> {
     items = [...items, ...page.items]
     cursor = page.cursor
   }
-  const { compare } = new Intl.Collator(lang(), { numeric: true })
-  return items.toSorted((a, b) => compare(a.name, b.name))
+  return items.toSorted(nameOrder())
 }
 
 const byName = (getTop: Loader): Loader => async (cursor = null) => {
@@ -28,13 +33,17 @@ const byName = (getTop: Loader): Loader => async (cursor = null) => {
   return { items: left.slice(0, PER_PAGE), cursor: left.length > PER_PAGE ? left.slice(PER_PAGE) : null }
 }
 
+const named = [byName(getTopCategories), byName(getKickCategories)]
+const mostViewers = (a: Category, b: Category) => (b.viewers ?? 0) - (a.viewers ?? 0)
+
 // keys ahead.ts and first.ts also use
 const LISTS = {
-  twitch: { categories: getTopCategories, named: byName(getTopCategories) },
-  kick: { 'kick:categories': getKickCategories, 'kick:named': byName(getKickCategories) },
+  twitch: { categories: getTopCategories, named: named[0] },
+  kick: { 'kick:categories': getKickCategories, 'kick:named': named[1] },
+  all: { 'all:categories': mixPages([getTopCategories, getKickCategories], mostViewers), 'all:named': (cursor: unknown) => mixPages(named, nameOrder())(cursor) },
 }
 
-export function useTopCategories(isByName = false, site: Site = 'twitch'): Pages<Category> {
+export function useTopCategories(isByName = false, site: AnySite = 'twitch'): Pages<Category> {
   const [key, load] = Object.entries(LISTS[site])[isByName ? 1 : 0]
   return usePages(load, categoryId, key)
 }

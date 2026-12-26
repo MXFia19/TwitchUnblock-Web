@@ -19,6 +19,7 @@ async function askFor(route: Route): Promise<unknown> {
       openSource()
       return get(`info:${route.login}`, () => getChannelInfo(route.login))
     case 'explore': {
+      if (route.site !== 'twitch') return
       if (route.tab === 'live') return get(`live:${route.sort}`, () => getLiveStreams(route.sort as StreamSort, null))
       return route.sort === 'VIEWER_COUNT' && get('categories', () => getTopCategories(null))
     }

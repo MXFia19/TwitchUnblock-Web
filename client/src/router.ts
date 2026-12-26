@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { CLIP_RANGES, isUnlisted, twitchTime, type ClipRange, type StreamSort } from './engine'
-import type { Site } from './site'
+import type { AnySite, Site } from './site'
 
 export type Sort = StreamSort | 'NAME'
 /** the first one is the default. Twitch only orders categories by viewers */
@@ -11,15 +11,13 @@ export const EXPLORE_SORTS = {
   live: ['VIEWER_COUNT', 'RECENT', 'VIEWER_COUNT_ASC'],
 } as const satisfies Record<string, readonly Sort[]>
 type ExploreTab = keyof typeof EXPLORE_SORTS
-export type ExploreRoute = { page: 'explore'; tab: ExploreTab; sort: Sort; site: Site }
+export type ExploreRoute = { page: 'explore'; tab: ExploreTab; sort: Sort; site: AnySite }
 /** Kick has no order by start */
-export const sortsOf = (tab: ExploreTab, site: Site): Sort[] => EXPLORE_SORTS[tab].filter((s) => site === 'twitch' || s !== 'RECENT')
-
-export type FollowedSite = Site | 'all'
+export const sortsOf = (tab: ExploreTab, site: AnySite): Sort[] => EXPLORE_SORTS[tab].filter((s) => site === 'twitch' || s !== 'RECENT')
 
 export type Route =
   | { page: 'home' }
-  | { page: 'following'; site: FollowedSite }
+  | { page: 'following'; site: AnySite }
   | ExploreRoute
   /** logins and v:<video>~<seconds>. none: the ones saved on this device */
   | { page: 'multi'; videos: string[] }
@@ -36,20 +34,20 @@ export type Route =
 const VIDEO_FILTERS = ['archives', 'highlights', 'collections'] as const
 export type VideoFilter = (typeof VIDEO_FILTERS)[number]
 
-function exploreQuery(sort: Sort = 'VIEWER_COUNT', site: Site = 'twitch') {
+function exploreQuery(sort: Sort = 'VIEWER_COUNT', site: AnySite = 'twitch') {
   const query = new URLSearchParams()
   if (sort !== 'VIEWER_COUNT') query.set('sort', sort)
-  if (site === 'kick') query.set('site', site)
+  if (site !== 'twitch') query.set('site', site)
   return query.size ? `?${query}` : ''
 }
 
 export const PATHS = {
   home: '/',
   following: '/directory/following',
-  followingOn: (site: FollowedSite) => `/directory/following${site === 'all' ? '' : `?site=${site}`}`,
+  followingOn: (site: AnySite) => `/directory/following${site === 'all' ? '' : `?site=${site}`}`,
   explore: '/directory',
-  categories: (sort?: Sort, site?: Site) => `/directory${exploreQuery(sort, site)}`,
-  live: (sort?: Sort, site?: Site) => `/directory/all${exploreQuery(sort, site)}`,
+  categories: (sort?: Sort, site?: AnySite) => `/directory${exploreQuery(sort, site)}`,
+  live: (sort?: Sort, site?: AnySite) => `/directory/all${exploreQuery(sort, site)}`,
   multi: (videos: string[] = []) => `/?multi=${videos.join(',')}`,
   category: (slug: string, site: Site = 'twitch') => `/directory/category/${encodeURIComponent(slug)}${site === 'kick' ? '?site=kick' : ''}`,
   channel: (login: string) => `/${login}`,
@@ -103,7 +101,7 @@ export function routeOf(url: URL): Route | null {
     if ((b === 'category' || b === 'game') && c) return { page: 'category', slug: decoded(c).toLowerCase(), site: askedSite ?? 'twitch' }
     if (b === 'following') return { page: 'following', site: askedSite ?? 'all' }
     const tab = b === 'all' ? 'live' : 'categories'
-    const site = askedSite ?? 'twitch'
+    const site = url.searchParams.get('site') === 'all' ? 'all' : askedSite ?? 'twitch'
     const asked = url.searchParams.get('sort')
     return { page: 'explore', tab, site, sort: sortsOf(tab, site).find((s) => s === asked) ?? 'VIEWER_COUNT' }
   }

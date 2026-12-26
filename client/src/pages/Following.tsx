@@ -20,8 +20,8 @@ import { setFollowSort, useFollowSort, type FollowSort } from '../lib/sortFollow
 import type { Async } from '../lib/useAsync'
 import { useKickSaved } from '../lists'
 import { useForYou } from '../recs'
-import { PATHS, replaceUrl, type FollowedSite } from '../router'
-import { useKickOn } from '../site'
+import { PATHS, replaceUrl } from '../router'
+import { useKickOn, type AnySite } from '../site'
 
 const sorts = (): SortOption<FollowSort>[] => [
   { id: 'viewers', icon: 'users', label: ui('sortMost') },
@@ -30,10 +30,10 @@ const sorts = (): SortOption<FollowSort>[] => [
   { id: 'name', icon: 'a-arrow-down', label: ui('sortName') },
 ]
 
-const isFrom = (site: FollowedSite, login: string) => site === 'all' || isKick(login) === (site === 'kick')
+const isFrom = (site: AnySite, login: string) => site === 'all' || isKick(login) === (site === 'kick')
 
 type Props = {
-  site: FollowedSite
+  site: AnySite
   /** both sites, in order */
   channels: Async<Channel[]>
   twitch: Async<Channel[]>
@@ -50,7 +50,7 @@ export function Following({ site: asked, channels, twitch, kick }: Props) {
   const forYou = useForYou(twitch)
   const everyone = channels.status === 'ready' ? channels.data : []
   const all = everyone.filter((c) => isFrom(site, c.login))
-  const count = (id: FollowedSite) => everyone.filter((c) => c.stream && isFrom(id, c.login)).length
+  const count = (id: AnySite) => everyone.filter((c) => c.stream && isFrom(id, c.login)).length
   const hasFailed = (site !== 'kick' && twitch.status === 'error') || (site !== 'twitch' && kick.hasFailed)
   const hasSearch = everyone.length >= SEARCH_FROM
   const q = hasSearch ? search.trim().toLowerCase() : ''

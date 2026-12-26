@@ -6,15 +6,16 @@ import { SitePills } from '../components/SitePills'
 import { SortButton, type SortOption } from '../components/SortButton'
 import { StreamGrid } from '../components/StreamGrid'
 import { Tabs } from '../components/Tabs'
-import { getLiveStreams, type Channel, type Stream, type StreamSort } from '../engine'
+import { getLiveStreams, type Channel, type Page, type Stream, type StreamSort } from '../engine'
 import { t, ui } from '../i18n'
 import { getKickLives } from '../kick'
+import { mixPages } from '../lib/mixPages'
 import type { Async } from '../lib/useAsync'
 import { usePages } from '../lib/usePages'
 import { useTopCategories } from '../lib/useTopCategories'
 import { useHiddenCategories, useVisibleStreams } from '../lists'
 import { PATHS, replaceUrl, sortsOf, type ExploreRoute, type Sort } from '../router'
-import { rememberSite, useKickOn, type Site } from '../site'
+import { rememberSite, useKickOn, type AnySite } from '../site'
 
 type Props = { route: ExploreRoute; followed: Async<Channel[]> }
 
@@ -30,7 +31,7 @@ export function Explore({ route, followed }: Props) {
   const isKickShown = useKickOn()
   const site = isKickShown ? route.site : 'twitch'
   const pathOf = tab === 'live' ? PATHS.live : PATHS.categories
-  const pickSite = (next: Site) => {
+  const pickSite = (next: AnySite) => {
     rememberSite(next)
     replaceUrl(pathOf(sortsOf(tab, next).includes(sort) ? sort : undefined, next))
   }
@@ -46,8 +47,8 @@ export function Explore({ route, followed }: Props) {
         {/* wide enough to push the switch to its own row */}
         <div className="min-w-0 flex-1 @max-[820px]:basis-1/2"><Tabs tabs={tabs} label={ui('explore')} /></div>
         {isKickShown && (
-          <div className="w-48 shrink-0 @max-[820px]:order-1 @max-md:w-full">
-            <SitePills name="explore-site" ids={['twitch', 'kick']} value={site} onPick={pickSite} />
+          <div className="w-64 shrink-0 @max-[820px]:order-1 @max-md:w-full">
+            <SitePills name="explore-site" ids={['all', 'twitch', 'kick']} value={site} onPick={pickSite} />
           </div>
         )}
         <SortButton options={sortsOf(tab, site).map(sortOption)} value={sort} onPick={(next) => replaceUrl(pathOf(next, site))} />
@@ -59,20 +60,30 @@ export function Explore({ route, followed }: Props) {
   )
 }
 
-const Categories = ({ isByName, site }: { isByName: boolean; site: Site }) => <CategoryGrid site={site} categories={useTopCategories(isByName, site)} />
+const Categories = ({ isByName, site }: { isByName: boolean; site: AnySite }) => <CategoryGrid site={site} categories={useTopCategories(isByName, site)} />
 
 const streamId = (s: Stream) => s.login
 
-function LiveChannels({ site, sort, followed }: { site: Site; sort: StreamSort; followed: Async<Channel[]> }) {
-  const isTwitch = site === 'twitch'
-  const load = useCallback((cursor: unknown) => (isTwitch ? getLiveStreams : getKickLives)(sort, cursor), [isTwitch, sort])
-  const streams = usePages(load, streamId, isTwitch ? `live:${sort}` : `kick:live:${sort}`)
+type Load = (sort: StreamSort, cursor: unknown) => Promise<Page<Stream>>
+const LOADS: Record<AnySite, Load> = {
+  twitch: getLiveStreams,
+  kick: getKickLives,
+  all: (sort, cursor) => mixPages<Stream>(
+    [(c) => getLiveStreams(sort, c), (c) => getKickLives(sort, c)],
+    (a, b) => (sort === 'VIEWER_COUNT_ASC' ? a.viewers - b.viewers : b.viewers - a.viewers),
+  )(cursor),
+}
+
+function LiveChannels({ site, sort, followed }: { site: AnySite; sort: StreamSort; followed: Async<Channel[]> }) {
+  const load = useCallback((cursor: unknown) => LOADS[site](sort, cursor), [site, sort])
+  const streams = usePages(load, streamId, site === 'twitch' ? `live:${sort}` : `${site}:live:${sort}`)
   const hidden = useHiddenCategories()
   const visible = useVisibleStreams(streams.items, followed).filter((s) => !hidden.some((c) => c.id === s.gameId))
   if (streams.first.status === 'error') return <p className="text-pretty text-sm text-muted">{ui('loadFailed')}</p>
   return (
     <StreamGrid
       isLoading={streams.first.status === 'loading'}
+      hasSites={site === 'all'}
       streams={visible}
       empty={<EmptyState icon="radio" title={t('no_live')} link={{ href: PATHS.categories(undefined, site), label: ui('exploreCategories') }} />}
       footer={<LoadMore pages={streams} />}
