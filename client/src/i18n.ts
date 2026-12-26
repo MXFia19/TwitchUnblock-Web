@@ -56,7 +56,7 @@ const UI = {
   allSites: ['All', 'Toutes', 'Todos', 'Tutti', 'Все', '全部', 'الكل'],
   kickLink: ['Kick link', 'Lien Kick', 'Enlace de Kick', 'Link di Kick', 'Ссылка на Kick', 'Kick 連結', 'رابط Kick'],
   connectKick: ['Connect Kick', 'Connecter Kick', 'Conectar Kick', 'Collega Kick', 'Подключить Kick', '連結 Kick', 'ربط Kick'],
-  disconnectKick: ['Disconnect Kick', 'Déconnecter Kick', 'Desconectar Kick', 'Scollega Kick', 'Отключить Kick', '中斷 Kick 連結', 'إلغاء ربط Kick'],
+  bothAccounts: ['Both accounts', 'Les deux comptes', 'Ambas cuentas', 'Entrambi gli account', 'Оба аккаунта', '兩個帳號', 'كلا الحسابين'],
   kickFailed: ['Couldn’t connect Kick. Try again.', 'Kick n’a pas pu être connecté. Réessaie.', 'No se pudo conectar Kick. Inténtalo de nuevo.', 'Impossibile collegare Kick. Riprova.', 'Не удалось подключить Kick. Попробуйте ещё раз.', '無法連結 Kick，請再試一次。', 'تعذّر ربط Kick. حاول مرة أخرى.'],
   notSent: ['Your message wasn’t sent. Try again.', 'Ton message n’a pas été envoyé. Réessaie.', 'Tu mensaje no se envió. Inténtalo de nuevo.', 'Il messaggio non è stato inviato. Riprova.', 'Сообщение не отправлено. Попробуйте ещё раз.', '訊息未送出，請再試一次。', 'لم تُرسَل رسالتك. حاول مرة أخرى.'],
   openKick: ['Open on Kick', 'Ouvrir sur Kick', 'Abrir en Kick', 'Apri su Kick', 'Открыть на Kick', '在 Kick 開啟', 'الفتح على Kick'],
