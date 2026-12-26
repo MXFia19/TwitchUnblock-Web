@@ -101,7 +101,14 @@ export async function getKickChannel(slug: string): Promise<KickChannel | null> 
 const PER_PAGE = 32
 
 type RawPage<T> = { data: T[]; next_page_url: string | null }
-type RawCard = Omit<RawLive, 'channel_id'> & { channel: { id: number; slug: string; user: { username: string; profilepic?: string | null } } }
+type RawCard = Omit<RawLive, 'channel_id'> & { language: string; is_mature: boolean; channel: { id: number; slug: string; user: { username: string; profilepic?: string | null } } }
+
+const cardOf = ({ channel: { id, slug, user }, ...live }: RawCard) => streamOf(
+  { id, login: kickLogin(slug), name: user.username, avatar: user.profilepic ?? '' },
+  { title: live.session_title, startedAt: live.start_time, viewers: live.viewer_count, game: live.categories[0]?.name, tags: live.tags },
+)
+
+const noteCards = (streams: Stream[]) => noteLive(streams.map((stream) => ({ login: stream.login, name: stream.name, avatar: stream.avatar, lastEnd: null, stream })))
 
 /** of one category, or of all */
 export async function getKickLives(sort: StreamSort, cursor: unknown = null, category = ''): Promise<Page<Stream>> {
@@ -109,12 +116,22 @@ export async function getKickLives(sort: StreamSort, cursor: unknown = null, cat
   const query = new URLSearchParams({ page: `${page}`, limit: `${PER_PAGE}`, sort: sort === 'VIEWER_COUNT_ASC' ? 'asc' : 'desc' })
   if (category) query.set('subcategory', category)
   const found = await ask<RawPage<RawCard>>(`stream/livestreams/en?${query}`)
-  const items = (found?.data ?? []).map(({ channel: { id, slug, user }, ...live }) => streamOf(
-    { id, login: kickLogin(slug), name: user.username, avatar: user.profilepic ?? '' },
-    { title: live.session_title, startedAt: live.start_time, viewers: live.viewer_count, game: live.categories[0]?.name, tags: live.tags },
-  ))
-  noteLive(items.map((stream) => ({ login: stream.login, name: stream.name, avatar: stream.avatar, lastEnd: null, stream })))
+  const items = (found?.data ?? []).map(cardOf)
+  noteCards(items)
   return { items, cursor: found?.next_page_url ? page + 1 : null }
+}
+
+// Kick can't be asked for one language, so its first pages are read
+const TOP_PAGES = [1, 2]
+
+/** the most watched, without 18+. `language` in English, its own go first */
+export async function getKickTop(language: string): Promise<Stream[]> {
+  const pages = await Promise.all(TOP_PAGES.map((page) => ask<RawPage<RawCard>>(`stream/livestreams/en?page=${page}&limit=${PER_PAGE}&sort=desc`)))
+  const cards = pages.flatMap((p) => p?.data ?? []).filter((c) => !c.is_mature)
+  const isTheirs = (c: RawCard) => c.language === language
+  const streams = [...cards.filter(isTheirs), ...cards.filter((c) => !isTheirs(c))].map(cardOf)
+  noteCards(streams)
+  return streams
 }
 
 type RawCategory = { id: number; name: string; slug: string; viewers: number; banner: { responsive?: string; srcset?: string } | null }

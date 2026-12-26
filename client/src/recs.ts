@@ -4,10 +4,12 @@ import { thumb } from '../../public/assets/js/util.js'
 import { connect, wasHere } from './connect'
 import { getTopStreams, playerPrefs, subscribePrefs, type Channel, type Stream } from './engine'
 import { lang } from './i18n'
-import { keep, recall } from './lib/keep'
+import { getKickTop } from './kick'
+import { askOnce, keep, recall } from './lib/keep'
 import { moveItems } from './lib/moveItems'
 import { useAsync, type Async } from './lib/useAsync'
 import { hasTag, useHiddenCategories, useHiddenChannels, useHiddenTags } from './lists'
+import { useKickOn } from './site'
 
 // the engine keeps each list 5 or 10 minutes, so most checks ask nothing
 const CHECK_EVERY_MS = 60_000
@@ -70,6 +72,37 @@ export function useRecs(followed: Async<Channel[]>, login: string | null, isShow
   const forYou = recs.forYou.filter((s) => isVisible(s) && !isFollowed.has(s.login)).map(sized)
   const above = new Set([login, ...forYou.map((s) => s.login)])
   return { login: recs.login, similar: recs.similar.filter((s) => isVisible(s) && !above.has(s.login)), forYou }
+}
+
+const KICK_ROWS = 5
+const inEnglish = new Intl.DisplayNames(['en'], { type: 'language' })
+
+/** Kick recommends nothing without an account: its most watched, in the language first */
+export function useKickForYou(followed: Async<Channel[]>, isShown: boolean): Stream[] {
+  const isKickShown = useKickOn()
+  const isAsked = useRecsOn() && isKickShown && isShown
+  const [language] = useState(() => lang().split('-')[0])
+  const key = `recs:kick:${language}`
+  const [top, setTop] = useState<Stream[]>(() => recall(key) ?? [])
+  useEffect(() => {
+    if (!isAsked) return
+    let isCurrent = true
+    let shown = recall<Stream[]>(key)
+    const read = () => askOnce(key, () => getKickTop(inEnglish.of(language) ?? '')).then((list) => {
+      if (!isCurrent || list === shown) return
+      shown = list
+      moveItems(() => setTop(list))
+    }, () => {})
+    void read()
+    const timer = setInterval(() => { if (!document.hidden) void read() }, CHECK_EVERY_MS)
+    return () => { isCurrent = false; clearInterval(timer) }
+  }, [isAsked, key, language])
+
+  const channels = useHiddenChannels()
+  const tags = useHiddenTags()
+  if (!isAsked || followed.status !== 'ready') return []
+  const out = new Set([...followed.data, ...channels].map((c) => c.login))
+  return top.filter((s) => !out.has(s.login) && !hasTag(s, tags)).slice(0, KICK_ROWS)
 }
 
 /** Twitch recommends 10 at most, so the most watched in the language fill the rows */

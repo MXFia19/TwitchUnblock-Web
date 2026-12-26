@@ -3,6 +3,7 @@ import { getLiveStreams, getTopCategories, searchCategories, searchChannels, typ
 import { t, ui } from '../i18n'
 import { cn } from '../lib/cn'
 import { searchKick, type KickHit } from '../kick'
+import { inTurns } from '../lib/inTurns'
 import { askOnce } from '../lib/keep'
 import { pastedPath } from '../lib/pastedPath'
 import { popoverDropdown, resizeToContent } from '../lib/surface'
@@ -48,9 +49,8 @@ const isLive = (c: Hit) => c.viewers != null || ('isLive' in c && c.isLive)
 
 /** one from each site in turn, after the exact name: live, then offline */
 function mixed(q: string, twitch: ChannelHit[], kick: KickHit[]) {
-  const all: Hit[] = Array.from({ length: Math.max(twitch.length, kick.length) }, (_, i) => [twitch[i], kick[i]]).flat().filter(Boolean)
   const rank = (c: Hit) => (c.name.toLowerCase() !== q.toLowerCase() ? 2 : isLive(c) ? 0 : 1)
-  return all.toSorted((a, b) => rank(a) - rank(b)).slice(0, MAX_CHANNELS)
+  return inTurns(twitch, kick).toSorted((a, b) => rank(a) - rank(b)).slice(0, MAX_CHANNELS)
 }
 
 export function SearchBox() {

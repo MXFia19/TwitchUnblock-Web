@@ -5,11 +5,12 @@ import type { Async } from '../lib/useAsync'
 import { cn } from '../lib/cn'
 import { agoLabel, capitalize, liveFor, viewersLabel } from '../lib/format'
 import { hoverBackground } from '../lib/hoverBackground'
+import { inTurns } from '../lib/inTurns'
 import { useViewers } from '../lib/viewers'
 import { t, ui, useLang } from '../i18n'
 import { PATHS } from '../router'
 import { usePinned } from '../lists'
-import { useRecs } from '../recs'
+import { useKickForYou, useRecs } from '../recs'
 import { Avatar } from './Avatar'
 import { PinButton } from './CardButtons'
 import { LiveTime } from './LiveTime'
@@ -137,7 +138,7 @@ const SidebarBody = memo(function SidebarBody({ channels, twitch, hasKickFailed,
     return (
       <>
         <Note>{ui(hasFailed ? 'loadFailed' : 'noFollowed')}</Note>
-        <Recommended channels={twitch} login={login} />
+        <Recommended channels={channels} twitch={twitch} login={login} />
       </>
     )
   }
@@ -149,7 +150,7 @@ const SidebarBody = memo(function SidebarBody({ channels, twitch, hasKickFailed,
     <>
       {hasFailed && <Note>{ui('loadFailed')}</Note>}
       {channels.data.slice(0, live).map(row)}
-      <Recommended channels={twitch} login={login} />
+      <Recommended channels={channels} twitch={twitch} login={login} />
       {firstOffline >= 0 && <Label>{t('offline_channels')}</Label>}
       {channels.data.slice(live).map(row)}
     </>
@@ -162,14 +163,15 @@ const subscribeWide = (fn: () => void) => {
   return () => WIDE.removeEventListener('change', fn)
 }
 
-function Recommended({ channels, login }: Pick<Props, 'channels' | 'login'>) {
+function Recommended({ channels, twitch, login }: Pick<Props, 'channels' | 'twitch' | 'login'>) {
   const isWide = useSyncExternalStore(subscribeWide, () => WIDE.matches)
-  const recs = useRecs(channels, login, isWide)
+  const recs = useRecs(twitch, login, isWide)
+  const forYou = inTurns(recs.forYou, useKickForYou(channels, isWide))
   const name = useSyncExternalStore(subscribeKnown, () => knownChannel(recs.login)?.name ?? recs.login)
   return (
     <MotionConfig reducedMotion="user" transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}>
       <AnimatePresence initial={false}>
-        {recs.forYou.length > 0 && <Section key="for-you" title={t('recs_for_you')} streams={recs.forYou} />}
+        {forYou.length > 0 && <Section key="for-you" title={t('recs_for_you')} streams={forYou} />}
         {recs.similar.length > 0 && <Section key="similar" id={recs.login} title={t('recs_similar', { c: name })} streams={recs.similar} />}
       </AnimatePresence>
     </MotionConfig>
