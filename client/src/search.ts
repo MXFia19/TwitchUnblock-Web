@@ -13,7 +13,9 @@ export const isLiveHit = (c: Hit) => c.viewers != null || ('isLive' in c && c.is
 
 /** one from each site in turn, after the exact name: live, then offline */
 function mixed(q: string, twitch: ChannelHit[], kick: KickHit[]) {
-  const rank = (c: Hit) => (c.name.toLowerCase() !== q.toLowerCase() ? 2 : isLiveHit(c) ? 0 : 1)
+  // the name can be in another alphabet
+  const isExact = (c: Hit) => [c.name, c.login.replace('kick/', '')].some((x) => x.toLowerCase() === q.toLowerCase())
+  const rank = (c: Hit) => (!isExact(c) ? 2 : isLiveHit(c) ? 0 : 1)
   return inTurns(twitch, kick).toSorted((a, b) => rank(a) - rank(b)).slice(0, MAX)
 }
 
