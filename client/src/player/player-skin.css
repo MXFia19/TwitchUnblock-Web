@@ -263,5 +263,20 @@
 .player.is-kick .p-knob { display: none; }
 /* Kick's controls, while they are the ones to click */
 .is-handed > .kick-frame { pointer-events: auto; }
-.is-handed:not(.mtile) > .p-ui, .mtile.is-handed > :is(.player, .mt-top) { opacity: 0; pointer-events: none; }
-.is-handed .player * { pointer-events: none; }
+.is-handed:not(.mtile, .is-corner) > .p-ui, .mtile.is-handed:not(.is-corner) > :is(.player, .mt-top) { opacity: 0; pointer-events: none; }
+.is-handed .player * { pointer-events: none !important; }
+/* only its speaker and volume, among ours */
+.kick-shield { position: absolute; inset: 0; }
+.kick-shield:not(.is-shut) { clip-path: var(--kick-hole); }
+.is-corner .p-shade { mask-image: radial-gradient(100px 38px at var(--kick-hole-x) calc(100% - 22px), transparent 62%, #000); }
+.is-freeing > .kick-frame { pointer-events: auto; }
+.is-freeing :is(.player, .p-ui, .p-ui *) { pointer-events: none !important; }
+.is-corner:not(.mtile) > .p-ui, .mtile.is-corner > .player { opacity: 1; pointer-events: none; }
+.is-corner > .p-ui * { pointer-events: none !important; }
+.is-corner :is(.p-mute, .p-unmute) { opacity: 0; }
+:not(.mtile) > .player.is-kick .p-bar { translate: 0 9px; }
+.mt-photo { transition: box-shadow 150ms ease, opacity 150ms ease; }
+.mt-who { transition: opacity 150ms ease; }
+.mtile.is-corner :is(.mt-photo, .mt-who) { opacity: 0; }
+.player.is-kick .p-live { transition: translate 200ms var(--resize-ease); }
+.is-corner .p-live { translate: 84px 0; }
