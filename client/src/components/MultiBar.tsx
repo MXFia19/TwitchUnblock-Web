@@ -8,6 +8,7 @@ import { AddVideos } from './AddVideos'
 import { Avatar } from './Avatar'
 import { CopyButton } from './CopyButton'
 import { Icon } from './Icon'
+import { SiteBadge } from './SiteMark'
 
 type Props = {
   followed: Async<Channel[]>
@@ -42,9 +43,10 @@ export function MultiBar({ followed, isChatOn, onChat, isTheatre, onTheatre }: P
             aria-label={x.name}
             aria-pressed={x.key === audible}
             title={x.name}
-            className={cn('press slot-in shrink-0 rounded-full ring-accent-hi ring-offset-2 ring-offset-panel', tiles.length > 1 && 'aria-pressed:ring-2')}
+            className={cn('press slot-in relative shrink-0 rounded-full ring-accent-hi ring-offset-2 ring-offset-panel', tiles.length > 1 && 'aria-pressed:ring-2')}
           >
             <Avatar src={x.avatar ?? ''} name={x.name} className="size-7 text-xs" />
+            <SiteBadge login={x.login} className="ring-panel" />
           </button>
         ))}
         <AddVideos followed={followed} hasButton={!isEmpty && !isFull} />

@@ -1,22 +1,26 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react'
-import { searchChannels, type Channel, type ChannelHit } from '../engine'
+import type { Channel } from '../engine'
 import { t } from '../i18n'
 import { cn } from '../lib/cn'
 import { popoverDropdown, resizeToContent } from '../lib/surface'
 import type { Async } from '../lib/useAsync'
 import { addToMulti, toggleChannel, useMulti } from '../multi/engine-multi'
+import { searchBoth, type Hit } from '../search'
+import { useKickOn } from '../site'
 import { Avatar } from './Avatar'
+import { HitStatus } from './HitStatus'
 import { Icon } from './Icon'
 import { SharedLayoutBg } from './SharedLayoutBg'
-import { Viewers } from './Viewers'
+import { SiteBadge } from './SiteMark'
 
 export const ADD_ID = 'multi-add'
 
 type Props = { followed: Async<Channel[]>; hasButton: boolean }
 
 export function AddVideos({ followed, hasButton }: Props) {
+  const isKickShown = useKickOn()
   const [q, setQ] = useState('')
-  const [found, setFound] = useState<{ q: string; channels: ChannelHit[] }>({ q: '', channels: [] })
+  const [found, setFound] = useState<{ q: string; channels: Hit[] }>({ q: '', channels: [] })
   const { tiles } = useMulti()
   const input = useRef<HTMLInputElement>(null)
   const query = q.trim()
@@ -26,11 +30,15 @@ export function AddVideos({ followed, hasButton }: Props) {
   useEffect(() => {
     if (!isName) return
     let isCurrent = true
-    const timer = setTimeout(() => {
-      searchChannels(query).catch(() => []).then((channels) => isCurrent && setFound({ q: query, channels }))
+    const timer = setTimeout(async () => {
+      const { channels, late } = await searchBoth(query, isKickShown)
+      if (!isCurrent) return
+      setFound({ q: query, channels })
+      const all = await late
+      if (isCurrent && all) setFound({ q: query, channels: all })
     }, 250)
     return () => { isCurrent = false; clearTimeout(timer) }
-  }, [query, isName])
+  }, [query, isName, isKickShown])
 
   // the button that opened it changes with the first video, and a full page has none
   const isFull = tiles.length > 0 && !hasButton
@@ -44,7 +52,7 @@ export function AddVideos({ followed, hasButton }: Props) {
   }, [hasButton, isFull])
 
   const live = followed.status === 'ready' ? followed.data.filter((c) => c.stream) : []
-  const rows = isName ? found.channels : live.map((c) => ({ ...c, viewers: c.stream?.viewers ?? 0 }))
+  const rows: Hit[] = isName ? found.channels : live.map((c) => ({ ...c, viewers: c.stream?.viewers ?? 0 }))
   const isIn = (login: string) => tiles.some((x) => x.key === login)
 
   const onSubmit = (e: FormEvent) => {
@@ -109,10 +117,13 @@ export function AddVideos({ followed, hasButton }: Props) {
                           onClick={() => toggleChannel(c.login, c.name)}
                           className="flex w-full items-center gap-3 rounded-lg px-2.5 py-1.5 text-left text-sm"
                         >
-                          <Avatar src={c.avatar} name={c.name} className="size-8 text-sm" />
+                          <span className="relative shrink-0">
+                            <Avatar src={c.avatar} name={c.name} className="size-8 text-sm" />
+                            <SiteBadge login={c.login} className="ring-surface" />
+                          </span>
                           <span className="min-w-0 flex-1 truncate">{c.name}</span>
                           <span className="t-check">
-                            {c.viewers == null ? <span className="text-xs text-muted">{t('offline')}</span> : <Viewers value={c.viewers} className="text-muted" />}
+                            <HitStatus channel={c} />
                             <Icon name="check" className="size-5 rounded-full bg-accent p-0.5 text-accent-fg" />
                           </span>
                         </button>

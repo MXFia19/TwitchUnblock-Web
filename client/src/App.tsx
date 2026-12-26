@@ -145,7 +145,7 @@ function Page({ route, channels, everywhere }: { route: Route; channels: Async<C
   if (route.page === 'schedule') return <ChannelPage login={route.login} filter="schedule" followed={channels} />
   if (route.page === 'clip') return <WatchClip slug={route.slug} login={route.login} followed={channels} />
   if (route.page === 'video') return <WatchVideo id={route.id} login={route.login} at={route.at} collection={route.collection} followed={channels} />
-  if (route.page === 'multi') return <MultiLive videos={route.videos} followed={channels} />
+  if (route.page === 'multi') return <MultiLive videos={route.videos} followed={everywhere} />
   if (route.page === 'explore') return <Explore route={route} followed={everywhere} />
   if (route.page === 'category') return <CategoryPage slug={route.slug} site={route.site} followed={everywhere} />
   return <Home channels={channels} />
