@@ -6,11 +6,10 @@ import { SitePills } from '../components/SitePills'
 import { SortButton, type SortOption } from '../components/SortButton'
 import { StreamGrid } from '../components/StreamGrid'
 import { Tabs } from '../components/Tabs'
-import { getLiveStreams, type Channel, type Page, type Stream, type StreamSort } from '../engine'
+import type { Channel, Stream, StreamSort } from '../engine'
 import { t, ui } from '../i18n'
-import { getKickLives } from '../kick'
-import { mixPages } from '../lib/mixPages'
 import type { Async } from '../lib/useAsync'
+import { LIVES, livesKey } from '../lib/lives'
 import { usePages } from '../lib/usePages'
 import { useTopCategories } from '../lib/useTopCategories'
 import { useHiddenCategories, useVisibleStreams } from '../lists'
@@ -66,19 +65,9 @@ const Categories = ({ isByName, site }: { isByName: boolean; site: AnySite }) =>
 
 const streamId = (s: Stream) => s.login
 
-type Load = (sort: StreamSort, cursor: unknown) => Promise<Page<Stream>>
-const LOADS: Record<AnySite, Load> = {
-  twitch: getLiveStreams,
-  kick: getKickLives,
-  all: (sort, cursor) => mixPages<Stream>(
-    [(c) => getLiveStreams(sort, c), (c) => getKickLives(sort, c)],
-    (a, b) => (sort === 'VIEWER_COUNT_ASC' ? a.viewers - b.viewers : b.viewers - a.viewers),
-  )(cursor),
-}
-
 function LiveChannels({ site, sort, followed }: { site: AnySite; sort: StreamSort; followed: Async<Channel[]> }) {
-  const load = useCallback((cursor: unknown) => LOADS[site](sort, cursor), [site, sort])
-  const streams = usePages(load, streamId, site === 'twitch' ? `live:${sort}` : `${site}:live:${sort}`)
+  const load = useCallback((cursor: unknown) => LIVES[site](sort, cursor), [site, sort])
+  const streams = usePages(load, streamId, livesKey(site, sort))
   const hidden = useHiddenCategories()
   const visible = useVisibleStreams(streams.items, followed).filter((s) => !hidden.some((c) => c.id === s.gameId))
   if (streams.first.status === 'error') return <p className="text-pretty text-sm text-muted">{ui('loadFailed')}</p>

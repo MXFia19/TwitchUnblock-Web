@@ -9,7 +9,7 @@ const KEEP_EMPTY_MS = 30_000
 const MAX_KEPT = 60
 const MAX_SAVED = 400_000
 /** also kept for the next visit: what home and the sidebar show */
-const SAVED = /^(top|categories|shelves|liked|recs|followed)(:|$)/
+const SAVED = /^(top|categories|all:categories|shelves|liked|recs|followed)(:|$)/
 /** gone with the account */
 const OF_ACCOUNT = /^(recs$|followed:@)/
 

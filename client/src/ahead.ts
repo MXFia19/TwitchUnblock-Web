@@ -3,11 +3,14 @@ import * as api from '../../public/assets/js/api.js'
 import { loadHls } from '../../public/assets/js/player.js'
 import { storedSources } from '../../public/assets/js/sources.js'
 import {
-  getCategoryBySlug, getCategoryStreams, getChannelInfo, getClips, getHighlights, getLiveStreams, getTopCategories, getVideos,
+  getCategoryBySlug, getCategoryStreams, getChannelInfo, getClips, getHighlights, getVideos,
   type StreamSort,
 } from './engine'
 import { askOnce as get } from './lib/keep'
+import { LIVES, livesKey } from './lib/lives'
+import { LISTS } from './lib/useTopCategories'
 import { routeOf, siteOf, type Route } from './router'
+import { shownSites } from './site'
 
 const STAY_MS = 70
 
@@ -19,9 +22,15 @@ async function askFor(route: Route): Promise<unknown> {
       openSource()
       return get(`info:${route.login}`, () => getChannelInfo(route.login))
     case 'explore': {
-      if (route.site !== 'twitch') return
-      if (route.tab === 'live') return get(`live:${route.sort}`, () => getLiveStreams(route.sort as StreamSort, null))
-      return route.sort === 'VIEWER_COUNT' && get('categories', () => getTopCategories(null))
+      const shown = shownSites()
+      const site = shown === 'all' ? route.site : shown
+      if (site === 'kick') return
+      if (route.tab === 'live') {
+        const sort = route.sort as StreamSort
+        return get(livesKey(site, sort), () => LIVES[site](sort, null))
+      }
+      const [key, load] = Object.entries(LISTS[site])[0]
+      return route.sort === 'VIEWER_COUNT' && get(key, () => load(null))
     }
     case 'category': {
       const category = await get(`category:${route.slug}`, () => getCategoryBySlug(route.slug))

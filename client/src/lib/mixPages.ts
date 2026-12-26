@@ -3,6 +3,14 @@ import type { Page } from '../engine'
 type Load<T> = (cursor: unknown) => Promise<Page<T>>
 type Side<T> = { cursor: unknown; left: T[]; hasMore: boolean }
 
+const WAIT_MS = 3000
+
+/** so a site that hangs does not hold the other */
+export const soon = <T>(answer: Promise<T>) => Promise.race([
+  answer,
+  new Promise<never>((_, fail) => { setTimeout(() => fail(new Error('too slow')), WAIT_MS) }),
+])
+
 /** several lists in the same order, as one */
 export const mixPages = <T>(loads: Load<T>[], order: (a: T, b: T) => number): Load<T> => async (cursor) => {
   const before = (cursor as Side<T>[] | null) ?? loads.map((): Side<T> => ({ cursor: null, left: [], hasMore: true }))

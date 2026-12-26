@@ -34,10 +34,10 @@ export type Route =
 const VIDEO_FILTERS = ['archives', 'highlights', 'collections'] as const
 export type VideoFilter = (typeof VIDEO_FILTERS)[number]
 
-function exploreQuery(sort: Sort = 'VIEWER_COUNT', site: AnySite = 'twitch') {
+function exploreQuery(sort: Sort = 'VIEWER_COUNT', site: AnySite = 'all') {
   const query = new URLSearchParams()
   if (sort !== 'VIEWER_COUNT') query.set('sort', sort)
-  if (site !== 'twitch') query.set('site', site)
+  if (site !== 'all') query.set('site', site)
   return query.size ? `?${query}` : ''
 }
 
@@ -101,7 +101,7 @@ export function routeOf(url: URL): Route | null {
     if ((b === 'category' || b === 'game') && c) return { page: 'category', slug: decoded(c).toLowerCase(), site: askedSite ?? 'twitch' }
     if (b === 'following') return { page: 'following', site: askedSite ?? 'all' }
     const tab = b === 'all' ? 'live' : 'categories'
-    const site = url.searchParams.get('site') === 'all' ? 'all' : askedSite ?? 'twitch'
+    const site = askedSite ?? 'all'
     const asked = url.searchParams.get('sort')
     return { page: 'explore', tab, site, sort: sortsOf(tab, site).find((s) => s === asked) ?? 'VIEWER_COUNT' }
   }
