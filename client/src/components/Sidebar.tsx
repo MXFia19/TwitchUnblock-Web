@@ -1,6 +1,6 @@
 import { AnimatePresence, motion, MotionConfig } from 'motion/react'
 import { memo, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { knownChannel, playerPrefs, subscribeKnown, subscribePrefs, type Channel, type Stream } from '../engine'
+import { followedLogins, knownChannel, playerPrefs, subscribeFollows, subscribeKnown, subscribePrefs, type Channel, type Stream } from '../engine'
 import type { Async } from '../lib/useAsync'
 import { cn } from '../lib/cn'
 import { agoLabel, capitalize, liveFor, viewersLabel } from '../lib/format'
@@ -9,8 +9,10 @@ import { inTurns } from '../lib/inTurns'
 import { useViewers } from '../lib/viewers'
 import { t, ui, useLang } from '../i18n'
 import { PATHS } from '../router'
-import { usePinned } from '../lists'
-import { useKickForYou, useRecs } from '../recs'
+import { useKickSaved, usePinned } from '../lists'
+import { useKickForYou, useRecs, useRecsOn } from '../recs'
+import { useSession } from '../session'
+import { useKickOn } from '../site'
 import { Avatar } from './Avatar'
 import { PinButton } from './CardButtons'
 import { ChannelsArt } from './ChannelsArt'
@@ -30,9 +32,22 @@ type Props = {
   onToggle: () => void
 }
 
+/** signed out and following nobody: only the recommendations */
+function useNewcomer() {
+  const isOut = useSession().status === 'out'
+  const hasLocal = useSyncExternalStore(subscribeFollows, followedLogins).length > 0
+  const hasKick = useKickSaved().length > 0
+  const isKickOn = useKickOn()
+  return isOut && !hasLocal && !(isKickOn && hasKick)
+}
+
 // the panel is two halves: lib/foldSidebar.ts slides the right one
 export function Sidebar({ channels, twitch, hasKickFailed, login, isCollapsed, onToggle }: Props) {
   const isLoading = channels.status === 'loading'
+  const isNewcomer = useNewcomer()
+  const hasRecs = useRecsOn()
+  if (isNewcomer && !hasRecs) return null
+  const title = t(isNewcomer ? 'recs_for_you' : 'rail_title')
   return (
     <div
       data-chrome
@@ -47,7 +62,7 @@ export function Sidebar({ channels, twitch, hasKickFailed, login, isCollapsed, o
       <div aria-hidden="true" className="side-end"><div className={PANEL} /></div>
       <aside
         data-tour="following"
-        aria-label={t('rail_title')}
+        aria-label={title}
         data-collapsed={isCollapsed}
         data-tip-side="right"
         className={cn(
@@ -56,7 +71,7 @@ export function Sidebar({ channels, twitch, hasKickFailed, login, isCollapsed, o
         )}
       >
         <div className="relative flex h-12 shrink-0 items-center overflow-hidden">
-          <div data-still><h2 className="side-puff whitespace-nowrap pl-5 text-sm font-semibold">{t('rail_title')}</h2></div>
+          <div data-still><h2 className="side-puff whitespace-nowrap pl-5 text-sm font-semibold">{title}</h2></div>
           {/* 6 px left when collapsed, to center it over the photos */}
           <span className="absolute right-3 transition-transform duration-[var(--resize-dur)] ease-[var(--resize-ease)] motion-reduce:transition-none group-data-[collapsed=true]/side:-translate-x-1.5">
             <button
@@ -78,7 +93,7 @@ export function Sidebar({ channels, twitch, hasKickFailed, login, isCollapsed, o
             <SkeletonRows />
           </ul>
           <ul ref={slideBackground} data-moves aria-busy={isLoading} className="t-skel-content isolate overflow-x-clip overflow-y-auto overscroll-contain px-2 pb-4 pt-1">
-            {!isLoading && <SidebarBody channels={channels} twitch={twitch} hasKickFailed={hasKickFailed} login={login} />}
+            {!isLoading && <SidebarBody channels={channels} twitch={twitch} hasKickFailed={hasKickFailed} login={login} isNewcomer={isNewcomer} />}
           </ul>
           <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-4 bg-panel [-webkit-mask-image:linear-gradient(to_top,black,transparent)]" />
         </div>
@@ -129,7 +144,7 @@ function SkeletonRows() {
   ))
 }
 
-const SidebarBody = memo(function SidebarBody({ channels, twitch, hasKickFailed, login }: Pick<Props, 'channels' | 'twitch' | 'hasKickFailed' | 'login'>) {
+const SidebarBody = memo(function SidebarBody({ channels, twitch, hasKickFailed, login, isNewcomer }: Pick<Props, 'channels' | 'twitch' | 'hasKickFailed' | 'login'> & { isNewcomer: boolean }) {
   useLang()
   if (channels.status === 'loading') return null
   if (channels.status === 'error') {
@@ -139,8 +154,8 @@ const SidebarBody = memo(function SidebarBody({ channels, twitch, hasKickFailed,
   if (!channels.data.length) {
     return (
       <>
-        {hasFailed ? <Note>{ui('loadFailed')}</Note> : <NoChannels />}
-        <Recommended channels={twitch} login={login} />
+        {hasFailed ? <Note>{ui('loadFailed')}</Note> : !isNewcomer && <NoChannels />}
+        <Recommended channels={twitch} login={login} isTitled={isNewcomer} />
       </>
     )
   }
@@ -165,7 +180,8 @@ const subscribeWide = (fn: () => void) => {
   return () => WIDE.removeEventListener('change', fn)
 }
 
-function Recommended({ channels, login }: Pick<Props, 'channels' | 'login'>) {
+/** isTitled: the column already says it */
+function Recommended({ channels, login, isTitled }: Pick<Props, 'channels' | 'login'> & { isTitled?: boolean }) {
   const isWide = useSyncExternalStore(subscribeWide, () => WIDE.matches)
   const recs = useRecs(channels, login, isWide)
   const forYou = inTurns(recs.forYou, useKickForYou(isWide))
@@ -173,14 +189,14 @@ function Recommended({ channels, login }: Pick<Props, 'channels' | 'login'>) {
   return (
     <MotionConfig reducedMotion="user" transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}>
       <AnimatePresence initial={false}>
-        {forYou.length > 0 && <Section key="for-you" title={t('recs_for_you')} streams={forYou} />}
+        {forYou.length > 0 && <Section key="for-you" title={t('recs_for_you')} isTitled={isTitled} streams={forYou} />}
         {recs.similar.length > 0 && <Section key="similar" id={recs.login} title={t('recs_similar', { c: name })} streams={recs.similar} />}
       </AnimatePresence>
     </MotionConfig>
   )
 }
 
-function Section({ id, title, streams }: { id?: string; title: string; streams: Stream[] }) {
+function Section({ id, title, isTitled, streams }: { id?: string; title: string; isTitled?: boolean; streams: Stream[] }) {
   // clipped only while it moves: at other times its rows slide past the edge
   const [isMoving, setMoving] = useState(false)
   return (
@@ -193,7 +209,7 @@ function Section({ id, title, streams }: { id?: string; title: string; streams: 
       onAnimationComplete={() => setMoving(false)}
     >
       <motion.ul key={id} data-moves aria-label={title} initial={{ opacity: 0, filter: 'blur(3px)' }} animate={{ opacity: 1, filter: 'blur(0px)', transitionEnd: { filter: 'none' } }}>
-        <Label>{title}</Label>
+        {!isTitled && <Label>{title}</Label>}
         {streams.map((s) => (
           <ChannelRow key={s.login} channel={{ login: s.login, name: s.name, avatar: s.avatar, lastEnd: null, stream: s }} />
         ))}
@@ -223,10 +239,7 @@ function NoChannels() {
     <li className="side-fold side-note px-3">
       <div>
         <div className="side-puff w-[224px]">
-          {/* folded, its link would sit over the rows below */}
-          <div className="transition-[visibility] duration-200 group-data-[collapsed=true]/side:invisible">
-            <EmptyState art={<ChannelsArt mark="heart" className="w-44" />} title={ui('noFollowed')} link={{ href: PATHS.explore, label: ui('exploreCategories') }} className="px-0 pb-4 pt-3 text-sm" />
-          </div>
+          <EmptyState art={<ChannelsArt mark="heart" className="w-44" />} title={ui('noFollowed')} className="px-0 pb-4 pt-3 text-sm" />
         </div>
       </div>
     </li>
