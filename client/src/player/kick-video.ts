@@ -2,21 +2,15 @@
 // that player takes no orders: it starts again to pause or to change the sound
 
 // its own controls are on the picture until it plays
-const SETTLE_MS = 2200
+const SETTLE_MS = 3000
 // a double click pauses and plays again
 const UNDO_MS = 300
-// passing over the speaker is not asking for it
-const HOVER_MS = 200
-// with sound, a click there is most likely ours, to mute it
-const HOVER_LOUD_MS = 600
 const HANDED_MS = 10_000
 
 // puts its speaker under ours
 const SCALE = 0.77
 // from 768 px down it has other controls, and getting there turns its sound on
 const MIN_WIDTH = 800
-// how far its volume goes from the corner of the picture
-const VOLUME = { width: 184, height: 56 }
 
 const FAKED = ['paused', 'muted', 'readyState', 'play', 'pause', 'webkitEnterFullscreen']
 
@@ -24,11 +18,9 @@ const FAKED = ['paused', 'muted', 'readyState', 'play', 'pause', 'webkitEnterFul
 const isSafari = 'GestureEvent' in window
 const canSound = () => !isSafari && Boolean(navigator.userActivation?.hasBeenActive)
 
-/** the speaker opens Kick's volume. returns how to give the <video> back */
+/** returns how to give the <video> back */
 export function playKick(video: HTMLVideoElement, slug: string, speaker: HTMLElement) {
   const host = video.parentElement!
-  const stop = new AbortController()
-  const { signal } = stop
   let isPaused = true
   let isMuted = video.muted
   let frame: HTMLIFrameElement | null = null
@@ -86,23 +78,10 @@ export function playKick(video: HTMLVideoElement, slug: string, speaker: HTMLEle
     clear()
   }
 
-  /** Kick's own controls, the only ones that set its volume. `where`: only around the speaker */
-  const handOver = (where: 'corner' | 'all') => {
+  /** Kick's own controls instead of ours, only when a browser asks for a click in them */
+  const handOver = () => {
     if (!frame || !isOn() || host.matches('.is-handed')) return
     const handed = new AbortController()
-    const shield = document.createElement('div')
-    shield.className = 'kick-shield'
-    if (where === 'corner') {
-      const all = host.getBoundingClientRect()
-      const own = speaker.getBoundingClientRect()
-      // the picture leaves bars when the player is not 16:9
-      const width = Math.min(all.width, (all.height * 16) / 9)
-      const left = own.left - all.left - 4
-      const right = Math.max(own.right - all.left, (all.width - width) / 2 + VOLUME.width)
-      const top = Math.min(own.top - all.top, (all.height + (width * 9) / 16) / 2 - VOLUME.height)
-      shield.style.clipPath = `polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, ${left}px ${top}px, ${right}px ${top}px, ${right}px 100%, ${left}px 100%, ${left}px ${top}px)`
-      frame.after(shield)
-    }
     const timer = setTimeout(() => takeBack(), HANDED_MS)
     const isInKick = () => Boolean(document.activeElement?.matches('.kick-frame'))
     // it does not say what was clicked: most likely, its speaker
@@ -111,7 +90,6 @@ export function playKick(video: HTMLVideoElement, slug: string, speaker: HTMLEle
       takeBack = () => {}
       handed.abort()
       clearTimeout(timer)
-      shield.remove()
       host.classList.remove('is-handed')
       if (!isInKick()) return
       onClick()
@@ -122,19 +100,11 @@ export function playKick(video: HTMLVideoElement, slug: string, speaker: HTMLEle
     host.classList.add('is-handed')
     const back = () => takeBack()
     window.addEventListener('blur', () => setTimeout(onClick), { signal: handed.signal })
-    shield.addEventListener('pointerenter', back)
     host.addEventListener('pointerleave', back, { signal: handed.signal })
     document.addEventListener('fullscreenchange', back, { signal: handed.signal })
     // not the click that asked for it
     setTimeout(() => document.addEventListener('pointerdown', back, { signal: handed.signal }))
   }
-
-  let hover = 0
-  speaker.addEventListener('pointerenter', (e) => {
-    // in a small picture its speaker is not under ours
-    if (e.pointerType === 'mouse' && !isPaused && host.clientWidth >= MIN_WIDTH * SCALE) hover = window.setTimeout(handOver, isMuted ? HOVER_MS : HOVER_LOUD_MS, 'corner')
-  }, { signal })
-  for (const type of ['pointerleave', 'click']) speaker.addEventListener(type, () => clearTimeout(hover), { signal })
 
   Object.defineProperties(video, {
     paused: { configurable: true, get: () => isPaused },
@@ -144,7 +114,7 @@ export function playKick(video: HTMLVideoElement, slug: string, speaker: HTMLEle
       set: (value: boolean) => {
         if (value === isMuted) return
         // it stays muted until Kick's speaker is clicked
-        if (!value && isSafari && !isPaused) handOver('all')
+        if (!value && isSafari && !isPaused) handOver()
         else {
           setMuted(value)
           if (isPaused) drop()
@@ -178,13 +148,11 @@ export function playKick(video: HTMLVideoElement, slug: string, speaker: HTMLEle
       },
     },
     // iPhones only make a video of the page itself fullscreen
-    webkitEnterFullscreen: { configurable: true, value: () => handOver('all') },
+    webkitEnterFullscreen: { configurable: true, value: () => handOver() },
   })
 
   return () => {
-    stop.abort()
     sizes.disconnect()
-    clearTimeout(hover)
     drop()
     video.removeAttribute('poster')
     for (const key of FAKED) Reflect.deleteProperty(video, key)
