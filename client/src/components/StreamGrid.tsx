@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Stream } from '../engine'
 import { ui } from '../i18n'
+import { isKick } from '../kick'
 import { cardEntrance } from '../lib/cardEntrance'
 import { cn } from '../lib/cn'
 import { viewersLabel } from '../lib/format'
@@ -71,7 +72,7 @@ export function StreamCard({ stream: s, button, hasSite, className }: { stream: 
   return (
     <li className={cn('group/item relative', className)}>
       <a href={PATHS.channel(s.login)} className="group block">
-        <span className="relative block aspect-video overflow-hidden rounded-xl bg-surface ring-2 ring-transparent transition-[box-shadow] duration-150 group-hover:ring-accent">
+        <span data-accent={isKick(s.login) ? 'kick' : undefined} className="relative block aspect-video overflow-hidden rounded-xl bg-surface ring-2 ring-transparent transition-[box-shadow] duration-150 group-hover:ring-accent">
           {s.thumb && <Picture src={s.thumb} className="img-edge size-full rounded-xl object-cover" />}
           {s.thumb && <LivePreview thumb={s.thumb} />}
           <LiveBadge className="left-2 top-2" />

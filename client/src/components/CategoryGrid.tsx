@@ -69,7 +69,7 @@ export function CategoryCard({ category: c, hasSite, className }: { category: Ca
   return (
     <li className={className}>
       <a href={PATHS.category(c.slug, isKick(c.id) ? 'kick' : 'twitch')} className="group block">
-        <span className="relative block overflow-hidden rounded-xl bg-surface ring-2 ring-transparent transition-[box-shadow] duration-150 group-hover:ring-accent">
+        <span data-accent={isKick(c.id) ? 'kick' : undefined} className="relative block overflow-hidden rounded-xl bg-surface ring-2 ring-transparent transition-[box-shadow] duration-150 group-hover:ring-accent">
           <Cover src={c.box} />
           {hasSite && <SiteBadge login={c.id} className="bottom-1.5 right-1.5 size-5 ring-0 [&>svg]:size-3" />}
         </span>
