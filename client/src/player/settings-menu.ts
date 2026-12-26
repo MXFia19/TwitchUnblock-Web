@@ -50,7 +50,9 @@ export function pagedMenu(menu: HTMLElement, player?: EnginePlayer) {
 }
 
 function build(menu: HTMLElement, player?: EnginePlayer) {
-  const sections = readSections(menu).sort((a, b) => Number(a.kind === 'comp') - Number(b.kind === 'comp'))
+  // the rest is up to Kick's own player
+  const isKick = menu.closest('.is-kick') !== null
+  const sections = readSections(menu).filter((s) => !isKick || s.kind === 'sleep').sort((a, b) => Number(a.kind === 'comp') - Number(b.kind === 'comp'))
   const report = menu.querySelector('[data-report]')
   const pages = document.createElement('div')
   pages.className = 'p-pages t-page-slide t-resize'

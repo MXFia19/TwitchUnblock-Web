@@ -803,18 +803,18 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
 }
 
 /* the video waits for its first frame (lib/blurIn.ts) */
-.watch-frame video, .mtile video, .multi-page {
+.watch-frame video, .mtile video, .kick-frame, .multi-page {
   transition:
     opacity var(--reveal-dur) var(--ease-out-strong),
     filter  var(--reveal-dur) var(--ease-out-strong);
 }
-.is-arriving { opacity: 0; filter: blur(12px); }
+.is-arriving, .kick-frame:not(.is-on) { opacity: 0; filter: blur(12px); }
 @starting-style {
   .multi-page { opacity: 0; filter: blur(var(--reveal-blur)); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .watch-frame video, .mtile video, .multi-page { transition: none; }
-  .is-arriving { filter: none; }
+  .watch-frame video, .mtile video, .kick-frame, .multi-page { transition: none; }
+  .is-arriving, .kick-frame:not(.is-on) { filter: none; }
 }
 
 /* a picture waits until it is loaded (components/Picture.tsx) */
@@ -878,12 +878,6 @@ header > [data-tour="search"] { transition: transform var(--name-move), box-shad
 [data-named] > [data-tour="search"] { transform: translateX(var(--search-by)); }
 @media (prefers-reduced-motion: reduce) {
   .t-logo-name > span, header nav[data-tour="browse"], header > [data-tour="search"] { transition: none; }
-}
-
-/* over a player from another site, which keeps its own controls */
-.frame-tools { opacity: 1; transition: opacity 200ms ease-out; }
-@media (hover: hover) and (pointer: fine) {
-  .watch-frame:not(:hover, :focus-within) > .frame-tools { opacity: 0; }
 }
 
 /* registered, or a gradient would jump from one site's color to the other's */

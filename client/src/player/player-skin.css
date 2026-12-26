@@ -250,3 +250,20 @@
 /* it offers the browser extension, which this page does not use */
 .player .p-adbreak-hint { display: none; }
 @media (prefers-reduced-motion: reduce) { .player .p-adbreak { transition: none; } }
+
+/* Kick's own player, under ours (kick-video.ts) */
+.kick-frame {
+  position: absolute; top: 0; left: 0; border: 0; pointer-events: none;
+  width: calc(100% / var(--kick-scale)); height: calc(100% / var(--kick-scale));
+  transform: scale(var(--kick-scale)); transform-origin: 0 0;
+}
+.player.is-kick :is(.p-quality .p-q-speed, .p-pip, .p-delay, .p-vol), .mtile .player.is-kick .p-quality { display: none; }
+/* always full: there is no going back in it */
+.player.is-kick .p-progress { pointer-events: none; }
+.player.is-kick .p-knob { display: none; }
+/* Kick's controls, while its volume is in use */
+.is-handed > .kick-frame { pointer-events: auto; }
+.is-handed:not(.mtile) > .p-ui, .mtile.is-handed > :is(.player, .mt-top) { opacity: 0; pointer-events: none; }
+.is-handed .player * { pointer-events: none; }
+/* with a hole over its speaker, where the pointer is */
+.kick-shield { position: absolute; inset: 0; }

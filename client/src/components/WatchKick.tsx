@@ -4,6 +4,7 @@ import { openKickChat } from '../chat/kick-chat'
 import { t, ui } from '../i18n'
 import { getKickChannel, type KickChannel } from '../kick'
 import { useViewers } from '../lib/viewers'
+import { mountPlayer, playKickLive } from '../player/engine-player'
 import { PATHS } from '../router'
 import { PlainAbout } from './ChannelAbout'
 import { KickFollow } from './FollowButton'
@@ -11,7 +12,7 @@ import { LiveStats } from './LiveStats'
 import { OfflineArt } from './OfflineArt'
 import { ShareButton } from './ShareButton'
 import { WatchFrame, type FrameControls, type Hosts } from './WatchFrame'
-import { WatchHeader, WatchLoading, WatchMessage } from './WatchParts'
+import { WatchHeader, WatchMessage } from './WatchParts'
 
 type Phase = { kind: 'loading' | 'missing' | 'error' } | { kind: 'ready'; channel: KickChannel }
 
@@ -39,7 +40,6 @@ export function WatchKick({ slug }: { slug: string }) {
       isLoading={phase.kind === 'loading'}
       header={channel && <KickHeader channel={channel} />}
       about={channel && <PlainAbout about={channel.about} login={channel.login} name={channel.name} />}
-      hasTools
     />
   )
 }
@@ -48,9 +48,18 @@ function mountKick(hosts: Hosts, slug: string, controls: FrameControls, setPhase
   let isCurrent = true
   let isChatOpen = false
   let misses = 0
-  const { chat, release } = mountChat(hosts.chat, {
+  let endLive: (() => void) | null = null
+  const { player, release: releasePlayer } = mountPlayer(hosts.player, {
+    fullscreenTarget: hosts.frame,
+    onError: () => {},
+    onWorkerDown: () => false,
+    isChatOpen: controls.isChatOpen,
+    onToggleChat: () => controls.setChat((v) => !v),
+    onTheatre: controls.toggleTheatre,
+  })
+  const { chat, release: releaseChat } = mountChat(hosts.chat, {
     getDelay: () => 0,
-    isPlaying: () => false,
+    isPlaying: () => isCurrent && !player.video.paused,
     onHide: () => controls.setChat(false),
     onOpenChannel: () => {},
   })
@@ -59,6 +68,14 @@ function mountKick(hosts: Hosts, slug: string, controls: FrameControls, setPhase
   const show = (channel: KickChannel) => {
     if (!isChatOpen) openKickChat(chat, channel)
     isChatOpen = true
+    const { name, avatar, stream } = channel
+    if (stream) {
+      player.setHeading({ name, title: stream.title, game: stream.game, avatar })
+      endLive ??= playKickLive(player, { slug: channel.slug, thumb: stream.thumb, startedAt: stream.startedAt })
+    } else {
+      endLive?.()
+      endLive = null
+    }
     setPhase({ kind: 'ready', channel })
   }
   getKickChannel(slug).then((channel) => {
@@ -79,7 +96,9 @@ function mountKick(hosts: Hosts, slug: string, controls: FrameControls, setPhase
   return () => {
     isCurrent = false
     clearInterval(timer)
-    release()
+    endLive?.()
+    releaseChat()
+    releasePlayer()
   }
 }
 
@@ -89,24 +108,9 @@ function Overlay({ phase, slug, onRetry }: { phase: Phase; slug: string; onRetry
     case 'missing': return <WatchMessage art={<OfflineArt />} title={t('not_found')} body={slug} link={{ href: PATHS.home, label: ui('backHome') }} />
     case 'error': return <WatchMessage title={ui('loadFailed')} onRetry={onRetry} link={{ href: pageOf(slug), label: ui('openKick') }} />
     case 'ready': return phase.channel.stream
-      ? <KickPlayer slug={phase.channel.slug} />
+      ? null
       : <WatchMessage art={<OfflineArt />} title={ui('offlineTitle', { c: phase.channel.name })} link={{ href: pageOf(slug), label: ui('openKick') }} />
   }
-}
-
-// before a first click the browser only lets it start muted
-const playerUrl = (slug: string) => `https://player.kick.com/${slug}?autoplay=true&muted=${!navigator.userActivation?.hasBeenActive}`
-
-function KickPlayer({ slug }: { slug: string }) {
-  const [src] = useState(() => playerUrl(slug))
-  const [isLoaded, setLoaded] = useState(false)
-  return (
-    <>
-      <iframe onLoad={() => setLoaded(true)} src={src} aria-label={`Kick: ${slug}`} allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen className="absolute inset-0 size-full" />
-      {/* the frame is white until then */}
-      <WatchLoading isLoading={!isLoaded} />
-    </>
-  )
 }
 
 function KickHeader({ channel: c }: { channel: KickChannel }) {

@@ -14,6 +14,7 @@ import { airedAt } from './aired-at'
 import { liveBadge } from './live-badge'
 import { liveBar } from './live-bar'
 import { liveDelay } from './live-delay'
+import { playKick } from './kick-video'
 import { clearMedia, showMedia, type Heading } from './media-keys'
 import type { QualityNote } from './quality-note'
 import { settingsMenu } from './settings-menu'
@@ -189,6 +190,26 @@ export const isLivePlaying = () => Boolean(active && shared?.player.kind === 'li
 
 export const playerReport = () => (active && shared ? shared.player.debugInfo() : null)
 export const noteHealth = () => { if (active) shared?.player.flushHealth() }
+
+/** a live from Kick, in place of load(). returns how to end it */
+export function playKickLive(player: EnginePlayer, { slug, thumb, startedAt }: { slug: string; thumb: string; startedAt: string | null }) {
+  const { video } = player
+  const root = video.parentElement!
+  player.load({ links: {}, kind: 'live' })
+  // what plays can't be measured
+  Object.assign(player, { health: null })
+  root.classList.add('is-kick')
+  const stop = playKick(video, slug, root.querySelector<HTMLElement>('.p-mute')!)
+  video.poster = thumb
+  // full, and not to be moved: Kick's player can't go back
+  player.setLiveTimeline({ startedAt: Date.parse(startedAt ?? ''), onRewind: () => true })
+  player.togglePlay()
+  return () => {
+    player.stop()
+    stop()
+    root.classList.remove('is-kick')
+  }
+}
 
 export function mountPlayer(host: HTMLElement, hooks: Hooks): { player: EnginePlayer; release: () => void } {
   shared ??= createShared()
