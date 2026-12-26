@@ -346,4 +346,4 @@
 }
 
 /* the bots and the emote picker are Twitch's */
-.is-kick :is(.chat-cmds-btn, .ci-fav) { display: none; }
+.is-kick :is(.chat-cmds-btn, .chat-emote-btn, .ci-fav, [data-ci-insert]) { display: none; }

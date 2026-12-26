@@ -1,6 +1,9 @@
-// Kick's chat, to read, drawn by the engine's
+// Kick's chat, drawn by the engine's
 import { fromVodComment, readableColor, tokenizeSegment } from '../../../public/assets/js/chat/message.js'
+import { toast } from '../../../public/assets/js/util.js'
+import { t, ui } from '../i18n'
 import type { KickChannel } from '../kick'
+import { canConnectKick, connectKick, getKickSession, sendToKick, subscribeKick } from '../kick-session'
 import type { EngineChat } from './engine-chat'
 
 // Kick renews its answer every 10 s: half of that, not to miss one
@@ -21,13 +24,16 @@ type Badge = { id: string; url: string; title: string; set: string }
 type Token = { kind: string; value?: string; emote?: { name: string; url: string; source: string; id: string } }
 type Message = { id: string; tokens: Token[]; timestamp: number } & Record<string, unknown>
 
-type Client = { o: { channelId: string }; isKick: true; tick: () => void; stop: () => void }
+type Client = { o: { channelId: string }; isKick: true; tick: () => void; stop: () => void; send: (text: string) => boolean }
 type View = EngineChat & {
   root: HTMLElement
   mode: string | null
   channel: string | null
   client: Client | null
-  el: { composer: HTMLElement; card: HTMLElement }
+  el: Record<'composer' | 'card' | 'banned' | 'inputRow' | 'login', HTMLElement> & { input: HTMLInputElement; send: HTMLButtonElement }
+  suggestions: { kind: string }[]
+  updateSuggestions: () => void
+  renderSuggestions: () => void
   setStatus: (state: string) => void
   onEvent: (type: string, payload: unknown) => void
   showCard: (...args: unknown[]) => Promise<void>
@@ -85,29 +91,30 @@ async function readMessages(id: number) {
   return (data?.messages ?? []).filter((m) => m.content && m.sender?.username).reverse()
 }
 
-export function openKickChat(chat: EngineChat, { id, login, badges }: KickChannel) {
+export function openKickChat(chat: EngineChat, { id, userId, login, badges }: KickChannel) {
   const view = chat as View
   view.close()
   view.mode = 'vod'
   view.channel = login
-  view.el.composer.hidden = true
   view.root.classList.add('is-kick')
-  cardWithoutTwitch(view)
+  adapt(view)
 
   const seen = new Set<string>()
   let waiting: { at: number; message: Message }[] = []
   let isStopped = false
   let isAsking = false
+  let hasRead = false
 
   const read = async () => {
     if (document.hidden || isAsking) return
     isAsking = true
-    const isFirst = !seen.size
     const raw = await readMessages(id).catch(() => null)
     isAsking = false
     if (isStopped) return
     view.setStatus(raw ? 'connected' : 'disconnected')
     if (!raw) return
+    const isFirst = !hasRead
+    hasRead = true
     const fresh = raw.filter((m) => !seen.has(m.id)).map((m) => messageOf(m, badges))
     for (const m of fresh) seen.add(m.id)
     for (const old of seen) { if (seen.size <= MAX_IDS) break; seen.delete(old) }
@@ -126,6 +133,19 @@ export function openKickChat(chat: EngineChat, { id, login, badges }: KickChanne
     waiting = waiting.filter((w) => w.at > now)
     view.onEvent('batch', due.map((w) => w.message))
   }
+  const send = async (text: string) => {
+    const name = getKickSession()!.name
+    try {
+      const sent = await sendToKick(userId, text)
+      if (isStopped || seen.has(sent)) return
+      seen.add(sent)
+      const raw = { id: sent, content: text, type: 'message', metadata: null, created_at: new Date().toISOString(), sender: { username: name, identity: { color: '' } } }
+      view.onEvent('batch', [{ ...messageOf(raw, badges), isSelf: true }])
+    } catch {
+      toast(ui('notSent'))
+      if (!isStopped && !view.el.input.value) view.el.input.value = text
+    }
+  }
   const onVisible = () => void read()
   const timers = [window.setInterval(read, EVERY_MS), window.setInterval(release, STEP_MS)]
   document.addEventListener('visibilitychange', onVisible)
@@ -133,22 +153,63 @@ export function openKickChat(chat: EngineChat, { id, login, badges }: KickChanne
     o: { channelId: 'kick' },
     isKick: true,
     tick: () => {},
+    send: (text) => {
+      void send(text)
+      return true
+    },
     stop: () => {
       isStopped = true
       view.root.classList.remove('is-kick')
+      // what comes next shows its own
+      view.el.composer.hidden = true
       for (const timer of timers) clearInterval(timer)
       document.removeEventListener('visibilitychange', onVisible)
     },
   }
+  view.refreshComposer()
   void read()
 }
 
 const patched = new WeakSet<View>()
 
-// what its card offers is for people on Twitch
-function cardWithoutTwitch(view: View) {
+function adapt(view: View) {
   if (patched.has(view)) return
   patched.add(view)
+  cardWithoutTwitch(view)
+  const refresh = view.refreshComposer.bind(view)
+  view.refreshComposer = () => {
+    refresh()
+    if (view.client?.isKick) showComposer(view)
+  }
+  subscribeKick(() => { if (view.client?.isKick) view.refreshComposer() })
+  // the engine's listener opens Twitch's
+  view.el.login.addEventListener('click', (e) => {
+    if (!view.client?.isKick) return
+    e.stopImmediatePropagation()
+    void connectKick()
+  }, true)
+  const suggest = view.updateSuggestions.bind(view)
+  view.updateSuggestions = () => {
+    suggest()
+    if (!view.client?.isKick) return
+    view.suggestions = view.suggestions.filter((s) => s.kind === 'user')
+    view.renderSuggestions()
+  }
+}
+
+function showComposer({ el }: View) {
+  const isIn = Boolean(getKickSession())
+  el.composer.hidden = !canConnectKick
+  el.banned.hidden = true
+  el.inputRow.hidden = !isIn
+  el.login.hidden = isIn
+  el.login.textContent = ui('connectKick')
+  el.input.placeholder = t('chat_send_ph')
+  el.input.disabled = el.send.disabled = false
+}
+
+// what its card offers is for people on Twitch
+function cardWithoutTwitch(view: View) {
   const show = view.showCard.bind(view)
   view.showCard = (...args) => {
     const shown = show(...args)

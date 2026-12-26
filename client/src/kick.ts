@@ -36,7 +36,7 @@ type RawLive = {
   categories: { name: string; slug: string }[]; tags: string[] | null
 }
 type RawChannel = {
-  id: number; slug: string; followers_count: number | string
+  id: number; user_id: number; slug: string; followers_count: number | string
   user: RawUser; livestream: RawLive | null
   subscriber_badges?: { months: number; badge_image: { src: string } }[]
 }
@@ -59,6 +59,8 @@ function socialUrl(value: string, base: string) {
 
 export type KickChannel = {
   id: number
+  /** the chat goes by it */
+  userId: number
   slug: string
   login: string
   name: string
@@ -86,6 +88,7 @@ export async function getKickChannel(slug: string): Promise<KickChannel | null> 
   noteKick({ ...channel, lastEnd: null, stream })
   return {
     ...channel,
+    userId: raw.user_id,
     stream,
     gameSlug: live?.categories[0]?.slug ?? '',
     about: {
