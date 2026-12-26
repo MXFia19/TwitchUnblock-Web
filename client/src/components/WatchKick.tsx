@@ -2,10 +2,11 @@ import { useCallback, useState } from 'react'
 import { mountChat } from '../chat/engine-chat'
 import { openKickChat } from '../chat/kick-chat'
 import { t, ui } from '../i18n'
-import { getKickChannel, type KickChannel } from '../kick'
+import { getKickChannel, kickLogin, type KickChannel } from '../kick'
 import { useViewers } from '../lib/viewers'
 import { mountPlayer, playKickLive } from '../player/engine-player'
 import { PATHS } from '../router'
+import { countWatching } from '../watch-time'
 import { PlainAbout } from './ChannelAbout'
 import { KickFollow } from './FollowButton'
 import { LiveStats } from './LiveStats'
@@ -85,6 +86,7 @@ function mountKick(hosts: Hosts, slug: string, controls: FrameControls, setPhase
     setPhase({ kind: 'missing' })
   }, () => { if (isCurrent) setPhase({ kind: 'error' }) })
 
+  const stopCounting = countWatching(() => [[player.video, kickLogin(slug)]])
   const timer = setInterval(async () => {
     if (document.hidden || !isChatOpen) return
     const channel = await getKickChannel(slug).catch(() => null)
@@ -96,6 +98,7 @@ function mountKick(hosts: Hosts, slug: string, controls: FrameControls, setPhase
   return () => {
     isCurrent = false
     clearInterval(timer)
+    stopCounting()
     endLive?.()
     releaseChat()
     releasePlayer()
