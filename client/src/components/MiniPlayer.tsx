@@ -56,31 +56,61 @@ export function MiniControls({ href, info, frame }: { href: string; info: MiniIn
 }
 
 type MoveProps = { isMini: boolean; frame: RefObject<HTMLElement | null> }
+type Before = { rect: DOMRect; radius: number; around: Map<HTMLElement, DOMRect> }
+
+/** the texts under the video, and the chat */
+const aroundOf = (frame: HTMLElement) =>
+  [frame.nextElementSibling, frame.closest('main')?.querySelector('.chat-slide')].filter((el) => el instanceof HTMLElement)
+const radiusOf = (frame: HTMLElement) => parseFloat(getComputedStyle(frame).borderTopLeftRadius) || 0
 
 /** a class: only it can measure right before the page changes */
 export class MiniMove extends Component<MoveProps> {
-  getSnapshotBeforeUpdate(was: MoveProps) {
-    const { isMini, frame } = this.props
+  running: Animation[] = []
+
+  getSnapshotBeforeUpdate(was: MoveProps): Before | null {
+    const { isMini, frame: { current: frame } } = this.props
     // a channel's pages move by themselves (router.ts)
-    const isMoved = was.isMini === isMini || isStill() || document.hidden || document.documentElement.hasAttribute('data-channel-move')
-    return isMoved ? null : frame.current?.getBoundingClientRect() ?? null
+    if (!frame || was.isMini === isMini || isStill() || document.hidden || document.documentElement.hasAttribute('data-channel-move')) return null
+    const rect = frame.getBoundingClientRect()
+    return {
+      rect,
+      radius: radiusOf(frame) * (rect.width / frame.offsetWidth),
+      around: new Map(aroundOf(frame).map((el) => [el, el.getBoundingClientRect()])),
+    }
   }
 
-  componentDidUpdate(_: MoveProps, __: unknown, from: DOMRect | null) {
+  componentDidUpdate(_: MoveProps, __: unknown, before: Before | null) {
     const frame = this.props.frame.current
-    if (!frame || !from) return
-    const { x, y, scale, origin } = wayBack(frame, from, frame.getBoundingClientRect())
-    const timing = { duration: cssMs('--resize-dur'), easing: cssEase('--resize-ease') }
-    // over the chat on its way
-    const zIndex = 30
-    frame.animate([
-      { transform: `translate(${x}px, ${y}px) scale(${scale})`, transformOrigin: origin, zIndex },
-      { transform: 'none', transformOrigin: origin, zIndex },
-    ], timing)
-    if (this.props.isMini) return
-    for (const el of frame.closest('main')?.querySelectorAll('[data-glide]') ?? []) {
-      if (el !== frame) el.animate([{ opacity: 0 }, {}], timing)
-    }
+    if (!frame || !before) return
+    // after measuring, so turning back halfway starts from where it is
+    for (const move of this.running) move.cancel()
+    const { x, y, scale } = wayBack(frame, before.rect, frame.getBoundingClientRect())
+    const timing = { duration: cssMs('--mini-dur'), easing: cssEase('--mini-ease') }
+    // each on its own: with anything else in it, Chrome does not move it on the graphics card
+    const moves = [
+      frame.animate([{ transform: `translate(${x}px, ${y}px) scale(${scale})` }, { transform: 'none' }], timing),
+      frame.animate([{ borderRadius: `${before.radius / scale}px` }, { borderRadius: `${radiusOf(frame)}px` }], timing),
+      // over the chat on its way
+      frame.animate([{ zIndex: 30 }, { zIndex: 30 }], timing),
+    ]
+    const fades = aroundOf(frame).map((el) => (this.props.isMini ? this.leave(el, before.around.get(el)) : el.animate([{ opacity: 0 }, {}], { duration: 250, easing: 'ease-out' })))
+    this.running = [...moves, ...fades]
+    // once the new page is drawn, or its first frames are lost
+    for (const move of moves) move.pause()
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      for (const move of moves) if (move.playState === 'paused') move.play()
+    }))
+  }
+
+  /** it fades where it was: without the video above, the texts go up */
+  leave(el: HTMLElement, was?: DOMRect) {
+    const now = el.getBoundingClientRect()
+    const stay = { visibility: 'visible', transform: was ? `translate(${was.x - now.x}px, ${was.y - now.y}px)` : 'none' }
+    return el.animate([{ ...stay, opacity: 1 }, { ...stay, opacity: 0 }], { duration: 150, easing: 'ease-out' })
+  }
+
+  componentWillUnmount() {
+    for (const move of this.running) move.cancel()
   }
 
   render() {

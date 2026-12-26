@@ -642,6 +642,8 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
 @keyframes channel-page-in { from { opacity: 0; transform: translateY(var(--page-slide-distance)); } }
 
 /* mini player: its page stays mounted and hidden, with the chat where it was */
+/* it crosses the screen: a slow start, or the eye loses it */
+:root { --mini-dur: 420ms; --mini-ease: cubic-bezier(0.4, 0, 0.1, 1); }
 [data-mini] .chat-slide { visibility: hidden; }
 /* these would take a moment to leave */
 [data-mini] :is(.chat-slide, .t-soft, .t-bell) { transition: none; }
