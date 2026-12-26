@@ -20,6 +20,7 @@ const MAX_RESTARTS = 3
 const VOD_RE = /^\d{6,20}$/
 /** a channel on Kick, whose video the page plays (hooks.getKick) */
 const KICK_RE = /^kick\/[\w-]{1,60}$/
+const KICK_CHECK_MS = 60_000
 const cleanLogin = (raw) => (KICK_RE.test(raw) ? raw : api.cleanLogin(raw))
 
 // Déclarés avant `list = load()`, qui s'en sert à l'évaluation du module.
@@ -453,6 +454,19 @@ function start(tile) {
   return tile.entry.vod ? startVod(tile) : startLive(tile)
 }
 
+/** nothing in Kick's player tells that the live ended */
+function watchKick(tile, token) {
+  let misses = 0
+  tile.timer = setInterval(async () => {
+    if (document.hidden || tile.video.paused) return
+    const now = await hooks.getKick(tile.entry.login).catch(() => null)
+    if (tile.token !== token || !now) return
+    // a single miss can be a short drop
+    misses = Object.keys(now.links).length ? 0 : misses + 1
+    if (misses > 1) startLive(tile)
+  }, KICK_CHECK_MS)
+}
+
 /** `avoid` : Worker qui ne répondait plus (retryLive) — les liens sont
  *  redemandés aux autres d'abord. `known`: links to play again, in another quality */
 async function startLive(tile, { avoid = null, known = null } = {}) {
@@ -487,6 +501,7 @@ async function startLive(tile, { avoid = null, known = null } = {}) {
   v.onwaiting = () => { if (tile.token === token) setState(tile, 'loading') }
   if (isKick) {
     v.oncanplay = () => { if (tile.token === token) setState(tile, null) }
+    watchKick(tile, token)
     return play(tile)
   }
 
