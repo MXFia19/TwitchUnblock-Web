@@ -1,3 +1,4 @@
+import { AnimatePresence, motion, MotionConfig } from 'motion/react'
 import { useState } from 'react'
 import { useUnread } from '../feedback'
 import { t, ui } from '../i18n'
@@ -23,6 +24,9 @@ const TEXT_BUTTON = 'press h-9 whitespace-nowrap rounded-full bg-surface px-4 te
 export function AccountButton() {
   const session = useSession()
   const unread = useUnread()
+  const kick = useKickSession()
+  // the other account connects from the menu
+  const isInKick = useKickOn() && kick !== null && !isTv
 
   if (session.status === 'checking') {
     return <span className="size-9 animate-pulse rounded-full bg-surface" aria-label={t('loading')} />
@@ -33,7 +37,11 @@ export function AccountButton() {
       {session.status === 'offline' && (
         <button type="button" onClick={retrySession} title={t('session_unverified')} className={TEXT_BUTTON}>{ui('reconnect')}</button>
       )}
-      {session.status !== 'offline' && !login && <SignInButton />}
+      <MotionConfig reducedMotion="user" transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}>
+        <AnimatePresence initial={false}>
+          {session.status !== 'offline' && !login && !isInKick && <SlidingButton key="sign-in" />}
+        </AnimatePresence>
+      </MotionConfig>
       <button
         type="button"
         popoverTarget={MENU_ID}
@@ -45,6 +53,23 @@ export function AccountButton() {
       </button>
       <AccountMenu login={login} avatar={session.avatar ?? ''} />
     </>
+  )
+}
+
+function SlidingButton() {
+  // clipped only while it moves: it opens a menu
+  const [isMoving, setMoving] = useState(false)
+  return (
+    <motion.div
+      className={isMoving ? 'overflow-hidden rounded-full' : undefined}
+      initial={{ width: 0, opacity: 0 }}
+      animate={{ width: 'auto', opacity: 1 }}
+      exit={{ width: 0, opacity: 0 }}
+      onAnimationStart={() => setMoving(true)}
+      onAnimationComplete={() => setMoving(false)}
+    >
+      <SignInButton />
+    </motion.div>
   )
 }
 

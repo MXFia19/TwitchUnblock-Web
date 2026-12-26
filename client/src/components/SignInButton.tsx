@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { ui } from '../i18n'
-import { canConnectKick, connectKick, useKickSession } from '../kick-session'
+import { canConnectKick, connectKick } from '../kick-session'
 import { cn } from '../lib/cn'
 import { signIn } from '../session'
 import { useShownSites } from '../site'
@@ -18,10 +18,8 @@ const BUTTON = 'press flex h-9 items-center gap-2 whitespace-nowrap rounded-full
 
 export function SignInButton() {
   const shown = useShownSites()
-  const kick = useKickSession()
   const canKick = canConnectKick && shown !== 'twitch' && !isTv
-  if (canKick && !kick && shown === 'all') return <SiteChoice />
-  if (canKick && kick && shown === 'kick') return null
+  if (canKick && shown === 'all') return <SiteChoice />
   return <button type="button" onClick={() => (canKick && shown === 'kick' ? void connectKick() : signIn())} title={ui('signIn')} className={cn(BUTTON, 'bg-surface shadow-field hover:bg-raised')}><Label /></button>
 }
 
