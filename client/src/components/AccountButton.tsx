@@ -2,9 +2,8 @@ import { useState } from 'react'
 import { useUnread } from '../feedback'
 import { t, ui } from '../i18n'
 import { disconnectKick, useKickSession } from '../kick-session'
-import { cn } from '../lib/cn'
 import { popoverDropdown } from '../lib/surface'
-import { retrySession, signIn, signOut, useSession } from '../session'
+import { retrySession, signOut, useSession } from '../session'
 import { useKickOn } from '../site'
 import { isTv } from '../tv/remote'
 import { Avatar } from './Avatar'
@@ -15,6 +14,7 @@ import { LogOutDialog, type Account } from './LogOutDialog'
 import { MenuScroll } from './MenuScroll'
 import { ProjectLinks } from './ProjectLinks'
 import { Settings } from './Settings'
+import { SignInButton } from './SignInButton'
 import { SiteBadge } from './SiteMark'
 
 const MENU_ID = 'account-menu'
@@ -33,12 +33,7 @@ export function AccountButton() {
       {session.status === 'offline' && (
         <button type="button" onClick={retrySession} title={t('session_unverified')} className={TEXT_BUTTON}>{ui('reconnect')}</button>
       )}
-      {session.status !== 'offline' && !login && (
-        <button type="button" onClick={() => signIn()} title={ui('signIn')} className={cn(TEXT_BUTTON, 'flex items-center gap-2 pl-3 max-sm:size-9 max-sm:justify-center max-sm:px-0')}>
-          <Icon name="door-open" className="size-[18px] text-muted" />
-          <span className="max-sm:sr-only">{ui('signIn')}</span>
-        </button>
-      )}
+      {session.status !== 'offline' && !login && <SignInButton />}
       <button
         type="button"
         popoverTarget={MENU_ID}
