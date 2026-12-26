@@ -6,6 +6,7 @@ import { signIn } from '../session'
 import { useShownSites } from '../site'
 import { isTv } from '../tv/remote'
 import { Icon } from './Icon'
+import { SharedLayoutBg } from './SharedLayoutBg'
 import { SiteIcon } from './SiteMark'
 
 const SITES = [
@@ -68,12 +69,14 @@ function SiteChoice() {
     >
       <div style={size ?? undefined} className="t-morph bg-surface shadow-field group-data-[open=true]/morph:shadow-float group-data-[open=true]/morph:ring-1 group-data-[open=true]/morph:ring-line group-has-[.t-morph-plus:hover]/morph:bg-raised">
         <div ref={menu} role="group" aria-label={ui('signIn')} inert={!isOpen} className="t-morph-menu w-40 p-1.5">
-          {SITES.map(({ site, name, enter }) => (
-            <button key={site} type="button" onClick={() => { setSize(null); enter() }} className="flex h-10 w-full items-center gap-3 rounded-lg px-2.5 text-left text-sm font-medium hover:bg-raised">
-              <span data-site={site} className="site-badge grid size-6 shrink-0 place-items-center rounded-full"><SiteIcon site={site} className="size-3.5" /></span>
-              {name}
-            </button>
-          ))}
+          <SharedLayoutBg>
+            {SITES.map(({ site, name, enter }) => (
+              <button key={site} type="button" onClick={() => { setSize(null); enter() }} className="flex h-10 w-full items-center gap-3 rounded-lg px-2.5 text-left text-sm font-medium">
+                <span data-site={site} className="site-badge grid size-6 shrink-0 place-items-center rounded-full"><SiteIcon site={site} className="size-3.5" /></span>
+                {name}
+              </button>
+            ))}
+          </SharedLayoutBg>
         </div>
       </div>
       <button
