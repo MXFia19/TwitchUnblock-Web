@@ -199,6 +199,9 @@ export default {
                 // Session web de l'app iPhone envoyée à l'app TV LG, chiffrée
                 // de bout en bout (QR code de la TV) : dépôt et relève.
                 case '/api/pair': return await handlePair(url, request, env);
+                // Connexion du site à un compte Kick : la partie qui demande la clé
+                // secrète de l'application.
+                case '/api/kick': return await handleKick(request, env);
 
                 // Outils d'administration (compte du propriétaire uniquement)
                 case '/api/admin/me': return await handleAdminMe(request);
@@ -1753,6 +1756,51 @@ async function handleSpade(request) {
     // Rien à lire dans la réponse : seul son code compte.
     res.body?.cancel().catch(() => {});
     return jsonResponse({ ok: true, status: res.status });
+}
+
+// ── Compte Kick (/api/kick) ───────────────────────────────────────────────
+// Kick demande la clé secrète de l'application pour échanger le code de
+// connexion, renouveler un jeton ou le révoquer : elle ne quitte pas le
+// Worker. Rien n'est gardé ici ; le profil et les messages vont du navigateur
+// à Kick sans passer par nous. Sans KICK_CLIENT_ID et KICK_CLIENT_SECRET, la
+// route n'existe pas.
+//   POST /api/kick  {"code","verifier","redirectUri"} | {"refresh"} | {"revoke"}
+const KICK_OAUTH = 'https://id.kick.com/oauth';
+const KICK_BODY_MAX = 8192;
+const KICK_POSTS_PER_MINUTE = 20;
+const kickPosts = new Map();   // adresse → { n, until } (mémoire de l'instance)
+
+async function handleKick(request, env) {
+    const id = env.KICK_CLIENT_ID, secret = env.KICK_CLIENT_SECRET;
+    if (!id || !secret) return new Response("Not Found", { status: 404, headers: RESPONSE_HEADERS });
+    if (request.method !== 'POST') return pairJson({ error: 'Méthode non autorisée' }, 405);
+    if (overLimit(kickPosts, clientKey(request), KICK_POSTS_PER_MINUTE, 60 * 1000)) {
+        return pairJson({ error: 'Trop de requêtes, réessaie dans une minute' }, 429);
+    }
+    if (Number(request.headers.get('Content-Length')) > KICK_BODY_MAX) return pairJson({ error: 'Données invalides' }, 413);
+    const text = await request.text().catch(() => '');
+    if (text.length > KICK_BODY_MAX) return pairJson({ error: 'Données invalides' }, 413);
+    let asked = null;
+    try { asked = JSON.parse(text); } catch (e) { /* refusé plus bas */ }
+    const has = (...keys) => keys.every((k) => typeof asked?.[k] === 'string' && asked[k]);
+    const form = has('code', 'verifier', 'redirectUri')
+        ? { grant_type: 'authorization_code', code: asked.code, code_verifier: asked.verifier, redirect_uri: asked.redirectUri }
+        : has('refresh') ? { grant_type: 'refresh_token', refresh_token: asked.refresh }
+        : has('revoke') ? { token: asked.revoke, token_type_hint: 'refresh_token' } : null;
+    if (!form) return pairJson({ error: 'Données invalides' }, 400);
+    const isRevoke = !form.grant_type;
+    const r = await fetch(`${KICK_OAUTH}/${isRevoke ? 'revoke' : 'token'}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', ...(isRevoke && { Authorization: `Basic ${btoa(`${id}:${secret}`)}` }) },
+        body: new URLSearchParams(isRevoke ? form : { ...form, client_id: id, client_secret: secret }),
+        signal: AbortSignal.timeout(10000),
+    }).catch(() => null);
+    // 4xx : code ou jeton refusé (le site oublie la session) ; le reste : Kick
+    // ne répond pas, la session est gardée.
+    if (!r?.ok) return pairJson({ error: 'Kick a refusé' }, r?.status === 400 || r?.status === 401 ? r.status : 502);
+    if (isRevoke) return pairJson({ ok: true });
+    const { access_token, refresh_token, expires_in } = await r.json();
+    return pairJson({ access_token, refresh_token, expires_in });
 }
 
 // ── Session web de l'iPhone vers l'app TV LG (/api/pair) ──────────────────
