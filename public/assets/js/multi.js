@@ -18,6 +18,9 @@ const KEY = 'tu_multi'
 /** Relances d'une tuile sans image avant de la dire hors ligne. */
 const MAX_RESTARTS = 3
 const VOD_RE = /^\d{6,20}$/
+/** a channel on Kick, whose video the page plays (hooks.getKick) */
+const KICK_RE = /^kick\/[\w-]{1,60}$/
+const cleanLogin = (raw) => (KICK_RE.test(raw) ? raw : api.cleanLogin(raw))
 
 // Déclarés avant `list = load()`, qui s'en sert à l'évaluation du module.
 /** « v:<id> » pour une VOD, le login pour un direct. */
@@ -46,7 +49,7 @@ function load() {
     return raw
       .map((x) => {
         if (VOD_RE.test(String(x?.vod ?? ''))) return vodEntry(x.vod, x)
-        const login = api.cleanLogin(x?.login)
+        const login = cleanLogin(x?.login)
         return login ? { login, name: text(x.name) || login } : null
       })
       .filter(Boolean)
@@ -87,6 +90,8 @@ export function shareUrl() {
  *  et plus), sinon une chaîne. */
 function parseInput(raw) {
   const s = String(raw ?? '').trim()
+  const kick = /kick\.com\/([\w-]{1,60})(?:[/?#]|$)/i.exec(s)?.[1]
+  if (kick) return { login: `kick/${kick.toLowerCase()}` }
   const link = /(?:videos|\/v)\/v?(\d{6,20})/.exec(s)?.[1]
   // `bare` : un nombre seul, peut-être une chaîne au nom tout en chiffres.
   const bare = link ? null : /^(\d{8,20})$/.exec(s)?.[1]
@@ -111,6 +116,7 @@ function parseInput(raw) {
  * @param {() => void} [o.onChange]  the selection changed
  * @param {(tile: { key: string, entry: object, el: HTMLElement, video: HTMLVideoElement }) => void} [o.onTile]
  *        a new tile, to draw its controls
+ * @param {(login: string) => Promise<{ links: object }>} [o.getKick]  no links when it is offline
  * @param {boolean} [o.isPage]  a page of its own: Escape does not close it
  */
 export function init(o) {
@@ -214,7 +220,7 @@ function push(entry) {
 
 /** Ajoute (ou retire, s'il y est déjà) un direct. */
 export function toggle(rawLogin, name) {
-  const login = api.cleanLogin(rawLogin)
+  const login = cleanLogin(rawLogin)
   if (!login) return
   if (has(login)) {
     remove(login)
@@ -225,7 +231,7 @@ export function toggle(rawLogin, name) {
 
 /** Ajoute sans retirer (bouton du lecteur). */
 export function add(login, name) {
-  if (has(api.cleanLogin(login))) return toast(t('multi_already'))
+  if (has(cleanLogin(login))) return toast(t('multi_already'))
   toggle(login, name)
 }
 
@@ -307,7 +313,7 @@ export function openWith(tokens) {
   const next = []
   for (const raw of tokens) {
     const m = /^v:(\d{6,20})(?:~(\d{1,7}))?$/i.exec(String(raw ?? '').trim())
-    const login = m ? null : api.cleanLogin(raw)
+    const login = m ? null : cleanLogin(raw)
     const entry = m ? (find(`v:${m[1]}`) ?? vodEntry(m[1])) : login ? (find(login) ?? { login, name: login }) : null
     if (!entry || next.some((x) => keyOf(x) === keyOf(entry))) continue
     // L'instant ne vaut que pour une tuile à créer (pas celle qui joue déjà).
@@ -453,7 +459,8 @@ async function startLive(tile, { avoid = null, known = null } = {}) {
   // Comme openLive : « missing », aucune source n'a de direct (404) ou nom
   // refusé (400) ; « failed », une autre erreur du Worker (5xx), qui passait
   // pour « Hors ligne » alors que la chaîne était en live.
-  const res = known ?? await api.getLive(tile.entry.login, { avoid }).catch((e) => ({ error: e?.status === 404 || e?.status === 400 ? 'missing' : e?.status ? 'failed' : 'network' }))
+  const isKick = KICK_RE.test(tile.entry.login)
+  const res = known ?? await (isKick ? hooks.getKick(tile.entry.login) : api.getLive(tile.entry.login, { avoid })).catch((e) => ({ error: e?.status === 404 || e?.status === 400 ? 'missing' : e?.status ? 'failed' : 'network' }))
   if (tile.token !== token) return
   const links = res?.links
   if (!links || res.error || !Object.keys(links).length) {
@@ -475,6 +482,7 @@ async function startLive(tile, { avoid = null, known = null } = {}) {
     setState(tile, null)
   }
   v.onwaiting = () => { if (tile.token === token) setState(tile, 'loading') }
+  if (isKick) return play(tile)
 
   const Hls = await loadHls()
   if (tile.token !== token) return

@@ -4,14 +4,16 @@ import * as multi from '../../../public/assets/js/multi.js'
 import { OfflineArt } from '../components/OfflineArt'
 import { rememberVideo, savedProgress, saveProgress } from '../engine'
 import { subscribeLang, t } from '../i18n'
+import { isKick } from '../kick'
 import { blurIn } from '../lib/blurIn'
 import { iconSwap } from '../lib/iconSwap'
+import { playKick } from '../player/kick-video'
 import { clearMedia, showMedia } from '../player/media-keys'
 import { navigate, PATHS, replaceUrl } from '../router'
 import { countPlay } from '../usage'
 import { countWatching } from '../watch-time'
 import { tileControls, type EngineTile } from './tile-controls'
-import { tileHeader, type TileOwner } from './tile-header'
+import { askKick, tileHeader, type TileOwner } from './tile-header'
 
 export const MAX_TILES = multi.MULTI_MAX as number
 
@@ -104,12 +106,23 @@ export function startMulti() {
     onTile: (tile: EngineTile & { entry: Entry }) => {
       videos.set(tile.key, tile.video)
       tileControls(tile)
+      const login = tile.entry.login ?? ''
+      if (isKick(login)) {
+        tile.el.querySelector('.player')!.classList.add('is-kick')
+        playKick(tile.video, login.slice(5), tile.el.querySelector<HTMLElement>('.p-mute')!)
+      }
       void tileHeader(tile.el, tile.entry, ({ name, avatar }, title) => {
         owners.set(tile.key, { name, avatar, title })
         refresh()
       })
     },
     onState: drawOffline,
+    getKick: async (login: string) => {
+      const channel = await askKick(login)
+      const video = videos.get(login)
+      if (video && channel?.stream) video.poster = channel.stream.thumb
+      return { links: channel?.stream ? { live: login } : {} }
+    },
     onList: () => { dress(); glide() },
     onUrl: (path: string | null) => replaceUrl(path ?? PATHS.multi()),
     onWatch: (e: Entry, at: number | null) => navigate(e.vod ? PATHS.video(e.vod, '', at ?? 0) : PATHS.channel(e.login ?? '')),

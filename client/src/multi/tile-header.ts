@@ -1,7 +1,12 @@
 import { getChannelInfo, getVideoInfo, knownChannel } from '../engine'
+import { getKickChannel, isKick } from '../kick'
 import { initial } from '../lib/format'
+import { ask } from '../lib/keep'
 
 export type TileOwner = { name: string; avatar: string }
+/** the tile, its header and its chat ask at the same time */
+export const askKick = (login: string) => ask(`multi:${login}`, () => getKickChannel(login.slice(5)))
+
 type Entry = { vod?: string; login?: string; channel?: string; name: string }
 
 /** calls onOwner with what is already known, then with the rest */
@@ -22,7 +27,7 @@ export async function tileHeader(el: HTMLElement, entry: Entry, onOwner: (owner:
     if (video) draw(video.channel, video.title)
     return
   }
-  const channel = await getChannelInfo(login).catch(() => null)
+  const channel = await (isKick(login) ? askKick(login) : getChannelInfo(login)).catch(() => null)
   if (channel) draw(channel, channel.stream?.title)
 }
 

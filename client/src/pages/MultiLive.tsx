@@ -1,11 +1,13 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { followSession, mountChat } from '../chat/engine-chat'
+import { openKickChat } from '../chat/kick-chat'
 import { ADD_ID } from '../components/AddVideos'
 import { ChatPanel } from '../components/ChatPanel'
 import { MosaicArt } from '../components/MosaicArt'
 import { MultiBar } from '../components/MultiBar'
 import { getChannelInfo, getVideoInfo, playerPrefs, type Channel } from '../engine'
 import { ui } from '../i18n'
+import { isKick } from '../kick'
 import { cn } from '../lib/cn'
 import { glide, WIDE } from '../lib/glide'
 import type { Async } from '../lib/useAsync'
@@ -13,6 +15,7 @@ import { useTheatre } from '../lib/useTheatre'
 import { ChatTabs } from '../multi/ChatTabs'
 import { mountMulti, onTileTime, showMulti, tilePosition, useMulti, type Tile } from '../multi/engine-multi'
 import '../multi/multi.css'
+import { askKick } from '../multi/tile-header'
 import { navigate, PATHS } from '../router'
 
 type Props = {
@@ -100,6 +103,12 @@ function mountTileChat(host: HTMLElement, { key, vod, login }: Omit<Tile, 'name'
   const stopSession = followSession(chat)
   const stopTime = onTileTime((k, seconds) => { if (k === key) chat.tick(seconds) })
   const open = async () => {
+    if (isKick(login)) {
+      chat.refreshComposer()
+      const channel = await askKick(login).catch(() => null)
+      if (isCurrent && channel) openKickChat(chat, channel)
+      return
+    }
     const channel = vod ? (await getVideoInfo(vod, login).catch(() => null))?.channel : await getChannelInfo(login).catch(() => null)
     if (!isCurrent) return
     if (vod) chat.openVod({ videoId: vod, channelId: channel?.id ?? '', channelLogin: channel?.login ?? login, startAt: tilePosition({ key, vod, login, name: '' }) })
