@@ -1,19 +1,18 @@
 import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { getLiveStreams, getTopCategories, searchCategories, searchChannels, type Category, type ChannelHit } from '../engine'
+import { getLiveStreams, getTopCategories, searchCategories, type Category } from '../engine'
 import { t, ui } from '../i18n'
 import { cn } from '../lib/cn'
-import { searchKick, type KickHit } from '../kick'
-import { inTurns } from '../lib/inTurns'
 import { askOnce } from '../lib/keep'
 import { pastedPath } from '../lib/pastedPath'
 import { popoverDropdown, resizeToContent } from '../lib/surface'
 import { useAsync } from '../lib/useAsync'
-import { useViewers } from '../lib/viewers'
 import { hasTag, useHiddenCategories, useHiddenChannels, useHiddenTags } from '../lists'
 import { navigate, PATHS } from '../router'
+import { searchBoth, type Hit } from '../search'
 import { useKickOn } from '../site'
 import { isTv } from '../tv/remote'
 import { Avatar } from './Avatar'
+import { HitStatus } from './HitStatus'
 import { Icon } from './Icon'
 import { SharedLayoutBg } from './SharedLayoutBg'
 import { SiteBadge } from './SiteMark'
@@ -22,14 +21,11 @@ import { Viewers } from './Viewers'
 
 const RESULTS_ID = 'search-results'
 // so the categories show below without scrolling
-const MAX_CHANNELS = 7
 const MAX_CATEGORIES = 5
 const MAX_POPULAR = 5
 const MIN_WIDTH_PX = 360
 const MARGIN_PX = 16
 const WARM_MS = 1000
-// a slow answer from Kick does not hold Twitch's
-const KICK_WAIT_MS = 800
 
 // the same names the browse pages use
 const LIVES_KEY = 'live:VIEWER_COUNT'
@@ -42,16 +38,7 @@ function warm() {
   askOnce(CATEGORIES_KEY, loadCategories).catch(() => {})
 }
 
-type Hit = ChannelHit | KickHit
 type Results = { q: string; channels: Hit[]; categories: Category[] } | null
-
-const isLive = (c: Hit) => c.viewers != null || ('isLive' in c && c.isLive)
-
-/** one from each site in turn, after the exact name: live, then offline */
-function mixed(q: string, twitch: ChannelHit[], kick: KickHit[]) {
-  const rank = (c: Hit) => (c.name.toLowerCase() !== q.toLowerCase() ? 2 : isLive(c) ? 0 : 1)
-  return inTurns(twitch, kick).toSorted((a, b) => rank(a) - rank(b)).slice(0, MAX_CHANNELS)
-}
 
 export function SearchBox() {
   const isKickShown = useKickOn()
@@ -78,17 +65,13 @@ export function SearchBox() {
   useEffect(() => {
     if (query.length < 2 || pasted) return
     let isCurrent = true
-    const timer = setTimeout(() => {
-      const kick = isKickShown ? searchKick(query).catch(() => []) : Promise.resolve([])
-      const soon = Promise.race([kick, new Promise<KickHit[]>((done) => { setTimeout(done, KICK_WAIT_MS, []) })])
-      Promise.all([searchChannels(query).catch(() => []), searchCategories(query).catch(() => [])])
-        .then(async ([twitch, categories]) => {
-          const onKick = await (twitch.length || categories.length ? soon : kick)
-          if (!isCurrent) return
-          setResults({ q: query, channels: mixed(query, twitch, onKick), categories })
-          // at the end, or the list would move under the pointer
-          void kick.then((late) => { if (isCurrent && late !== onKick) setResults({ q: query, channels: [...twitch, ...late], categories }) })
-        })
+    const timer = setTimeout(async () => {
+      const inCategories = searchCategories(query).catch(() => [])
+      const [{ channels, late }, categories] = await Promise.all([searchBoth(query, isKickShown, inCategories), inCategories])
+      if (!isCurrent) return
+      setResults({ q: query, channels, categories })
+      const all = await late
+      if (isCurrent && all) setResults({ q: query, channels: all, categories })
     }, 250)
     return () => { isCurrent = false; clearTimeout(timer) }
   }, [query, pasted, isKickShown])
@@ -270,7 +253,7 @@ function Lists({ channels, categories, isStale, onPick }: ListsProps) {
                     <SiteBadge login={c.login} className="ring-surface" />
                   </span>
                   <span className="min-w-0 flex-1 truncate">{c.name}</span>
-                  <Status channel={c} />
+                  <HitStatus channel={c} />
                 </ResultLink>
               </li>
             ))}
@@ -293,15 +276,6 @@ function Lists({ channels, categories, isStale, onPick }: ListsProps) {
       <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-4 bg-surface [-webkit-mask-image:linear-gradient(to_top,black,transparent)]" />
     </div>
   )
-}
-
-function Status({ channel: c }: { channel: Hit }) {
-  if (c.viewers != null) return <LiveViewers login={c.login} viewers={c.viewers} />
-  return <span className={cn('shrink-0 text-xs', isLive(c) ? 'font-medium text-live-hi' : 'text-muted')}>{t(isLive(c) ? 'live_now' : 'offline')}</span>
-}
-
-function LiveViewers({ login, viewers }: { login: string; viewers: number }) {
-  return <Viewers value={useViewers(login, viewers)} className="shrink-0 text-muted" />
 }
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
