@@ -30,6 +30,7 @@ const WATCH_MAX = 300
 export const DEFAULT_PREFS = {
   lang: null,
   topLang: null,
+  catLang: null,     // langue des directs dans Explorer et dans les catégories ; null = toutes
   homeList: false,   // accueil en liste (façon Twitch) plutôt qu'en grille
   followRail: true, // colonne des chaînes suivies à gauche (écran de 1200 px ou plus) ; false : fermée
   followRailMini: false, // cette colonne réduite aux photos de profil

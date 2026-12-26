@@ -5,6 +5,7 @@ import { connect, wasHere } from './connect'
 import { getTopStreams, playerPrefs, subscribePrefs, type Channel, type Stream } from './engine'
 import { lang } from './i18n'
 import { getKickTop, getKickTopOf, kickLogin } from './kick'
+import { englishName } from './lib/format'
 import { askOnce, keep, recall } from './lib/keep'
 import { moveItems } from './lib/moveItems'
 import { useAsync, type Async } from './lib/useAsync'
@@ -77,10 +78,9 @@ export function useRecs(followed: Async<Channel[]>, login: string | null, isShow
 
 const KICK_ROWS = 5
 const KICK_ONLY_ROWS = 12
-const inEnglish = new Intl.DisplayNames(['en'], { type: 'language' })
 export const kickTopKey = (language: string) => `recs:kick:${language}`
-export const loadKickTop = (language: string) => getKickTop(inEnglish.of(language) ?? '')
-export const loadKickTopOf = (slug: string, language: string) => askOnce(`recs:kick:${language}:${slug}`, () => getKickTopOf(slug, inEnglish.of(language) ?? ''))
+export const loadKickTop = (language: string) => getKickTop(englishName(language))
+export const loadKickTopOf = (slug: string, language: string) => askOnce(`recs:kick:${language}:${slug}`, () => getKickTopOf(slug, englishName(language)))
 
 /** Kick recommends nothing without an account: its most watched, in the language first */
 export function useKickForYou(isShown: boolean): Stream[] {

@@ -6,6 +6,7 @@ import { SITE_VERSION } from '../../public/assets/js/usage.js'
 import { applyChatPrefs } from './chat/engine-chat'
 import { addFollows, followedLogins, playerPrefs } from './engine'
 import { changeLang } from './i18n'
+import { validLanguage } from './lib/languages'
 import { mergeHidden, mergePins } from './lib/mergeLists'
 import { saveFile } from './lib/saveFile'
 import { FOLLOW_SORTS } from './lib/sortFollowed'
@@ -43,6 +44,7 @@ export const SETTINGS: typeof SHARED = {
   showRecommendations: bool,
   sidebarTime: bool,
   miniPlayer: bool,
+  catLang: (v) => (v === null ? null : validLanguage(v) ?? undefined),
   showTwitch: bool,
   showKick: bool,
   followingHome: bool,

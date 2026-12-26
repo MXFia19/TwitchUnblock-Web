@@ -19,8 +19,8 @@ export async function getTopStreams(language: string | null): Promise<Stream[]> 
   return page.items ?? []
 }
 
-export async function getLiveStreams(sort: StreamSort, cursor: unknown = null): Promise<Page<Stream>> {
-  const page = (await api.getTopStreams(null, cursor as null, [], sort)) as { items?: Stream[]; cursor?: unknown }
+export async function getLiveStreams(sort: StreamSort, cursor: unknown = null, language: string | null = null): Promise<Page<Stream>> {
+  const page = (await api.getTopStreams(language as null, cursor as null, [], sort)) as { items?: Stream[]; cursor?: unknown }
   return { items: page.items ?? [], cursor: page.cursor ?? null }
 }
 

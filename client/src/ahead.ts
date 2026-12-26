@@ -7,7 +7,8 @@ import {
   type StreamSort,
 } from './engine'
 import { askOnce as get } from './lib/keep'
-import { LIVES, livesKey } from './lib/lives'
+import { liveLanguage } from './lib/languages'
+import { categoryLivesKey, LIVES, livesKey } from './lib/lives'
 import { LISTS } from './lib/useTopCategories'
 import { routeOf, siteOf, type Route } from './router'
 import { shownSites } from './site'
@@ -27,14 +28,16 @@ async function askFor(route: Route): Promise<unknown> {
       if (site === 'kick') return
       if (route.tab === 'live') {
         const sort = route.sort as StreamSort
-        return get(livesKey(site, sort), () => LIVES[site](sort, null))
+        const language = liveLanguage()
+        return get(livesKey(site, sort, language), () => LIVES[site](sort, null, language))
       }
       const [key, load] = Object.entries(LISTS[site])[0]
       return route.sort === 'VIEWER_COUNT' && get(key, () => load(null))
     }
     case 'category': {
       const category = await get(`category:${route.slug}`, () => getCategoryBySlug(route.slug))
-      return category && get(`lives:${route.slug}`, () => getCategoryStreams(category.id, null))
+      const language = liveLanguage()
+      return category && get(categoryLivesKey(route.slug, language), () => getCategoryStreams(category.id, null, language))
     }
     case 'clips': return get(`clips:${route.login}:${route.range}`, () => getClips(route.login, route.range, null))
     case 'videos': {

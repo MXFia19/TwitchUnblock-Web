@@ -1,6 +1,7 @@
 // Kick's public data, asked from the browser and without an account
 import { useCallback, useMemo } from 'react'
 import type { About, Category, Channel, ChannelHit, Page, Stream, StreamSort } from './engine'
+import { englishName } from './lib/format'
 import { useAsync } from './lib/useAsync'
 import { useKickSaved, type KickSaved } from './lists'
 import { askOnce } from './lib/keep'
@@ -115,17 +116,33 @@ const cardOf = ({ channel: { id, slug, user }, ...live }: RawCard) => streamOf(
 const noteCards = (streams: Stream[]) => noteLive(streams.map((stream) => ({ login: stream.login, name: stream.name, avatar: stream.avatar, lastEnd: null, stream })))
 
 /** of one category, or of all */
-export async function getKickLives(sort: StreamSort, cursor: unknown = null, category = ''): Promise<Page<Stream>> {
-  const page = (cursor as number | null) ?? 1
+export async function getKickLives(sort: StreamSort, cursor: unknown = null, category = '', language: string | null = null): Promise<Page<Stream>> {
+  if (language) return kickLivesIn(language, sort, cursor, category)
+  const { cards, next } = await readCards(sort, (cursor as number | null) ?? 1, category)
+  const items = cards.map(cardOf)
+  noteCards(items)
+  return { items, cursor: next }
+}
+
+async function readCards(sort: StreamSort, page: number, category: string) {
   const query = new URLSearchParams({ page: `${page}`, limit: `${PER_PAGE}`, sort: sort === 'VIEWER_COUNT_ASC' ? 'asc' : 'desc' })
   if (category) query.set('subcategory', category)
   const found = await ask<RawPage<RawCard>>(`stream/livestreams/en?${query}`)
-  const items = (found?.data ?? []).map(cardOf)
-  noteCards(items)
-  return { items, cursor: found?.next_page_url ? page + 1 : null }
+  return { cards: found?.data ?? [], next: found?.next_page_url ? page + 1 : null }
 }
 
-// Kick can't be asked for one language, so its first pages are read
+const LANGUAGE_PAGES = 4
+
+// Kick can't be asked for one language, so a few pages are read and the rest left out
+async function kickLivesIn(language: string, sort: StreamSort, cursor: unknown, category: string): Promise<Page<Stream>> {
+  const from = (cursor as number | null) ?? 1
+  const pages = await Promise.all(Array.from({ length: LANGUAGE_PAGES }, (_, i) => readCards(sort, from + i, category)))
+  const name = englishName(language)
+  const items = pages.flatMap((p) => p.cards).filter((c) => c.language === name).map(cardOf)
+  noteCards(items)
+  return { items, cursor: pages.every((p) => p.next) ? from + LANGUAGE_PAGES : null }
+}
+
 const TOP_PAGES = [1, 2]
 
 /** the most watched, without 18+. `language` in English, its own go first */
