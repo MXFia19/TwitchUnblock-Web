@@ -11,8 +11,18 @@ let last: AnySite = (['kick', 'all'] as const).find((s) => s === read<string>(KE
 export const isKickOn = () => playerPrefs().prefs.showKick !== false
 export const useKickOn = () => useSyncExternalStore(subscribePrefs, isKickOn)
 
+/** never none: an old backup can bring both off */
+export function shownSites(): AnySite {
+  if (!isKickOn()) return 'twitch'
+  return playerPrefs().prefs.showTwitch === false ? 'kick' : 'all'
+}
+export const useShownSites = () => useSyncExternalStore(subscribePrefs, shownSites)
+
 /** the last one picked in Browse, where it opens again */
-export const lastSite = (): AnySite => (isKickOn() ? last : 'twitch')
+export function lastSite(): AnySite {
+  const shown = shownSites()
+  return shown === 'all' ? last : shown
+}
 
 export function rememberSite(site: AnySite) {
   last = site

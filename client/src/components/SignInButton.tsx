@@ -3,7 +3,7 @@ import { ui } from '../i18n'
 import { canConnectKick, connectKick, useKickSession } from '../kick-session'
 import { cn } from '../lib/cn'
 import { signIn } from '../session'
-import { useKickOn } from '../site'
+import { useShownSites } from '../site'
 import { isTv } from '../tv/remote'
 import { Icon } from './Icon'
 import { SiteIcon } from './SiteMark'
@@ -16,10 +16,12 @@ const SITES = [
 const BUTTON = 'press flex h-9 items-center gap-2 whitespace-nowrap rounded-full pl-3 pr-4 text-sm font-medium text-fg max-sm:size-9 max-sm:justify-center max-sm:px-0'
 
 export function SignInButton() {
-  const isKickOn = useKickOn()
+  const shown = useShownSites()
   const kick = useKickSession()
-  if (canConnectKick && isKickOn && !kick && !isTv) return <SiteChoice />
-  return <button type="button" onClick={() => signIn()} title={ui('signIn')} className={cn(BUTTON, 'bg-surface shadow-field hover:bg-raised')}><Label /></button>
+  const canKick = canConnectKick && shown !== 'twitch' && !isTv
+  if (canKick && !kick && shown === 'all') return <SiteChoice />
+  if (canKick && kick && shown === 'kick') return null
+  return <button type="button" onClick={() => (canKick && shown === 'kick' ? void connectKick() : signIn())} title={ui('signIn')} className={cn(BUTTON, 'bg-surface shadow-field hover:bg-raised')}><Label /></button>
 }
 
 function Label() {

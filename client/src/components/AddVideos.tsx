@@ -6,7 +6,7 @@ import { popoverDropdown, resizeToContent } from '../lib/surface'
 import type { Async } from '../lib/useAsync'
 import { addToMulti, toggleChannel, useMulti } from '../multi/engine-multi'
 import { searchBoth, type Hit } from '../search'
-import { useKickOn } from '../site'
+import { useShownSites } from '../site'
 import { Avatar } from './Avatar'
 import { HitStatus } from './HitStatus'
 import { Icon } from './Icon'
@@ -18,7 +18,7 @@ export const ADD_ID = 'multi-add'
 type Props = { followed: Async<Channel[]>; hasButton: boolean }
 
 export function AddVideos({ followed, hasButton }: Props) {
-  const isKickShown = useKickOn()
+  const sites = useShownSites()
   const [q, setQ] = useState('')
   const [found, setFound] = useState<{ q: string; channels: Hit[] }>({ q: '', channels: [] })
   const { tiles } = useMulti()
@@ -31,14 +31,14 @@ export function AddVideos({ followed, hasButton }: Props) {
     if (!isName) return
     let isCurrent = true
     const timer = setTimeout(async () => {
-      const { channels, late } = await searchBoth(query, isKickShown)
+      const { channels, late } = await searchBoth(query, sites)
       if (!isCurrent) return
       setFound({ q: query, channels })
       const all = await late
       if (isCurrent && all) setFound({ q: query, channels: all })
     }, 250)
     return () => { isCurrent = false; clearTimeout(timer) }
-  }, [query, isName, isKickShown])
+  }, [query, isName, sites])
 
   // the button that opened it changes with the first video, and a full page has none
   const isFull = tiles.length > 0 && !hasButton

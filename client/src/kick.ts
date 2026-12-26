@@ -3,6 +3,7 @@ import { useCallback, useMemo } from 'react'
 import type { About, Category, Channel, ChannelHit, Page, Stream, StreamSort } from './engine'
 import { useAsync } from './lib/useAsync'
 import { useKickSaved, type KickSaved } from './lists'
+import { askOnce } from './lib/keep'
 import { useKickOn } from './site'
 import { noteLive } from './twitch-lists'
 
@@ -163,9 +164,15 @@ export async function getKickCategory(slug: string): Promise<Category | null> {
 /** the search does not say how many are watching */
 export type KickHit = ChannelHit & { isLive: boolean }
 
+type RawFound = { channels?: { slug: string; isLive?: boolean; user: { username: string; profilePic?: string | null } }[]; categories?: RawCategory[] }
+
+// channels and categories come in the same answer
+const search = (q: string) => askOnce(`kick:search:${q}`, () => ask<RawFound>(`api/search?searched_word=${encodeURIComponent(q)}`))
+
+export const searchKickCategories = async (q: string) => ((await search(q))?.categories ?? []).map((c) => ({ ...categoryOf(c), viewers: c.viewers || null }))
+
 export async function searchKick(q: string): Promise<KickHit[]> {
-  type Raw = { channels?: { slug: string; isLive?: boolean; user: { username: string; profilePic?: string | null } }[] }
-  const found = await ask<Raw>(`api/search?searched_word=${encodeURIComponent(q)}`)
+  const found = await search(q)
   return (found?.channels ?? []).slice(0, MAX_HITS)
     .map((c) => ({ login: kickLogin(c.slug), name: c.user.username, avatar: c.user.profilePic ?? '', viewers: null, isLive: Boolean(c.isLive) }))
 }

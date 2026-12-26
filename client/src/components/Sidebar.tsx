@@ -12,7 +12,7 @@ import { PATHS } from '../router'
 import { useKickSaved, usePinned } from '../lists'
 import { useKickForYou, useRecs, useRecsOn } from '../recs'
 import { useSession } from '../session'
-import { useKickOn } from '../site'
+import { useShownSites } from '../site'
 import { Avatar } from './Avatar'
 import { PinButton } from './CardButtons'
 import { ChannelsArt } from './ChannelsArt'
@@ -37,8 +37,8 @@ function useNewcomer() {
   const isOut = useSession().status === 'out'
   const hasLocal = useSyncExternalStore(subscribeFollows, followedLogins).length > 0
   const hasKick = useKickSaved().length > 0
-  const isKickOn = useKickOn()
-  return isOut && !hasLocal && !(isKickOn && hasKick)
+  const shown = useShownSites()
+  return isOut && !(shown !== 'kick' && hasLocal) && !(shown !== 'twitch' && hasKick)
 }
 
 // the panel is two halves: lib/foldSidebar.ts slides the right one
@@ -146,11 +146,12 @@ function SkeletonRows() {
 
 const SidebarBody = memo(function SidebarBody({ channels, twitch, hasKickFailed, login, isNewcomer }: Pick<Props, 'channels' | 'twitch' | 'hasKickFailed' | 'login'> & { isNewcomer: boolean }) {
   useLang()
+  const isTwitchShown = useShownSites() !== 'kick'
   if (channels.status === 'loading') return null
   if (channels.status === 'error') {
     return <Note>{ui('loadFailed')}</Note>
   }
-  const hasFailed = hasKickFailed || twitch.status === 'error'
+  const hasFailed = hasKickFailed || (isTwitchShown && twitch.status === 'error')
   if (!channels.data.length) {
     return (
       <>

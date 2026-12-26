@@ -1,6 +1,6 @@
 import { isKick } from '../kick'
 import { cn } from '../lib/cn'
-import { useKickOn, type Site } from '../site'
+import { useShownSites, type Site } from '../site'
 import { socialIcon } from '../socialIcons'
 
 const SITES = {
@@ -15,7 +15,7 @@ export function SiteIcon({ site, className }: { site: Site; className?: string }
 /** on a photo, where both sites are mixed */
 export function SiteBadge({ login, className }: { login: string; className?: string }) {
   const site = isKick(login) ? 'kick' : 'twitch'
-  if (!useKickOn()) return null
+  if (useShownSites() !== 'all') return null
   return (
     <span data-site={site} className={cn('site-badge absolute -bottom-1 -right-1 grid size-4 place-items-center rounded-full ring-2 ring-bg', className)}>
       <SiteIcon site={site} className="size-2.5" />

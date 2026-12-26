@@ -15,7 +15,7 @@ import { usePages } from '../lib/usePages'
 import { useTopCategories } from '../lib/useTopCategories'
 import { useHiddenCategories, useVisibleStreams } from '../lists'
 import { PATHS, replaceUrl, sortsOf, type ExploreRoute, type Sort } from '../router'
-import { rememberSite, useKickOn, type AnySite } from '../site'
+import { rememberSite, useShownSites, type AnySite } from '../site'
 
 type Props = { route: ExploreRoute; followed: Async<Channel[]> }
 
@@ -27,9 +27,11 @@ const sortOption = (id: Sort): SortOption<Sort> => ({
 } as const)[id]
 
 export function Explore({ route, followed }: Props) {
-  const { tab, sort } = route
-  const isKickShown = useKickOn()
-  const site = isKickShown ? route.site : 'twitch'
+  const { tab } = route
+  const shown = useShownSites()
+  const site = shown === 'all' ? route.site : shown
+  const sorts = sortsOf(tab, site)
+  const sort = sorts.includes(route.sort) ? route.sort : sorts[0]
   const pathOf = tab === 'live' ? PATHS.live : PATHS.categories
   const pickSite = (next: AnySite) => {
     rememberSite(next)
@@ -46,12 +48,12 @@ export function Explore({ route, followed }: Props) {
         <h1 className="text-2xl font-medium max-md:sr-only @max-md:sr-only">{ui('explore')}</h1>
         {/* wide enough to push the switch to its own row */}
         <div className="min-w-0 flex-1 @max-[56rem]:basis-1/2"><Tabs tabs={tabs} label={ui('explore')} /></div>
-        {isKickShown && (
+        {shown === 'all' && (
           <div className="w-64 shrink-0 @max-[56rem]:order-1 @max-md:w-full">
             <SitePills name="explore-site" ids={['all', 'twitch', 'kick']} value={site} onPick={pickSite} />
           </div>
         )}
-        <SortButton options={sortsOf(tab, site).map(sortOption)} value={sort} onPick={(next) => replaceUrl(pathOf(next, site))} />
+        <SortButton options={sorts.map(sortOption)} value={sort} onPick={(next) => replaceUrl(pathOf(next, site))} />
       </div>
       {tab === 'live'
         ? <LiveChannels key={`${site}:${sort}`} site={site} sort={sort as StreamSort} followed={followed} />

@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { playerPrefs, subscribePrefs } from './engine'
 import { crossfade } from './lib/crossfade'
 import { routeOf, siteOf, subscribeRoute } from './router'
-import { isKickOn } from './site'
+import { shownSites } from './site'
 
 /** names in i18n.js (accent_…, bg_…), colors in themes.css */
 export const ACCENTS = ['twitch', 'blue', 'green', 'pink', 'orange', 'red', 'teal'] as const
@@ -22,7 +22,10 @@ function shownBackground() {
 }
 
 // the default color is the one of the site on screen
-const siteAccent = () => (isKickOn() && siteOf(routeOf(new URL(location.href))) === 'kick' ? 'kick' : 'twitch')
+const siteAccent = () => {
+  const shown = shownSites()
+  return shown === 'all' ? siteOf(routeOf(new URL(location.href))) : shown
+}
 const shownAccent = () => {
   const picked = accent()
   return picked === 'twitch' ? siteAccent() : picked

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { getLiveStreams, getTopCategories, searchCategories, type Category } from '../engine'
 import { t, ui } from '../i18n'
+import { getKickCategories, getKickLives, isKick, searchKickCategories } from '../kick'
 import { cn } from '../lib/cn'
 import { askOnce } from '../lib/keep'
 import { pastedPath } from '../lib/pastedPath'
@@ -9,7 +10,7 @@ import { useAsync } from '../lib/useAsync'
 import { hasTag, useHiddenCategories, useHiddenChannels, useHiddenTags } from '../lists'
 import { navigate, PATHS } from '../router'
 import { searchBoth, type Hit } from '../search'
-import { useKickOn } from '../site'
+import { shownSites, useShownSites, type AnySite } from '../site'
 import { isTv } from '../tv/remote'
 import { Avatar } from './Avatar'
 import { HitStatus } from './HitStatus'
@@ -28,20 +29,30 @@ const MARGIN_PX = 16
 const WARM_MS = 1000
 
 // the same names the browse pages use
-const LIVES_KEY = 'live:VIEWER_COUNT'
-const CATEGORIES_KEY = 'categories'
-const loadLives = () => getLiveStreams('VIEWER_COUNT')
-const loadCategories = () => getTopCategories()
+const TWITCH = {
+  livesKey: 'live:VIEWER_COUNT',
+  loadLives: () => getLiveStreams('VIEWER_COUNT'),
+  categoriesKey: 'categories',
+  loadCategories: () => getTopCategories(),
+}
+const KICK: typeof TWITCH = {
+  livesKey: 'kick:live:VIEWER_COUNT',
+  loadLives: () => getKickLives('VIEWER_COUNT'),
+  categoriesKey: 'kick:categories',
+  loadCategories: () => getKickCategories(),
+}
+const popularOf = (sites: AnySite) => (sites === 'kick' ? KICK : TWITCH)
 
 function warm() {
-  askOnce(LIVES_KEY, loadLives).catch(() => {})
-  askOnce(CATEGORIES_KEY, loadCategories).catch(() => {})
+  const { livesKey, loadLives, categoriesKey, loadCategories } = popularOf(shownSites())
+  askOnce(livesKey, loadLives).catch(() => {})
+  askOnce(categoriesKey, loadCategories).catch(() => {})
 }
 
 type Results = { q: string; channels: Hit[]; categories: Category[] } | null
 
 export function SearchBox() {
-  const isKickShown = useKickOn()
+  const sites = useShownSites()
   const [q, setQ] = useState('')
   const [results, setResults] = useState<Results>(null)
   const box = useRef<HTMLLabelElement>(null)
@@ -66,15 +77,15 @@ export function SearchBox() {
     if (query.length < 2 || pasted) return
     let isCurrent = true
     const timer = setTimeout(async () => {
-      const inCategories = searchCategories(query).catch(() => [])
-      const [{ channels, late }, categories] = await Promise.all([searchBoth(query, isKickShown, inCategories), inCategories])
+      const inCategories = (sites === 'kick' ? searchKickCategories : searchCategories)(query).catch(() => [])
+      const [{ channels, late }, categories] = await Promise.all([searchBoth(query, sites, inCategories), inCategories])
       if (!isCurrent) return
       setResults({ q: query, channels, categories })
       const all = await late
       if (isCurrent && all) setResults({ q: query, channels: all, categories })
     }, 250)
     return () => { isCurrent = false; clearTimeout(timer) }
-  }, [query, pasted, isKickShown])
+  }, [query, pasted, sites])
 
   const open = () => {
     const el = pop.current
@@ -182,7 +193,7 @@ export function SearchBox() {
       >
         <div ref={resizeToContent} className="t-resize overflow-hidden">
           <div aria-busy={isStale}>
-            {isPopular ? <Popular isOpen={isOpen} onPick={pick} /> : pasted ? <PastedLink href={pasted} onPick={pick} /> : <SearchResults results={results} isStale={isStale} onPick={pick} />}
+            {isPopular ? <Popular key={popularOf(sites).livesKey} sites={sites} isOpen={isOpen} onPick={pick} /> : pasted ? <PastedLink href={pasted} onPick={pick} /> : <SearchResults results={results} isStale={isStale} onPick={pick} />}
           </div>
         </div>
       </div>
@@ -205,9 +216,10 @@ function PastedLink({ href, onPick }: { href: string; onPick: () => void }) {
 }
 
 /** the most watched right now, before anything is typed */
-function Popular({ isOpen, onPick }: { isOpen: boolean; onPick: () => void }) {
-  const lives = useAsync(isOpen ? loadLives : null, { key: LIVES_KEY })
-  const top = useAsync(isOpen ? loadCategories : null, { key: CATEGORIES_KEY })
+function Popular({ sites, isOpen, onPick }: { sites: AnySite; isOpen: boolean; onPick: () => void }) {
+  const { livesKey, loadLives, categoriesKey, loadCategories } = popularOf(sites)
+  const lives = useAsync(isOpen ? loadLives : null, { key: livesKey })
+  const top = useAsync(isOpen ? loadCategories : null, { key: categoriesKey })
   const channels = useHiddenChannels()
   const categories = useHiddenCategories()
   const tags = useHiddenTags()
@@ -263,7 +275,7 @@ function Lists({ channels, categories, isStale, onPick }: ListsProps) {
           <Group title={t('nav_categories')}>
             {categories.map((c) => (
               <li key={c.id}>
-                <ResultLink href={PATHS.category(c.slug)} onPick={onPick}>
+                <ResultLink href={PATHS.category(c.slug, isKick(c.id) ? 'kick' : 'twitch')} onPick={onPick}>
                   {c.box ? <img src={c.box} alt="" className="img-edge h-10 w-[30px] shrink-0 rounded object-cover" /> : <span className="h-10 w-[30px] shrink-0 rounded bg-raised" />}
                   <span className="min-w-0 flex-1 truncate">{c.name}</span>
                   {c.viewers != null && <Viewers value={c.viewers} className="shrink-0 text-muted" />}

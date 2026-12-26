@@ -2,6 +2,7 @@
 import { searchChannels, type ChannelHit } from './engine'
 import { searchKick, type KickHit } from './kick'
 import { inTurns } from './lib/inTurns'
+import type { AnySite } from './site'
 
 const MAX = 7
 // a slow answer from Kick does not hold Twitch's
@@ -20,10 +21,10 @@ function mixed(q: string, twitch: ChannelHit[], kick: KickHit[]) {
 }
 
 /** `others` is what shows beside them. `late`: all of them again when Kick was slow, or null */
-export async function searchBoth(q: string, isKickOn: boolean, others: Promise<unknown[]> = Promise.resolve([])) {
-  const kick = isKickOn ? searchKick(q).catch(() => []) : Promise.resolve([])
+export async function searchBoth(q: string, sites: AnySite, others: Promise<unknown[]> = Promise.resolve([])) {
+  const kick = sites !== 'twitch' ? searchKick(q).catch(() => []) : Promise.resolve([])
   const soon = Promise.race([kick, new Promise<KickHit[]>((done) => { setTimeout(done, KICK_WAIT_MS, []) })])
-  const [twitch, rest] = await Promise.all([searchChannels(q).catch(() => []), others])
+  const [twitch, rest] = await Promise.all([sites === 'kick' ? [] : searchChannels(q).catch(() => []), others])
   const onKick = await (twitch.length || rest.length ? soon : kick)
   return {
     channels: mixed(q, twitch, onKick),

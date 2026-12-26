@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type R
 import { icon } from '../../../public/assets/js/util.js'
 import { startPreview, stopPreview, type Stream } from '../engine'
 import { t, ui } from '../i18n'
+import { isKick } from '../kick'
 import { iconSwap } from '../lib/iconSwap'
 import { useViewers } from '../lib/viewers'
 import { PATHS } from '../router'
@@ -104,7 +105,8 @@ function useSwipe(move: (step: number) => void) {
 function usePreview(login: string, isCenter: boolean) {
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (!isCenter || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    // the preview is Twitch's own
+    if (!isCenter || isKick(login) || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const timer = setTimeout(() => startPreview(box.current, login), PREVIEW_AFTER_MS)
     return () => { clearTimeout(timer); stopPreview() }
   }, [login, isCenter])

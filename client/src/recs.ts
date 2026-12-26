@@ -9,7 +9,7 @@ import { askOnce, keep, recall } from './lib/keep'
 import { moveItems } from './lib/moveItems'
 import { useAsync, type Async } from './lib/useAsync'
 import { hasTag, useHiddenCategories, useHiddenChannels, useHiddenTags, useKickSaved } from './lists'
-import { useKickOn } from './site'
+import { useShownSites } from './site'
 
 // the engine keeps each list 5 or 10 minutes, so most checks ask nothing
 const CHECK_EVERY_MS = 60_000
@@ -39,7 +39,8 @@ const isOn = () => playerPrefs().prefs.showRecommendations !== false
 export const useRecsOn = () => useSyncExternalStore(subscribePrefs, isOn)
 
 export function useRecs(followed: Async<Channel[]>, login: string | null, isShown = true): Recs {
-  const isAsked = useRecsOn() && isShown && followed.status === 'ready'
+  const isTwitchShown = useShownSites() !== 'kick'
+  const isAsked = useRecsOn() && isTwitchShown && isShown && followed.status === 'ready'
   const [recs, setRecs] = useState<Recs>(() => ({ ...NONE, forYou: recall('recs') ?? [] }))
   useEffect(() => {
     if (!isAsked) return
@@ -75,20 +76,23 @@ export function useRecs(followed: Async<Channel[]>, login: string | null, isShow
 }
 
 const KICK_ROWS = 5
+const KICK_ONLY_ROWS = 12
 const inEnglish = new Intl.DisplayNames(['en'], { type: 'language' })
+export const kickTopKey = (language: string) => `recs:kick:${language}`
+export const loadKickTop = (language: string) => getKickTop(inEnglish.of(language) ?? '')
 
 /** Kick recommends nothing without an account: its most watched, in the language first */
 export function useKickForYou(isShown: boolean): Stream[] {
-  const isKickShown = useKickOn()
-  const isAsked = useRecsOn() && isKickShown && isShown
+  const sites = useShownSites()
+  const isAsked = useRecsOn() && sites !== 'twitch' && isShown
   const [language] = useState(() => lang().split('-')[0])
-  const key = `recs:kick:${language}`
+  const key = kickTopKey(language)
   const [top, setTop] = useState<Stream[]>(() => recall(key) ?? [])
   const shown = useRef(top)
   useEffect(() => {
     if (!isAsked) return
     let isCurrent = true
-    const read = () => askOnce(key, () => getKickTop(inEnglish.of(language) ?? '')).then((list) => {
+    const read = () => askOnce(key, () => loadKickTop(language)).then((list) => {
       if (!isCurrent || list === shown.current) return
       shown.current = list
       moveItems(() => setTop(list))
@@ -103,7 +107,7 @@ export function useKickForYou(isShown: boolean): Stream[] {
   const tags = useHiddenTags()
   if (!isAsked) return []
   const out = new Set([...followed.map((c) => kickLogin(c.slug)), ...channels.map((c) => c.login)])
-  return top.filter((s) => !out.has(s.login) && !hasTag(s, tags)).slice(0, KICK_ROWS)
+  return top.filter((s) => !out.has(s.login) && !hasTag(s, tags)).slice(0, sites === 'kick' ? KICK_ONLY_ROWS : KICK_ROWS)
 }
 
 /** Twitch recommends 10 at most, so the most watched in the language fill the rows */

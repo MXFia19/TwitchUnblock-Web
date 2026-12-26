@@ -1,25 +1,53 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useState, type ReactNode } from 'react'
 import { getTopStreams, type Channel, type Stream } from '../engine'
 import { lang, t, ui } from '../i18n'
 import { useAsync, type Async } from '../lib/useAsync'
 import { useTopCategories } from '../lib/useTopCategories'
 import { useHiddenCategories, useVisibleStreams } from '../lists'
+import { kickTopKey, loadKickTop, useRecsOn } from '../recs'
 import { PATHS } from '../router'
+import { useShownSites, type Site } from '../site'
 import { CategoryGrid } from './CategoryGrid'
 import { ContinueWatching } from './ContinueWatching'
 import { HeroCarousel, HeroSkeleton } from './HeroCarousel'
-import { HomeRows } from './HomeRows'
+import { HomeRows, StreamRow } from './HomeRows'
 import { News } from './News'
 import { ScrollMask } from './ScrollMask'
 import { SkeletonReveal } from './SkeletonReveal'
 
 const MAX_LIVE_SLIDES = 20
+const MAX_KICK_SLIDES = 10
+const MAX_ROW = 12
 
-type Props = { channels: Async<Channel[]> }
+type Props = { channels: Async<Channel[]>; everywhere: Async<Channel[]> }
 
-export function Home({ channels }: Props) {
-  const categories = useTopCategories()
+export function Home({ channels, everywhere }: Props) {
+  return useShownSites() === 'kick' ? <KickHome followed={everywhere} /> : <TwitchHome channels={channels} />
+}
+
+function TwitchHome({ channels }: { channels: Async<Channel[]> }) {
   const hero = useHero(channels)
+  return (
+    <Layout site="twitch" hero={hero} below={<ContinueWatching />}>
+      <HomeRows followed={channels} above={hero.status === 'loading' ? null : hero.streams} popular={hero.popular} />
+    </Layout>
+  )
+}
+
+function KickHome({ followed }: { followed: Async<Channel[]> }) {
+  const hero = useKickHero(followed)
+  const above = new Set(hero.streams.map((s) => s.login))
+  const more = hero.popular.filter((s) => !above.has(s.login)).slice(0, MAX_ROW)
+  const hasRow = useRecsOn() && more.length > 0
+  return (
+    <Layout site="kick" hero={hero}>
+      {hasRow && <StreamRow id="liked" title={ui('likedChannels')} streams={more} />}
+    </Layout>
+  )
+}
+
+function Layout({ site, hero, below, children }: { site: Site; hero: HeroState; below?: ReactNode; children: ReactNode }) {
+  const categories = useTopCategories(false, site)
   return (
     <ScrollMask>
       <div className="mx-auto flex max-w-[1600px] flex-col gap-10 pb-16 pt-4 md:pt-6">
@@ -28,14 +56,14 @@ export function Home({ channels }: Props) {
           <SkeletonReveal isLoading={hero.status === 'loading'} skeleton={<HeroSkeleton />}>
             <Hero hero={hero} />
           </SkeletonReveal>
-          <ContinueWatching />
+          {below}
         </div>
 
-        <HomeRows followed={channels} above={hero.status === 'loading' ? null : hero.streams} popular={hero.popular} />
+        {children}
 
         <section aria-labelledby="trending-title" className="px-4 md:px-14">
           <h2 id="trending-title" className="mb-4 text-balance text-lg font-medium">{ui('trending')}</h2>
-          <CategoryGrid site="twitch" categories={categories} />
+          <CategoryGrid site={site} categories={categories} />
         </section>
       </div>
     </ScrollMask>
@@ -56,6 +84,17 @@ function useHero(channels: Async<Channel[]>): HeroState {
   const popular = useVisibleStreams(top.status === 'ready' ? top.data : [], channels).filter((s) => !hidden.some((c) => c.id === s.gameId))
   if (live.length) return { status: 'ready', streams: live.slice(0, MAX_LIVE_SLIDES), popular, isTop }
   return { status: channels.status === 'loading' ? 'loading' : top.status, streams: popular.slice(0, MAX_LIVE_SLIDES), popular, isTop }
+}
+
+function useKickHero(followed: Async<Channel[]>): HeroState {
+  const [language] = useState(() => lang().split('-')[0])
+  const load = useCallback(() => loadKickTop(language), [language])
+  const top = useAsync(load, { key: kickTopKey(language) })
+  const live = followed.status === 'ready' ? followed.data.flatMap((c) => c.stream ?? []) : []
+  const popular = useVisibleStreams(top.status === 'ready' ? top.data : [], followed)
+  const isTop = !live.length
+  const streams = isTop ? popular.slice(0, MAX_KICK_SLIDES) : live.slice(0, MAX_LIVE_SLIDES)
+  return { status: isTop && followed.status !== 'loading' ? top.status : followed.status, streams, popular, isTop }
 }
 
 function Hero({ hero: { status, streams, isTop } }: { hero: HeroState }) {

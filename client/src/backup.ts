@@ -42,6 +42,7 @@ export const SETTINGS: typeof SHARED = {
   chatImages: bool,
   showRecommendations: bool,
   sidebarTime: bool,
+  showTwitch: bool,
   showKick: bool,
   followingHome: bool,
   followSort: (v) => FOLLOW_SORTS.find((s) => s === v),

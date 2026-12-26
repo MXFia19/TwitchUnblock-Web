@@ -6,7 +6,7 @@ import { recall } from './lib/keep'
 import { getShelves } from './shelves'
 import { getTopCategories, getTopStreams } from './twitch-lists'
 
-const { prefs, token } = store as { prefs: { lang?: string; localFollows?: string[] }; token: string | null }
+const { prefs, token } = store as { prefs: { lang?: string; localFollows?: string[]; showTwitch?: boolean; showKick?: boolean }; token: string | null }
 const defaults = (window as { TU_CONFIG?: { defaultPrefs?: { lang?: string } } }).TU_CONFIG?.defaultPrefs
 
 const answers: Record<string, Promise<unknown>> = {}
@@ -21,7 +21,8 @@ const lang = initLang((prefs.lang || defaults?.lang) as string) as string
 const follows = withLocal(token ? knownFollows() : [], prefs.localFollows ?? [])
 if (follows.length) first(followedKey(follows, Boolean(token)), () => askFollowed(follows, Boolean(token)))
 
-if (location.pathname === '/' && !location.search) {
+const isTwitchOn = prefs.showTwitch !== false || prefs.showKick === false
+if (isTwitchOn && location.pathname === '/' && !location.search) {
   first(`top:${lang}`, () => getTopStreams(lang.split('-')[0]))
   first('categories', () => getTopCategories(null))
   first(`shelves:${lang}`, () => getShelves(lang))

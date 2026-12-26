@@ -35,6 +35,7 @@ import { pinnedFirst, usePinned } from './lists'
 import { followsRead } from './push'
 import { PATHS, routeOf, useHref, type Route } from './router'
 import { getSession, useSession } from './session'
+import { useShownSites } from './site'
 
 const CHANNELS_EVERY_MS = 60_000
 
@@ -76,15 +77,17 @@ export default function App() {
   const pins = usePinned()
   const sort = useFollowSort()
   const kick = useKickChannels()
+  const isKickOnly = useShownSites() === 'kick'
   const inOrder = useCallback((list: Channel[]) => pinnedFirst(sortFollowed(list, sort), pins), [sort, pins])
   const channels = useMemo(() => (loaded.status === 'ready' ? { ...loaded, data: inOrder(loaded.data) } : loaded), [loaded, inOrder])
   // only to look at: the rest of the site talks to Twitch about each channel
   const everywhere = useMemo((): Async<Channel[]> => {
+    if (isKickOnly) return kick.isLoading ? { status: 'loading' } : { status: 'ready', data: inOrder(kick.channels) }
     const mine = channels.status === 'ready' ? channels.data : []
     if (kick.isLoading && channels.status === 'ready' && !mine.length) return { status: 'loading' }
     if (!kick.channels.length || channels.status === 'loading') return channels
     return { status: 'ready', data: inOrder([...mine, ...kick.channels]) }
-  }, [channels, kick.channels, kick.isLoading, inOrder])
+  }, [channels, kick.channels, kick.isLoading, inOrder, isKickOnly])
   const route = routeOf(new URL(href, location.origin)) ?? { page: 'home' }
   const login = route.page === 'channel' || route.page === 'videos' || route.page === 'clips' || route.page === 'schedule' ? route.login : null
   const isFollowingHome = useSyncExternalStore(subscribePrefs, () => Boolean(playerPrefs().prefs.followingHome))
@@ -148,5 +151,5 @@ function Page({ route, channels, everywhere }: { route: Route; channels: Async<C
   if (route.page === 'multi') return <MultiLive videos={route.videos} followed={everywhere} />
   if (route.page === 'explore') return <Explore route={route} followed={everywhere} />
   if (route.page === 'category') return <CategoryPage slug={route.slug} site={route.site} followed={everywhere} />
-  return <Home channels={channels} />
+  return <Home channels={channels} everywhere={everywhere} />
 }

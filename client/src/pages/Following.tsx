@@ -21,7 +21,7 @@ import type { Async } from '../lib/useAsync'
 import { useKickSaved } from '../lists'
 import { useForYou } from '../recs'
 import { PATHS, replaceUrl } from '../router'
-import { useKickOn, type AnySite } from '../site'
+import { useShownSites, type AnySite } from '../site'
 
 const sorts = (): SortOption<FollowSort>[] => [
   { id: 'viewers', icon: 'users', label: ui('sortMost') },
@@ -41,10 +41,10 @@ type Props = {
 }
 
 export function Following({ site: asked, channels, twitch, kick }: Props) {
-  const isKickShown = useKickOn()
-  const site = isKickShown ? asked : 'all'
+  const shown = useShownSites()
+  const site = shown === 'all' ? asked : shown === 'kick' ? 'kick' : 'all'
   const hasKick = useKickSaved().length > 0
-  const hasFilter = isKickShown && (hasKick || site !== 'all')
+  const hasFilter = shown === 'all' && (hasKick || site !== 'all')
   const [search, setSearch] = useState('')
   const sort = useFollowSort()
   const forYou = useForYou(twitch)

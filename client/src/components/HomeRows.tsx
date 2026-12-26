@@ -50,7 +50,7 @@ function Rows(props: Props) {
   )
 }
 
-function StreamRow({ id, title, href, streams }: Shelf & { href?: string }) {
+export function StreamRow({ id, title, href, streams }: Shelf & { href?: string }) {
   return (
     <section aria-labelledby={id}>
       <Rail id={id} title={title} href={href} isMoving>
