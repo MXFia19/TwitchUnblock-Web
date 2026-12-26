@@ -15,6 +15,7 @@ import { dodgeAds } from '../player/ad-backup'
 import { mountPlayer, playerReport, type EnginePlayer } from '../player/engine-player'
 import { qualityNote } from '../player/quality-note'
 import { restoreView, rewindTo } from '../player/rewind'
+import { playNext } from '../mini'
 import { navigate, PATHS } from '../router'
 import { getSession } from '../session'
 import { followSources, isProxyFirst } from '../sources'
@@ -68,6 +69,7 @@ export function Watch({ login, followed }: Props) {
       isLoading={phase.kind === 'loading'}
       header={info && <LiveHeader info={info} followed={followed} />}
       about={phase.kind !== 'missing' && <ChannelAbout login={login} name={info?.name ?? login} />}
+      mini={info && { ...info, title: info.stream?.title }}
     />
   )
 }
@@ -207,7 +209,7 @@ function mountLive(hosts: Hosts, login: string, cb: Callbacks): () => void {
     onViewers: (viewers) => noteViewers([{ login: info.login, viewers }], true),
     onEnd: () => endLive(info),
     onRaid: (target) => { raid = target },
-    onFollow: (target) => { navigate(PATHS.channel(target)) },
+    onFollow: (target) => { playNext(PATHS.channel(target)) },
   })
 
   // nor does the chat, unless Twitch is still checking the account: it would open twice

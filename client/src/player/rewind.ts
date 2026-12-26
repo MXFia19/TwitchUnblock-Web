@@ -1,7 +1,8 @@
 // going back further than a live keeps opens the video Twitch is recording
 import type { FrameControls, Hosts } from '../components/WatchFrame'
 import type { LiveInfo } from '../engine'
-import { navigate, PATHS } from '../router'
+import { playNext } from '../mini'
+import { PATHS } from '../router'
 import type { EnginePlayer } from './engine-player'
 
 let left = { id: '', login: '' }
@@ -9,7 +10,7 @@ let view: { isFull: boolean; isChatOpen: boolean } | null = null
 
 function move(href: string, isChatOpen: boolean) {
   view = { isFull: Boolean(document.fullscreenElement), isChatOpen }
-  navigate(href)
+  playNext(href)
 }
 
 /** full screen and a closed chat last through the change of page */

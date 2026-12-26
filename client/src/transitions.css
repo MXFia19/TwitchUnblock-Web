@@ -625,9 +625,11 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
 @media (prefers-reduced-motion: reduce) { .t-soft { filter: none !important; transition: none !important; } }
 
 /* page slide (08) between channels and between a channel's pages (router.ts) */
-[data-channel-move] main { view-transition-name: channel-page; }
-[data-channel-move='within'] .channel-photo { view-transition-name: channel-photo; }
-[data-channel-move='within'] .channel-name { view-transition-name: channel-name; }
+[data-channel-move] main:not([data-mini]) { view-transition-name: channel-page; }
+[data-channel-move='within'] main:not([data-mini]) .channel-photo { view-transition-name: channel-photo; }
+[data-channel-move='within'] main:not([data-mini]) .channel-name { view-transition-name: channel-name; }
+[data-channel-move='within'] .watch-frame { view-transition-name: watch-frame; }
+::view-transition-group(watch-frame),
 ::view-transition-group(channel-photo),
 ::view-transition-group(channel-name) {
   animation-duration: var(--page-slide-dur);
@@ -638,6 +640,19 @@ div.t-fold[data-open="false"] { grid-template-rows: 0fr; }
 ::view-transition-old(channel-page) { animation: page-out var(--page-fade-dur) var(--page-fade-ease) both; }
 ::view-transition-new(channel-page) { animation: channel-page-in var(--page-slide-dur) var(--page-slide-ease) both; }
 @keyframes channel-page-in { from { opacity: 0; transform: translateY(var(--page-slide-distance)); } }
+
+/* mini player: its page stays mounted and hidden, with the chat where it was */
+[data-mini] .chat-slide { visibility: hidden; }
+/* these would take a moment to leave */
+[data-mini] :is(.chat-slide, .t-soft, .t-bell) { transition: none; }
+[data-mini] .player > :not(video, .kick-frame, .p-spinner),
+[data-mini] .watch-message > div > :not(h2) { display: none; }
+[data-mini] .watch-message { padding: 0.75rem; font-size: 0.8125rem; }
+.mini-shade { background: linear-gradient(to top, rgb(0 0 0 / 0.75), transparent 60%); }
+.mini-controls > * { transition: opacity 150ms ease-out, transform 150ms ease-out, background-color 150ms ease-out; }
+@media (hover: hover) and (pointer: fine) {
+  .watch-frame:not(:hover, :has(.mini-controls :focus-visible)) > .mini-controls > * { opacity: 0; }
+}
 
 /* theatre mode: lib/glide.ts moves the rest */
 @media (min-width: 64rem) {

@@ -12,6 +12,7 @@ import { useAsync, type Async } from '../lib/useAsync'
 import { mountPlayer, type EnginePlayer } from '../player/engine-player'
 import { leftLive, restoreView, wayBack } from '../player/rewind'
 import { flushOnPause, flushProgress, progressReady } from '../progress-sync'
+import { playNext, useMini } from '../mini'
 import { navigate, PATHS } from '../router'
 import { isTv } from '../tv/remote'
 import { countPlay } from '../usage'
@@ -42,7 +43,7 @@ export function WatchVideo({ id, login, at, collection, followed }: Props) {
   }, [queue, id, collection])
   // a new attempt mounts it all again
   const mount = useCallback(
-    (hosts: Hosts, controls: FrameControls) => mountVideo(hosts, { id, login, at }, { ...controls, setStatus, setInfo, playback: playback.current, onEnded: () => { if (next.current) navigate(next.current) } }),
+    (hosts: Hosts, controls: FrameControls) => mountVideo(hosts, { id, login, at }, { ...controls, setStatus, setInfo, playback: playback.current, onEnded: () => { if (next.current) playNext(next.current) } }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [id, login, at, attempt],
   )
@@ -60,11 +61,12 @@ export function WatchVideo({ id, login, at, collection, followed }: Props) {
   }, [info, status])
   const channel = info?.channel
   const title = info?.title || channel?.name
+  const isMini = useMini() !== null
   useEffect(() => {
-    if (!title) return
+    if (!title || isMini) return
     document.title = `${title} - TwitchUnblock`
     return () => { document.title = 'TwitchUnblock' }
-  }, [title])
+  }, [title, isMini])
   return (
     <WatchFrame
       mount={mount}
@@ -77,6 +79,7 @@ export function WatchVideo({ id, login, at, collection, followed }: Props) {
           {(channel || status === 'loading') && <ChannelAbout login={channel?.login ?? null} name={channel?.name ?? ''} />}
         </>
       )}
+      mini={channel && { ...channel, title: info.title }}
     />
   )
 }

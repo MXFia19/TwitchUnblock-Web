@@ -31,6 +31,9 @@ export type Route =
   /** `at` in seconds. `login` only for unlisted videos. `collection` can be '' */
   | { page: 'video'; id: string; login: string; at: number | null; collection: string }
 
+/** the ones with a player */
+export const WATCH_PAGES: Route['page'][] = ['channel', 'kick', 'video', 'clip', 'multi']
+
 const VIDEO_FILTERS = ['archives', 'highlights', 'collections'] as const
 export type VideoFilter = (typeof VIDEO_FILTERS)[number]
 

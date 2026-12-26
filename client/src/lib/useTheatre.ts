@@ -10,11 +10,15 @@ const storedTheatre = () => { try { return localStorage.getItem(THEATRE_KEY) ===
 
 const move = (change: () => void) => (document.fullscreenElement ? change() : glide(change))
 
-export function useTheatre() {
-  const [isTheatre, setIsTheatre] = useState(storedTheatre)
-  const change = useCallback((next: (v: boolean) => boolean) => move(() => setIsTheatre(next)), [])
+/** `isOff`: kept for when the video is back on its page */
+export function useTheatre(isOff = false) {
+  const [isPicked, setIsPicked] = useState(storedTheatre)
+  const isTheatre = isPicked && !isOff
+  const change = useCallback((next: (v: boolean) => boolean) => move(() => setIsPicked(next)), [])
   useEffect(() => {
-    try { localStorage.setItem(THEATRE_KEY, isTheatre ? '1' : '0') } catch { /* no storage */ }
+    try { localStorage.setItem(THEATRE_KEY, isPicked ? '1' : '0') } catch { /* no storage */ }
+  }, [isPicked])
+  useEffect(() => {
     if (!isTheatre) return
     document.documentElement.setAttribute('data-theatre', '')
     // capture: sees the open menu that this Esc closes instead

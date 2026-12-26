@@ -98,7 +98,9 @@ const isSpaceForControl = () => {
 
 const isInMenu = () => Boolean(document.activeElement?.closest('select, [popover]') || document.querySelector('dialog[open]'))
 
-const areKeysActive = () => active !== null && !isSpaceForControl() && !isInMenu()
+const isMini = () => Boolean(shared?.root.closest('[data-mini]'))
+
+const areKeysActive = () => active !== null && !isMini() && !isSpaceForControl() && !isInMenu()
 
 // the engine calls some of these without `?.`: they need a default
 function createShared() {
@@ -187,6 +189,15 @@ function mediaKeys(player: EnginePlayer) {
 export const frameTime = () => Math.round(Date.now() - (shared?.player.liveDelay() ?? 0) * 1000)
 
 export const isLivePlaying = () => Boolean(active && shared?.player.kind === 'live' && !shared.player.video.paused)
+
+export const isPlaying = () => Boolean(active && shared && !shared.player.video.paused)
+export const togglePlay = () => shared?.player.togglePlay()
+export function subscribePlaying(fn: () => void) {
+  const video = shared?.player.video
+  const types = ['play', 'pause', 'emptied']
+  for (const type of types) video?.addEventListener(type, fn)
+  return () => { for (const type of types) video?.removeEventListener(type, fn) }
+}
 
 export const playerReport = () => (active && shared ? shared.player.debugInfo() : null)
 export const noteHealth = () => { if (active) shared?.player.flushHealth() }

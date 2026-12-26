@@ -89,6 +89,8 @@ export const DEFAULT_PREFS = {
   showKick: true,
   // Durée du direct sous les spectateurs, dans la colonne des chaînes suivies.
   sidebarTime: true,
+  // La vidéo continue en petit dans un coin quand on quitte sa page.
+  miniPlayer: true,
   // « Reprendre les VODs » : position retenue dans chaque VOD, rangée
   // « Reprendre » de l'accueil, barre violette des vignettes. Coupé : rien
   // n'est lu ni écrit (ce qui était gardé reste, pour le jour où il revient).

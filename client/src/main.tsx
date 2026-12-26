@@ -16,6 +16,7 @@ import { startKeeping, takeFirst } from './lib/keep'
 import { adoptEngineToast } from './lib/surface'
 import { startTooltips } from './lib/tooltip'
 import { startAhead } from './ahead'
+import { startMini } from './mini'
 import { startNews } from './news'
 import { startProgressSync } from './progress-sync'
 import { openNotification, startPush } from './push'
@@ -38,6 +39,7 @@ adoptEngineToast()
 startTooltips()
 startKick()
 startRouter()
+startMini()
 startKeeping()
 takeFirst()
 startAhead()

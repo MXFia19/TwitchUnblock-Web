@@ -12,6 +12,7 @@ function visibleBox(el: Element) {
     box.top = Math.max(box.top, r.top)
     box.right = Math.min(box.right, r.right)
     box.bottom = Math.min(box.bottom, r.bottom)
+    if (getComputedStyle(p).position === 'fixed') break
   }
   return box
 }

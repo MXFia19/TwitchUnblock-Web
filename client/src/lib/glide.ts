@@ -7,7 +7,7 @@ export const WIDE = matchMedia('(min-width: 64rem)')
 const pictureOf = (r: DOMRect) => Math.min(r.width / 16, r.height / 9)
 
 function findPieces() {
-  const pieces = [...document.querySelectorAll<HTMLElement>('[data-glide], .mtile')]
+  const pieces = [...document.querySelectorAll<HTMLElement>('main:not([data-mini]) [data-glide], .mtile')]
   if (pieces.length) return pieces
   const page = document.querySelector('main')?.children ?? []
   // sticky: the fades at the page's edges (ScrollMask)
@@ -16,7 +16,7 @@ function findPieces() {
 
 type Move = { x: number; y: number; scale: number; origin: string }
 
-function wayBack(el: HTMLElement, from: DOMRect, to: DOMRect): Move {
+export function wayBack(el: HTMLElement, from: DOMRect, to: DOMRect): Move {
   if (el.matches('.watch-frame, .mtile')) {
     return { x: from.x + from.width / 2 - to.x - to.width / 2, y: from.y + from.height / 2 - to.y - to.height / 2, scale: pictureOf(from) / pictureOf(to), origin: 'center' }
   }

@@ -41,6 +41,7 @@ export function WatchKick({ slug }: { slug: string }) {
       isLoading={phase.kind === 'loading'}
       header={channel && <KickHeader channel={channel} />}
       about={channel && <PlainAbout about={channel.about} login={channel.login} name={channel.name} />}
+      mini={channel && { ...channel, title: channel.stream?.title }}
     />
   )
 }

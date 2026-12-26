@@ -33,17 +33,17 @@ import { useAsync, type Async } from './lib/useAsync'
 import { useKickChannels } from './kick'
 import { pinnedFirst, usePinned } from './lists'
 import { followsRead } from './push'
-import { PATHS, routeOf, useHref, type Route } from './router'
+import { PATHS, routeOf, useHref, WATCH_PAGES, type Route } from './router'
 import { getSession, useSession } from './session'
 import { useShownSites } from './site'
+import { cn } from './lib/cn'
+import { canShrink, useMini } from './mini'
 
 const CHANNELS_EVERY_MS = 60_000
 
 const SIDEBAR_KEY = 'unblock.sidebarCollapsed'
 
 const NAV_OF: Partial<Record<Route['page'], string>> = { home: PATHS.home, following: PATHS.following, explore: PATHS.explore, multi: PATHS.multi() }
-
-const WATCH_PAGES: Route['page'][] = ['channel', 'kick', 'video', 'clip', 'multi']
 
 async function loadFollowed(userId: string | null, local: string[], hasAccount: boolean) {
   if (!userId) {
@@ -56,6 +56,9 @@ async function loadFollowed(userId: string | null, local: string[], hasAccount: 
   if (account && getSession().token === token) rememberFollows(account)
   return askFollowed(withLocal(account ?? knownFollows(), local), true)
 }
+
+// reaches under the sidebar, so nothing is cut on its way
+const PAGE = 'min-w-0 flex-1 overflow-y-auto overflow-x-hidden md:-ms-[276px] md:ps-[276px]'
 
 export default function App() {
   // redraws every text when the language changes
@@ -96,6 +99,10 @@ export default function App() {
     return { status: 'ready', data: inOrder([...mine, ...kick.channels]) }
   }, [channels, kick.channels, kick.isLoading, inOrder, isKickOnly])
   const route = routeOf(new URL(href, location.origin)) ?? { page: 'home' }
+  const mini = useMini()
+  const isWatching = canShrink(route.page)
+  const watchedHref = isWatching ? href : mini ?? ''
+  const watched = watchedHref ? routeOf(new URL(watchedHref, location.origin)) : null
   const login = route.page === 'channel' || route.page === 'videos' || route.page === 'clips' || route.page === 'schedule' ? route.login : null
   const isFollowingHome = useSyncExternalStore(subscribePrefs, () => Boolean(playerPrefs().prefs.followingHome))
   const isFollowing = route.page === 'following' || (route.page === 'home' && isFollowingHome)
@@ -114,12 +121,21 @@ export default function App() {
       <TopBar current={nav} />
       <div className="flex min-h-0 flex-1">
         <Sidebar channels={everywhere} twitch={channels} hasKickFailed={kick.hasFailed} login={login} isCollapsed={isCollapsed} onToggle={toggleSidebar} />
-        {/* reaches under the sidebar, so nothing is cut on its way */}
-        <main key={isFollowing ? PATHS.following : pageKey(route, href)} className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden md:-ms-[276px] md:ps-[276px]">
-          {isFollowing
-            ? <Following site={route.page === 'following' ? route.site : 'all'} channels={everywhere} twitch={channels} kick={kick} />
-            : <Page route={route} channels={channels} everywhere={everywhere} />}
-        </main>
+        {!isWatching && (
+          <main key={isFollowing ? PATHS.following : pageKey(route, href)} className={PAGE}>
+            {isFollowing
+              ? <Following site={route.page === 'following' ? route.site : 'all'} channels={everywhere} twitch={channels} kick={kick} />
+              : <Page route={route} channels={channels} everywhere={everywhere} />}
+            {/* so the small video never covers the last cards */}
+            {mini && <div className="h-52 max-md:h-32" />}
+          </main>
+        )}
+        {/* always in the same place: moving a video in the page starts it again */}
+        {watched && (
+          <main key={`watch:${pageKey(watched, watchedHref)}`} data-mini={isWatching ? undefined : ''} role={isWatching ? undefined : 'complementary'} className={cn(PAGE, !isWatching && 'invisible fixed inset-0 z-30')}>
+            <Page route={watched} channels={channels} everywhere={everywhere} />
+          </main>
+        )}
       </div>
       {!WATCH_PAGES.includes(route.page) && <TabBar current={nav} />}
       <DownloadDialog />

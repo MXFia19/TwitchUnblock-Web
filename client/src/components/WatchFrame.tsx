@@ -5,9 +5,11 @@ import '../chat/chat-connect.css'
 import { cn } from '../lib/cn'
 import { glide, WIDE } from '../lib/glide'
 import { useTheatre } from '../lib/useTheatre'
+import { useMini } from '../mini'
 import '../player/player-base.css'
 import '../player/player-skin.css'
 import { ChatPanel } from './ChatPanel'
+import { MiniControls, MiniMove, type MiniInfo } from './MiniPlayer'
 import { SkeletonReveal } from './SkeletonReveal'
 import { HeaderSkeleton, WatchLoading } from './WatchParts'
 
@@ -26,15 +28,18 @@ type Props = {
   isLoading: boolean
   header: ReactNode
   about: ReactNode
+  mini?: MiniInfo | null
 }
 
-export function WatchFrame({ mount, overlay, isLoading, header, about }: Props) {
+export function WatchFrame({ mount, overlay, isLoading, header, about, mini = null }: Props) {
   const frame = useRef<HTMLDivElement>(null)
   const playerHost = useRef<HTMLDivElement>(null)
   const chatHost = useRef<HTMLElement>(null)
   const isChatOpenRef = useRef(true)
   const [isChatOpen, setIsChatOpen] = useState(true)
-  const [isTheatre, toggleTheatre] = useTheatre()
+  const miniHref = useMini()
+  const isMini = miniHref !== null
+  const [isTheatre, toggleTheatre] = useTheatre(isMini)
 
   useEffect(() => {
     if (!frame.current || !playerHost.current || !chatHost.current) return
@@ -66,13 +71,17 @@ export function WatchFrame({ mount, overlay, isLoading, header, about }: Props) 
           ref={frame}
           data-glide
           className={cn(
-            'watch-frame relative mx-auto aspect-video w-full overflow-hidden bg-black lg:max-w-[calc((100dvh-200px)*16/9)] lg:rounded-2xl',
+            'watch-frame aspect-video overflow-hidden bg-black',
+            isMini
+              ? 'visible fixed bottom-4 end-4 w-80 rounded-2xl shadow-float max-md:bottom-[calc(4.25rem+env(safe-area-inset-bottom))] max-md:end-3 max-md:w-48 max-md:rounded-xl'
+              : 'relative mx-auto w-full lg:max-w-[calc((100dvh-200px)*16/9)] lg:rounded-2xl',
             isTheatre && 'lg:aspect-auto lg:h-full lg:max-w-none lg:rounded-none',
           )}
         >
           <div ref={playerHost} className="contents" />
           <WatchLoading isLoading={isLoading} />
           {overlay}
+          {isMini && <MiniControls href={miniHref} info={mini} frame={frame} />}
         </div>
         <div className={cn(isTheatre && 'lg:hidden')}>
           {(isLoading || header) && <SkeletonReveal isLoading={!header} skeleton={<HeaderSkeleton />}>{header}</SkeletonReveal>}
@@ -80,6 +89,7 @@ export function WatchFrame({ mount, overlay, isLoading, header, about }: Props) 
           <div data-glide className={cn(isChatOpen && 'max-lg:hidden')}>{about}</div>
         </div>
       </div>
+      <MiniMove isMini={isMini} frame={frame} />
       <ChatPanel host={chatHost} isOpen={isChatOpen} isTheatre={isTheatre} />
     </div>
   )
