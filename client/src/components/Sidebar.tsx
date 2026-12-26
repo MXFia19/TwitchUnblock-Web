@@ -1,11 +1,13 @@
 import { AnimatePresence, motion, MotionConfig } from 'motion/react'
-import { memo, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { memo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { followedLogins, knownChannel, playerPrefs, subscribeFollows, subscribeKnown, subscribePrefs, type Channel, type Stream } from '../engine'
 import type { Async } from '../lib/useAsync'
 import { cn } from '../lib/cn'
 import { agoLabel, capitalize, liveFor, viewersLabel } from '../lib/format'
 import { hoverBackground } from '../lib/hoverBackground'
+import { TIMING } from '../lib/iconSwap'
 import { inTurns } from '../lib/inTurns'
+import { useSwitched } from '../lib/useSwitched'
 import { useViewers } from '../lib/viewers'
 import { t, ui, useLang } from '../i18n'
 import { PATHS } from '../router'
@@ -20,6 +22,7 @@ import { EmptyState } from './EmptyState'
 import { LiveTime } from './LiveTime'
 import { PinMark } from './PinMark'
 import { SiteBadge } from './SiteMark'
+import { SmoothRows } from './SmoothRows'
 import { Viewers } from './Viewers'
 
 type Props = {
@@ -46,6 +49,14 @@ export function Sidebar({ channels, twitch, hasKickFailed, login, isCollapsed, o
   const isLoading = channels.status === 'loading'
   const isNewcomer = useNewcomer()
   const hasRecs = useRecsOn()
+  const heading = useRef<HTMLHeadingElement>(null)
+  const area = useRef<HTMLDivElement>(null)
+  useSwitched(isNewcomer, () => heading.current?.animate([{ opacity: 0, filter: 'blur(2px)' }, {}], TIMING))
+  // the rows stay while the skeleton covers them
+  const now = { channels, twitch, isNewcomer }
+  const [last, setLast] = useState(now)
+  if (!isLoading && (last.channels !== channels || last.twitch !== twitch || last.isNewcomer !== isNewcomer)) setLast(now)
+  const shown = isLoading ? last : now
   if (isNewcomer && !hasRecs) return null
   const title = t(isNewcomer ? 'recs_for_you' : 'rail_title')
   return (
@@ -71,7 +82,7 @@ export function Sidebar({ channels, twitch, hasKickFailed, login, isCollapsed, o
         )}
       >
         <div className="relative flex h-12 shrink-0 items-center overflow-hidden">
-          <div data-still><h2 className="side-puff whitespace-nowrap pl-5 text-sm font-semibold">{title}</h2></div>
+          <div data-still><h2 ref={heading} className="side-puff whitespace-nowrap pl-5 text-sm font-semibold">{title}</h2></div>
           {/* 6 px left when collapsed, to center it over the photos */}
           <span className="absolute right-3 transition-transform duration-[var(--resize-dur)] ease-[var(--resize-ease)] motion-reduce:transition-none group-data-[collapsed=true]/side:-translate-x-1.5">
             <button
@@ -87,13 +98,15 @@ export function Sidebar({ channels, twitch, hasKickFailed, login, isCollapsed, o
           </span>
         </div>
 
-        <div data-still className={cn('t-skel is-long relative min-h-0 flex-1', !isLoading && 'is-revealed')}>
+        <div ref={area} data-still className={cn('t-skel is-long relative min-h-0 flex-1', !isLoading && 'is-revealed')}>
           <div className="pointer-events-none absolute inset-x-0 top-0 z-10 h-4 bg-panel [-webkit-mask-image:linear-gradient(to_bottom,black,transparent)]" />
           <ul aria-hidden="true" className={cn('t-skel-skeleton overflow-hidden px-2 pt-1', isLoading && 'is-pulsing')}>
             <SkeletonRows />
           </ul>
-          <ul ref={slideBackground} data-moves aria-busy={isLoading} className="t-skel-content isolate overflow-x-clip overflow-y-auto overscroll-contain px-2 pb-4 pt-1">
-            {!isLoading && <SidebarBody channels={channels} twitch={twitch} hasKickFailed={hasKickFailed} login={login} isNewcomer={isNewcomer} />}
+          <ul ref={slideBackground} data-moves aria-busy={isLoading} inert={isLoading} className="t-skel-content isolate overflow-x-clip overflow-y-auto overscroll-contain px-2 pb-4 pt-1">
+            <SmoothRows of={shown.channels} root={area}>
+              <SidebarBody {...shown} hasKickFailed={hasKickFailed} login={login} />
+            </SmoothRows>
           </ul>
           <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-4 bg-panel [-webkit-mask-image:linear-gradient(to_top,black,transparent)]" />
         </div>
@@ -156,7 +169,7 @@ const SidebarBody = memo(function SidebarBody({ channels, twitch, hasKickFailed,
     return (
       <>
         {hasFailed ? <Note>{ui('loadFailed')}</Note> : !isNewcomer && <NoChannels />}
-        <Recommended channels={twitch} login={login} isTitled={isNewcomer} />
+        <Recommended key="recs" channels={twitch} login={login} isTitled={isNewcomer} />
       </>
     )
   }
@@ -168,7 +181,7 @@ const SidebarBody = memo(function SidebarBody({ channels, twitch, hasKickFailed,
     <>
       {hasFailed && <Note>{ui('loadFailed')}</Note>}
       {channels.data.slice(0, live).map(row)}
-      <Recommended channels={twitch} login={login} />
+      <Recommended key="recs" channels={twitch} login={login} />
       {firstOffline >= 0 && <Label>{t('offline_channels')}</Label>}
       {channels.data.slice(live).map(row)}
     </>

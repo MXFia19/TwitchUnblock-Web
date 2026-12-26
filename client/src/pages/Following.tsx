@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Avatar } from '../components/Avatar'
 import { PinButton } from '../components/CardButtons'
 import { ChannelsArt } from '../components/ChannelsArt'
@@ -7,6 +7,7 @@ import { EmptyState } from '../components/EmptyState'
 import { FilterField } from '../components/FilterField'
 import { SiteBadge } from '../components/SiteMark'
 import { SitePills } from '../components/SitePills'
+import { SmoothRows } from '../components/SmoothRows'
 import { SEARCH_FROM } from '../components/NotificationsDialog'
 import { SortButton, type SortOption } from '../components/SortButton'
 import { ON_TITLE, StreamGrid } from '../components/StreamGrid'
@@ -46,6 +47,7 @@ export function Following({ site: asked, channels, twitch, kick }: Props) {
   const hasKick = useKickSaved().length > 0
   const hasFilter = shown === 'all' && (hasKick || site !== 'all')
   const [search, setSearch] = useState('')
+  const page = useRef<HTMLDivElement>(null)
   const sort = useFollowSort()
   const forYou = useForYou(twitch)
   const everyone = channels.status === 'ready' ? channels.data : []
@@ -58,7 +60,7 @@ export function Following({ site: asked, channels, twitch, kick }: Props) {
   const live = list.flatMap((c): Stream[] => (c.stream ? [c.stream] : []))
   const offline = list.filter((c) => !c.stream)
   return (
-    <div className="@container relative mx-auto flex max-w-[1600px] flex-col gap-10 px-4 pb-10 pt-4 md:px-14 md:pt-6">
+    <div ref={page} className="@container relative mx-auto flex max-w-[1600px] flex-col gap-10 px-4 pb-10 pt-4 md:px-14 md:pt-6">
       <section aria-labelledby="following-live">
         <div className="mb-6 flex min-h-10 items-center gap-3 @max-4xl:flex-wrap">
           <h1 id="following-live" className={cn('flex-1 text-balance text-2xl font-medium', hasFilter && '@max-4xl:basis-3/5')}>{t('home_followed')}</h1>
@@ -90,7 +92,7 @@ export function Following({ site: asked, channels, twitch, kick }: Props) {
           </motion.section>
         )}
       </AnimatePresence>
-      {offline.length > 0 && <OfflineList channels={offline} />}
+      <SmoothRows of={channels} root={page}>{offline.length > 0 && <OfflineList channels={offline} />}</SmoothRows>
     </div>
   )
 }
@@ -98,7 +100,7 @@ export function Following({ site: asked, channels, twitch, kick }: Props) {
 function OfflineList({ channels }: { channels: Channel[] }) {
   return (
     <section aria-labelledby="following-offline">
-      <h2 id="following-offline" className="mb-4 text-balance text-lg font-medium">{t('offline_channels')}</h2>
+      <h2 id="following-offline" className="transition-opacity duration-300 starting:opacity-0 mb-4 text-balance text-lg font-medium">{t('offline_channels')}</h2>
       <ul data-moves className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6">
         {channels.map((c) => (
           <li key={c.login} className="group/item relative">

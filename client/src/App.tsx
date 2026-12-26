@@ -78,8 +78,15 @@ export default function App() {
   const sort = useFollowSort()
   const kick = useKickChannels()
   const isKickOnly = useShownSites() === 'kick'
+  // just signed in: the empty list was the one of nobody
+  const [ofNobody, setOfNobody] = useState<Async<Channel[]> | null>(null)
+  if (!hasAccount && ofNobody !== loaded) setOfNobody(loaded)
+  const isArriving = hasAccount && ofNobody === loaded && loaded.status === 'ready' && !loaded.data.length && !kick.channels.length
   const inOrder = useCallback((list: Channel[]) => pinnedFirst(sortFollowed(list, sort), pins), [sort, pins])
-  const channels = useMemo(() => (loaded.status === 'ready' ? { ...loaded, data: inOrder(loaded.data) } : loaded), [loaded, inOrder])
+  const channels = useMemo((): Async<Channel[]> => {
+    if (isArriving) return { status: 'loading' }
+    return loaded.status === 'ready' ? { ...loaded, data: inOrder(loaded.data) } : loaded
+  }, [loaded, inOrder, isArriving])
   // only to look at: the rest of the site talks to Twitch about each channel
   const everywhere = useMemo((): Async<Channel[]> => {
     if (isKickOnly) return kick.isLoading ? { status: 'loading' } : { status: 'ready', data: inOrder(kick.channels) }
