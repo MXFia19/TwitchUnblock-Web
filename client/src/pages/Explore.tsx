@@ -41,13 +41,13 @@ export function Explore({ route, followed }: Props) {
   ]
   return (
     <div className="@container mx-auto max-w-[1600px] px-4 pb-10 pt-4 md:px-14 md:pt-6">
-      <div className="mb-6 flex items-center gap-3 @max-[820px]:flex-wrap md:gap-5">
+      <div className="mb-6 flex items-center gap-3 @max-[56rem]:flex-wrap md:gap-5">
         {/* on phones the bottom bar already says it */}
         <h1 className="text-2xl font-medium max-md:sr-only @max-md:sr-only">{ui('explore')}</h1>
         {/* wide enough to push the switch to its own row */}
-        <div className="min-w-0 flex-1 @max-[820px]:basis-1/2"><Tabs tabs={tabs} label={ui('explore')} /></div>
+        <div className="min-w-0 flex-1 @max-[56rem]:basis-1/2"><Tabs tabs={tabs} label={ui('explore')} /></div>
         {isKickShown && (
-          <div className="w-64 shrink-0 @max-[820px]:order-1 @max-md:w-full">
+          <div className="w-64 shrink-0 @max-[56rem]:order-1 @max-md:w-full">
             <SitePills name="explore-site" ids={['all', 'twitch', 'kick']} value={site} onPick={pickSite} />
           </div>
         )}
