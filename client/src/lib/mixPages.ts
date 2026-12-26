@@ -15,11 +15,15 @@ export const mixPages = <T>(loads: Load<T>[], order: (a: T, b: T) => number): Lo
   // to start, one site is enough
   if (failed.length && (cursor || failed.length === loads.length)) throw failed[0].reason
   const sides = answers.map((a): Side<T> => (a.status === 'fulfilled' ? a.value : { cursor: null, left: [], hasMore: false }))
+  // one that brought nothing does not hold the rest
+  const isEmpty = new Set(sides.filter((s) => !s.left.length))
   const items: T[] = []
+  let last: Side<T> | undefined
   // up to where one runs out: what it brings next may go first
-  while (sides.some((s) => s.left.length) && sides.every((s) => s.left.length || !s.hasMore)) {
-    const next = sides.filter((s) => s.left.length).reduce((a, b) => (order(b.left[0], a.left[0]) < 0 ? b : a))
-    items.push(next.left.shift()!)
+  while (sides.some((s) => s.left.length) && sides.every((s) => s.left.length || !s.hasMore || isEmpty.has(s))) {
+    // equal ones take turns
+    last = sides.filter((s) => s.left.length).reduce((a, b) => (order(b.left[0], a.left[0]) < (a === last ? 1 : 0) ? b : a))
+    items.push(last.left.shift()!)
   }
   return { items, cursor: sides.some((s) => s.left.length || s.hasMore) ? sides : null }
 }

@@ -138,7 +138,7 @@ const SidebarBody = memo(function SidebarBody({ channels, twitch, hasKickFailed,
     return (
       <>
         <Note>{ui(hasFailed ? 'loadFailed' : 'noFollowed')}</Note>
-        <Recommended channels={channels} twitch={twitch} login={login} />
+        <Recommended channels={twitch} login={login} />
       </>
     )
   }
@@ -150,7 +150,7 @@ const SidebarBody = memo(function SidebarBody({ channels, twitch, hasKickFailed,
     <>
       {hasFailed && <Note>{ui('loadFailed')}</Note>}
       {channels.data.slice(0, live).map(row)}
-      <Recommended channels={channels} twitch={twitch} login={login} />
+      <Recommended channels={twitch} login={login} />
       {firstOffline >= 0 && <Label>{t('offline_channels')}</Label>}
       {channels.data.slice(live).map(row)}
     </>
@@ -163,10 +163,10 @@ const subscribeWide = (fn: () => void) => {
   return () => WIDE.removeEventListener('change', fn)
 }
 
-function Recommended({ channels, twitch, login }: Pick<Props, 'channels' | 'twitch' | 'login'>) {
+function Recommended({ channels, login }: Pick<Props, 'channels' | 'login'>) {
   const isWide = useSyncExternalStore(subscribeWide, () => WIDE.matches)
-  const recs = useRecs(twitch, login, isWide)
-  const forYou = inTurns(recs.forYou, useKickForYou(channels, isWide))
+  const recs = useRecs(channels, login, isWide)
+  const forYou = inTurns(recs.forYou, useKickForYou(isWide))
   const name = useSyncExternalStore(subscribeKnown, () => knownChannel(recs.login)?.name ?? recs.login)
   return (
     <MotionConfig reducedMotion="user" transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}>

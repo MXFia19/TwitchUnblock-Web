@@ -11,7 +11,7 @@ import { useAsync } from '../lib/useAsync'
 import { useViewers } from '../lib/viewers'
 import { hasTag, useHiddenCategories, useHiddenChannels, useHiddenTags } from '../lists'
 import { navigate, PATHS } from '../router'
-import { isKickOn } from '../site'
+import { useKickOn } from '../site'
 import { isTv } from '../tv/remote'
 import { Avatar } from './Avatar'
 import { Icon } from './Icon'
@@ -54,6 +54,7 @@ function mixed(q: string, twitch: ChannelHit[], kick: KickHit[]) {
 }
 
 export function SearchBox() {
+  const isKickShown = useKickOn()
   const [q, setQ] = useState('')
   const [results, setResults] = useState<Results>(null)
   const box = useRef<HTMLLabelElement>(null)
@@ -78,7 +79,7 @@ export function SearchBox() {
     if (query.length < 2 || pasted) return
     let isCurrent = true
     const timer = setTimeout(() => {
-      const kick = isKickOn() ? searchKick(query).catch(() => []) : Promise.resolve([])
+      const kick = isKickShown ? searchKick(query).catch(() => []) : Promise.resolve([])
       const soon = Promise.race([kick, new Promise<KickHit[]>((done) => { setTimeout(done, KICK_WAIT_MS, []) })])
       Promise.all([searchChannels(query).catch(() => []), searchCategories(query).catch(() => [])])
         .then(async ([twitch, categories]) => {
@@ -90,7 +91,7 @@ export function SearchBox() {
         })
     }, 250)
     return () => { isCurrent = false; clearTimeout(timer) }
-  }, [query, pasted])
+  }, [query, pasted, isKickShown])
 
   const open = () => {
     const el = pop.current

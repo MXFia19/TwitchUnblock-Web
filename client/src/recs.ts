@@ -1,14 +1,14 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createRecs } from '../../public/assets/js/recs.js'
 import { thumb } from '../../public/assets/js/util.js'
 import { connect, wasHere } from './connect'
 import { getTopStreams, playerPrefs, subscribePrefs, type Channel, type Stream } from './engine'
 import { lang } from './i18n'
-import { getKickTop } from './kick'
+import { getKickTop, kickLogin } from './kick'
 import { askOnce, keep, recall } from './lib/keep'
 import { moveItems } from './lib/moveItems'
 import { useAsync, type Async } from './lib/useAsync'
-import { hasTag, useHiddenCategories, useHiddenChannels, useHiddenTags } from './lists'
+import { hasTag, useHiddenCategories, useHiddenChannels, useHiddenTags, useKickSaved } from './lists'
 import { useKickOn } from './site'
 
 // the engine keeps each list 5 or 10 minutes, so most checks ask nothing
@@ -78,19 +78,19 @@ const KICK_ROWS = 5
 const inEnglish = new Intl.DisplayNames(['en'], { type: 'language' })
 
 /** Kick recommends nothing without an account: its most watched, in the language first */
-export function useKickForYou(followed: Async<Channel[]>, isShown: boolean): Stream[] {
+export function useKickForYou(isShown: boolean): Stream[] {
   const isKickShown = useKickOn()
   const isAsked = useRecsOn() && isKickShown && isShown
   const [language] = useState(() => lang().split('-')[0])
   const key = `recs:kick:${language}`
   const [top, setTop] = useState<Stream[]>(() => recall(key) ?? [])
+  const shown = useRef(top)
   useEffect(() => {
     if (!isAsked) return
     let isCurrent = true
-    let shown = recall<Stream[]>(key)
     const read = () => askOnce(key, () => getKickTop(inEnglish.of(language) ?? '')).then((list) => {
-      if (!isCurrent || list === shown) return
-      shown = list
+      if (!isCurrent || list === shown.current) return
+      shown.current = list
       moveItems(() => setTop(list))
     }, () => {})
     void read()
@@ -98,10 +98,11 @@ export function useKickForYou(followed: Async<Channel[]>, isShown: boolean): Str
     return () => { isCurrent = false; clearInterval(timer) }
   }, [isAsked, key, language])
 
+  const followed = useKickSaved()
   const channels = useHiddenChannels()
   const tags = useHiddenTags()
-  if (!isAsked || followed.status !== 'ready') return []
-  const out = new Set([...followed.data, ...channels].map((c) => c.login))
+  if (!isAsked) return []
+  const out = new Set([...followed.map((c) => kickLogin(c.slug)), ...channels.map((c) => c.login)])
   return top.filter((s) => !out.has(s.login) && !hasTag(s, tags)).slice(0, KICK_ROWS)
 }
 
