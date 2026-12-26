@@ -10,7 +10,7 @@ import { validLanguage } from './lib/languages'
 import { mergeHidden, mergePins } from './lib/mergeLists'
 import { saveFile } from './lib/saveFile'
 import { FOLLOW_SORTS } from './lib/sortFollowed'
-import { MAX_CATEGORIES, MAX_CHANNELS, MAX_KICK, MAX_PINNED, type HiddenCategory, type HiddenChannel, type KickSaved } from './lists'
+import { MAX_CATEGORIES, MAX_CHANNELS, MAX_KICK, MAX_PINNED, type HiddenCategory, type HiddenChannel, type KickSaved, type SavedCategory } from './lists'
 import { addLeftVideos, leftVideos, type LeftVideo } from './progress-sync'
 import { LINKS } from './project-links'
 import { accountFollows } from './push'
@@ -70,7 +70,7 @@ export function exportBackup() {
     follows: followedLogins(),
     accountFollows: accountFollows(),
     followedCategories: prefs.followedCategories ?? [],
-    kick: { follows: prefs.kickFollows ?? [], pinned: prefs.kickPinned ?? [] },
+    kick: { follows: prefs.kickFollows ?? [], pinned: prefs.kickPinned ?? [], categories: prefs.kickCategories ?? [] },
     hidden: { channels: prefs.hiddenChannels ?? [], categories: prefs.hiddenCategories ?? [] },
     settings: Object.fromEntries(['pinned', ...Object.keys(SETTINGS)].map((k) => [k, prefs[k]])),
     continueWatching: leftVideos(),
@@ -117,7 +117,8 @@ type Lists = {
   kickFollows?: KickSaved[]
   kickPinned?: string[]
   pinned?: string[]
-  followedCategories?: { id: string; name: string; box: string }[]
+  followedCategories?: SavedCategory[]
+  kickCategories?: SavedCategory[]
   hiddenChannels?: HiddenChannel[]
   hiddenCategories?: HiddenCategory[]
 }
@@ -139,21 +140,27 @@ function addKick(prefs: Lists, kick: Fields) {
   return follows.length - mine.length
 }
 
+function joinCategories(mine: SavedCategory[] = [], theirs: unknown): SavedCategory[] {
+  const added = rows(theirs).flatMap(({ id, name, box, slug }): SavedCategory[] =>
+    (typeof id === 'string' && typeof name === 'string' ? [{ id, name: name.slice(0, 100), box: text(box, 500), slug: text(slug, 200) || undefined }] : []))
+  return [...new Map([...added, ...mine].map((c) => [c.id, c])).values()].slice(0, MAX_CATEGORIES)
+}
+
 // nothing here is lost, and what is followed does not stay hidden
 function addLists(prefs: Lists, backup: Fields, settings: Fields) {
   prefs.pinned = mergePins(prefs.pinned ?? [], pins(settings.pinned) ?? [], null, MAX_PINNED)
 
-  const categories = rows(backup.followedCategories).flatMap(({ id, name, box }) =>
-    (typeof id === 'string' && typeof name === 'string' ? [{ id, name: name.slice(0, 100), box: text(box, 500) }] : []))
-  const byId = new Map([...categories, ...(prefs.followedCategories ?? [])].map((c) => [c.id, c]))
-  prefs.followedCategories = [...byId.values()].slice(0, MAX_CATEGORIES)
+  prefs.followedCategories = joinCategories(prefs.followedCategories, backup.followedCategories)
+  // one without its slug could not be opened
+  prefs.kickCategories = joinCategories(prefs.kickCategories, fields(backup.kick).categories).filter((c) => c.slug && /^kick\/\d+$/.test(c.id))
+  const followedIds = new Set([...prefs.followedCategories, ...prefs.kickCategories].map((c) => c.id))
 
   const theirs = hidden(fields(backup.hidden))
   const followed = new Set([...followedLogins(), ...accountFollows()])
   prefs.hiddenChannels = mergeHidden(prefs.hiddenChannels ?? [], theirs.channels, null, (c) => c.login, MAX_CHANNELS)
     .filter((c) => !followed.has(c.login))
   prefs.hiddenCategories = mergeHidden(prefs.hiddenCategories ?? [], theirs.categories, null, (c) => c.id, MAX_CATEGORIES)
-    .filter((c) => !byId.has(c.id))
+    .filter((c) => !followedIds.has(c.id))
 }
 
 function videosIn(backup: Fields): LeftVideo[] {

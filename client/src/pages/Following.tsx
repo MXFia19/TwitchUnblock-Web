@@ -5,6 +5,7 @@ import { PinButton } from '../components/CardButtons'
 import { ChannelsArt } from '../components/ChannelsArt'
 import { EmptyState } from '../components/EmptyState'
 import { FilterField } from '../components/FilterField'
+import { FollowedCategories } from '../components/FollowedCategories'
 import { SiteBadge } from '../components/SiteMark'
 import { SitePills } from '../components/SitePills'
 import { SmoothRows } from '../components/SmoothRows'
@@ -90,6 +91,7 @@ export function Following({ site: asked, channels, twitch, kick }: Props) {
           />
         )}
       </section>
+      {!q && <FollowedCategories site={shown === 'twitch' ? 'twitch' : site} />}
       <AnimatePresence initial={false} mode="popLayout">
         {!q && site !== 'kick' && forYou.length > 0 && (
           <motion.section key="for-you" aria-labelledby="following-for-you" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>

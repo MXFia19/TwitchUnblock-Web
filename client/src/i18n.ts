@@ -66,6 +66,7 @@ const UI = {
   showChat: ['Show chat', 'Afficher le chat', 'Mostrar chat', 'Mostra chat', 'Показать чат', '顯示聊天室', 'إظهار الدردشة'],
   hideChat: ['Hide chat', 'Masquer le chat', 'Ocultar chat', 'Nascondi chat', 'Скрыть чат', '隱藏聊天室', 'إخفاء الدردشة'],
   theatreMode: ['Theatre mode', 'Mode Studio', 'Modo teatro', 'Modalità teatro', 'Режим кинотеатра', '劇院模式', 'وضع المسرح'],
+  followedCategories: ['Followed categories', 'Catégories suivies', 'Categorías que sigues', 'Categorie seguite', 'Отслеживаемые категории', '追隨的分類', 'الفئات المتابَعة'],
   noFollowed: ['No followed channels', 'Aucune chaîne suivie', 'No sigues ningún canal', 'Nessun canale seguito', 'Нет отслеживаемых каналов', '沒有追隨的頻道', 'لا توجد قنوات متابَعة'],
   removeWatched: ['Remove', 'Retirer', 'Quitar', 'Rimuovi', 'Убрать', '移除', 'إزالة'],
   previous: ['Previous', 'Précédent', 'Anterior', 'Precedente', 'Назад', '上一個', 'السابق'],

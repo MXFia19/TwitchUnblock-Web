@@ -33,6 +33,9 @@ export const getCategoryBySlug = (slug: string) => api.getCategoryBySlug(slug) a
 
 export const getCategoriesByIds = (ids: string[]) => api.getCategoriesByIds(ids) as Promise<Category[]>
 
+/** the ones an account follows on Twitch, which are public */
+export const getFollowedCategories = (login: string) => api.getUserFollowedCategories(login) as Promise<Category[]>
+
 export async function getCategoryStreams(id: string, cursor: unknown = null, language: string | null = null): Promise<Page<Stream>> {
   const page = (await api.getCategoryStreams(id, cursor as null, language as null)) as { items?: Stream[]; cursor?: unknown }
   return { items: page.items ?? [], cursor: page.cursor ?? null }

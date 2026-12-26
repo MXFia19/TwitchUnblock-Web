@@ -1,9 +1,11 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import { playerPrefs, subscribePrefs, type Category, type Channel, type Stream } from './engine'
 import type { Async } from './lib/useAsync'
+import type { Site } from './site'
 
 export type HiddenChannel = { login: string; name: string; at: number }
 export type HiddenCategory = { id: string; name: string; box: string; at: number }
+export type SavedCategory = { id: string; name: string; box: string; /** missing in the ones saved by older versions */ slug?: string }
 export type KickSaved = { id: number; slug: string; name: string; avatar: string }
 
 export const MAX_PINNED = 300
@@ -13,7 +15,7 @@ export const MAX_KICK = 100
 
 // all but the tags only hide in the chat
 type Words = 'hiddenTags' | 'blockedUsers' | 'hiddenEmotes' | 'mutedWords'
-type Lists = { pinned: string[]; kickPinned: string[]; kickFollows: KickSaved[]; hiddenChannels: HiddenChannel[]; hiddenCategories: HiddenCategory[] } & Record<Words, string[]>
+type Lists = { pinned: string[]; kickPinned: string[]; kickFollows: KickSaved[]; followedCategories: SavedCategory[]; kickCategories: SavedCategory[]; hiddenChannels: HiddenChannel[]; hiddenCategories: HiddenCategory[] } & Record<Words, string[]>
 
 const NONE: never[] = []
 const read = <K extends keyof Lists>(key: K): Lists[K] => (playerPrefs().prefs[key] as Lists[K] | undefined) ?? NONE
@@ -53,6 +55,18 @@ export function toggleKick(channel: KickSaved) {
   const isOn = rest.length === saved.length
   if (!isOn) save('kickPinned', read('kickPinned').filter((l) => l !== `kick/${channel.slug}`))
   save('kickFollows', isOn ? [channel, ...rest].slice(0, MAX_KICK) : rest)
+}
+
+const categoriesKey = (id: string) => (id.includes('/') ? 'kickCategories' : 'followedCategories')
+export const useSavedCategories = (site: Site) => useList(site === 'kick' ? 'kickCategories' : 'followedCategories')
+
+export function toggleCategory({ id, name, box, slug }: Category) {
+  const key = categoriesKey(id)
+  const saved = read(key)
+  const rest = saved.filter((c) => c.id !== id)
+  const isOn = rest.length === saved.length
+  if (isOn) showCategory(id)
+  save(key, isOn ? [{ id, name, box, slug }, ...rest].slice(0, MAX_CATEGORIES) : rest)
 }
 
 export function pinnedFirst(channels: Channel[], pins: string[]) {

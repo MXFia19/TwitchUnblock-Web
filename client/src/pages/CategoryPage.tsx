@@ -1,5 +1,6 @@
 import { useCallback } from 'react'
 import { EmptyState } from '../components/EmptyState'
+import { CategoryFollow } from '../components/FollowButton'
 import { LiveLanguage } from '../components/LiveLanguage'
 import { LoadMore } from '../components/LoadMore'
 import { Picture } from '../components/Picture'
@@ -73,6 +74,7 @@ function CategoryHeader({ category: c }: { category: Category | null }) {
         {c?.viewers != null && <p className="mt-1 text-sm tabular-nums text-muted">{viewersLabel(c.viewers)}</p>}
       </div>
       <div className="flex shrink-0 gap-2 max-sm:w-full sm:ms-auto">
+        {c && <CategoryFollow category={c} />}
         <LiveLanguage size="h-9 px-2.5 lg:px-3" />
       </div>
     </header>

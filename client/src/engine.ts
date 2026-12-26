@@ -8,7 +8,7 @@ import { store as rawStore } from '../../public/assets/js/store.js'
 import { saveFile } from './lib/saveFile'
 import { noteEnd, noteViewers } from './lib/viewers'
 export { formatClock, formatDuration, isIOS, toast, twitchTime } from '../../public/assets/js/util.js'
-export { getCategoriesByIds, getCategoryBySlug, getCategoryStreams, getChannels, getLiveStreams, getTopCategories, getTopStreams } from './twitch-lists'
+export { getCategoriesByIds, getCategoryBySlug, getCategoryStreams, getChannels, getFollowedCategories, getLiveStreams, getTopCategories, getTopStreams } from './twitch-lists'
 
 export type Stream = {
   login: string
