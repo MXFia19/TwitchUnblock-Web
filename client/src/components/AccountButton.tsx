@@ -9,9 +9,9 @@ import { isTv } from '../tv/remote'
 import { Avatar } from './Avatar'
 import { CountBadge } from './CountBadge'
 import { Icon } from './Icon'
-import { KickAccount } from './KickAccount'
 import { LogOutDialog, type Account } from './LogOutDialog'
 import { MenuScroll } from './MenuScroll'
+import { OtherAccounts } from './OtherAccounts'
 import { ProjectLinks } from './ProjectLinks'
 import { Settings } from './Settings'
 import { SignInButton } from './SignInButton'
@@ -81,7 +81,7 @@ function AccountMenu({ login, avatar }: { login: string | null; avatar: string }
               <span title={login} className="min-w-0 truncate text-sm font-medium">{login}</span>
             </p>
           )}
-          <KickAccount />
+          <OtherAccounts menuId={MENU_ID} />
           <MenuScroll><Settings /></MenuScroll>
           {!isTv && <ProjectLinks className="xl:hidden" listClassName="border-t border-line p-2" />}
           {(login || kick) && (

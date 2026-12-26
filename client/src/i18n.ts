@@ -56,6 +56,7 @@ const UI = {
   showKick: ['Show Kick', 'Afficher Kick', 'Mostrar Kick', 'Mostra Kick', 'Показывать Kick', '顯示 Kick', 'إظهار Kick'],
   allSites: ['All', 'Toutes', 'Todos', 'Tutti', 'Все', '全部', 'الكل'],
   kickLink: ['Kick link', 'Lien Kick', 'Enlace de Kick', 'Link di Kick', 'Ссылка на Kick', 'Kick 連結', 'رابط Kick'],
+  connectTwitch: ['Connect Twitch', 'Connecter Twitch', 'Conectar Twitch', 'Collega Twitch', 'Подключить Twitch', '連結 Twitch', 'ربط Twitch'],
   connectKick: ['Connect Kick', 'Connecter Kick', 'Conectar Kick', 'Collega Kick', 'Подключить Kick', '連結 Kick', 'ربط Kick'],
   bothAccounts: ['Both accounts', 'Les deux comptes', 'Ambas cuentas', 'Entrambi gli account', 'Оба аккаунта', '兩個帳號', 'كلا الحسابين'],
   kickFailed: ['Couldn’t connect Kick. Try again.', 'Kick n’a pas pu être connecté. Réessaie.', 'No se pudo conectar Kick. Inténtalo de nuevo.', 'Impossibile collegare Kick. Riprova.', 'Не удалось подключить Kick. Попробуйте ещё раз.', '無法連結 Kick，請再試一次。', 'تعذّر ربط Kick. حاول مرة أخرى.'],
