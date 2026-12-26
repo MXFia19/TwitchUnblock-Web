@@ -7,7 +7,7 @@
 
 import { workerJson } from '../api.js'
 import { t } from '../i18n.js'
-import { esc } from '../util.js'
+import { esc, toast } from '../util.js'
 import { linkifyHtml } from './message.js'
 
 const ICONS = {
@@ -154,11 +154,12 @@ export async function showBotCommands(box, channel, { onPick, alive = () => true
   }
 }
 
-/** Copie une commande ; une coche la confirme un instant. */
+/** Copie une commande ou le nom d'une emote ; une coche le confirme un instant. */
 export async function copyBotCommand(name, el) {
   try {
     await navigator.clipboard.writeText(name)
     el.classList.add('copied')
-    setTimeout(() => el.classList.remove('copied'), 900)
-  } catch { /* presse-papiers refusé : la commande reste affichée */ }
+    clearTimeout(el.copyTimer)
+    el.copyTimer = setTimeout(() => el.classList.remove('copied'), 1500)
+  } catch { toast(t('errlog_copy_failed'), 'error') }
 }

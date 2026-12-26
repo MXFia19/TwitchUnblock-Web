@@ -46,7 +46,7 @@ services:
       # Réglages par défaut de tes visiteurs (facultatif) : un objet JSON, mêmes
       # noms que la sauvegarde du site (README, Docker). Chacun peut encore les
       # changer dans son navigateur. Exemple :
-      # '{"lang":"en","homeList":true,"vodProgress":false,"qualityPref":"1080"}'
+      # '{"lang":"en","vodProgress":false,"qualityPref":"1080"}'
       SITE_DEFAULTS: ""
     # Journaux bornés à 3 × 10 Mo : sans cela, ils grandissent sans fin.
     logging:

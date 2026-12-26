@@ -10,8 +10,8 @@
 //    relais principal en panne → Sofia pour les directs et les VODs, puis
 //    le Worker si Sofia l'est aussi ; retour au relais principal, sauf pour
 //    la source « bg » ;
-//  - le site, l'app TV LG et le multi-live branchés de la même façon
-//    (main.js, webos/src/watch.js, multi.js), l'avis « relais lent » retiré,
+//  - l'app TV LG et le multi-live branchés de la même façon
+//    (webos/src/watch.js, multi.js), l'avis « relais lent » retiré,
 //    SITE_VERSION, les nouveautés et la version de l'app TV.
 // api.js et player.js sont importés avec un faux navigateur (window,
 // localStorage) et un faux fetch : aucune requête ne part.
@@ -325,9 +325,9 @@ test('fin des pannes (2 min) : tout revient au relais principal', async (t) => {
   }
 })
 
-// ── Site et app TV branchés pareil ────────────────────────────────────────
-test('main.js et l’app TV : lenteur notée sans bascule, Sofia pour les pannes, retour au relais', () => {
-  for (const file of ['public/assets/js/main.js', 'webos/src/watch.js']) {
+// ── App TV et multi-live branchés ────────────────────────────────────────
+test('app TV : lenteur notée sans bascule, Sofia pour les pannes, retour au relais', () => {
+  for (const file of ['webos/src/watch.js']) {
     const src = read(file)
     assert.match(src, /onSlowRelay: \(m\) => slowRelay\(m\)/, `${file} : gestionnaire du lecteur`)
     assert.match(src, /slowRelayLine\(m, 'la VOD reste sur le relais \(Sofia seulement en cas de panne\)'\)/, `${file} : lenteur notée au journal`)

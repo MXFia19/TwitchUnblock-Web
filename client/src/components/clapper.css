@@ -1,0 +1,10 @@
+.clapper-bar { rotate: -16deg; animation: clap 1500ms 400ms; }
+@keyframes clap {
+  0% { animation-timing-function: ease-out; }
+  18% { rotate: -23deg; animation-timing-function: ease-in; }
+  30% { rotate: 0deg; animation-timing-function: ease-out; }
+  38% { rotate: -3deg; animation-timing-function: ease-in; }
+  46%, 64% { rotate: 0deg; animation-timing-function: ease-out; }
+  86% { rotate: -18deg; animation-timing-function: ease-in-out; }
+}
+@media (prefers-reduced-motion: reduce) { .clapper-bar { animation: none; } }

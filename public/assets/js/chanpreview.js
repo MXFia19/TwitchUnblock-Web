@@ -9,7 +9,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 import * as api from './api.js'
 import { t } from './i18n.js'
-import { heightOf, liveRequestUrl, loadHls } from './player.js'
+import { failedProxy, heightOf, liveRequestUrl, loadHls } from './player.js'
 import { store } from './store.js'
 
 /** Aperçu en cours : { login, box, video, io, visible, hls, playing, failed, token }. */
@@ -18,6 +18,8 @@ let cur = null
  *  toutes les sources du direct. */
 const found = new Map()
 let watching = false
+/** Relais en panne : le principal, puis son secours. */
+const MAX_REROUTES = 2
 
 const enabled = () => store.prefs.channelPreview !== false
 /** Aucun lecteur : #watch reste caché tant qu'aucun n'est ouvert. */
@@ -33,7 +35,7 @@ export function startChannelPreview(box, login) {
   if (!box || !login) return
   const video = box.querySelector('video')
   if (!video) return
-  const c = { login: login.toLowerCase(), box, video, io: null, visible: false, hls: null, playing: false, failed: false, token: 0 }
+  const c = { login: login.toLowerCase(), box, video, io: null, visible: false, hls: null, playing: false, failed: false, reroutes: 0, token: 0 }
   cur = c
   watchOnce()
   const sound = box.querySelector('.hero-sound')
@@ -118,8 +120,16 @@ async function play(c) {
     })
     c.hls = hls
     hls.on(Hls.Events.ERROR, (_e, data) => {
-      // Une panne : la miniature revient, sans relance (simple aperçu).
-      if (data.fatal && c === cur) { c.failed = true; halt(c) }
+      if (!data.fatal || c !== cur) return
+      halt(c)
+      // Relais en panne : par un autre chemin, comme le lecteur. Toute autre
+      // panne : la miniature revient, sans relance (simple aperçu).
+      const down = navigator.onLine !== false ? failedProxy(data) : null
+      if (down && c.reroutes < MAX_REROUTES && api.markWorkerDown(down)) {
+        c.reroutes++
+        found.delete(c.login)
+        update()
+      } else c.failed = true
     })
     hls.on(Hls.Events.MANIFEST_PARSED, () => { v.play().catch(() => {}) })
     hls.loadSource(url)

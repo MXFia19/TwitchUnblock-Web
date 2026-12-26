@@ -11,7 +11,7 @@
 //    pays, secours des VODs par les relais), ajouté par fixProxiedUrl,
 //    linkMoved et les liens déplacés d'un relais à l'autre ; liveRequestUrl
 //    (player.js) ; aucune différence quand le serveur n'en donne pas ;
-//  - le site et l'app TV LG branchés (player.js, download.js, main.js,
+//  - le site et l'app TV LG branchés (player.js, download.js,
 //    webos/src/websession.js) ;
 //  - redirections, avec deux vrais serveurs locaux : le jeton ne suit pas,
 //    et celui d'un autre serveur n'est pas gardé.
@@ -506,9 +506,6 @@ test('branchements : site, téléchargements, applis externes, app TV LG', () =>
   const download = read('public/assets/js/download.js')
   assert.match(download, /const link = withProxyToken\(url\)\n/)
   assert.equal(download.match(/fetch\(link, tokenInit\(link/g)?.length, 2)
-  const main = read('public/assets/js/main.js')
-  assert.match(main, /api\.withProxyToken\(link\)/)
-  assert.match(main, /fetchPlaylist\(api\.withProxyToken\(url\)/)
   const tv = read('webos/src/websession.js')
   assert.match(tv, /api\.withProxyToken\(proxyLink\(base, usher\)\)/)
   assert.match(tv, /fetchTimeout\(url, api\.tokenInit\(url,/)

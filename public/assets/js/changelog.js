@@ -6,51 +6,39 @@
 
 export const CHANGELOG = [
   {
+    version: '2026.12.24',
+    items: {
+      it: ['Nuova interfaccia su computer, telefono e TV.', 'Kick: esplora, segui e guarda i canali di Kick accanto a quelli di Twitch.', 'Mini player: il video continua in un angolo mentre esplori il sito.', 'Segui le tue categorie preferite, su Twitch e Kick.', 'Punti canale: vedi le ricompense di ogni canale in chat. Ottieni e riscatta punti con TwitchUnblock Connect.', 'Multi-live: fino a 9 video insieme (4 sul telefono).', 'Dirette: se un server non risponde, il lettore passa a un altro.', 'Home: righe di canali e categorie che potrebbero piacerti.', 'Informazioni sul canale: classifiche, emoticon e orari di alcune estensioni si vedono qui.'],
+      fr: ['Nouvelle interface sur ordinateur, téléphone et TV.', 'Kick : parcours, suis et regarde des chaînes Kick à côté de celles de Twitch.', 'Mini-lecteur : la vidéo continue dans un coin pendant que tu parcours le site.', 'Suis tes catégories préférées, sur Twitch et Kick.', 'Points de chaîne : vois les récompenses de chaque chaîne dans le chat. Gagne et échange des points avec TwitchUnblock Connect.', 'Multi-live : jusqu’à 9 vidéos à la fois (4 sur téléphone).', 'Lives : si un serveur échoue, le lecteur passe à un autre.', 'Accueil : des chaînes et des catégories qui pourraient te plaire.', 'À propos : les classements, émoticônes et horaires de certaines extensions s’affichent ici.'],
+      en: ['New interface on computer, phone and TV.', 'Kick: browse, follow and watch Kick channels next to your Twitch ones.', 'Mini player: the video goes on in a corner while you browse.', 'Follow your favorite categories, on Twitch and Kick.', 'Channel points: see each channel’s rewards in the chat. Earn and redeem points with TwitchUnblock Connect.', 'Multi-live: up to 9 videos at once (4 on a phone).', 'Lives: if a server fails, the player switches to another.', 'Home: rows of channels and categories you might like.', 'About: the rankings, emotes and schedules of some extensions show here.'],
+      es: ['Nueva interfaz en PC, teléfono y TV.', 'Kick: explora, sigue y mira canales de Kick junto a los de Twitch.', 'Minirreproductor: el vídeo sigue en una esquina mientras navegas.', 'Sigue tus categorías favoritas, en Twitch y Kick.', 'Puntos de canal: ve las recompensas de cada canal en el chat. Gana y canjea puntos con TwitchUnblock Connect.', 'Multi-live: hasta 9 vídeos a la vez (4 en el teléfono).', 'Directos: si un servidor falla, el reproductor cambia a otro.', 'Inicio: canales y categorías que te podrían gustar.', 'Acerca de: las clasificaciones, emoticonos y horarios de algunas extensiones se ven aquí.'],
+      ru: ['Новый интерфейс на компьютере, телефоне и ТВ.', 'Kick: просматривайте каталог, отслеживайте и смотрите каналы Kick рядом с каналами Twitch.', 'Мини-плеер: видео продолжается в углу, пока вы просматриваете сайт.', 'Отслеживайте любимые категории на Twitch и Kick.', 'Баллы канала: награды каждого канала видны в чате. Получайте и тратьте баллы с TwitchUnblock Connect.', 'Мульти-просмотр: до 9 видео одновременно (4 на телефоне).', 'Трансляции: если сервер не отвечает, плеер переключается на другой.', 'Главная: каналы и категории, которые вам понравятся.', 'О канале: рейтинги, смайлики и расписание некоторых расширений видны прямо здесь.'],
+      'zh-Hant': ['電腦、手機和電視都有全新介面。', 'Kick：瀏覽、追隨並觀看 Kick 頻道，與 Twitch 頻道放在一起。', '迷你播放器：瀏覽網站時，影片會在角落繼續播放。', '追隨喜愛的分類，Twitch 和 Kick 都適用。', '頻道點數：在聊天室查看每個頻道的獎勵。用 TwitchUnblock Connect 賺取並兌換點數。', '多直播：最多同時觀看 9 部影片（手機為 4 部）。', '直播：伺服器沒有回應時，播放器會改用另一個。', '首頁：你可能會喜歡的頻道和分類。', '關於頻道：部分擴充功能的排行榜、表情符號和時段可直接在這裡查看。'],
+      ar: ['واجهة جديدة على الكمبيوتر والهاتف والتلفاز.', 'Kick: تصفّح قنوات Kick وتابعها وشاهدها بجانب قنوات Twitch.', 'المشغّل المصغّر: يستمر الفيديو في زاوية الشاشة أثناء تصفّحك للموقع.', 'تابع فئاتك المفضّلة على Twitch وKick.', 'نقاط القناة: شاهد مكافآت كل قناة في الدردشة. اكسب النقاط واستبدلها باستخدام TwitchUnblock Connect.', 'بث مباشر متعدد: حتى 9 فيديوهات في وقت واحد (4 على الهاتف).', 'البث المباشر: إذا تعطّل خادم، ينتقل المشغّل إلى آخر.', 'الرئيسية: قنوات وفئات قد تعجبك.', 'حول القناة: تظهر هنا تصنيفات بعض الإضافات وإيموتاتها ومواعيدها.'],
+    },
+  },
+  {
     version: '2026.12.23b',
     items: {
-      it: ['Il sito invia meno richieste al mio server, che ha un limite giornaliero: resta disponibile più facilmente nelle ore di punta.', 'Sicurezza: il codice temporaneo che accompagna i video non viene più inviato a un altro server se una richiesta del sito viene reindirizzata.'],
-      fr: ['Le site envoie moins de requêtes à mon serveur, qui a une limite par jour : il reste plus facilement disponible aux heures chargées.', 'Sécurité : le code temporaire qui accompagne les vidéos n’est plus envoyé à un autre serveur si une requête du site est redirigée.'],
-      en: ['The site sends fewer requests to my server, which has a daily limit: it stays available more easily at busy times.', 'Security: the temporary code that goes with videos is no longer sent to another server if one of the site’s requests is redirected.'],
-      es: ['El sitio envía menos solicitudes a mi servidor, que tiene un límite diario: sigue disponible con más facilidad en las horas punta.', 'Seguridad: el código temporal que acompaña a los vídeos ya no se envía a otro servidor si una solicitud del sitio se redirige.'],
-      ru: ['Сайт отправляет меньше запросов на мой сервер, у которого есть дневной лимит: в часы пик он реже оказывается недоступен.', 'Безопасность: временный код, который сопровождает видео, больше не отправляется на другой сервер, если запрос сайта перенаправлен.'],
-      'zh-Hant': ['網站傳送到我的伺服器的請求變少了（伺服器有每日上限），尖峰時段更容易保持可用。', '安全性：網站的請求被重新導向時，影片附帶的臨時代碼不會再傳送到其他伺服器。'],
-      ar: ['يرسل الموقع طلبات أقل إلى خادمي الذي له حد يومي: يبقى متاحًا بسهولة أكبر في أوقات الذروة.', 'الأمان: لم يعد الرمز المؤقت المرافق للفيديوهات يُرسل إلى خادم آخر إذا أُعيد توجيه أحد طلبات الموقع.'],
-    },
-  },
-  {
-    version: '2026.12.23a',
-    items: {
-      it: ['Multi-live, «Una chat sotto ogni video»: la × di una chat ora chiude solo quella chat (le chiudeva entrambe); l’altra resta, da sola accanto al mosaico. Su un telefono tenuto in orizzontale, ogni chat mostra ora diverse righe di messaggi invece di una sola.', 'Pulsante per segnalare un problema nascosto dalla barra in alto: il pallino di una nuova risposta appare sull’ingranaggio delle Impostazioni.'],
-      fr: ['Multi-live, « Un chat sous chaque vidéo » : le ✕ d’un chat ne ferme plus que ce chat (il fermait les deux) ; l’autre reste, seul à côté de la mosaïque. Sur un téléphone tenu en largeur, chaque chat montre maintenant plusieurs lignes de messages au lieu d’une seule.', 'Bouton pour signaler un bug masqué dans la barre du haut : la pastille d’une nouvelle réponse s’affiche sur la roue des Réglages.'],
-      en: ['Multi-live, “A chat under each video”: the × of a chat now closes only that chat (it closed both); the other one stays, alone next to the mosaic. On a phone held sideways, each chat now shows several lines of messages instead of one.', 'Bug report button hidden from the top bar: the badge for a new reply now shows on the Settings gear.'],
-      es: ['Multi-live, «Un chat debajo de cada vídeo»: la × de un chat ahora cierra solo ese chat (cerraba los dos); el otro se queda, solo, junto al mosaico. En un móvil en horizontal, cada chat muestra ahora varias líneas de mensajes en lugar de una sola.', 'Botón de informar de un error oculto en la barra superior: el aviso de una nueva respuesta aparece en la rueda de Ajustes.'],
-      ru: ['Мульти-просмотр, «Чат под каждым видео»: крестик чата теперь закрывает только этот чат (раньше закрывались оба); второй остаётся — один, рядом с мозаикой. На телефоне в горизонтальном положении в каждом чате теперь видно несколько строк сообщений, а не одна.', 'Кнопка сообщения об ошибке скрыта с верхней панели: значок нового ответа теперь появляется на шестерёнке настроек.'],
-      'zh-Hant': ['多直播「每部影片下方各有聊天室」：聊天室的 × 現在只會關閉該聊天室（之前會兩個一起關閉）；另一個會留下，單獨顯示在拼貼畫面旁。手機橫放時，每個聊天室現在能顯示好幾行訊息，而不是只有一行。', '頂端列隱藏了回報問題的按鈕時：新回覆的標記會改顯示在「設定」齒輪上。'],
-      ar: ['البث المباشر المتعدد، «دردشة تحت كل فيديو»: زر × في الدردشة يغلق الآن تلك الدردشة فقط (كان يغلق الاثنتين)؛ وتبقى الأخرى وحدها بجانب شبكة الفيديوهات. على الهاتف في الوضع الأفقي، تعرض كل دردشة الآن عدة أسطر من الرسائل بدلًا من سطر واحد.', 'عند إخفاء زر الإبلاغ عن خطأ من الشريط العلوي: تظهر شارة الرد الجديد على ترس الإعدادات.'],
-    },
-  },
-  {
-    version: '2026.12.22f',
-    items: {
-      it: ['Multi-live: nuova impostazione «Una chat sotto ogni video» in Impostazioni → Chat, disattivata di default. Con due video su uno schermo più largo che alto, ognuno ha la sua chat sotto (la replica chat per un VOD), invece di una sola chat accanto al mosaico. Il pulsante a due colonne in cima al mosaico la attiva o la disattiva.'],
-      fr: ['Multi-live : nouveau réglage « Un chat sous chaque vidéo » dans Réglages → Chat, coupé par défaut. Avec deux vidéos sur un écran plus large que haut, chacune a son propre chat dessous (rejoué pour une VOD), au lieu d’un seul chat à côté de la mosaïque. Le bouton à deux colonnes en haut de la mosaïque l’allume ou le coupe.'],
-      en: ['Multi-live: new “A chat under each video” setting in Settings → Chat, off by default. With two videos on a screen wider than it is tall, each one has its own chat below it (replayed for a VOD), instead of a single chat next to the mosaic. The two-column button at the top of the mosaic turns it on or off.'],
-      es: ['Multi-live: nuevo ajuste «Un chat debajo de cada vídeo» en Ajustes → Chat, desactivado por defecto. Con dos vídeos en una pantalla más ancha que alta, cada uno tiene su propio chat debajo (repetido para un VOD), en lugar de un solo chat junto al mosaico. El botón de dos columnas, arriba del mosaico, lo activa o lo desactiva.'],
-      ru: ['Мульти-просмотр: новая настройка «Чат под каждым видео» в разделе Настройки → Чат, по умолчанию выключена. С двумя видео на экране, который шире, чем выше, у каждого видео свой чат под ним (для VOD — повтор чата) вместо одного чата рядом с мозаикой. Кнопка с двумя колонками вверху мозаики включает и выключает её.'],
-      'zh-Hant': ['多直播：「設定 → 聊天室」新增「每部影片下方各有聊天室」設定，預設關閉。在寬度大於高度的螢幕上看兩部影片時，每部影片下方各自顯示聊天室（VOD 會同步重播），而不是在拼貼畫面旁只顯示一個聊天室。拼貼畫面上方的雙欄按鈕可開啟或關閉此設定。'],
-      ar: ['البث المباشر المتعدد: إعداد جديد «دردشة تحت كل فيديو» في الإعدادات ← الدردشة، معطّل افتراضيًا. مع فيديوهين على شاشة عرضها أكبر من ارتفاعها، يحصل كل فيديو على دردشته تحته (الدردشة المعاد تشغيلها لمقطع VOD)، بدلاً من دردشة واحدة بجانب شبكة الفيديوهات. يفعّله زر العمودين أعلى شبكة الفيديوهات أو يعطّله.'],
+      it: ['Il sito invia meno richieste al nostro server, che ha un limite giornaliero: resta disponibile più facilmente nelle ore di punta.', 'Sicurezza: il codice temporaneo che accompagna i video non viene più inviato a un altro server se una richiesta del sito viene reindirizzata.'],
+      fr: ['Le site envoie moins de requêtes à notre serveur, qui a une limite par jour : il reste plus facilement disponible aux heures chargées.', 'Sécurité : le code temporaire qui accompagne les vidéos n’est plus envoyé à un autre serveur si une requête du site est redirigée.'],
+      en: ['The site sends fewer requests to our server, which has a daily limit: it stays available more easily at busy times.', 'Security: the temporary code that goes with videos is no longer sent to another server if one of the site’s requests is redirected.'],
+      es: ['El sitio envía menos solicitudes a nuestro servidor, que tiene un límite diario: sigue disponible con más facilidad en las horas punta.', 'Seguridad: el código temporal que acompaña a los vídeos ya no se envía a otro servidor si una solicitud del sitio se redirige.'],
+      ru: ['Сайт отправляет меньше запросов на наш сервер, у которого есть дневной лимит: в часы пик он реже оказывается недоступен.', 'Безопасность: временный код, который сопровождает видео, больше не отправляется на другой сервер, если запрос сайта перенаправлен.'],
+      'zh-Hant': ['網站傳送到我們的伺服器的請求變少了（伺服器有每日上限），尖峰時段更容易保持可用。', '安全性：網站的請求被重新導向時，影片附帶的臨時代碼不會再傳送到其他伺服器。'],
+      ar: ['يرسل الموقع طلبات أقل إلى خادمنا الذي له حد يومي: يبقى متاحًا بسهولة أكبر في أوقات الذروة.', 'الأمان: لم يعد الرمز المؤقت المرافق للفيديوهات يُرسل إلى خادم آخر إذا أُعيد توجيه أحد طلبات الموقع.'],
     },
   },
   {
     version: '2026.12.22e',
     items: {
-      it: ['Chat: due nuove impostazioni in Impostazioni → Chat, disattivate di default: «Nascondi le trasmissioni consecutive» («X ha guardato N trasmissioni consecutive») e «Messaggi evidenziati senza colore» («Evidenzia il mio messaggio», con i Punti canale). Sincronizzate con il tuo account Twitch.', 'Barra in alto: i pulsanti Discord, Ko-fi e quello per segnalare un problema si possono nascondere uno per uno in Impostazioni → Aspetto → Intestazione. Restano in Impostazioni → Informazioni.'],
-      fr: ['Chat : deux nouveaux réglages dans Réglages → Chat, coupés par défaut : « Masquer les séries de visionnage » (« X a regardé N directs d’affilée ») et « Messages mis en évidence sans couleur » (« Mettre mon message en évidence », avec les points de chaîne). Synchronisés avec ton compte Twitch.', 'Barre du haut : les boutons Discord, Ko-fi et celui pour signaler un bug se masquent un par un dans Réglages → Apparence → En-tête. Ils restent dans Réglages → À propos.'],
-      en: ['Chat: two new settings in Settings → Chat, off by default: “Hide watch streaks” (“X watched N streams in a row”) and “Plain highlighted messages” (“Highlight My Message”, with Channel Points). Synced with your Twitch account.', 'Top bar: the Discord, Ko-fi and bug report buttons can each be hidden in Settings → Appearance → Header. They stay in Settings → About.'],
-      es: ['Chat: dos ajustes nuevos en Ajustes → Chat, desactivados por defecto: «Ocultar rachas de visualizaciones» («X ha visto N directos seguidos») y «Mensajes destacados sin color» («Destacar mi mensaje», con Puntos de canal). Se sincronizan con tu cuenta de Twitch.', 'Barra superior: los botones de Discord, Ko-fi y el de informar de un error se pueden ocultar uno a uno en Ajustes → Apariencia → Encabezado. Siguen en Ajustes → Acerca de.'],
-      ru: ['Чат: две новые настройки в разделе Настройки → Чат, по умолчанию выключены: «Скрывать серии просмотров» («X посмотрел N трансляций подряд») и «Выделенные сообщения без цвета» («Выделить моё сообщение» за баллы канала). Синхронизируются с вашим аккаунтом Twitch.', 'Верхняя панель: кнопки Discord, Ko-fi и кнопку сообщения об ошибке можно скрыть по отдельности в Настройки → Оформление → Шапка. Они остаются в Настройки → О проекте.'],
-      'zh-Hant': ['聊天室：「設定 → 聊天室」新增兩個設定，預設關閉：「隱藏連續觀賞」（「X 已連續觀看 N 場直播」）和「醒目訊息不加顏色」（以忠誠點數兌換的「醒目顯示我的訊息」）。會與你的 Twitch 帳號同步。', '頂端列：Discord、Ko-fi 和回報問題的按鈕可在「設定 → 外觀 → 頁首」中逐一隱藏。它們仍保留在「設定 → 關於」中。'],
-      ar: ['الدردشة: إعدادان جديدان في الإعدادات ← الدردشة، معطّلان افتراضيًا: «إخفاء سلاسل المشاهدات» («شاهد X عدد N من البثوث على التوالي») و«الرسائل المميزة بلا لون» («تمييز رسالتي» بنقاط القناة). تتم مزامنتهما مع حسابك على Twitch.', 'الشريط العلوي: يمكن إخفاء أزرار Discord وKo-fi والإبلاغ عن خطأ واحدًا تلو الآخر من الإعدادات ← المظهر ← الشريط العلوي. وتبقى متاحة في الإعدادات ← حول.'],
+      it: ['Chat: due nuove impostazioni, disattivate di default: «Nascondi le trasmissioni consecutive» e «Messaggi evidenziati senza colore». Sincronizzate con il tuo account Twitch.', 'Barra in alto: i pulsanti Discord, GitHub e Ko-fi si possono nascondere uno per uno in Impostazioni → Intestazione.'],
+      fr: ['Chat : deux nouveaux réglages, coupés par défaut : « Masquer les séries de visionnage » et « Messages mis en évidence sans couleur ». Synchronisés avec ton compte Twitch.', 'Barre du haut : les boutons Discord, GitHub et Ko-fi se masquent un par un dans Réglages → En-tête.'],
+      en: ['Chat: two new settings, off by default: “Hide watch streaks” and “Plain highlighted messages”. Synced with your Twitch account.', 'Top bar: the Discord, GitHub and Ko-fi buttons can each be hidden in Settings → Header.'],
+      es: ['Chat: dos ajustes nuevos, desactivados por defecto: «Ocultar rachas de visualizaciones» y «Mensajes destacados sin color». Se sincronizan con tu cuenta de Twitch.', 'Barra superior: los botones de Discord, GitHub y Ko-fi se pueden ocultar uno a uno en Ajustes → Encabezado.'],
+      ru: ['Чат: две новые настройки, по умолчанию выключены: «Скрывать серии просмотров» и «Выделенные сообщения без цвета». Синхронизируются с вашим аккаунтом Twitch.', 'Верхняя панель: кнопки Discord, GitHub и Ko-fi можно скрыть по отдельности в Настройки → Шапка.'],
+      'zh-Hant': ['聊天室：新增兩個設定，預設關閉：「隱藏連續觀賞」和「醒目訊息不加顏色」。會與你的 Twitch 帳號同步。', '頂端列：Discord、GitHub 和 Ko-fi 的按鈕可在「設定 → 頁首」中逐一隱藏。'],
+      ar: ['الدردشة: إعدادان جديدان، معطّلان افتراضيًا: «إخفاء سلاسل المشاهدات» و«الرسائل المميزة بلا لون». تتم مزامنتهما مع حسابك على Twitch.', 'الشريط العلوي: يمكن إخفاء أزرار Discord وGitHub وKo-fi واحدًا تلو الآخر من الإعدادات ← الشريط العلوي.'],
     },
   },
   {
@@ -357,12 +345,12 @@ export const CHANGELOG = [
   {
     version: '2026.12.08b',
     items: {
-      it: ['Le mie segnalazioni: nuovo stato «In fase di test»: la correzione o la novità è già nella versione di test, non ancora in quella normale. «In corso» vuol dire sempre che ci sto lavorando.'],
-      fr: ['Mes signalements : nouvel état « En test » : le correctif ou la nouveauté est déjà dans la version de test, pas encore dans la version normale. « En cours » veut toujours dire que j’y travaille.'],
-      en: ['My reports: new “In test build” status: the fix or feature is already in the test version, not yet in the regular one. “In progress” still means I’m working on it.'],
-      es: ['Mis reportes: nuevo estado «En pruebas»: la corrección o la novedad ya está en la versión de prueba, todavía no en la normal. «En curso» sigue queriendo decir que estoy trabajando en ello.'],
-      ru: ['Мои обращения: новый статус «В тестовой версии»: исправление или новая функция уже есть в тестовой версии, но ещё не в обычной. «В работе» по-прежнему значит, что я над этим работаю.'],
-      'zh-Hant': ['我的回報：新增「已在測試版」狀態：修正或新功能已在測試版中，尚未進入正式版。「處理中」仍表示我正在處理。'],
+      it: ['Le mie segnalazioni: nuovo stato «In fase di test»: la correzione o la novità è già nella versione di test, non ancora in quella normale. «In corso» vuol dire sempre che ci stiamo lavorando.'],
+      fr: ['Mes signalements : nouvel état « En test » : le correctif ou la nouveauté est déjà dans la version de test, pas encore dans la version normale. « En cours » veut toujours dire que nous y travaillons.'],
+      en: ['My reports: new “In test build” status: the fix or feature is already in the test version, not yet in the regular one. “In progress” still means we’re working on it.'],
+      es: ['Mis reportes: nuevo estado «En pruebas»: la corrección o la novedad ya está en la versión de prueba, todavía no en la normal. «En curso» sigue queriendo decir que estamos trabajando en ello.'],
+      ru: ['Мои обращения: новый статус «В тестовой версии»: исправление или новая функция уже есть в тестовой версии, но ещё не в обычной. «В работе» по-прежнему значит, что мы над этим работаем.'],
+      'zh-Hant': ['我的回報：新增「已在測試版」狀態：修正或新功能已在測試版中，尚未進入正式版。「處理中」仍表示我們正在處理。'],
     },
   },
   {
@@ -454,23 +442,23 @@ export const CHANGELOG = [
     items: {
       it: [
         'Colonna dei canali seguiti: su uno schermo largo (1200 px o più), i canali che segui in diretta compaiono in una colonna a sinistra, come su Twitch — immagine, nome, categoria e spettatori —, nella Home e durante una live. Il pulsante in cima la chiude, quello in alto a sinistra la riapre (scelta tenuta su questo dispositivo).',
-        'Ko-fi: se vuoi sostenermi, il mio Ko-fi è ora accanto a Discord in alto, in Impostazioni → Informazioni e in fondo alla colonna dei canali seguiti.',
+        'Ko-fi: se vuoi sostenerci, il nostro Ko-fi è ora accanto a Discord in alto, in Impostazioni → Informazioni e in fondo alla colonna dei canali seguiti.',
       ],
       fr: [
         'Colonne des chaînes suivies : sur un grand écran (1200 px ou plus), les chaînes que tu suis en direct s’affichent dans une colonne à gauche, comme sur Twitch — image, nom, catégorie et spectateurs —, sur l’accueil et pendant un live. Le bouton en haut de la colonne la ferme, celui en haut à gauche la rouvre (choix gardé sur cet appareil).',
-        'Ko-fi : si tu veux me soutenir, mon Ko-fi est maintenant à côté de Discord en haut, dans Réglages → À propos et en bas de la colonne des suivies.',
+        'Ko-fi : si tu veux nous soutenir, notre Ko-fi est maintenant à côté de Discord en haut, dans Réglages → À propos et en bas de la colonne des suivies.',
       ],
       en: [
         'Followed channels column: on a wide screen (1200 px or more), the channels you follow that are live show in a column on the left, like on Twitch — picture, name, category and viewers — on Home and while watching a live. The button at the top of the column closes it, the one at the top left brings it back (kept on this device).',
-        'Ko-fi: if you want to support me, my Ko-fi is now next to Discord at the top, in Settings → About and at the bottom of the followed channels column.',
+        'Ko-fi: if you want to support us, our Ko-fi is now next to Discord at the top, in Settings → About and at the bottom of the followed channels column.',
       ],
       es: [
         'Columna de canales seguidos: en una pantalla ancha (1200 px o más), los canales que sigues en directo aparecen en una columna a la izquierda, como en Twitch — imagen, nombre, categoría y espectadores —, en Inicio y durante un directo. El botón de arriba de la columna la cierra, el de arriba a la izquierda la vuelve a abrir (elección guardada en este dispositivo).',
-        'Ko-fi: si quieres apoyarme, mi Ko-fi está ahora junto a Discord arriba, en Ajustes → Acerca de y al final de la columna de canales seguidos.',
+        'Ko-fi: si quieres apoyarnos, nuestro Ko-fi está ahora junto a Discord arriba, en Ajustes → Acerca de y al final de la columna de canales seguidos.',
       ],
       ru: [
         'Колонка отслеживаемых каналов: на широком экране (от 1200 px) каналы, которые ты отслеживаешь и которые сейчас в эфире, показываются в колонке слева, как на Twitch, — аватар, название, категория и зрители — на главной и во время просмотра трансляции. Кнопка вверху колонки закрывает её, кнопка в левом верхнем углу открывает снова (выбор сохраняется на этом устройстве).',
-        'Ko-fi: если хочешь меня поддержать, мой Ko-fi теперь рядом с Discord вверху, в «Настройки → О проекте» и внизу колонки отслеживаемых каналов.',
+        'Ko-fi: если хочешь нас поддержать, наш Ko-fi теперь рядом с Discord вверху, в «Настройки → О проекте» и внизу колонки отслеживаемых каналов.',
       ],
     },
   },
@@ -478,19 +466,19 @@ export const CHANGELOG = [
     version: '2026.12.05b',
     items: {
       it: [
-        'Schermo nero e pagina bloccata da chiudere (soprattutto con il sito aggiunto alla schermata Home): all’apertura successiva viene annotato nel registro degli errori, con ciò che era in riproduzione. Se ti capita, una segnalazione dal sito mi dirà dove si blocca.',
+        'Schermo nero e pagina bloccata da chiudere (soprattutto con il sito aggiunto alla schermata Home): all’apertura successiva viene annotato nel registro degli errori, con ciò che era in riproduzione. Se ti capita, una segnalazione dal sito ci dirà dove si blocca.',
       ],
       fr: [
-        'Écran noir et page figée qu’il faut fermer (surtout avec le site ajouté à l’écran d’accueil) : l’ouverture suivante le note dans le journal des erreurs, avec ce qui se lisait. Si ça t’arrive, un signalement depuis le site me dira où ça coince.',
+        'Écran noir et page figée qu’il faut fermer (surtout avec le site ajouté à l’écran d’accueil) : l’ouverture suivante le note dans le journal des erreurs, avec ce qui se lisait. Si ça t’arrive, un signalement depuis le site nous dira où ça coince.',
       ],
       en: [
-        'Black screen and frozen page you have to close (mostly with the site added to the home screen): the next launch notes it in the error log, with what was playing. If it happens to you, a bug report from the site will tell me where it gets stuck.',
+        'Black screen and frozen page you have to close (mostly with the site added to the home screen): the next launch notes it in the error log, with what was playing. If it happens to you, a bug report from the site will tell us where it gets stuck.',
       ],
       es: [
-        'Pantalla negra y página congelada que hay que cerrar (sobre todo con el sitio añadido a la pantalla de inicio): la siguiente apertura lo anota en el registro de errores, con lo que se estaba reproduciendo. Si te pasa, un reporte desde el sitio me dirá dónde se atasca.',
+        'Pantalla negra y página congelada que hay que cerrar (sobre todo con el sitio añadido a la pantalla de inicio): la siguiente apertura lo anota en el registro de errores, con lo que se estaba reproduciendo. Si te pasa, un reporte desde el sitio nos dirá dónde se atasca.',
       ],
       ru: [
-        'Чёрный экран и зависшая страница, которую приходится закрывать (чаще всего, когда сайт добавлен на экран «Домой»): при следующем запуске это записывается в журнал ошибок вместе с тем, что воспроизводилось. Если такое случится, отчёт об ошибке с сайта покажет мне, где именно всё застревает.',
+        'Чёрный экран и зависшая страница, которую приходится закрывать (чаще всего, когда сайт добавлен на экран «Домой»): при следующем запуске это записывается в журнал ошибок вместе с тем, что воспроизводилось. Если такое случится, отчёт об ошибке с сайта покажет нам, где именно всё застревает.',
       ],
     },
   },

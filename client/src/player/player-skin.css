@@ -1,0 +1,269 @@
+/* loads after player-base.css */
+
+.player { font-family: var(--font-sans); }
+
+.player .ic { stroke-width: 1.75; }
+
+/* theatre needs the chat beside it (lg) */
+@media (max-width: 63.99rem) { .player .p-theatre { display: none; } }
+
+/* controls */
+/* ends near black, so the controls read on bright scenes */
+.player .p-shade { background: linear-gradient(to top, rgb(0 0 0 / 0.88), rgb(0 0 0 / 0.7) 52px, rgb(0 0 0 / 0.28) 100px, transparent 150px); }
+.player .p-bottom { left: 12px; right: 12px; bottom: 6px; padding: 0; }
+/* live: skipping stays on the arrows and double tap */
+.player[data-kind='live'] :is(.p-back, .p-fwd, .p-latency) { display: none; }
+/* out of the flow, so the space it leaves while off still pauses on click */
+.player[data-kind='live'] .p-progress {
+  position: absolute; inset: auto 0 100%;
+  opacity: 0; visibility: hidden; translate: 0 4px;
+  transition: opacity 200ms ease-out, translate 200ms ease-out, visibility 200ms;
+}
+.player.has-live-bar[data-kind='live'] .p-progress { opacity: 1; visibility: inherit; translate: none; }
+.player .p-bar { height: 44px; gap: 2px; padding: 0; }
+.player .p-btn {
+  width: 36px; height: 36px; border-radius: 999px; color: rgb(255 255 255 / 0.86);
+  transition: background-color 150ms ease, color 150ms ease, transform 160ms var(--ease-out-strong);
+}
+.player .p-btn:active { transform: scale(0.96); }
+.player .p-btn.on { color: var(--color-accent-hi); }
+@media (hover: hover) and (pointer: fine) {
+  .player .p-btn:hover { background: rgb(255 255 255 / 0.1); color: #fff; }
+}
+.player .p-play { color: #fff; }
+
+:fullscreen .p-chat { display: none; }
+.player .p-progress { height: 16px; margin: 4px 6px 0; }
+/* the accent buttons' depth, on a line */
+.player .p-played {
+  border-radius: inherit;
+  background: linear-gradient(to bottom, color-mix(in oklab, var(--accent-light), white 35%), var(--color-accent));
+}
+.player .p-knob { background: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.2); }
+/* only videos fill it: a live would keep the last one's */
+.player[data-kind='live'] .p-buffer { display: none; }
+/* like the other tooltips */
+.player .p-tip {
+  border-radius: 8px; background: var(--color-raised); color: var(--color-fg); font-weight: 500;
+  box-shadow: inset 0 0 0 1px var(--color-line-strong), var(--shadow-float);
+}
+/* a finger needs more than the line */
+@media (pointer: coarse) { .player .p-progress::before { content: ''; position: absolute; inset: -20px 0 0; } }
+
+.player .p-track { transition: transform 150ms var(--ease-out-strong); }
+.player .p-progress:hover .p-track { height: 4px; }
+@media (hover: hover) and (pointer: fine) {
+  .player .p-progress:hover .p-track { transform: scaleY(1.5); }
+}
+.player.scrubbing .p-track { transform: scaleY(1.5); }
+.player.scrubbing .p-knob { transform: translate(-50%, -50%) scale(1); }
+
+.player :is(.p-time, .p-q-speed) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* live badge */
+.player .p-live {
+  height: 28px; margin-left: 6px; padding: 0 12px; border-radius: 999px;
+  background: linear-gradient(to bottom, var(--color-raised), var(--color-bg));
+  box-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.45), inset 0 0 0 1px rgb(255 255 255 / 0.06), 0 6px 8px rgb(0 0 0 / 0.5);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.6); text-transform: none; letter-spacing: normal;
+  font-size: 12px; font-weight: 500;
+  overflow: hidden; transition: color 150ms ease, transform 160ms var(--ease-out-strong);
+}
+.player:not(.paused) .p-live:not(.behind) { cursor: default; }
+.player.paused .p-live:active, .player .p-live.behind:active { transform: scale(0.96); }
+.player .p-live .dot { flex-shrink: 0; width: 7px; height: 7px; background: var(--color-live); transition: background-color 150ms ease; }
+.player .p-live.behind { color: var(--color-muted); }
+.player .p-live.behind .dot { background: var(--color-muted); }
+@media (hover: hover) and (pointer: fine) {
+  .player .p-live:hover, .player .p-delay:not([aria-disabled='true']):hover { color: #fff; }
+}
+.player .p-delay {
+  margin-left: 4px; padding: 6px; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; color: rgb(255 255 255 / 0.6);
+  transition: opacity 150ms ease-out, visibility 150ms, color 150ms ease;
+}
+.player .p-delay[aria-disabled='true'] { cursor: default; }
+/* the badge already says how far it is */
+.player .p-live.behind ~ .p-delay { opacity: 0; visibility: hidden; }
+
+.player .p-chapters:not([hidden]) { display: flex; width: auto; gap: 4px; padding: 0 8px; }
+
+/* the quality is in the menu: only a changed speed shows beside the gear */
+.player .p-q-label { display: none; }
+.player .p-quality { gap: 6px; padding: 0; justify-content: center; }
+.player .p-quality:has(.p-q-speed:not(:empty)) { width: auto; padding: 0 8px; }
+.player .p-q-speed { font-size: 12px; font-weight: 500; letter-spacing: normal; color: rgb(255 255 255 / 0.6); }
+.player .p-q-label:not(:empty) + .p-q-speed::before { content: none; }
+
+.player .p-big {
+  background: var(--color-accent); color: var(--color-accent-fg); box-shadow: var(--shadow-depth);
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+  transition: opacity 200ms ease-out, transform 200ms var(--ease-out-strong), visibility 200ms, background-color 150ms ease;
+}
+.player .p-big:active { transform: translate(-50%, -50%) scale(0.96); }
+@media (pointer: fine) {
+  .player:not(.paused) .p-big { display: grid; visibility: hidden; opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
+}
+
+/* the video's width, not the window's: the sidebar and the chat can leave it narrow */
+.player .p-bar { container: player-bar / inline-size; }
+/* room for the way back to the live: the arrow keys still skip */
+.player .p-back-live { flex: none; }
+@container player-bar (max-width: 860px) {
+  .player:has(.p-back-live:not([hidden])) .p-chap-label { display: none; }
+}
+@container player-bar (max-width: 700px) {
+  .player:has(.p-back-live:not([hidden])) :is(.p-back, .p-fwd) { display: none; }
+  .player:has(.p-back-live:not([hidden])) .p-time { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+}
+@container player-bar (max-width: 640px) { .player .p-chap-label { display: none; } }
+@container player-bar (max-width: 520px) {
+  .player .p-delay, .player:has(.p-back-live:not([hidden])) .p-chapters { display: none; }
+  .player .p-time { min-width: 0; flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+}
+@container player-bar (max-width: 440px) {
+  .player :is(.p-back, .p-fwd), .player:has(.p-back-live:not([hidden])) .p-time { display: none; }
+  .player .p-btn:not(.p-chapters) { width: 34px; margin-inline: -1px; }
+}
+
+/* volume */
+/* a range on its side, since vertical ones need newer browsers: right is up */
+.player .p-vol { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .player .p-volume { position: relative; }
+  /* lets the pointer cross the gap */
+  .player .p-volume:hover::before { content: ''; position: absolute; inset: auto 0 100%; height: 8px; }
+  .player .p-vol, .player .p-volume:hover .p-vol {
+    appearance: none; display: block; position: absolute; z-index: 1;
+    left: calc(50% - 56px); bottom: calc(100% + 46px); width: 112px; height: 36px;
+    margin: 0; padding: 0 14px; border-radius: 999px; rotate: -90deg;
+    background: linear-gradient(to right, var(--color-bg), var(--color-raised));
+    box-shadow: inset -0.5px 0 0 rgb(255 255 255 / 0.45), inset 0 0 0 1px rgb(255 255 255 / 0.06), -6px 0 8px rgb(0 0 0 / 0.5);
+    opacity: 0; visibility: hidden; translate: 0 8px;
+    transition: opacity 150ms ease-out, translate 200ms var(--ease-out-strong), visibility 150ms;
+  }
+  .player .p-volume:is(:hover, :active, :has(:focus-visible)) .p-vol { opacity: 1; visibility: visible; translate: none; }
+  .player .p-vol::-webkit-slider-runnable-track {
+    height: 4px; border-radius: 2px;
+    background: linear-gradient(to right, #fff var(--fill, 0%), rgb(255 255 255 / 0.25) var(--fill, 0%));
+  }
+  .player .p-vol::-webkit-slider-thumb { appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: #fff; }
+  .player .p-vol::-moz-range-track { height: 4px; border-radius: 2px; background: rgb(255 255 255 / 0.25); }
+  .player .p-vol::-moz-range-progress { height: 4px; border-radius: 2px; background: #fff; }
+  .player .p-vol::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #fff; }
+}
+
+.player :is(.p-play, .p-big, .p-mute) { display: grid; place-items: center; }
+.player .p-btn > svg, .player .p-big > svg { grid-area: 1 / 1; }
+
+/* gear menu and chapters */
+.player .p-menu {
+  right: 12px; bottom: 72px;
+  width: 312px; max-height: calc(100% - 96px);
+  padding: 6px;
+  background: var(--color-surface);
+  border: 0; border-radius: 16px;
+  box-shadow: inset 0 0 0 1px var(--color-line-strong), var(--shadow-float);
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+  overscroll-behavior: contain;
+}
+.player .p-pages { overflow: hidden; border-radius: 10px; }
+.player .p-pages .p-page { inset: 0 0 auto; }
+
+.player .p-menu > button {
+  height: 40px; padding: 0 10px; border-radius: 10px;
+  font-size: 14px; font-weight: 400; color: var(--color-fg);
+}
+.player .p-menu > button:hover { background: var(--color-raised); }
+.player .p-menu > button.on { font-weight: 500; }
+.player .p-menu > button.on .ic { color: var(--color-accent-hi); }
+
+/* on phones the video is too short for the menu */
+@media (max-width: 520px) {
+  .player .p-menu, .player .p-menu[data-kind='chapters'] {
+    position: fixed; z-index: 50; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom));
+    width: auto; max-height: 60dvh; transform-origin: bottom center;
+  }
+}
+
+.player .p-q-why {
+  max-width: none; margin: 0 4px 6px; border-left: 0; border-radius: 10px;
+  background: var(--color-raised); font-size: 12px; color: var(--color-muted);
+}
+.player .p-q-why > .ic { color: var(--color-accent-hi); }
+
+.toast {
+  font-family: var(--font-sans);
+  background: var(--color-surface);
+  color: var(--color-fg);
+  border: 1px solid var(--color-line);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .player .p-vol, .player .p-volume:hover .p-vol { transition: opacity 150ms ease-out, visibility 150ms; }
+  .player .p-btn:active, .player .p-live:is(.behind, *):active { transform: none; }
+  .player .p-progress:hover .p-track, .player.scrubbing .p-track { transform: none; }
+  .player[data-kind='live'] .p-progress { translate: none; }
+  .player .p-big, .player:not(.paused) .p-big { transition: opacity 200ms ease-out, visibility 200ms; transform: translate(-50%, -50%); }
+  @keyframes pop { from { opacity: 0; } }
+  @keyframes flash {
+    0% { opacity: 0; transform: translate(-50%, -50%); }
+    20% { opacity: 1; transform: translate(-50%, -50%); }
+    100% { opacity: 0; transform: translate(-50%, -50%); }
+  }
+}
+
+/* keyboard feedback and loading */
+/* only fades out: it repeats with every key */
+.player .p-flash { font-weight: 600; font-variant-numeric: tabular-nums; }
+.player .p-flash.show { animation: p-flash-out 800ms ease-out; }
+@keyframes p-flash-out { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
+
+.player .p-level {
+  position: absolute; top: 16px; left: 50%; z-index: 3;
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 14px; border-radius: 999px;
+  background: color-mix(in srgb, var(--color-bg) 82%, transparent); color: #fff;
+  transform: translateX(-50%); opacity: 0; pointer-events: none;
+  transition: opacity 200ms ease;
+}
+.player .p-level.is-shown { opacity: 1; transition: none; }
+.player .p-level-icon { display: grid; }
+.player .p-level-bar { width: 96px; height: 4px; border-radius: 999px; overflow: hidden; background: rgb(255 255 255 / 0.25); }
+.player .p-level-bar span { display: block; height: 100%; background: #fff; transform-origin: left; }
+.player .p-level-n { min-width: 3ch; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; text-align: right; }
+
+.player.has-played .p-spinner { animation: p-spinner-in 150ms ease 300ms backwards; }
+@keyframes p-spinner-in { from { opacity: 0; } }
+
+/* ad break */
+.player .p-adbreak {
+  gap: 2px; padding: 10px 14px; border: 0; border-radius: 12px;
+  background: var(--color-panel); box-shadow: var(--shadow-float);
+  font-size: 13px; text-align: center; text-wrap: pretty;
+  transition: margin-top 200ms ease, opacity 250ms var(--resize-ease), translate 250ms var(--resize-ease), visibility 250ms;
+}
+.player .p-adbreak[hidden] { visibility: hidden; opacity: 0; translate: 0 -8px; }
+.player .p-adbreak-title { font-weight: 600; }
+.player .p-adbreak-sub { color: var(--color-muted); }
+/* it offers the browser extension, which this page does not use */
+.player .p-adbreak-hint { display: none; }
+@media (prefers-reduced-motion: reduce) { .player .p-adbreak { transition: none; } }
+
+/* Kick's own player, under ours (kick-video.ts) */
+.kick-frame {
+  position: absolute; top: 0; left: 0; border: 0; pointer-events: none;
+  width: calc(100% / var(--kick-scale)); height: calc(100% / var(--kick-scale));
+  transform: scale(var(--kick-scale)); transform-origin: 0 0;
+}
+.player.is-kick :is(.p-quality .p-q-speed, .p-pip, .p-delay, .p-vol), .mtile .player.is-kick .p-quality { display: none; }
+/* always full: there is no going back in it */
+.player.is-kick .p-progress { pointer-events: none; }
+.player.is-kick .p-knob { display: none; }
+/* Kick's controls, while they are the ones to click */
+.is-handed > .kick-frame { pointer-events: auto; }
+.is-handed:not(.mtile) > .p-ui, .mtile.is-handed > :is(.player, .mt-top) { opacity: 0; pointer-events: none; }
+.is-handed .player * { pointer-events: none !important; }
+.is-freeing > .kick-frame { pointer-events: auto; }
+.is-freeing :is(.player, .p-ui, .p-ui *) { pointer-events: none !important; }

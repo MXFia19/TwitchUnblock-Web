@@ -14,7 +14,8 @@ import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 
 const ROOT = new URL('../', import.meta.url)
-const INDEX = 'public/index.html'
+// client/index.html est la source de public/index.html (client, `build`).
+const PAGES = ['client/index.html', 'public/index.html']
 const PLAYER = 'public/assets/js/player.js'
 const JS_DIRS = ['public/assets/js/', 'public/assets/js/chat/']
 const META_RE = /<meta http-equiv="Content-Security-Policy" content="([^"]*)">/
@@ -60,21 +61,23 @@ export function expectedPolicy(html) {
   ].join('; ')
 }
 
-const html = read(INDEX)
-const meta = META_RE.exec(html)
-const fail = (message) => {
-  console.error(`::error file=${INDEX}::${message}`)
+const fail = (page, message) => {
+  console.error(`::error file=${page}::${message}`)
   process.exit(1)
 }
-if (!meta) fail('balise <meta http-equiv="Content-Security-Policy"> introuvable')
-// Avant tout script : celle d'après ne protégerait pas ceux d'avant.
-if (html.indexOf('<script') < meta.index) fail('la balise CSP doit précéder le premier <script>')
-const want = expectedPolicy(html)
-if (meta[1] === want) {
-  console.log(`CSP à jour : ${inlineScripts(html).length} scripts en ligne, ${inlineHandlers(html).length} gestionnaires en attribut`)
-} else if (process.argv.includes('--fix')) {
-  writeFileSync(new URL(INDEX, ROOT), html.replace(META_RE, `<meta http-equiv="Content-Security-Policy" content="${want}">`))
-  console.log('CSP réécrite dans', INDEX)
-} else {
-  fail('la CSP ne correspond plus aux scripts en ligne ou aux gestionnaires (node tools/csp-check.mjs --fix)')
+for (const page of PAGES) {
+  const html = read(page)
+  const meta = META_RE.exec(html)
+  if (!meta) fail(page, 'balise <meta http-equiv="Content-Security-Policy"> introuvable')
+  // Avant tout script : celle d'après ne protégerait pas ceux d'avant.
+  if (html.indexOf('<script') < meta.index) fail(page, 'la balise CSP doit précéder le premier <script>')
+  const want = expectedPolicy(html)
+  if (meta[1] === want) {
+    console.log(`${page} : CSP à jour, ${inlineScripts(html).length} scripts en ligne, ${inlineHandlers(html).length} gestionnaires en attribut`)
+  } else if (process.argv.includes('--fix')) {
+    writeFileSync(new URL(page, ROOT), html.replace(META_RE, `<meta http-equiv="Content-Security-Policy" content="${want}">`))
+    console.log('CSP réécrite dans', page)
+  } else {
+    fail(page, 'la CSP ne correspond plus aux scripts en ligne ou aux gestionnaires (node tools/csp-check.mjs --fix)')
+  }
 }

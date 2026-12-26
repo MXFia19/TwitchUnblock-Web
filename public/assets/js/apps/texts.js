@@ -141,7 +141,7 @@ export const TEXTS = {
       ] },
     ],
     foot: {
-      me: 'Je développe TwitchUnblock seul, avec des assistants de code IA. Je relis et teste chaque version, mais il reste des bugs : signale-les sur Discord ou avec le bouton de signalement du site et des apps.',
+      me: 'Nous développons TwitchUnblock avec des assistants de code IA. Nous relisons et testons chaque version, mais il reste des bugs : signale-les sur Discord ou avec le bouton de signalement du site et des apps.',
       notTwitch: 'TwitchUnblock est un projet indépendant, sans lien avec Twitch.',
       links: 'Liens', codeIos: 'Code de l’app iPhone', codeAndroid: 'Code de l’app Android', codeWeb: 'Code du site',
     },
@@ -268,7 +268,7 @@ export const TEXTS = {
       ] },
     ],
     foot: {
-      me: 'I make TwitchUnblock on my own, with AI coding assistants. I review and test every version, but bugs remain: report them on Discord or with the report button in the website and the apps.',
+      me: 'We make TwitchUnblock with AI coding assistants. We review and test every version, but bugs remain: report them on Discord or with the report button in the website and the apps.',
       notTwitch: 'TwitchUnblock is an independent project, not affiliated with Twitch.',
       links: 'Links', codeIos: 'iPhone app code', codeAndroid: 'Android app code', codeWeb: 'Website code',
     },
@@ -395,7 +395,7 @@ export const TEXTS = {
       ] },
     ],
     foot: {
-      me: 'Hago TwitchUnblock yo solo, con asistentes de programación con IA. Reviso y pruebo cada versión, pero quedan errores: avísame en Discord o con el botón de reporte de la web y las apps.',
+      me: 'Hacemos TwitchUnblock con asistentes de programación con IA. Revisamos y probamos cada versión, pero quedan errores: avísanos en Discord o con el botón de reporte de la web y las apps.',
       notTwitch: 'TwitchUnblock es un proyecto independiente, sin relación con Twitch.',
       links: 'Enlaces', codeIos: 'Código de la app de iPhone', codeAndroid: 'Código de la app de Android', codeWeb: 'Código de la web',
     },
@@ -522,7 +522,7 @@ export const TEXTS = {
       ] },
     ],
     foot: {
-      me: 'Sviluppo TwitchUnblock da solo, con assistenti di programmazione IA. Rivedo e provo ogni versione, ma restano dei bug: segnalali su Discord o con il pulsante di segnalazione del sito e delle app.',
+      me: 'Sviluppiamo TwitchUnblock con assistenti di programmazione IA. Rivediamo e proviamo ogni versione, ma restano dei bug: segnalali su Discord o con il pulsante di segnalazione del sito e delle app.',
       notTwitch: 'TwitchUnblock è un progetto indipendente, non legato a Twitch.',
       links: 'Link', codeIos: 'Codice dell’app per iPhone', codeAndroid: 'Codice dell’app per Android', codeWeb: 'Codice del sito',
     },
@@ -649,7 +649,7 @@ export const TEXTS = {
       ] },
     ],
     foot: {
-      me: 'Я делаю TwitchUnblock один, с помощью ИИ-ассистентов для программирования. Я проверяю и тестирую каждую версию, но ошибки остаются: сообщай о них в Discord или кнопкой отчёта на сайте и в приложениях.',
+      me: 'Мы делаем TwitchUnblock с помощью ИИ-ассистентов для программирования. Мы проверяем и тестируем каждую версию, но ошибки остаются: сообщай о них в Discord или кнопкой отчёта на сайте и в приложениях.',
       notTwitch: 'TwitchUnblock — независимый проект, не связанный с Twitch.',
       links: 'Ссылки', codeIos: 'Код приложения для iPhone', codeAndroid: 'Код приложения для Android', codeWeb: 'Код сайта',
     },
@@ -776,7 +776,7 @@ export const TEXTS = {
       ] },
     ],
     foot: {
-      me: '我一個人開發 TwitchUnblock，並使用 AI 程式助理。我會檢查並測試每個版本，但仍有錯誤：請在 Discord 回報，或使用網站和 App 中的回報按鈕。',
+      me: '我們使用 AI 程式助理開發 TwitchUnblock。我們會檢查並測試每個版本，但仍有錯誤：請在 Discord 回報，或使用網站和 App 中的回報按鈕。',
       notTwitch: 'TwitchUnblock 是獨立專案，與 Twitch 無關。',
       links: '連結', codeIos: 'iPhone App 程式碼', codeAndroid: 'Android App 程式碼', codeWeb: '網站程式碼',
     },
@@ -903,7 +903,7 @@ export const TEXTS = {
       ] },
     ],
     foot: {
-      me: 'أطوّر TwitchUnblock وحدي، بمساعدة مساعدي برمجة بالذكاء الاصطناعي. أراجع كل إصدار وأختبره، لكن تبقى بعض الأخطاء: أبلغ عنها على Discord أو بزر الإبلاغ في الموقع والتطبيقات.',
+      me: 'نطوّر TwitchUnblock بمساعدة مساعدي برمجة بالذكاء الاصطناعي. نراجع كل إصدار ونختبره، لكن تبقى بعض الأخطاء: أبلغ عنها على Discord أو بزر الإبلاغ في الموقع والتطبيقات.',
       notTwitch: 'TwitchUnblock مشروع مستقل، لا علاقة له بـ Twitch.',
       links: 'روابط', codeIos: 'شيفرة تطبيق iPhone', codeAndroid: 'شيفرة تطبيق Android', codeWeb: 'شيفرة الموقع',
     },

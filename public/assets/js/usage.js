@@ -21,7 +21,7 @@ import { API_URL, noteQuotaHint, quotaPaused } from './api.js'
 import { uid } from './util.js'
 import { connect, usageFields } from './connect.js'
 
-export const SITE_VERSION = '2026.12.23b'
+export const SITE_VERSION = '2026.12.24'
 const ID_KEY = 'tu_install_id'
 const LAST_KEY = 'tu_last_ping'
 const EV_KEY = 'tu_usage_ev'
@@ -248,10 +248,3 @@ async function retryForget(waitPing = true) {
   } catch {}
 }
 window.addEventListener('online', () => { retryForget() })
-
-/** Chiffres agrégés. `null` si le Worker n'a pas encore les routes. */
-export async function fetchStats() {
-  const res = await fetch(`${API_URL}/api/stats`, { cache: 'no-store' })
-  if (!res.ok) return null
-  return res.json()
-}

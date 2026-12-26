@@ -6,7 +6,7 @@
 //  - le bot (docker/discord-bot.mjs) : quotas lus, envoyés au Worker (le
 //    vrai, ci-dessus), une alerte par niveau, rythme de lecture ;
 //  - le site (api.js) : pause des envois automatiques, et son câblage dans
-//    usage.js et main.js ;
+//    usage.js ;
 //  - la TV LG (webos/src/points.js) : relais des minutes laissé jusqu'à
 //    minuit UTC.
 // Lancer : node tools/quota-reserve-check.mjs (Node 22.13 ou plus).
@@ -345,22 +345,13 @@ test('Site : l’avis du Worker met les envois automatiques en pause jusqu’à 
   }
 })
 
-test('Site : comptage, annonce et sondage branchés sur la pause ; l’effacement du comptage jamais', () => {
+test('Site : comptage branché sur la pause ; son effacement jamais', () => {
   const usage = read('public/assets/js/usage.js')
   const ping = usage.slice(usage.indexOf('async function pingOnce'), usage.indexOf('export function pingNow'))
   assert.match(ping, /if \(quotaPaused\(\)\) return/)
   assert.match(ping, /noteQuotaHint\(res\)/)
   const forget = usage.slice(usage.indexOf('export async function forget'))
   assert.doesNotMatch(forget.slice(0, 400), /quotaPaused/)
-  const main = read('public/assets/js/main.js')
-  for (const fn of ['async function loadAnnouncement', 'async function loadPoll']) {
-    const body = main.slice(main.indexOf(fn), main.indexOf(fn) + 900)
-    assert.match(body, /if \(api\.quotaPaused\(\)\) return render/, fn)
-    assert.match(body, /api\.noteQuotaHint\(res\)/, fn)
-  }
-  // Le vote, lui, part toujours (action de la personne).
-  const vote = main.slice(main.indexOf('async function votePoll'), main.indexOf('async function votePoll') + 600)
-  assert.doesNotMatch(vote, /quotaPaused/)
 })
 
 // ── TV LG ─────────────────────────────────────────────────────────────────

@@ -7,7 +7,7 @@ set -e
 # encodées en JSON par Node : pas d'injection possible dans le script.
 # SITE_DEFAULTS : réglages par défaut des visiteurs, un objet JSON (mêmes noms
 # que la sauvegarde du site) ; le site contrôle chaque valeur et ignore les
-# autres (applySiteDefaults, main.js). Illisible : ignoré, avec un message.
+# autres (client/src/site-defaults.ts). Illisible : ignoré, avec un message.
 node -e '
   const cfg = { apiUrl: "same-origin" };
   if (process.env.TWITCH_CLIENT_ID) cfg.twitchClientId = process.env.TWITCH_CLIENT_ID;
@@ -16,7 +16,7 @@ node -e '
     let d = null;
     try { d = JSON.parse(process.env.SITE_DEFAULTS); } catch (e) {}
     if (d && typeof d === "object" && !Array.isArray(d)) cfg.defaultPrefs = d;
-    else console.error("SITE_DEFAULTS ignoré : un objet JSON est attendu, par exemple {\"homeList\":true}");
+    else console.error("SITE_DEFAULTS ignoré : un objet JSON est attendu, par exemple {\"lang\":\"en\"}");
   }
   require("fs").writeFileSync("/app/public/config.js",
     "// Écrit par docker/entrypoint.sh au démarrage du conteneur.\nwindow.TU_CONFIG = " + JSON.stringify(cfg) + "\n");

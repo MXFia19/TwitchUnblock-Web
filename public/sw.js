@@ -7,8 +7,8 @@ const CACHE = 'tu-shell-v1'
 // main.js) : un cache à part, au nom qui ne change pas — changer celui du
 // site coupait le réabonnement automatique. L'ancien est encore lu.
 const PUSH_CACHE = 'tu-push'
-// Clés gardées : « / » (index.html), « /stats », « /apps », « /__push-api » et les
-// fichiers sans query (voir fetch).
+// Clés gardées : « / » (index.html), « /stats », « /apps », « /__push-api » et les fichiers
+// sans query (voir fetch).
 const keptKey = (u) => !u.search && (['/', '/stats', '/apps', '/__push-api'].includes(u.pathname) || /\.[a-z0-9]+$/i.test(u.pathname))
 
 self.addEventListener('install', () => self.skipWaiting())

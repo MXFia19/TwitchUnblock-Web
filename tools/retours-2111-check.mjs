@@ -219,18 +219,7 @@ test('TV : passer à un compte rangé, puis en retirer un', () => {
 })
 
 // ── Branchements ──────────────────────────────────────────────────────────
-test('site : Source seule, délai, relais bloqués, tags masqués', () => {
-  const main = read('public/assets/js/main.js')
-  assert.match(main, /if \(!hq && sourceOnly\(play\.links\)\) player\.setQualityNote\(\{ text: t\('q_source_only'\), action: null \}\)/)
-  assert.match(main, /onChannelDelay: \(s\) => noteChannelDelay\(s\)/)
-  assert.match(main, /window\.addEventListener\('tu-relays-blocked', tellRelaysBlocked\)/)
-  assert.equal((main.match(/tellRelaysBlocked\(\)\n/g) || []).length, 2, 'au direct et à la VOD')
-  assert.match(main, /const PREFS_COMMON = \[[^\]]*'hiddenTags'[^\]]*\]/)
-  assert.match(main, /const PREFS_COMMON_ADDED = \[[^\]]*'hiddenTags'[^\]]*\]/)
-  assert.match(main, /hiddenTags: \(v\) => \(Array\.isArray\(v\) \? cleanTags\(v\) : undefined\)/)
-  assert.match(main, /const showsStream = \(s\) => followedOrPinned\(s\.login\) \|\| \(!isChannelHidden\(s\.login\) && !hasHiddenTag\(s\)/)
-  assert.match(main, /cat\.streams\.filter\(showsCatStream\)/)
-  assert.match(main, /\/\^\[\\p\{L\}\\p\{N\}\]\{1,25\}\$\/u/)
+test('site : Source seule, relais bloqués', () => {
   const player = read('public/assets/js/player.js')
   assert.match(player, /if \(note\.label\) html \+=/)
   assert.match(player, /if \(relaysBlocked\(\)\) html \+=/)

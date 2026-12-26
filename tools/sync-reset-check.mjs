@@ -5,7 +5,7 @@
 //    avancée gagne toujours, un effacement l'oublie et monte la génération,
 //    une position d'avant (génération dépassée, ou ancienne version qui
 //    n'envoie pas `gens`) ne la ramène plus ;
-//  - le câblage du site (main.js, store.js, api.js), de l'iPhone
+//  - le câblage du site (store.js, api.js), de l'iPhone
 //    (AppStore.swift) et d'Android (CloudSync.kt) : `gens` et `reset`
 //    envoyés, générations relues.
 // Lancer : node tools/sync-reset-check.mjs (Node 22.13 ou plus).
@@ -178,12 +178,7 @@ test('Worker : identifiants refusés, effacements bornés, rien de neuf sans éc
 })
 
 // ── Câblage des clients ───────────────────────────────────────────────────
-test('Site : gens et reset envoyés, générations relues, × efface la position', () => {
-  const main = read('public/assets/js/main.js')
-  assert.match(main, /gens: syncGens\(userId\)/)
-  assert.match(main, /if \(resetIds\.length\) data\.reset = resetIds/)
-  assert.match(main, /data\.gens && typeof data\.gens === 'object'/)
-  assert.match(main, /if \(vod\) resetVodProgress\(del\.dataset\.del\)/)
+test('Site : × efface la position', () => {
   assert.match(read('public/assets/js/store.js'), /forgetProgress\(vodId\) \{/)
   assert.match(read('public/assets/js/api.js'), /return await res\.json\(\)\.catch\(\(\) => \(\{\}\)\)/)
 })

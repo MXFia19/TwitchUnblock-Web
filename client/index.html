@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- Scripts permis : voir tools/csp-check.mjs (--fix pour la réécrire). -->
+    <meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-hibRn9jWPtnhoM/ngOA+nlBtwZ97LO9icTp89lW+uOI=' 'sha256-RckGwGUSbD2Fj+H9ZTAFp8HqAMWeBNS+BvIkbqa5edc=' 'sha256-2Mn4WnwXghT+pDnXjFQviO/2vNmPLY/j8tbPQao+d8c=' 'sha256-7HCSQTkCR4js1HvtOpHhyJzYzUpwxPEKmBQ7d94JXAI=' 'unsafe-hashes' 'sha256-9f8ZK5epjuMsYtXFjPqrgJI0L4QOAUYmJdHtT+RSH/c=' 'sha256-HEtgAEnR39SNMgVKr/R3ondtleYyoCfgCR4MmOCP4KU=' https://cdn.jsdelivr.net/npm/hls.js@1.5.20/dist/hls.min.js https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.20/hls.min.js; worker-src 'self' blob:; object-src 'none'; base-uri 'none'">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0f0c16" />
+    <meta name="description" content="Regarder les lives et VODs Twitch sans abonnement, avec le chat." />
+    <title>TwitchUnblock</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preload" href="/assets/vendor/Allo-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preconnect" href="https://gql.twitch.tv" crossorigin />
+    <link rel="preconnect" href="https://static-cdn.jtvnw.net" />
+    <script>
+      // Retour de la connexion Twitch. Doit tourner avant tout le reste : dans
+      // la popup, on transmet le jeton à la fenêtre d'origine puis on se ferme.
+      // Sans popup (mobile, popup bloquée), on le range, et l'adresse redevient
+      // celle de la page d'où l'on était parti (rangée par
+      // client/src/session.ts) : le direct ou la VOD en cours n'est plus perdu.
+      (function () {
+        var hash = location.hash
+        var query = new URLSearchParams(location.search)
+        var fromHash = new URLSearchParams(hash.slice(1))
+        var popup = window.opener && window.opener !== window
+        // `state` : jeton remis seulement s'il répond à NOTRE demande de
+        // connexion. Sans ce contrôle, n'importe quel site pouvait envoyer
+        // vers « …/#access_token=<son jeton> » et connecter le visiteur à un
+        // autre compte (où partaient ensuite son historique et ses messages).
+        var expected = null
+        try { expected = localStorage.getItem('tu_oauth_state') } catch (e) {}
+        var back = function () {
+          var p = null
+          try { p = sessionStorage.getItem('tu_login_back'); sessionStorage.removeItem('tu_login_back') } catch (e) {}
+          return p && p.charAt(0) === '/' && p.charAt(1) !== '/' && p.indexOf('\\') === -1 ? p : null
+        }
+        // Autorisation refusée sur Twitch : retour avec « ?error=access_denied »
+        // et sans jeton. La popup restait ouverte sur une 2e copie du site.
+        var failed = query.get('error') ? query : fromHash.get('error') ? fromHash : null
+        if (failed) {
+          var mine = Boolean(expected) && failed.get('state') === expected
+          if (mine) { try { localStorage.removeItem('tu_oauth_state') } catch (e) {} }
+          // Popup : toujours fermée, même pour un state étranger (elle restait
+          // ouverte sur une 2e copie du site).
+          if (popup) {
+            try { window.opener.postMessage('tu-login-cancelled', location.origin) } catch (e) {}
+            window.close()
+            return
+          }
+          query.delete('error'); query.delete('error_description'); query.delete('state')
+          var rest = query.toString()
+          var cancelledBack = mine ? back() : null
+          if (mine) { try { sessionStorage.setItem('tu_login_cancelled', '1') } catch (e) {} }
+          history.replaceState(null, '', cancelledBack || location.pathname + (rest ? '?' + rest : ''))
+          return
+        }
+        if (hash.indexOf('access_token=') === -1) return
+        var token = fromHash.get('access_token')
+        history.replaceState(null, '', location.pathname + location.search)
+        if (!token) return
+        if (!expected || fromHash.get('state') !== expected) {
+          if (popup) {
+            try { window.opener.postMessage('tu-login-cancelled', location.origin) } catch (e) {}
+            window.close()
+          }
+          return
+        }
+        if (popup) {
+          try { window.opener.postMessage(hash, location.origin) } catch (e) {}
+          window.close()
+          return
+        }
+        try { localStorage.removeItem('tu_oauth_state'); localStorage.setItem('twitch_token', token); localStorage.removeItem('unblock.follows'); localStorage.removeItem('unblock.kept') } catch (e) {}
+        var loginBack = back()
+        if (loginBack) history.replaceState(null, '', loginBack)
+      })()
+    </script>
+    <script>
+      // "update the app", from the iPhone app
+      if (new URLSearchParams(location.search).has('update')) location.replace('/apps#ios')
+    </script>
+    <script>
+      // the chosen colors, before anything shows (client/src/theme.ts)
+      try {
+        var prefs = JSON.parse(localStorage.getItem('tu_prefs') || '{}')
+        var isLight = prefs.themeBg === 'auto' && matchMedia('(prefers-color-scheme: light)').matches
+        document.documentElement.dataset.accent = prefs.themeAccent || 'twitch'
+        document.documentElement.dataset.bg = isLight ? 'light' : prefs.themeBg === 'auto' ? 'dark' : prefs.themeBg || 'dark'
+      } catch (e) {}
+    </script>
+    <script src="/config.js"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      // no popovers (Chrome 113, Safari 16, LG TVs before 2025): the interface can't run
+      (function () {
+        if ('popover' in HTMLElement.prototype) return
+        var texts = {
+          en: ['This browser is too old for TwitchUnblock. Update it, or use the app.', 'See the apps'],
+          fr: ['Ce navigateur est trop ancien pour TwitchUnblock. Mets-le à jour ou utilise l’app.', 'Voir les apps'],
+          es: ['Este navegador es muy antiguo para TwitchUnblock. Actualízalo o usa la app.', 'Ver las apps'],
+          it: ['Questo browser è troppo vecchio per TwitchUnblock. Aggiornalo o usa l’app.', 'Vedi le app'],
+          ru: ['Этот браузер слишком старый для TwitchUnblock. Обновите его или используйте приложение.', 'Приложения'],
+          zh: ['這個瀏覽器太舊，無法使用 TwitchUnblock。請更新瀏覽器或使用 App。', '查看 App'],
+          ar: ['هذا المتصفح قديم جدًا على TwitchUnblock. حدّثه أو استخدم التطبيق.', 'عرض التطبيقات']
+        }
+        var code = (navigator.language || 'en').slice(0, 2)
+        var text = texts[code] || texts.en
+        document.body.innerHTML = '<div style="max-width:28rem;margin:0 auto;padding:20vh 24px;color:#efecf6;font:18px/1.5 sans-serif;text-align:center"><p></p><a href="/apps" autofocus style="color:#b79bff"></a></div>'
+        document.body.style.background = '#0f0c16'
+        document.body.dir = code === 'ar' ? 'rtl' : 'ltr'
+        document.querySelector('p').textContent = text[0]
+        document.querySelector('a').textContent = text[1]
+      })()
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

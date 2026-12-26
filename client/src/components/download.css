@@ -1,0 +1,26 @@
+.dl-range { position: relative; height: 1.5rem; }
+.dl-range::before, .dl-range > span {
+  content: ''; position: absolute; top: calc(50% - 3px); height: 6px; border-radius: 3px;
+}
+.dl-range::before { inset-inline: 0; background: var(--color-raised); }
+/* the handles travel 18 px less than the full width */
+.dl-range > span {
+  background: var(--color-accent);
+  inset-inline: calc(9px + (100% - 18px) * var(--from)) calc(9px + (100% - 18px) * (1 - var(--to)));
+}
+.dl-range input {
+  position: absolute; inset: 0; width: 100%; margin: 0;
+  appearance: none; background: none; pointer-events: none; outline: none;
+}
+.dl-range input::-webkit-slider-thumb {
+  appearance: none; pointer-events: auto; cursor: grab;
+  width: 18px; height: 18px; border: 0; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+}
+.dl-range input::-moz-range-thumb {
+  pointer-events: auto; cursor: grab;
+  width: 18px; height: 18px; border: 0; border-radius: 50%;
+  background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+}
+.dl-range input:active::-webkit-slider-thumb { cursor: grabbing; }
+.dl-range input:active::-moz-range-thumb { cursor: grabbing; }

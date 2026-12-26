@@ -1,0 +1,64 @@
+.hero { container-type: inline-size; }
+.hero-stage {
+  --card: 84cqw;
+  --below: 132px;
+  --pad: 0px;
+  --rest: calc(50cqw - var(--pad) - var(--card) / 2);
+  position: relative; isolation: isolate; overflow: hidden;
+  height: calc(var(--card) * 9 / 16 + var(--below));
+  touch-action: pan-y;
+}
+@container (min-width: 40rem) {
+  .hero-stage { --card: clamp(400px, 56cqw, 860px); --below: 0px; --pad: 56px; }
+}
+
+.hero-slide {
+  --move: 450ms var(--ease-in-out);
+  --edge: calc(var(--card) / 2 + var(--peek));  /* from the center to its visible edge */
+  position: absolute; inset-block: 0; left: calc(50% - var(--card) / 2);
+  width: var(--card); overflow: hidden; border-radius: 16px; background: var(--color-raised);
+  transform: translateX(var(--x)) scale(var(--s));
+  /* z-index transitions too: cards cross halfway, when they are the same size */
+  transition: transform var(--move), opacity var(--move), z-index var(--move);
+}
+.hero-slide::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: var(--color-bg); opacity: var(--shade);
+  transition: opacity var(--move);
+}
+.hero-slide[data-pos='0'] { --x: 0px; --s: 1; --shade: 0; z-index: 30; }
+.hero-slide:is([data-pos='1'], [data-pos='-1']) { --s: 0.85; --shade: 0.45; --peek: calc(var(--rest) / 2); z-index: 20; }
+.hero-slide:is([data-pos='2'], [data-pos='-2']) { --s: 0.7; --shade: 0.7; --peek: var(--rest); z-index: 10; }
+.hero-slide:is([data-pos='3'], [data-pos='-3']) { --s: 0.6; --shade: 0.7; --peek: var(--rest); z-index: 0; opacity: 0; pointer-events: none; }
+.hero-slide:is([data-pos='-1'], [data-pos='-2'], [data-pos='-3']) { --x: calc(var(--s) * var(--card) / 2 - var(--edge)); }
+.hero-slide:is([data-pos='1'], [data-pos='2'], [data-pos='3']) { --x: calc(var(--edge) - var(--s) * var(--card) / 2); }
+
+.hero-media { position: absolute; top: 0; left: 0; width: 100%; aspect-ratio: 16 / 9; }
+.hero-media :is(img, video) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* chanpreview.js sets `previewing` on the first frame */
+.hero-media video { opacity: 0; transition: opacity 300ms ease; }
+.hero-slide.previewing .hero-media video { opacity: 1; }
+
+.hero-link { position: absolute; inset: 0; }
+.hero-badge { transition: opacity var(--move); }
+.hero-slide:not([data-pos='0']) .hero-badge { opacity: 0; }
+
+.hero-panel { position: absolute; inset: auto 0 0; height: var(--below); overflow: hidden; background: var(--color-surface); }
+@container (min-width: 40rem) {
+  .hero-panel {
+    --fade: 160px;
+    inset: 0 0 0 auto; width: calc(clamp(176px, 34%, 240px) + var(--fade)); height: auto;
+    padding-left: calc(var(--fade) - 8px);
+    /* several stops, so the start does not show */
+    background: linear-gradient(to right, transparent, color-mix(in srgb, var(--color-bg) 12%, transparent) 12%, color-mix(in srgb, var(--color-bg) 45%, transparent) 26%, color-mix(in srgb, var(--color-bg) 78%, transparent) 40%, color-mix(in srgb, var(--color-bg) 90%, transparent) 60%, color-mix(in srgb, var(--color-bg) 94%, transparent));
+    transition: opacity var(--move);
+  }
+  .hero-slide:not([data-pos='0']) .hero-panel { opacity: 0; }
+}
+
+/* chanpreview.js shows it once the video starts */
+.hero-sound[hidden] { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-slide, .hero-slide::after, .hero-badge, .hero-panel { transition: none; }
+}

@@ -6,14 +6,15 @@
 //  sondages Twitch, bonus de raid (bandeau existant du raid) et drops
 //  (carte existante : progression, réclamation, et la « pulsation » qui les
 //  fait avancer). Tout passe par l'extension (connect.js). Sans elle, ou
-//  connexion coupée dans l'extension, rien de plus dans le lecteur ; sans
+//  connexion coupée dans l'extension, seules les récompenses de la chaîne se
+//  voient (lecture publique, option `channelPoints`), sans s'échanger ; sans
 //  session Twitch, une ligne dit de se connecter à twitch.tv. Le chat du
 //  multi-live et les VODs ne s'en servent pas (seul le chat principal reçoit
 //  `connect`, et openLive est réservé aux directs). Extension 0.3.0 : les
 //  événements du compte (main.js, accountEvent) mettent solde, coffre, gains
 //  et drops à jour en direct, et les relectures s'espacent.
 // ═══════════════════════════════════════════════════════════════════════════
-import { MAX_BET, MAX_REWARD_INPUT, canAccount } from '../connect.js'
+import { MAX_BET, MAX_REWARD_INPUT, canAccount, normRewards } from '../connect.js'
 import { lang, t } from '../i18n.js'
 import { $, esc, formatClock, icon, toast } from '../util.js'
 
@@ -129,6 +130,17 @@ function predFromConnect(e) {
 const freshBet = (id = null) => ({ id, self: null, amount: '', amountN: 0, pick: null, step: 'idle', error: '', note: '' })
 const freshPollUi = (open = false) => ({ pick: null, step: 'idle', error: '', note: '', open })
 /** Panneau des récompenses : liste, puis confirmation et envoi. */
+/** Récompenses de Twitch, sans titre traduit : « <chaîne>:<type> ». */
+const TWITCH_REWARDS = {
+  SEND_HIGHLIGHTED_MESSAGE: 'reward_highlight',
+  SINGLE_MESSAGE_BYPASS_SUB_MODE: 'reward_sub_mode',
+  RANDOM_SUB_EMOTE_UNLOCK: 'reward_random_emote',
+  CHOSEN_SUB_EMOTE_UNLOCK: 'reward_choose_emote',
+  CHOSEN_MODIFIED_SUB_EMOTE_UNLOCK: 'reward_modify_emote',
+}
+const twitchTitle = (r) => TWITCH_REWARDS[r.id.split(':')[1]]
+const rewardTitle = (r) => (twitchTitle(r) ? t(twitchTitle(r)) : r.title)
+
 const freshRw = () => ({ step: 'list', pick: null, input: '', error: '', loading: false })
 
 export class ConnectLive {
@@ -185,7 +197,9 @@ export class ConnectLive {
     this.points = null       // { channelId, balance, claimAvailable, name, icon, streak }
     this.raidJoined = null   // raid rejoint : « Bonus de raid » dans son bandeau
     this.drops = null        // drops.get : { channelHasDrops, campaigns }
-    this.rewards = null      // rewards.get : récompenses de la chaîne
+    this.look = null         // { name, icon, rewards } : lecture publique
+    this.rewards = null      // récompenses de la chaîne : rewards.get, ou `look`
+    this.rewardsPublic = false
     this.rw = freshRw()
     this.bet = freshBet()
     this.seenPred = null     // dernier événement lu par l'extension
@@ -266,13 +280,15 @@ export class ConnectLive {
   /** Tout ce qui dépend de l'état de l'extension. */
   render() {
     if (!this.channel) return
+    if (!this.ready()) this.readLook()
     this.renderNote()
     this.renderPoints()
     this.renderAct()
     this.view.paintPredHead()
     this.dropsChanged()
     this.renderPoll()
-    if (!this.ready()) this.closeRewards()
+    if (!this.ready() && (!this.look || this.rw.step !== 'list')) this.closeRewards()
+    else if (!this.view.el.rewards.hidden && this.rewardsPublic === this.ready()) this.loadRewards()
     else this.renderRewards()
   }
 
@@ -340,6 +356,23 @@ export class ConnectLive {
     this.renderPoints()
   }
 
+  /** Nom, icône et récompenses lus sans l'extension : une fois par direct. */
+  async readLook() {
+    if (this.look || this.busy.look) return
+    this.busy.look = true
+    const gen = this.gen
+    const look = await this.fetchLook().catch(() => null)
+    if (gen !== this.gen || !look) return
+    this.look = look
+    this.renderPoints()
+  }
+
+  async fetchLook() {
+    const d = await this.view.o.channelPoints?.(this.channel)
+    const rewards = d && normRewards({ balance: null, rewards: d.rewards })?.rewards
+    return rewards ? { ...d, rewards } : null
+  }
+
   setBalance(n) {
     if (this.points) this.points.balance = n
     else this.points = { channelId: null, balance: n, claimAvailable: false, name: null, icon: null, streak: null }
@@ -373,8 +406,10 @@ export class ConnectLive {
    *  automatiques » est coupé dans l'extension. */
   renderPoints() {
     const el = this.view.el.points
-    const p = this.points
-    if (!this.ready() || !p) { el.hidden = true; return }
+    const p = this.ready() ? this.points : null
+    // Sans solde, l'icône des points seule : elle ouvre les récompenses.
+    const look = p ?? this.look
+    if (!look) { el.hidden = true; return }
     if (!el.firstChild) {
       // Le solde est un bouton : il ouvre les récompenses de la chaîne.
       el.innerHTML = `<button class="cx-bal" type="button" data-cx-rewards aria-haspopup="dialog"><span class="cx-bal-ic"></span><span class="cx-bal-n"></span></button>
@@ -383,26 +418,28 @@ export class ConnectLive {
         <span class="cx-live" aria-live="polite"></span>`
     }
     const streak = $('.cx-streak', el)
-    streak.hidden = !(p.streak > 0)
-    if (p.streak > 0) {
+    streak.hidden = !(p?.streak > 0)
+    if (p?.streak > 0) {
       $('span', streak).textContent = fmt(p.streak)
       streak.title = t('pts_streak', { n: fmt(p.streak) })
       streak.setAttribute('aria-label', streak.title)
     }
-    const label = `${p.name ? t('pts_named', { name: p.name, n: fmt(p.balance) }) : t('pts_default', { n: fmt(p.balance) })} · ${t('rewards_show')}`
+    const said = !p ? look.name : p.name ? t('pts_named', { name: p.name, n: fmt(p.balance) }) : t('pts_default', { n: fmt(p.balance) })
+    const label = said ? `${said} · ${t('rewards_show')}` : t('rewards_show')
     const bal = $('.cx-bal', el)
     bal.title = label
     bal.setAttribute('aria-label', label)
-    bal.classList.toggle('gain', Boolean(this.gain))
+    bal.classList.toggle('gain', Boolean(p && this.gain))
+    bal.classList.toggle('bare', !p)
     const ic = $('.cx-bal-ic', el)
-    const icKey = p.icon || 'default'
+    const icKey = look.icon || 'default'
     if (ic.dataset.k !== icKey) {
       ic.dataset.k = icKey
-      ic.innerHTML = p.icon ? `<img src="${esc(p.icon)}" alt="" width="14" height="14">` : icon('points', 13)
+      ic.innerHTML = look.icon ? `<img src="${esc(look.icon)}" alt="" width="14" height="14">` : icon('points', 13)
     }
-    $('.cx-bal-n', el).textContent = this.gain ? `+${fmt(this.gain)}` : compact(p.balance)
+    $('.cx-bal-n', el).textContent = !p ? '' : this.gain ? `+${fmt(this.gain)}` : compact(p.balance)
     const claim = $('.cx-claim', el)
-    claim.hidden = !(p.claimAvailable && this.connect.state().settings?.autoClaim === false)
+    claim.hidden = !(p?.claimAvailable && this.connect.state().settings?.autoClaim === false)
     claim.disabled = Boolean(this.busy.claim)
     claim.title = t('pts_claim')
     claim.setAttribute('aria-label', t('pts_claim'))
@@ -430,6 +467,11 @@ export class ConnectLive {
     })
   }
 
+  noAccount() {
+    const site = this.view.o.session()
+    return Boolean(this.view.o.prefs.hideAccount && !site.login && !site.token)
+  }
+
   /** Extension là, mais sans session Twitch dans ce navigateur. */
   renderNote() {
     const events = this.view.el.events
@@ -437,9 +479,7 @@ export class ConnectLive {
     let note = $('.cx-note', events)
     // « Sans compte Twitch » (Réglages), sans compte sur le site non plus :
     // pas d'invitation.
-    const site = this.view.o.session()
-    const hidden = this.view.o.prefs.hideAccount && !site.login && !site.token
-    if (!(this.channel && s.availability === 'on' && s.session === null && !loginNoteClosed && !hidden)) { note?.remove(); return }
+    if (!(this.channel && s.availability === 'on' && s.session === null && !loginNoteClosed && !this.noAccount())) { note?.remove(); return }
     if (note) return
     note = document.createElement('div')
     note.className = 'cx-note'
@@ -455,7 +495,7 @@ export class ConnectLive {
   toggleRewards() {
     const box = this.view.el.rewards
     if (!box.hidden) { this.closeRewards(); return }
-    if (!this.ready()) return
+    if (!this.ready() && !this.look) return
     // Un panneau à la fois (commandes des bots, personnes dans le chat).
     for (const box of this.view.root.querySelectorAll('.bot-cmds:not(.cx-rewards)')) box.hidden = true
     this.rw = freshRw()
@@ -477,20 +517,34 @@ export class ConnectLive {
   async loadRewards() {
     const rw = this.rw
     const gen = this.gen
+    const isPublic = !this.ready()
+    // La liste de l'autre lecture ne reste pas : elle ne s'échange pas pareil.
+    if (isPublic) this.rewards = this.look.rewards
+    else if (this.rewardsPublic) this.rewards = null
+    this.rewardsPublic = isPublic
     rw.loading = true
     this.renderRewards()
     try {
-      const d = await this.connect.request('rewards.get', { channel: this.channel })
-      if (gen !== this.gen || this.rw !== rw) return
-      this.rewards = d.rewards
+      const [d, look] = await Promise.all(isPublic ? [this.fetchLook().then((x) => x ?? this.look)]
+        : [this.connect.request('rewards.get', { channel: this.channel }), this.look ?? this.fetchLook().catch(() => null)])
+      if (gen !== this.gen || this.rw !== rw || this.rewardsPublic !== isPublic) return
+      if (look) this.look = look
+      this.rewards = isPublic ? d.rewards : this.withTwitchOnly(d.rewards)
       if (d.balance != null) this.setBalance(d.balance)
       rw.error = ''
     } catch (e) {
-      if (gen !== this.gen || this.rw !== rw) return
-      rw.error = errorText(e, 'reward')
+      if (gen !== this.gen || this.rw !== rw || this.rewardsPublic !== isPublic) return
+      if (!isPublic) rw.error = errorText(e, 'reward')
     }
     rw.loading = false
     this.renderRewards()
+  }
+
+  /** Celles de Twitch que l'extension ne sait pas échanger, montrées aussi. */
+  withTwitchOnly(rewards) {
+    const known = new Set(rewards.map((r) => r.id))
+    const others = (this.look?.rewards ?? []).filter((r) => twitchTitle(r) && !known.has(r.id))
+    return [...rewards, ...others.map((r) => ({ ...r, twitchOnly: true }))]
   }
 
   rewardPick() {
@@ -500,10 +554,13 @@ export class ConnectLive {
   /** Pourquoi une récompense est grisée (en pause, épuisée, en recharge avec
    *  le temps restant, points qui manquent), ou '' si elle est échangeable. */
   rewardBlock(r, now = Date.now()) {
-    const bal = this.points?.balance
+    const bal = this.rewardsPublic ? null : this.points?.balance
+    if (r.twitchOnly) return t('reward_on_twitch')
     if (r.paused) return t('reward_paused')
-    if (!r.inStock) return t('reward_out')
+    // Avant le stock : Twitch dit « épuisée » pendant une recharge.
     if (r.cooldownEndsAt && r.cooldownEndsAt > now) return t('reward_cooldown', { t: formatClock((r.cooldownEndsAt - now) / 1000) })
+    // Recharge finie depuis la lecture : de nouveau en stock.
+    if (!r.inStock && !r.cooldownEndsAt) return t('reward_out')
     if (bal != null && bal < r.cost) return t('reward_need', { n: fmt(r.cost - bal) })
     return ''
   }
@@ -519,20 +576,21 @@ export class ConnectLive {
     if (box.hidden) return
     const rw = this.rw
     const r = rw.step !== 'list' ? this.rewardPick() : null
-    const bal = this.points?.balance
+    const isPublic = this.rewardsPublic
+    const bal = isPublic ? null : this.points?.balance
     let body
     if (r) {
       // Confirmation : récompense, coût, consigne, texte demandé, puis envoi.
       const sending = rw.step === 'sending'
       body = `<div class="cx-rw-confirm">
-        <div class="cx-reward static">${this.rewardIcon(r)}<span class="cx-reward-text"><b>${esc(r.title)}</b></span>
+        <div class="cx-reward static">${this.rewardIcon(r)}<span class="cx-reward-text"><b>${esc(rewardTitle(r))}</b></span>
           <span class="cx-reward-cost">${icon('points', 12)}${esc(fmt(r.cost))}</span></div>
         ${r.prompt ? `<p class="cx-line">${esc(r.prompt)}</p>` : ''}
         ${r.requiresInput ? `<textarea class="text-input cx-rw-input" data-cx-input rows="3" maxlength="${MAX_REWARD_INPUT}"
           placeholder="${esc(t('reward_input_ph'))}" aria-label="${esc(t('reward_input_ph'))}"${sending ? ' disabled' : ''}>${esc(rw.input)}</textarea>
           <small class="muted cx-rw-count">${rw.input.length}/${MAX_REWARD_INPUT}</small>` : ''}
         <div class="cx-confirm">
-          <span>${esc(t('reward_confirm', { r: r.title, n: fmt(r.cost) }))}</span>
+          <span>${esc(t('reward_confirm', { r: rewardTitle(r), n: fmt(r.cost) }))}</span>
           <button class="btn ghost sm" type="button" data-cx-cancel${sending ? ' disabled' : ''}>${esc(t('cancel'))}</button>
           <button class="btn primary sm" type="button" data-cx-confirm${sending ? ' disabled' : ''}>${esc(t(sending ? 'connect_sending' : 'reward_redeem'))}</button>
         </div>
@@ -541,30 +599,40 @@ export class ConnectLive {
     } else if (!this.rewards) {
       body = rw.error ? `<p class="cx-err" role="alert">${esc(rw.error)}</p>` : `<p class="muted small">${esc(t('loading'))}</p>`
     } else {
-      const list = this.rewards.filter((x) => x.enabled).sort((a, b) => a.cost - b.cost)
-      const spendOff = !this.canSpend()
+      const list = this.rewards.filter((x) => x.enabled && rewardTitle(x)).sort((a, b) => a.cost - b.cost)
+      const spendOff = !isPublic && !this.canSpend()
       const now = Date.now()
       body = (spendOff ? `<p class="cx-line muted">${esc(t('connect_err_spend_disabled'))}</p>` : '')
         + (rw.error ? `<p class="cx-err" role="alert">${esc(rw.error)}</p>` : '')
         + (list.length ? list.map((x) => {
           const why = this.rewardBlock(x, now)
           // En recharge : seul ce texte suit la seconde (rewardTick).
-          const cd = !x.paused && x.inStock && x.cooldownEndsAt > now ? ` data-cx-cd="${x.cooldownEndsAt}"` : ''
-          return `<button class="cx-reward" type="button" data-cx-reward="${esc(x.id)}"${why || spendOff ? ' disabled' : ''}>
+          const cd = !x.paused && x.cooldownEndsAt > now ? ` data-cx-cd="${x.cooldownEndsAt}"` : ''
+          const tag = isPublic ? 'div' : 'button'
+          return `<${tag} class="cx-reward"${isPublic ? '' : ` type="button" data-cx-reward="${esc(x.id)}"${why || spendOff ? ' disabled' : ''}`}>
             ${this.rewardIcon(x)}
-            <span class="cx-reward-text"><b>${esc(x.title)}</b>${why ? `<small${cd}>${esc(why)}</small>` : x.prompt ? `<small>${esc(x.prompt)}</small>` : ''}</span>
+            <span class="cx-reward-text"><b>${esc(rewardTitle(x))}</b>${why ? `<small${cd}>${esc(why)}</small>` : x.prompt ? `<small>${esc(x.prompt)}</small>` : ''}</span>
             <span class="cx-reward-cost">${icon('points', 12)}${esc(compact(x.cost))}</span>
-          </button>`
+          </${tag}>`
         }).join('') : `<p class="muted small">${esc(t('rewards_empty'))}</p>`)
     }
+    const top = r ? 0 : $('.cx-rw-list', box)?.scrollTop ?? 0
     box.innerHTML = `<div class="bot-cmds-head">${icon('gift', 16)}<b>${esc(t('rewards_title'))}</b>
         ${bal != null ? `<span class="cx-rw-bal">${icon('points', 12)}<span>${esc(fmt(bal))}</span></span>` : ''}
         <button class="icon-btn xs" type="button" data-cx-close aria-label="${esc(t('close'))}" title="${esc(t('close'))}">${icon('x', 16)}</button></div>
-      <div class="bot-cmds-list cx-rw-list">${body}</div>`
+      <div class="bot-cmds-list cx-rw-list">${body}</div>
+      ${this.canInvite() ? `<div class="cx-rw-foot"><button class="btn primary sm full" type="button" data-cx-connect>${esc(t('pts_use'))}</button></div>` : ''}`
+    $('.cx-rw-list', box).scrollTop = top
     // Recharges : le temps restant suit, tant que la liste est affichée.
     clearInterval(this.rwTimer)
     this.rwTimer = null
     if (!r && this.rewards?.some((x) => x.cooldownEndsAt > Date.now())) this.rwTimer = setInterval(() => this.rewardTick(), 1000)
+  }
+
+  /** Gagner et échanger demandent la session de twitch.tv, donc l'extension. */
+  canInvite() {
+    return this.rewardsPublic && Boolean(this.view.o.onConnect) && !this.noAccount() &&
+      !['idle', 'detecting'].includes(this.connect.state().availability)
   }
 
   /** Chaque seconde : le texte des recharges seulement — refaire la liste
@@ -585,6 +653,7 @@ export class ConnectLive {
   onRewardsClick(e) {
     const box = this.view.el.rewards
     if (e.target.closest('[data-cx-close]')) { this.closeRewards(); return }
+    if (e.target.closest('[data-cx-connect]')) { this.closeRewards(); this.view.o.onConnect(); return }
     const rw = this.rw
     const pick = e.target.closest('[data-cx-reward]')
     if (pick && rw.step === 'list') {
@@ -636,7 +705,7 @@ export class ConnectLive {
       if (d.balance != null) this.setBalance(d.balance)
       this.at.points = 0
       if (this.rw === rw) this.closeRewards()
-      toast(t('reward_done', { r: r.title }), 'success')
+      toast(t('reward_done', { r: rewardTitle(r) }), 'success')
     }, (e) => {
       if (gen !== this.gen) return
       this.at.points = 0   // échange peut-être passé : solde relu

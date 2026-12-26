@@ -29,6 +29,7 @@ const UNIQUE_ID = "UniqDev0123456789abcdefABCDEF0123";
 const INTEGRITY_PREFIX = "v4.public.SECRETkasadaTOKENpayload0123456789abcdefghijklmnop";
 const CHANNEL = "streamer_one";
 const CHANNEL_ID = "123456";
+const HIGHLIGHT_ID = CHANNEL_ID + ":SEND_HIGHLIGHTED_MESSAGE";
 const SPADE = "https://video-edge-abc123.fra05.abs.hls.ttvnw.net/v1/segment/CuYEsecret.ts";
 const CLIENT_ID = "kimne78kx3ncx6brgo4mv6wki5h1ko";
 const TWITCH_TABS = "https://www.twitch.tv/*";
@@ -226,6 +227,12 @@ function makeTwitch() {
       { id: "rw-off", title: "Off", cost: 50, isEnabled: false, isPaused: false, isInStock: true, isUserInputRequired: false, prompt: "" },
       { id: "rw-stock", title: "Gone", cost: 60, isEnabled: true, isPaused: false, isInStock: false, isUserInputRequired: false, prompt: null },
       { id: "rw-cool", title: "Cooling", cost: 70, isEnabled: true, isPaused: false, isInStock: true, isUserInputRequired: false, prompt: null }
+    ],
+    automaticRewards: [
+      { id: CHANNEL_ID + ":RANDOM_SUB_EMOTE_UNLOCK", type: "RANDOM_SUB_EMOTE_UNLOCK", cost: 820, defaultCost: 320, isEnabled: true },
+      { id: HIGHLIGHT_ID, type: "SEND_HIGHLIGHTED_MESSAGE", cost: 800, defaultCost: 100, isEnabled: true,
+        backgroundColor: null, defaultBackgroundColor: "#FF6905", image: null,
+        defaultImage: { url2x: "https://static-cdn.jtvnw.net/automatic-reward-images/highlight-2.png" } }
     ],
     cooldowns: {},
     redeemError: null,
@@ -582,6 +589,14 @@ function rawQuery(tw, body, headers) {
     tw.balance -= cost;
     return { data: { redeemCommunityPointsCustomReward: { redemption: { id: "rd-1" }, error: null } } };
   }
+  if (q.startsWith("mutation { sendHighlightedChatMessage(")) {
+    const bad = needIntegrity(tw, headers);
+    if (bad) return bad[0];
+    tw.lastRedeem = q;
+    if (tw.redeemError) return { data: { sendHighlightedChatMessage: { balance: null, error: { code: tw.redeemError } } } };
+    tw.balance -= Number(/cost: (\d+),/.exec(q)[1]);
+    return { data: { sendHighlightedChatMessage: { balance: tw.balance, error: null } } };
+  }
   // Badge du chat : document anonyme écrit en clair, comme le rachat.
   if (q.startsWith("mutation { selectGlobalBadge(") || q.startsWith("mutation { selectChannelBadge(")) {
     const bad = needIntegrity(tw, headers);
@@ -638,7 +653,7 @@ function rawQuery(tw, body, headers) {
   }
   if (q.includes("customRewards { id title cost")) {
     assert.equal(headers.Authorization, undefined, "récompenses : lecture publique, comme l'app");
-    return { data: { channel: { communityPointsSettings: { isEnabled: true, customRewards: tw.rewards } } } };
+    return { data: { channel: { communityPointsSettings: { isEnabled: true, customRewards: tw.rewards, automaticRewards: tw.automaticRewards } } } };
   }
   if (q.includes("communityPoints { balance")) {
     assert.ok(headers.Authorization, "solde lu avec la session");
@@ -1920,7 +1935,7 @@ test("rewards.get : récompenses, recharge, couleur, image, ordre par coût", as
   h.tw.cooldowns = { "rw-cool": until };
   const res = await h.op("rewards.get", { channel: CHANNEL });
   assert.equal(res.data.balance, 1000);
-  assert.deepEqual(res.data.rewards.map((r) => r.id), ["rw-off", "rw-stock", "rw-cool", "rw-paused", "rw-song", "rw-hydrate"]);
+  assert.deepEqual(res.data.rewards.map((r) => r.id), ["rw-off", "rw-stock", "rw-cool", "rw-paused", "rw-song", "rw-hydrate", HIGHLIGHT_ID]);
   const byId = Object.fromEntries(res.data.rewards.map((r) => [r.id, r]));
   assert.deepEqual(byId["rw-hydrate"], {
     id: "rw-hydrate", title: "Hydrate!", cost: 500, prompt: "Drink \"water\"\nnow", requiresInput: false, enabled: true,
@@ -1985,6 +2000,34 @@ test("rewards.redeem : vérifications, mutation de l'app, solde", async () => {
   h.tw.redeemError = "NOT_ENOUGH_POINTS";
   assert.deepEqual((await redeem({})).error, { code: "twitch", message: "NOT_ENOUGH_POINTS" });
   assertNoLeaks(h, "récompenses");
+});
+
+test("message mis en évidence : récompense de Twitch, sa mutation, son coût", async () => {
+  const h = loadBackground({ tabs: [liveTab()] });
+  const read = async () => (await h.op("rewards.get", { channel: CHANNEL })).data.rewards.filter((r) => r.id.includes(":"));
+  assert.deepEqual(await read(), [{
+    id: HIGHLIGHT_ID, title: "Highlight My Message", cost: 800, prompt: null, requiresInput: true, enabled: true,
+    paused: false, inStock: true, cooldownEndsAt: null, color: "#FF6905",
+    imageUrl: "https://static-cdn.jtvnw.net/automatic-reward-images/highlight-2.png"
+  }], "les autres récompenses de Twitch ne s'échangent pas ici");
+  const send = (over) => {
+    h.clock.now += 3001;
+    return h.spend("rewards.redeem", { channel: CHANNEL, rewardId: HIGHLIGHT_ID, cost: 800, title: "Highlight My Message", prompt: null, input: "Say \"hi\"", ...over });
+  };
+  assert.equal((await send({ input: null })).error.message, "input");
+  assert.equal((await send({ cost: 100 })).error.message, "cost");
+  assert.equal(h.tw.lastRedeem, null);
+  assert.deepEqual(await send({}), { ok: true, data: { balance: 200 } });
+  assert.equal(h.tw.lastRedeem.replace(/transactionID: "[0-9a-f-]{36}"/, "transactionID: \"TX\""),
+    "mutation { sendHighlightedChatMessage(input: { channelID: \"123456\", cost: 800, message: " + JSON.stringify("Say \"hi\"") +
+    ", transactionID: \"TX\" }) { balance error { code } } }");
+  h.tw.balance = 1000;
+  h.tw.redeemError = "FORBIDDEN";
+  assert.deepEqual((await send({})).error, { code: "twitch", message: "FORBIDDEN" });
+  // Coût jamais changé par la chaîne : celui de Twitch. Coupée par la chaîne : rendue désactivée.
+  Object.assign(h.tw.automaticRewards[1], { cost: null, isEnabled: false });
+  h.clock.now += 60001;
+  assert.deepEqual((await read()).map((r) => [r.cost, r.enabled]), [[100, false]]);
 });
 
 test("dépense : rien n'est envoyé plus de 30 s après la demande (le site abandonne à 45 s)", async () => {

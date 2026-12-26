@@ -1,47 +1,60 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/TwitchUnblock/TwitchUnblock/master/assets/icons/previews/Purple.png" width="112" alt="TwitchUnblock icon">
+<img src=".github/images/banner.webp" width="100%" alt="The TwitchUnblock logo over soft patches of blue, violet and pink">
 
-# TwitchUnblock — Web
+# TwitchUnblock
 
-**Twitch lives and VODs in your browser: no subscription, nothing to install, and the real chat.**
+**Born from annoying ads**
 
-<a href="https://twitchunblock-web.pages.dev"><img src="https://img.shields.io/badge/Open%20the%20website-twitchunblock--web.pages.dev-9146ff?style=for-the-badge" alt="Open the website"></a>
+[![Discord](https://shieldcn.dev/discord/online-members/cEsMRdxsVq.svg?variant=secondary)](https://discord.gg/cEsMRdxsVq)
+[![GitHub stars](https://shieldcn.dev/github/stars/TwitchUnblock/TwitchUnblock-Web.svg?variant=secondary)](https://github.com/TwitchUnblock/TwitchUnblock-Web/stargazers)
+[![Contributors](https://shieldcn.dev/github/contributors/TwitchUnblock/TwitchUnblock-Web.svg?variant=secondary)](https://github.com/TwitchUnblock/TwitchUnblock-Web/graphs/contributors)
+[![Last commit](https://shieldcn.dev/github/last-commit/TwitchUnblock/TwitchUnblock-Web.svg?variant=secondary)](https://github.com/TwitchUnblock/TwitchUnblock-Web/commits)
+[![Firefox extension](https://shieldcn.dev/amo/v/twitchunblock-connect.svg?variant=secondary&label=extension)](https://addons.mozilla.org/firefox/addon/twitchunblock-connect/)
 
-[![Discord](https://img.shields.io/badge/Discord-join%20the%20community-5865F2?logo=discord&logoColor=white)](https://discord.gg/cEsMRdxsVq)
-[![Firefox Add-ons](https://img.shields.io/badge/extension-Firefox%20Add--ons-FF7139?logo=firefoxbrowser&logoColor=white)](https://addons.mozilla.org/firefox/addon/twitchunblock-connect/)
-[![Self-host with Docker](https://img.shields.io/badge/self--host-Docker-2496ED?logo=docker&logoColor=white)](#self-hosting-with-docker)
+[iPhone and iPad](https://github.com/TwitchUnblock/TwitchUnblock) · [Android](https://github.com/TwitchUnblock/TwitchUnblock-Android) · [LG TV](#lg-tv-webos) · [Docker](#self-hosting-with-docker) · [Documentation](DOCUMENTATION.md)
 
-[iPhone & iPad app](https://github.com/TwitchUnblock/TwitchUnblock) · [Android](https://github.com/TwitchUnblock/TwitchUnblock-Android) · [Full documentation](DOCUMENTATION.md) · [Discord](https://discord.gg/cEsMRdxsVq)
+<br>
+
+<img src=".github/images/home.webp" width="100%" alt="The home page: followed channels on the left, a live in the center and the trending categories below">
 
 </div>
 
 > [!NOTE]
-> **New address since 21 November 2026:** twitchunblock-web.pages.dev (twitchunblock.vercel.app is paused by Vercel).
-> **Vibe-coded project:** built with AI coding assistants, prompted, reviewed and tested by a human.
-> Bug reports on Discord help a lot.
+> **New address since 21 November 2026:** [twitchunblock-web.pages.dev](https://twitchunblock-web.pages.dev) (twitchunblock.vercel.app is paused by Vercel).
 
 ## Features
 
-#### 📺 Player
-- **Lives from the source you pick:** the Moldova relay (test) or official Twitch, a few seconds behind live. Channel ad breaks are explained, and the sound comes back after them; during a break, the live keeps going on your other source, or in 360p through Twitch’s preview stream.
-- **Rewind a live**, pick the quality (Source, including 1440p on VODs, or 1440p and up on lives with the extension), change the speed, skip ±10 s, and use theatre mode, picture in picture or the mini player.
-- **VODs** resume where you left off, with chapters, muted parts, preview thumbnails and the real time of day. Download a whole VOD or a part of it.
-- **Multi-live:** up to four lives and VODs side by side, with the chat of the one you hear.
+<table>
+  <tr>
+    <td width="50%"><img src=".github/images/channel.webp" alt="A channel page: the live, the channel’s description and the chat"></td>
+    <td width="50%"><img src=".github/images/multi-live.webp" alt="Four lives playing side by side"></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Channel page</b>, with the real chat</td>
+    <td align="center"><b>Multi-live</b>, up to nine at once</td>
+  </tr>
+</table>
 
-#### 💬 Chat
+### Player
+- **Lives from the source you pick:** the Moldova relay (test) or official Twitch, a few seconds behind live. Channel ad breaks are explained, and the sound comes back after them; during a break, the live keeps going on your other source, or in 360p through Twitch’s preview stream.
+- **Rewind a live**, pick the quality (Source, including 1440p on VODs, or 1440p and up on lives with the extension), change the speed, skip ±10 s, and use theatre mode or picture in picture.
+- **VODs** resume where you left off, with chapters, muted parts, preview thumbnails and the real time of day. Download a whole VOD or a part of it.
+- **Multi-live:** up to nine lives and VODs side by side (four on a phone), with the chat of the one you hear.
+
+### Chat
 - **Straight from Twitch IRC:** Twitch, BTTV, FFZ and 7TV emotes, badges, recent messages, an emote picker and favorites.
 - **Pinned messages, predictions, hype trains, the drops card and bot commands.** On VODs, the chat replays in sync.
-- Highlights, filters, hidden emotes, and the chat of offline channels.
+- Highlighted mentions, filters, and the chat of offline channels.
 - **Who's in the chat**, and tools for moderators: delete a message, timeout, ban.
 
-#### 🧭 Browse
-- **Top streams without logging in**, your followed channels once logged in (by viewers or the ones you watch most), categories filtered by language or tag, search (even while watching), schedules and clips.
-- Pin streamers, hide channels, categories or tags, and preview a card by hovering it.
+### Browse
+- **Top streams without logging in**, your followed channels once logged in (by viewers or the ones you watch most), categories, search (even while watching), schedules and clips.
+- Pin streamers and preview a card by hovering it.
 - **Live channels for you** under your followed channels, and what a channel's viewers also watch, like Twitch's left column.
 - **Twitch-style links:** replace `twitch.tv` with the site's address, as in `/xqc`, `/xqc/clips` or `/videos/…`.
 
-#### ⚙️ And also
+### And also
 - **Live notifications**, even with the site closed. History, progress and settings are synced with your Twitch account.
 - Themes, keyboard shortcuts, 7 languages, and you can **install it as an app** (PWA).
 
@@ -51,7 +64,10 @@
 
 A website can't use your twitch.tv session. This small browser extension lets the site use it, and the session never leaves the extension. It adds **channel points and bonus chests, drops, predictions, polls, raids, follows, clips, your chat badge, 1440p and ad-free lives with your sub, your yearly Twitch Recap, live channels picked for your account**.
 
-**[Firefox Add-ons](https://addons.mozilla.org/firefox/addon/twitchunblock-connect/)** · **[Chrome, Edge, Brave](https://github.com/TwitchUnblock/TwitchUnblock-Web/releases/latest)** (zip) · [install guide](extension/INSTALL.md) · [more about it](extension/README.md)
+[![Firefox Add-ons](https://shieldcn.dev/badge/Firefox%20Add--ons-ff7139.svg?logo=firefoxbrowser)](https://addons.mozilla.org/firefox/addon/twitchunblock-connect/)
+[![Chrome, Edge and Brave](https://shieldcn.dev/badge/Chrome%2C%20Edge%2C%20Brave-27272a.svg?logo=googlechrome)](https://github.com/TwitchUnblock/TwitchUnblock-Web/releases/latest)
+
+[Install guide](extension/INSTALL.md) · [More about it](extension/README.md)
 
 ## LG TV (webOS)
 
@@ -90,7 +106,7 @@ Settings and Twitch login are covered in [DOCUMENTATION.md](DOCUMENTATION.md#sel
 
 ## Credits
 
-Made by [MXFia19](https://github.com/MXFia19). Thanks to [hls.js](https://github.com/video-dev/hls.js), [BetterTTV](https://betterttv.com), [FrankerFaceZ](https://www.frankerfacez.com), [7TV](https://7tv.app), [recent-messages](https://recent-messages.robotty.de), [Lucide](https://lucide.dev) (icons) and [Inter](https://rsms.me/inter/) (font).
+Made by [MXFia19](https://github.com/MXFia19) and [contributors](https://github.com/TwitchUnblock/TwitchUnblock-Web/graphs/contributors). Thanks to [hls.js](https://github.com/video-dev/hls.js), [BetterTTV](https://betterttv.com), [FrankerFaceZ](https://www.frankerfacez.com), [7TV](https://7tv.app), [recent-messages](https://recent-messages.robotty.de), [Keyline](https://keylineicons.com) and [Lucide](https://lucide.dev) (icons), [Allo](https://allo.joshpuckett.me) and [Inter](https://rsms.me/inter/) (fonts), and [shieldcn](https://shieldcn.dev) (badges).
 Traditional Chinese translation by [trend0522](https://github.com/trend0522), Italian by [Domenico-lel](https://github.com/Domenico-lel), Arabic by [ipapplus](https://github.com/ipapplus); hover thumbnails by [CreepsoOff](https://github.com/CreepsoOff).
 
 <sub>Independent project, not affiliated with Twitch.</sub>

@@ -1,0 +1,63 @@
+/* tv.js adds html.tv */
+
+/* scales all that is in rem, px sizes follow */
+html.tv { font-size: 137.5%; --chat-w: 460px; }
+
+html.tv :focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
+/* these clip their rows, so the ring goes inside */
+html.tv :is(aside, [popover], dialog, .p-menu, .chat) :focus-visible { outline-offset: -4px; }
+html.tv main a.group:focus-visible { outline-offset: 6px; border-radius: 12px; }
+/* its picture would cover an outline */
+html.tv .hero-link:focus-visible::after { content: ''; position: absolute; inset: 0; border-radius: 16px; box-shadow: inset 0 0 0 4px #fff; }
+html.tv {
+  --field-focus:
+    0 0 0 1px var(--color-accent-hi), 0 0 0 4px color-mix(in srgb, var(--color-accent) 25%, transparent),
+    inset 0 1px 0 rgb(255 255 255 / 0.1), inset 0 0 0 1px rgb(255 255 255 / 0.09),
+    inset 0 0 6px 2px rgb(255 255 255 / 0.04);
+}
+/* fields light up their frame, and the player takes the whole width */
+html.tv :is(label input, .player):focus-visible { outline: none; }
+
+html.tv :is(main, main *, aside *) { scroll-margin-block: 1.5rem; }
+
+html.tv :is(.side-slot, aside)[data-collapsed='false'] { width: 19rem; }
+html.tv :is(.side-slot, aside)[data-collapsed='true'] { width: 6rem; }
+html.tv .side-start { width: 6rem; }
+html.tv .side-end { width: 19rem; }
+html.tv [data-collapsed='true'] > .side-end > div { transform: translateX(-13rem); }
+html.tv aside[data-collapsed] ul > li > a > span:last-child { width: 13.5rem; }
+html.tv .t-badge-dot { font-size: 15px; }
+/* the slot counts the chat's margin, which theatre mode takes away */
+html.tv .chat-slide[data-open='true'] { width: calc(var(--chat-w) + 0.75rem); }
+html.tv .chat-slide > aside { width: var(--chat-w); }
+html.tv[data-theatre] .chat-slide > aside { width: calc(var(--chat-w) + 0.75rem); }
+html.tv .chat { font-size: calc(var(--chat-size, 14px) * 1.4); }
+html.tv .chat :is(.chat-input, .btn) { font-size: 19px; }
+html.tv .chat .chat-head::before { font-size: 18px; }
+html.tv .chat .pin-meta { font-size: 14px; }
+html.tv .t-tt { font-size: 16px; line-height: 22px; }
+
+html.tv .player .p-bottom { left: 24px; right: 24px; bottom: 16px; }
+html.tv .player .p-bar { height: 64px; gap: 8px; }
+html.tv .player .p-btn { height: 56px; min-width: 56px; }
+html.tv .player .p-btn .ic { width: 28px; height: 28px; }
+html.tv .player :is(.p-time, .p-delay, .p-chapters, .p-q-speed) { font-size: 18px; }
+html.tv .player .p-live { height: 40px; padding: 0 18px; font-size: 18px; }
+html.tv .player .p-big { width: 96px; height: 96px; }
+html.tv .player .p-menu { right: 24px; bottom: 104px; width: 440px; max-height: calc(100% - 128px); }
+html.tv .player .p-menu > button { height: 56px; font-size: 19px; }
+/* the remote has its own volume, and no picture in picture */
+html.tv .player :is(.p-pip, .p-volume) { display: none; }
+
+html.tv .mt-top { gap: 14px; font-size: 18px; line-height: 24px; }
+html.tv .mt-photo { width: 44px; height: 44px; }
+html.tv .mt-title { font-size: 16px; line-height: 20px; }
+html.tv .mt-gap { height: 56px; }
+html.tv .mtile .icon-btn { width: 56px; height: 56px; }
+html.tv .mtile :is(.icon-btn, .mt-sound) .ic { width: 28px; height: 28px; }
+html.tv .mt-state { font-size: 16px; }
+/* without a volume, this gives the sound */
+html.tv .mtile .mt-sound { display: grid; }
+/* the remote only reaches what takes clicks */
+html.tv .mtile :is(.mt-btns, .player .p-bottom) { pointer-events: auto; }
+html.tv .mtile .player .p-bottom { left: 12px; right: 12px; bottom: 6px; }

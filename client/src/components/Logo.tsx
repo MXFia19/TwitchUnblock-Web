@@ -1,0 +1,18 @@
+import { cn } from '../lib/cn'
+
+type Props = { className?: string }
+
+// straight edges on multiples of 1.5 stay crisp at 16 px
+export const Logo = ({ className }: Props) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="currentColor"
+    aria-hidden="true"
+    className={cn('size-5 shrink-0', className)}
+  >
+    <path
+      fillRule="evenodd"
+      d="M1.5 3h21v13.5H18v1L6 22.5v-6H1.5V3Zm3 3v7.5H9V18l6-2.5v-2h4.5V6h-15Z"
+    />
+  </svg>
+)

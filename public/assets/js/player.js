@@ -1374,6 +1374,7 @@ export class Player {
     const prog = this.el.progress
     prog.addEventListener('pointerdown', (e) => {
       e.stopPropagation()
+      if (e.button !== 0) return
       this.dragging = true
       this.root.classList.add('scrubbing')
       prog.setPointerCapture(e.pointerId)
@@ -1389,6 +1390,8 @@ export class Player {
       this.dragging = false
       this.root.classList.remove('scrubbing')
       this.hideTip()
+      this.showUI()
+      if (e.type === 'pointercancel') { this.onTime(); return }
       const target = this.positionFrom(e)
       if (target === null) return
       if (this.kind === 'live') this.rewindLiveTo(this.liveElapsed() - target)
@@ -1865,7 +1868,11 @@ export class Player {
         await this.video.play()
         $('span', this.el.unmute).textContent = t('unmute')
         this.el.unmute.hidden = false
-      } catch { this.syncPlay() }
+      } catch {
+        // Refusé même en muet : le clic sur lecture démarrera avec le son.
+        if (this.autoMuted) { this.autoMuted = false; this.video.muted = false }
+        this.syncPlay()
+      }
     }
   }
 
@@ -2629,7 +2636,7 @@ export class Player {
       // Direct : dans la fenêtre que garde Twitch (~30 s), comme dans le
       // lecteur incrusté (PiP) — avancer rapproche du direct.
       if (!v.seekable.length) return
-      const start = v.seekable.start(0)
+      const start = this.liveStart()
       // Bord sans les segments annoncés d'avance : ils ne sont pas encore là.
       // Avancer s'arrête au plancher du retard (MIN_LIVE_DELAY).
       const end = v.seekable.end(v.seekable.length - 1) - (this.prefetchAhead || 0)
@@ -2900,10 +2907,11 @@ export class Player {
       // (scrubTo) : les réécrire ici avec la position courante effaçait
       // aussitôt l'instant visé.
       if (!this.dragging) {
+        const at = this.resumeAt()
         if (Number.isFinite(d) && d > 0) {
-          this.el.time.textContent = `${formatClock(cur)} / ${formatClock(d)}${this.clockSuffix(cur)}`
-          this.drawPosition(cur / d)
-        } else this.el.time.textContent = formatClock(cur)
+          this.el.time.textContent = `${formatClock(at)} / ${formatClock(d)}${this.clockSuffix(at)}`
+          this.drawPosition(at / d)
+        } else this.el.time.textContent = formatClock(at)
       }
     } else {
       // Direct : à quelle distance du bord est-on ?
@@ -3336,10 +3344,24 @@ export class Player {
     return Math.max(1, (Date.now() - (this.liveTimeline?.startedAt || Date.now())) / 1000)
   }
 
+  /** Début de ce que garde le direct : celui de la playlist. Avec hls.js,
+   *  seekable part toujours de 0. */
+  liveStart() {
+    const v = this.video
+    const start = v.seekable.length ? v.seekable.start(0) : 0
+    // Le 2e segment : le 1er quitte la playlist au prochain chargement. Au
+    // changement de qualité, une des deux playlists n'est plus relue.
+    const kept = [this.hls?.loadLevel, this.hls?.currentLevel].map((i) => {
+      const frags = this.hls?.levels?.[i]?.details?.fragments
+      return (frags?.[1] ?? frags?.[0])?.start ?? 0
+    })
+    return Math.max(start, ...kept)
+  }
+
   /** Retard le plus grand que permet le direct : le début de ce qu'il garde. */
   liveMaxBehind() {
     const v = this.video
-    const back = v.seekable.length ? Math.max(0, v.currentTime - v.seekable.start(0)) : 0
+    const back = v.seekable.length ? Math.max(0, v.currentTime - this.liveStart()) : 0
     return this.liveDelay() + back
   }
 
@@ -3350,14 +3372,14 @@ export class Player {
     const delay = this.liveDelay()
     if (behind <= delay + 3) { this.goLive(); return }
     if (behind <= this.liveMaxBehind() + 0.5) {
-      const floor = v.seekable.length ? v.seekable.start(0) : 0
+      const floor = v.seekable.length ? this.liveStart() : 0
       v.currentTime = Math.max(floor, v.currentTime - (behind - delay))
       this.aligned = true
       this.holdingBehind = true
       return
     }
     if (this.liveTimeline?.onRewind?.(behind)) return
-    if (v.seekable.length) { v.currentTime = v.seekable.start(0); this.aligned = true; this.holdingBehind = true }
+    if (v.seekable.length) { v.currentTime = this.liveStart(); this.aligned = true; this.holdingBehind = true }
   }
 
   /** VOD ouverte en reculant sur un direct : un bouton « Revenir au
@@ -3415,7 +3437,9 @@ export class Player {
     if (target === null) return
     const rect = this.el.progress.getBoundingClientRect()
     const chap = this.chapters?.length > 1 ? this.chapters.findLast((c) => c.start <= target) : null
-    const time = `${formatClock(target)}${this.clockSuffix(target)}`
+    // Direct : le recul, comme l'indicateur de retard.
+    const behind = this.kind === 'live' ? this.liveElapsed() - target : NaN
+    const time = behind < 1 ? t('live_now') : `${behind >= 1 ? `−${formatClock(behind)}` : formatClock(target)}${this.clockSuffix(target)}`
     this.el.tip.textContent = chap ? `${time} · ${chap.title}` : time
     this.el.tip.hidden = false
     // Bornée par sa propre largeur, mesurée une fois le texte posé : avec un
@@ -3493,7 +3517,7 @@ export class Player {
     const now = Date.now()
     const rect = this.root.getBoundingClientRect()
     const side = e.clientX - rect.left < rect.width / 2 ? -10 : 10
-    if (now - this.lastTap < 300 && this.kind === 'vod') {
+    if (now - this.lastTap < 300) {
       clearTimeout(this.tapTimer)
       this.seekBy(side)
       this.lastTap = 0
@@ -3504,7 +3528,7 @@ export class Player {
     this.tapTimer = setTimeout(() => {
       if (this.root.classList.contains('ui') && !this.video.paused) this.root.classList.remove('ui')
       else this.showUI()
-    }, this.kind === 'vod' ? 260 : 0)
+    }, 260)
   }
 
   onKey(e) {

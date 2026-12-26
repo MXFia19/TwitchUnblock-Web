@@ -1,0 +1,114 @@
+/* must be first: with !important the earliest layer wins (transitions.css) */
+@layer surface-keep;
+@import "tailwindcss";
+@import "./engine-tokens.css";
+@import "./themes.css";
+
+/* in three files, and the browser only loads the ones a text needs */
+@font-face {
+  font-family: "Allo";
+  src: url("/assets/vendor/Allo-latin.woff2") format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+  unicode-range: U+20-7E, U+A0-FF, U+131, U+152-153, U+2BC, U+300-304, U+308, U+2002-2003, U+2007-200B, U+2010-2014, U+2018-201A, U+201C-201E, U+2020-2022, U+2026, U+202F-2030, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2190-2193, U+2212;
+}
+@font-face {
+  font-family: "Allo";
+  src: url("/assets/vendor/Allo-cyrillic.woff2") format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+  unicode-range: U+400-45F, U+490-491, U+2116;
+}
+@font-face {
+  font-family: "Allo";
+  src: url("/assets/vendor/Allo-more.woff2") format("woff2");
+  font-weight: 400 900;
+  font-display: swap;
+  unicode-range: U+100-130, U+132-148, U+14A-151, U+154-17F, U+192, U+1A0-1A1, U+1AF-1B0, U+218-21B, U+237, U+251, U+254, U+259, U+26A, U+283, U+28A, U+292, U+2C4-2C5, U+2C8, U+2CC, U+2D0, U+2DD, U+2E2, U+2EE, U+306-307, U+309-30A, U+30C, U+31B, U+323, U+327-328, U+3B8, U+3C0, U+58F, U+60B, U+9F3, U+E3F, U+17DB, U+1D43, U+1D49, U+1D52, U+1D58, U+1E24-1E25, U+1E36-1E37, U+1E80-1E85, U+1E9E, U+1EA0-1EF9, U+2070, U+2074-2079, U+2080-2089, U+20A1, U+20A6, U+20A9-20AB, U+20AD-20AE, U+20B1-20B2, U+20B4-20B5, U+20B8-20BA, U+20BC-20C0, U+2103, U+2109, U+2153-2154, U+215B-215E, U+2194-2199, U+21A9, U+21B5, U+21BA-21BB, U+21D0, U+21D2, U+21D4, U+21E5, U+21E7, U+221E, U+2248, U+2260, U+2264-2265, U+22EF, U+2303-2304, U+2315, U+2318, U+2325-2326, U+232B, U+238B, U+23CE, U+2423, U+25A0-25A1, U+25B2, U+25B4, U+25B6, U+25B8, U+25BC, U+25BE, U+25C0, U+25C2, U+25C6, U+25CB, U+25CF, U+2605, U+2665, U+26A0, U+2713, U+2715, U+2717, U+276E-276F, U+E00C-E00D, U+E011-E018, U+E01C-E01D, U+E02A-E033, U+E035-E03A, U+E03C, U+E03F, U+E041-E042, U+E044-E045, U+E047, U+E04A, U+E04C, U+E050-E051, U+E055-E058, U+E06B, U+E06E-E07B, U+E07E-E08C, U+E092, U+E097-E0A4, U+E0B4-E0BD, U+E0DC-E0E5, U+E10F, U+E1D2, U+E1D5, U+E1D7, U+E1DA, U+E1DC, U+E1DE, U+E1E1, U+EE07, U+EE87, U+EE90, U+EE9F, U+EEA1-EEA3, U+EED3, U+EED6, U+EEDE, U+EEE0-EEE1, U+F6C3;
+}
+
+@theme {
+  --font-sans: "Allo", ui-sans-serif, system-ui, sans-serif;
+
+  --color-bg: oklch(0.163 0.021 var(--hue));
+  --color-panel: oklch(0.198 0.024 var(--hue));
+  --color-surface: oklch(0.231 0.029 var(--hue));
+  --color-raised: oklch(0.275 0.034 var(--hue));
+  --color-line: rgb(255 255 255 / 0.08);
+  --color-line-strong: rgb(255 255 255 / 0.16);
+  --color-fg: oklch(0.96 0.011 var(--hue));
+  --color-muted: oklch(0.722 0.031 var(--hue));
+  --color-subtle: oklch(0.579 0.031 var(--hue));
+  --color-accent: #7c4ddf;
+  --color-accent-hi: var(--accent-light);
+  --color-accent-fg: #ffffff;
+  --color-accent-hover: color-mix(in oklab, var(--color-accent), white 12%);
+  --color-live: #eb0400;
+  /* the live red, readable as text */
+  --color-live-hi: #ff8280;
+
+  /* Tailwind's shadows vanish on dark */
+  --shadow-float: 0 1px 2px rgb(0 0 0 / var(--shade-near)), 0 8px 24px rgb(0 0 0 / var(--shade-far));
+
+  --shadow-depth:
+    0 0 0 1px var(--color-accent), 0 3px 6px rgb(0 0 0 / var(--shade-lift)),
+    inset 0 1px 0 rgb(255 255 255 / 0.25), inset 0 0 0 1px rgb(255 255 255 / 0.2),
+    inset 0 0 6px 2px rgb(255 255 255 / 0.24);
+  /* the same depth on what sits over a picture */
+  --shadow-depth-live:
+    0 0 0 1px var(--color-live), 0 2px 5px rgb(0 0 0 / 0.4),
+    inset 0 1px 0 rgb(255 255 255 / 0.3), inset 0 0 0 1px rgb(255 255 255 / 0.2),
+    inset 0 0 5px 1px rgb(255 255 255 / 0.28);
+  --shadow-depth-dark:
+    0 0 0 1px rgb(0 0 0 / 0.75), 0 2px 5px rgb(0 0 0 / 0.4),
+    inset 0 1px 1px rgb(255 255 255 / 0.12), inset 0 0 6px rgb(255 255 255 / 0.08);
+  --shadow-field:
+    0 0 0 1px var(--field-edge), 0 3px 6px rgb(0 0 0 / var(--shade-lift)),
+    inset 0 1px 0 rgb(255 255 255 / 0.1), inset 0 0 0 1px rgb(255 255 255 / 0.09),
+    inset 0 0 6px 2px rgb(255 255 255 / 0.04);
+  --shadow-field-focus: var(--field-focus, var(--shadow-field));
+
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* same speed as the player's spinner (player-base.css) */
+  --animate-spin: spin 0.8s linear infinite;
+}
+
+/* numbers that roll (roll-digits.ts, chat-numbers.ts) */
+.rolling { display: contents; font-variant-numeric: tabular-nums; }
+
+@custom-variant tv (html.tv &);
+
+@layer base {
+  /* only the chat shows a scrollbar (chat-skin.css) */
+  * { scrollbar-width: none; }
+  html { color-scheme: dark; background: var(--color-bg); }
+  body {
+    font-family: var(--font-sans);
+    color: var(--color-fg);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  /* back in tv mode, where they are the cursor (tv.css) */
+  :focus-visible { outline: none; }
+  button, a, [role="button"] { cursor: pointer; }
+  input, textarea { cursor: text; }
+  html, dialog { -webkit-user-select: none; user-select: none; }
+  input, textarea { -webkit-user-select: text; user-select: text; }
+  /* what is left to copy by hand if the browser refuses */
+  pre, .toast { -webkit-user-select: text; user-select: text; }
+}
+
+.press {
+  transition: transform 160ms var(--ease-out-strong), color 150ms ease, background-color 150ms ease, opacity 150ms ease;
+}
+.press:active { transform: scale(0.96); }
+
+.img-edge { outline: 1px solid rgb(var(--tint) / 0.1); outline-offset: -1px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .press:active { transform: none; }
+}
+
+html[data-theatre] .player .p-theatre { color: var(--color-accent-hi); }

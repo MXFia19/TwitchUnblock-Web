@@ -257,9 +257,10 @@ variables, same headers.
 | current drop | `dropCurrentSession(channelID:)` | iOS `refreshSession` |
 | claim a drop | `DropsPage_ClaimDropRewards` | iOS `claim` |
 | pulse | `streamPlaybackAccessToken` on behalf of the account, usher, last variant, HEAD of the new segments | iOS `accountPlaybackToken`, `lowestVariant`, `poll` |
-| rewards | `communityPointsSettings { isEnabled customRewards … }` | iOS `fetchRewards` |
+| rewards | `communityPointsSettings { isEnabled customRewards … automaticRewards … }` | iOS `fetchRewards`; `automaticRewards` (“Highlight My Message” only): raw request, **not in the iOS app** |
 | end of cooldown | `customRewards { id cooldownExpiresAt }` | raw request, **not in the iOS app** |
 | redemption | `redeemCommunityPointsCustomReward` (mutation written out in plain text) | iOS `redeem` |
+| highlighted message | `sendHighlightedChatMessage` (mutation written out in plain text) | raw request, **not in the iOS app** |
 | higher qualities | `streamPlaybackAccessToken` on behalf of the account, usher with `supported_codecs`, then each variant's playlist | iOS `accountPlaybackToken`, `HigherQualities`, `usherLiveLinks` |
 | follow | `user(login) { id self { follower { followedAt } } }`, `FollowButton_FollowUser`, `FollowButton_UnfollowUser` | iOS `FollowButton` |
 | clip | `user(login) { id stream { id createdAt } }`, then `CreateClip` (plain text; without `broadcastID` and `error` if Twitch's schema refuses them) | iOS `ClipCreator` |

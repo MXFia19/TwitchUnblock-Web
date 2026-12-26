@@ -1,0 +1,388 @@
+/* the chat's own styles, copied from public/assets/styles.css. our look is in chat-skin.css */
+
+
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+
+/* ── Boutons ───────────────────────────────────────────────────────────── */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 42px; padding: 0 18px; border-radius: var(--r-control);
+  background: var(--surface); color: var(--text);
+  font-weight: 700; font-size: 14px; white-space: nowrap;
+  transition: background 0.15s, transform 0.1s, border-color 0.15s;
+}
+.btn:hover { background: var(--surface-hi); }
+.btn:active { transform: scale(0.98); }
+.btn.primary { background: var(--primary); color: var(--on-primary); }
+.btn.primary:hover { background: var(--primary-hi); }
+.btn.ghost { background: transparent; border: 1px solid var(--line-strong); }
+.btn.ghost:hover { border-color: var(--purple); background: color-mix(in srgb, var(--primary) 8%, transparent); }
+.btn.danger { background: rgba(255, 79, 77, 0.14); color: var(--danger); }
+.btn.danger:hover { background: rgba(255, 79, 77, 0.24); }
+.btn.sm { height: 34px; padding: 0 12px; font-size: 13px; }
+.btn.full { width: 100%; }
+
+.icon-btn {
+  width: 40px; height: 40px; flex: none;
+  display: inline-grid; place-items: center;
+  border-radius: var(--r-control); color: var(--text);
+  transition: background 0.15s;
+}
+.icon-btn:hover { background: rgb(var(--tint) / 0.08); }
+.icon-btn.sm { width: 34px; height: 34px; }
+.icon-btn.xs { width: 24px; height: 24px; border-radius: 6px; }
+
+/* Clases compartidas que también usa el chat (pestañas de emotes, fotos). */
+.segmented { display: inline-flex; gap: 2px; padding: 3px; border-radius: var(--r-control); background: var(--card); border: 1px solid var(--line); }
+.segmented button { padding: 6px 14px; border-radius: 8px; font-weight: 700; font-size: 13px; color: var(--muted); transition: background 0.15s, color 0.15s; }
+.segmented button:hover { color: var(--text); }
+.segmented button.active { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); }
+.segmented.full { display: flex; }
+.avatar {
+  width: 40px; height: 40px; flex: none; border-radius: 50%; object-fit: cover;
+  display: inline-grid; place-items: center; background: var(--surface);
+  font-weight: 800; color: var(--muted); text-transform: uppercase;
+}
+.avatar.sm { width: 34px; height: 34px; font-size: 13px; }
+.avatar.xs { width: 26px; height: 26px; font-size: 11px; }
+.avatar.lg { width: 72px; height: 72px; font-size: 26px; }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   Chat
+   ═══════════════════════════════════════════════════════════════════════════ */
+.chat { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--card); font-size: var(--chat-size, 14px); }
+.chat-head {
+  flex: none; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 6px 0 14px; border-bottom: 1px solid var(--line);
+  /* Sa largeur règle ce qui s'y affiche (@container plus bas) : la croix,
+     au bout, ne doit jamais sortir du chat. */
+  container: chat-head / inline-size;
+}
+.chat-head > * { flex-shrink: 0; }
+/* Pas de titre « Chat » : il ne servait à rien et prenait la place.
+   Chat étroit (colonne de téléphone, multi-live, fenêtre réduite) : le
+   texte de l'épinglé part d'abord ; boutons et croix gardent leur
+   taille. */
+@container chat-head (max-width: 460px) {
+  .chat-head .pin-chip > span { display: none; }
+  .chat-head .pin-chip { padding: 0 8px; }
+}
+@container chat-head (max-width: 330px) {
+  .chat-head .chat-sync { padding: 0 6px; }
+  .chat-head .icon-btn.sm { width: 28px; }
+}
+.chat-status { flex: 1; min-width: 0; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-status[data-state='disconnected'] { color: var(--danger); }
+/* Message épinglé : bandeau compact d'une ligne, déplié au chevron. */
+.chat-pinned {
+  position: relative; flex: none; overflow: hidden;
+  background: var(--card-hi); border-bottom: 1px solid var(--line);
+}
+.pin-panel { position: relative; padding: 6px 6px 6px 10px; background: var(--card-hi); }
+/* Drops de la chaîne : carte à fermer sous l'épinglé. */
+.chat-drops { flex: none; display: flex; align-items: flex-start; gap: 10px; padding: 8px 8px 8px 12px; background: var(--card-hi); border-bottom: 1px solid var(--line); }
+.chat-drops[hidden] { display: none; }
+.chat-drops > img, .chat-drops .drops-ic { flex: none; width: 34px; height: 34px; object-fit: contain; display: grid; place-items: center; color: var(--purple); }
+.chat-drops .drops-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.chat-drops strong { font-size: 13px; line-height: 1.3; }
+.chat-drops .muted { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-drops .drops-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; color: var(--muted); }
+.chat-drops .drops-meta a { color: var(--purple); font-weight: 700; }
+/* Emotes et badges : un clic ouvre leur fiche. */
+.chat-list img.emote, .chat-list img.badge, .chat-pinned img.emote, .chat-pinned img.badge,
+.user-card img.emote, .user-card img.badge { cursor: pointer; }
+/* Appui long sur une emote : sa fiche (view.js, pressForInfo), pas le menu
+   d'image de Safari sur iPhone et iPad. */
+.chat-list img.emote, .chat-pinned img.emote, .user-card img.emote { -webkit-touch-callout: none; }
+.chat-info .ci-hide { margin-top: 2px; }
+.chat-info .ci-fav { margin-top: 2px; }
+.chat-info .ci-fav.on { color: var(--purple); }
+.chat-info .ci-fav.on svg { fill: currentColor; }
+/* Plus haute qu'avant (chaîne, autres emotes) : elle défile dans un petit
+   chat, comme celui du multi-live, au lieu d'en déborder. */
+.chat-info {
+  position: absolute; left: 10px; right: 10px; bottom: calc(var(--composer-h, 58px) + 12px); z-index: 30;
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 16px 16px;
+  max-height: calc(100% - var(--composer-h, 58px) - 32px); overflow-y: auto; overscroll-behavior: contain;
+  border-radius: 14px; background: var(--surface); border: 1px solid var(--line);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45); text-align: center;
+}
+.chat-info > * { flex-shrink: 0; }
+.chat-info[hidden] { display: none; }
+.chat-info .ci-twitch { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 100%; }
+.chat-info .ci-twitch:empty { display: none; }
+.chat-info .ci-owner {
+  display: flex; align-items: center; gap: 8px; max-width: 100%; padding: 6px 10px 6px 6px;
+  border-radius: 999px; background: var(--card-hi); color: var(--text); font-size: 13px;
+}
+.chat-info .ci-owner:hover { background: var(--surface-hi); }
+.chat-info .ci-owner img { width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0; }
+.chat-info .ci-owner strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-info .ci-owner .pill { flex-shrink: 0; }
+.chat-info .ci-owner-go { display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0; color: var(--purple); font-size: 12px; font-weight: 700; }
+.chat-info .ci-more { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.chat-info .ci-more img { height: 28px; max-width: 56px; object-fit: contain; }
+.chat-info .ci-link { display: inline-flex; align-items: center; gap: 4px; color: var(--purple); font-size: 12px; font-weight: 700; }
+.chat-info .ci-close { position: absolute; top: 6px; right: 6px; }
+.chat-info .ci-img { height: 64px; max-width: 100%; object-fit: contain; }
+.chat-info .ci-badge { height: 44px; }
+.chat-info .ci-name { font: 700 18px/1.25 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all; }
+.chat-info .ci-title { font-size: 16px; }
+.chat-info .ci-src { margin: 0; font-size: 12px; color: var(--muted); }
+.chat-info .ci-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 6px; }
+/* Déplié : par-dessus la liste, sans la pousser. */
+.chat-pinned.open { overflow: visible; z-index: 6; }
+.chat-pinned.open .pin-panel { position: absolute; top: 0; left: 0; right: 0; border-bottom: 1px solid var(--line-strong); box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5); }
+.chat-pinned.can-open { cursor: pointer; }
+.pin-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.pin-ic { flex: none; display: inline-flex; color: var(--purple); }
+.pin-body { flex: 1; min-width: 0; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-pinned.open .pin-body { white-space: normal; overflow-wrap: anywhere; max-height: 40vh; overflow-y: auto; }
+.chat-pinned.open .pin-row { align-items: flex-start; }
+.pin-body .emote { vertical-align: middle; }
+.pin-sender { font-weight: 700; }
+.pin-colon { margin-right: 2px; color: var(--text); }
+.pin-body a { color: var(--purple); text-decoration: underline; text-underline-offset: 2px; }
+.pin-row .icon-btn { flex: none; color: var(--muted); }
+.pin-toggle svg { transition: transform 0.2s ease; }
+.chat-pinned.open .pin-toggle svg { transform: rotate(180deg); }
+.pin-meta { margin: 1px 0 0 20px; font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pin-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: color-mix(in srgb, var(--primary) 15%, transparent); }
+.pin-progress i { display: block; height: 100%; background: var(--purple); transform-origin: left center; }
+/* Réduit : pastille dans l'en-tête du chat. Flottante en haut de la liste,
+   elle couvrait la croix des drops, du raid ou de la prédiction. */
+.pin-chip {
+  flex: none; display: inline-flex; align-items: center; gap: 5px;
+  height: 26px; padding: 0 10px; border-radius: 13px; border: 1px solid color-mix(in srgb, var(--primary) 40%, transparent);
+  background: var(--card-hi); color: var(--purple); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.pin-chip:hover { background: var(--card); }
+/* Chat synchronisé : retard appliqué (« ⏱ −6 s »), barré quand la synchro
+   est coupée ; un clic coupe ou rallume. */
+.chat-sync {
+  flex: none; height: 24px; padding: 0 8px; border-radius: 12px; border: 1px solid var(--line);
+  background: none; color: var(--muted); font: inherit; font-size: 12px; font-weight: 700;
+  font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer;
+}
+.chat-sync:hover { background: var(--card); color: var(--text); }
+.chat-sync.off { opacity: 0.6; text-decoration: line-through; }
+.chat-list { flex: 1; min-height: 0; overflow-y: auto; padding: 8px 0 12px; overscroll-behavior: contain; scrollbar-width: thin; }
+
+.msg { padding: 3px 12px; line-height: 1.6; overflow-wrap: anywhere; cursor: pointer; }
+.msg:hover { background: rgb(var(--tint) / 0.04); }
+.msg-time { display: none; margin-right: 6px; color: var(--muted); font-size: 0.8em; font-variant-numeric: tabular-nums; }
+.chat.show-time .msg-time, .uc-msg .msg-time { display: inline; }
+.badge { width: 18px; height: 18px; margin-right: 3px; vertical-align: -3px; border-radius: 3px; display: inline-block; }
+.msg-name { padding: 0; font-weight: 700; vertical-align: baseline; }
+.msg-name:hover { text-decoration: underline; }
+.msg-colon { color: var(--text); }
+.emote { display: inline-block; height: 2em; max-width: 7em; margin: -0.35em 0; vertical-align: middle; object-fit: contain; }
+/* GIF du clavier GIF de Twitch : sur sa propre ligne, taille bornée. */
+.chat-gif { display: block; width: auto; height: auto; max-width: min(100%, 260px); max-height: 160px; margin: 4px 0 2px; border-radius: 8px; }
+.mention { padding: 0 3px; border-radius: 4px; font-weight: 700; background: rgb(var(--tint) / 0.08); }
+.mention.self { background: color-mix(in srgb, var(--primary) 40%, transparent); color: #fff; }
+.msg a { color: var(--purple); text-decoration: underline; text-underline-offset: 2px; }
+.msg.me { background: color-mix(in srgb, var(--primary) 14%, transparent); }
+.msg.old { opacity: 0.6; }
+/* Fond alterné des lignes (réglage du chat, comme 7TV/BTTV) : une ligne sur
+   deux (.alt) teintée, sauf celles qui ont déjà leur fond (mention, mot
+   surveillé, annonce, message du système). */
+.chat[data-alt] { --chat-alt: rgb(var(--tint) / 0.05); }
+.chat[data-alt="purple"] { --chat-alt: rgba(145, 70, 255, 0.14); }
+.chat[data-alt="blue"] { --chat-alt: rgba(47, 124, 246, 0.14); }
+.chat[data-alt="green"] { --chat-alt: rgba(16, 185, 129, 0.14); }
+.chat[data-alt="orange"] { --chat-alt: rgba(245, 158, 11, 0.14); }
+.chat[data-alt="red"] { --chat-alt: rgba(239, 68, 68, 0.13); }
+.chat[data-alt] .msg.alt:not(.me):not(.sys):not(.msg-announce) { background-image: linear-gradient(var(--chat-alt), var(--chat-alt)); }
+.msg.deleted .msg-body { text-decoration: line-through; opacity: 0.45; }
+.msg.sys { padding: 6px 16px; color: var(--muted); font-size: 0.88em; font-style: italic; text-align: center; cursor: default; }
+.msg.sys:hover { background: none; }
+/* Ligne « En réponse à » : un bouton (historique de la conversation, showConversation). */
+.msg-reply { display: flex; align-items: center; gap: 4px; width: 100%; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 0.82em; text-align: left; cursor: pointer; }
+.msg-reply:hover { color: var(--text); }
+.msg-reply > svg { flex: none; }
+.msg-reply span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.msg-reply.open { align-items: flex-start; }
+.msg-reply.open span { white-space: normal; overflow-wrap: anywhere; }
+/* Message d'origine retrouvé : éclairé un instant. */
+.msg-sep { display: flex; align-items: center; gap: 10px; padding: 8px 12px; color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.msg-sep::before, .msg-sep::after { content: ''; flex: 1; height: 1px; background: var(--line-strong); }
+
+.chat-resume {
+  position: absolute; left: 50%; bottom: calc(var(--composer-h, 58px) + 16px); z-index: 3; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px;
+  background: var(--primary); color: var(--on-primary); font-weight: 700; font-size: 13px; white-space: nowrap;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+.chat-resume:hover { background: var(--primary-hi); }
+.chat:not(:has(.chat-composer:not([hidden]))) .chat-resume { bottom: 16px; }
+.chat-empty { position: absolute; top: 44px; left: 0; right: 0; padding: 40px 20px; color: var(--muted); text-align: center; pointer-events: none; }
+/* Chat d'une chaîne hors ligne (openOffline) : ses commandes de bots. */
+.chat-empty .btn { margin-top: 14px; pointer-events: auto; }
+
+.chat-composer { position: relative; flex: none; padding: 10px 10px calc(10px + var(--safe-b)); border-top: 1px solid var(--line); }
+.chat-input-row { display: flex; align-items: center; gap: 2px; padding: 3px 4px 3px 12px; border-radius: var(--r-control); background: var(--surface); border: 1px solid transparent; transition: border-color 0.15s; }
+.chat-input-row:focus-within { border-color: var(--primary); }
+.chat-input { flex: 1; min-width: 0; height: 36px; background: none; border: 0; outline: none; color: var(--text); font-size: 15px; }
+.chat-input::placeholder { color: #75757e; }
+@media (pointer: coarse) { .chat-input { font-size: 16px; } }
+.chat-send:not(:disabled) { color: var(--purple); }
+.chat-login { width: 100%; height: 42px; border-radius: var(--r-control); background: var(--surface); font-weight: 700; font-size: 14px; transition: background 0.15s; }
+.chat-login:hover { background: var(--primary); }
+.chat-replying { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 2px 6px 4px; font-size: 12px; color: var(--muted); }
+
+.chat-suggest, .emote-picker {
+  position: absolute; left: 10px; right: 10px; bottom: calc(100% - 4px); z-index: 4;
+  border-radius: 12px; background: var(--card-hi); border: 1px solid var(--line-strong);
+  box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.5); animation: pop 0.14s ease;
+}
+.chat-suggest { padding: 4px; max-height: 280px; overflow: auto; }
+.suggest-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 8px; border-radius: 8px; font-weight: 600; font-size: 14px; text-align: left; }
+.suggest-item img { height: 26px; max-width: 40px; object-fit: contain; }
+.suggest-item .dot { width: 10px; height: 10px; border-radius: 50%; margin: 0 8px; }
+.suggest-item:hover, .suggest-item.active { background: color-mix(in srgb, var(--primary) 25%, transparent); }
+.suggest-key { margin-left: auto; padding: 0 6px; border-radius: 5px; border: 1px solid var(--line-strong); color: var(--muted); font-family: inherit; font-size: 11px; font-weight: 600; line-height: 18px; }
+@media (hover: none), (pointer: coarse) { .suggest-key { display: none; } }
+.emote-picker { height: min(340px, 48vh); display: flex; flex-direction: column; overflow: hidden; }
+.emote-picker-head { padding: 8px; }
+.emote-search { width: 100%; height: 36px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--surface); outline: none; color: var(--text); font-size: 14px; }
+.emote-search:focus { border-color: var(--primary); }
+.emote-grid { flex: 1; overflow-y: auto; padding: 0 8px 8px; }
+.emote-section { position: sticky; top: 0; z-index: 1; padding: 8px 2px 4px; background: var(--card-hi); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+/* Onglets du sélecteur (« Mes emotes », la chaîne, les globales) ; avatar
+   de la chaîne devant son nom dans « Mes emotes ». */
+.emote-tabs { margin-top: 6px; }
+.emote-tabs button { white-space: nowrap; }
+.emote-section img { width: 16px; height: 16px; margin: -2px 6px 0 0; border-radius: 50%; object-fit: cover; vertical-align: middle; }
+.emote-grid > .emote-cells:first-child { padding-top: 6px; }
+.emote-cells { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 2px; }
+.emote-cells button { height: 42px; border-radius: 8px; display: grid; place-items: center; }
+.emote-cells button:hover { background: rgb(var(--tint) / 0.08); }
+.emote-cells img { max-height: 28px; max-width: 38px; object-fit: contain; }
+/* Appui long (iPhone, iPad) : la fiche de l'emote, sans le menu d'image, la
+   sélection ni le glisser de Safari, qui l'interrompaient (view.js). */
+.emote-cells { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.emote-cells img { -webkit-user-drag: none; }
+
+.bot-cmds {
+  position: absolute; left: 8px; right: 8px; top: 46px; bottom: 8px; z-index: 7;
+  display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: var(--r-card);
+  background: var(--card-hi); border: 1px solid var(--line-strong);
+  box-shadow: 0 12px 44px rgba(0, 0, 0, 0.65); animation: pop 0.16s ease;
+}
+.bot-cmds[hidden] { display: none; }
+.bot-cmds-head { display: flex; align-items: center; gap: 8px; color: var(--purple); }
+.bot-cmds-head b { flex: 1; color: var(--text); font-size: 14px; }
+.bot-cmds-filter { height: 34px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
+.bot-cmds-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+.bot-cmds-list h4 { position: sticky; top: 0; display: flex; align-items: center; gap: 6px; margin: 0 0 4px; padding: 4px 0; font-size: 13px; background: var(--card-hi); }
+.bot-cmds-list h4 img { width: 18px; height: 18px; border-radius: 50%; }
+.bot-cmd { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; padding: 6px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
+.bot-cmd:hover { background: var(--surface); }
+.bot-cmd code { color: var(--purple); font-weight: 700; font-size: 13px; }
+.bot-cmd span { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.bot-cmd.copied code::after { content: ' ✓'; color: var(--success, #4ade80); }
+.bot-cmd a { color: var(--purple); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.user-card {
+  position: absolute; left: 8px; right: 8px; bottom: 8px; z-index: 6;
+  display: flex; flex-direction: column; max-height: 72%;
+  padding: 12px; border-radius: var(--r-card);
+  background: var(--card-hi); border: 1px solid var(--line-strong);
+  box-shadow: 0 12px 44px rgba(0, 0, 0, 0.65); animation: pop 0.16s ease;
+}
+.user-card-head { display: flex; align-items: center; gap: 10px; }
+.user-card-head .avatar { width: 42px; height: 42px; }
+.user-card-id { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.user-card-id strong { font-size: 16px; }
+.user-card-id .muted { font-size: 12px; }
+/* one row, up to the card's edges */
+.user-card-actions { display: flex; flex: none; gap: 8px; margin: 8px -12px 0; padding: 4px 12px; overflow-x: auto; }
+/* it scrolls when its contents do not fit (lib/sideScroll.ts) */
+.side-scroll {
+  --side: right; overscroll-behavior-x: contain; scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(to var(--side), transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+  mask-image: linear-gradient(to var(--side), transparent, #000 var(--fade-start), #000 calc(100% - var(--fade-end)), transparent);
+  transition: --fade-start 150ms ease, --fade-end 150ms ease;
+}
+.side-scroll:dir(rtl) { --side: left; }
+.side-scroll[data-more-start] { --fade-start: 28px; }
+.side-scroll[data-more-end] { --fade-end: 28px; }
+.user-card-actions .btn { flex: none; white-space: nowrap; }
+@property --fade-start { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --fade-end { syntax: '<length>'; inherits: false; initial-value: 0px; }
+.user-card-label { margin: 14px 0 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.user-card-msgs { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+.uc-msg.deleted { text-decoration: line-through; opacity: 0.5; }
+/* Personnes dans le chat (bouton de l'en-tête) : même panneau que les
+   commandes des bots ; la fiche d'une personne s'ouvre par-dessus. */
+.chat-users .cu-note { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.chat-users .cu-note p { margin: 0; }
+.chat-users .bot-cmds-list { gap: 10px; }
+.cu-row { display: flex; align-items: baseline; gap: 6px; width: 100%; padding: 5px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--text); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; white-space: nowrap; overflow: hidden; }
+.cu-row:hover { background: var(--surface); }
+.cu-row b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cu-row .muted { font-size: 12px; }
+.chat:has(.chat-users:not([hidden])) .user-card { z-index: 8; }
+/* Modération dans la fiche (modérateurs du chat). */
+.user-card-mod { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.user-card-mod .btn.sm { height: 30px; padding: 0 10px; font-size: 12.5px; gap: 5px; }
+.user-card-mod .btn.danger.armed { background: var(--danger); color: #fff; }
+/* Conversation d'une réponse dans la fiche (showConversation). */
+.user-card-head > .muted { font-size: 13px; }
+.conv-msgs .uc-msg { margin: 0 -6px; padding: 2px 6px; border-radius: 6px; }
+.conv-msg { cursor: pointer; }
+.conv-msg:hover { background: color-mix(in srgb, var(--purple) 8%, transparent); }
+.conv-msg.on { background: color-mix(in srgb, var(--purple) 18%, transparent); }
+.conv-gone .muted { display: block; font-size: 11px; }
+
+
+/* ── Événements du chat : raid, hype train, prédiction ──────────────────── */
+.chat-events:empty { display: none; }
+.chat-events { flex: none; display: flex; flex-direction: column; }
+.chat-raid {
+  display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 10px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 28%, transparent), color-mix(in srgb, var(--primary) 10%, transparent));
+  border-bottom: 1px solid var(--line);
+}
+.raid-avatar { flex: none; width: 32px; height: 32px; border-radius: 50%; object-fit: cover; display: inline-flex; align-items: center; justify-content: center; background: var(--card); color: var(--purple); }
+.raid-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; }
+.raid-text b { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.raid-sub { font-size: 11px; color: var(--muted); }
+.chat-raid .icon-btn { color: var(--muted); }
+.chat-pred, .chat-tpoll { padding: 7px 10px 8px; background: var(--card-hi); border-bottom: 1px solid var(--line); cursor: pointer; }
+.pred-head { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--purple); }
+.pred-head b { flex: 1; min-width: 0; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pred-state { flex: none; font-size: 11px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pred-body { display: none; margin-top: 6px; flex-direction: column; gap: 6px; }
+:is(.chat-pred, .chat-tpoll).open .pred-body { display: flex; }
+:is(.chat-pred, .chat-tpoll).open .pred-head b { white-space: normal; }
+.pred-label { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
+.pred-label span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.pred-label span:last-child { flex: none; color: var(--muted); font-size: 11px; }
+.pred-row.win .pred-label span:first-child { color: var(--text); }
+.pred-bar { height: 5px; margin-top: 3px; border-radius: 3px; background: var(--card); overflow: hidden; }
+.pred-bar i { display: block; height: 100%; border-radius: 3px; transition: width 0.4s ease; }
+
+
+/* Raid entrant, abonnements, annonces */
+.msg.notice-raid { display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap; margin: 4px 8px; padding: 8px 10px; border-radius: 8px; font-style: normal; color: var(--text); background: color-mix(in srgb, var(--primary) 16%, transparent); }
+.msg.notice-raid svg { color: var(--purple); flex: none; }
+.btn.xs { height: 26px; padding: 0 10px; font-size: 12px; }
+.msg.notice-sub { color: var(--purple); }
+/* Subs offerts et séries de visionnage masqués (réglages) : ceux déjà affichés aussi. */
+.chat.hide-gifts .msg.gift, .chat.hide-streaks .msg.streak { display: none; }
+.msg.msg-announce { margin: 4px 8px; padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, var(--announce) 16%, transparent); }
+
+/* Chat : modes du salon et règles à accepter */
+.chat-modes { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 2px 6px; }
+.chat-mode { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; color: #fde68a; background: rgba(230, 230, 25, 0.12); }
+/* Banni de ce chat : lu sans le compte, à la place du champ. */
+.chat-banned { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 6px 6px 6px 12px; border-radius: var(--r-control); font-size: 13px; font-weight: 600; color: #fde68a; background: rgba(230, 230, 25, 0.12); }
+/* Colonne étroite (multi-live) : le bouton passe sous le texte. */
+.chat-banned span { flex: 1 1 150px; min-width: 0; }
+.chat-banned .btn { flex: none; max-width: 100%; color: inherit; }
+.chat-rules { margin: 0 0 8px; padding: 12px; border-radius: var(--r-control); background: var(--card-hi); border: 1px solid var(--line-strong); font-size: 13px; max-height: 45vh; overflow-y: auto; }
+.chat-rules b { display: block; margin-bottom: 6px; }
+.chat-rules .rule { margin: 3px 0; white-space: pre-wrap; }
+.chat-rules-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+

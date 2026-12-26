@@ -1,0 +1,28 @@
+/* what the engine's styles expect. again on the video, which stays dark (themes.css) */
+:root, .player, .mtile, .watch-frame {
+  --bg: var(--color-bg);
+  --card: var(--color-panel);
+  --card-hi: var(--color-surface);
+  --surface: var(--color-surface);
+  --surface-hi: var(--color-raised);
+  --line: var(--color-line);
+  --line-strong: var(--color-line-strong);
+  --text: var(--color-fg);
+  --muted: var(--color-muted);
+  --primary: var(--color-accent);
+  --primary-hi: var(--color-accent-hi);
+  --purple: var(--color-accent-hi);
+  --on-primary: var(--color-accent-fg);
+  --live: var(--color-live);
+  --danger: #ff4f4d;
+  --success: #00c878;
+  --r-card: 12px;
+  --r-control: 999px;
+  --r-chip: 8px;
+  --chat-w: 340px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-t: env(safe-area-inset-top, 0px);
+}
+
+/* engine icons are inline: Tailwind's preflight would stack them over the text */
+:is(.player, .chat, .toast) svg.ic { display: inline-block; }

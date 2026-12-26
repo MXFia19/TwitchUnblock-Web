@@ -1,0 +1,118 @@
+/* what the Connect extension adds to the chat */
+
+.chat .cx-points { display: inline-flex; flex: none; align-items: center; gap: 2px; transition: opacity 200ms ease, transform 200ms var(--ease-out-strong); }
+.chat .cx-points[hidden] { display: none; }
+@starting-style { .chat .cx-points { opacity: 0; transform: scale(0.9); } }
+.chat .cx-bal {
+  display: grid; place-items: center; width: 32px; height: 32px; border-radius: 999px;
+  transition: background-color 200ms ease, transform 160ms var(--ease-out-strong);
+}
+.chat .cx-bal:hover { background: rgb(var(--tint) / 0.08); }
+.chat .cx-bal:active { transform: scale(0.96); }
+/* the balance is in the panel and in the tooltip */
+.chat .cx-bal-n { display: none; }
+.chat .cx-bal-ic { display: grid; color: var(--color-accent-hi); }
+.chat .cx-bal-ic :is(svg, img) { width: 18px; height: 18px; object-fit: contain; }
+.chat .chat-foot { display: flex; align-items: center; gap: 8px; }
+.chat .chat-foot > :is(.chat-login, .chat-banned) { flex: 1; min-width: 0; }
+.chat .chat-foot .cx-bal { width: 44px; height: 44px; border-radius: 999px; background: var(--color-surface); box-shadow: var(--shadow-field); }
+.chat .chat-foot .cx-bal:hover { background: var(--color-raised); }
+.chat .cx-streak { display: none; }
+.chat .cx-claim {
+  display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+  background: var(--color-accent); color: var(--color-accent-fg); box-shadow: var(--shadow-depth);
+  transition: background-color 150ms ease, transform 160ms var(--ease-out-strong);
+}
+.chat .cx-claim[hidden] { display: none; }
+.chat .cx-claim:hover { background: var(--color-accent-hover); }
+.chat .cx-claim:active { transform: scale(0.96); }
+.cx-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.chat .cx-note {
+  display: flex; align-items: center; gap: 8px; margin: 8px 8px 0; padding: 4px 6px 4px 12px;
+  border-radius: 12px; background: var(--card-hi); box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 13px; color: var(--muted);
+}
+.chat .cx-note a { flex: 1; min-width: 0; padding: 6px 0; color: var(--text); font-weight: 500; }
+.chat .cx-note a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.chat :is(.chat-pred, .chat-tpoll) { padding: 10px 12px; }
+.chat .cx-tag { display: inline-flex; flex: none; align-items: center; gap: 3px; font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--color-accent-hi); }
+.chat .pred-act { display: none; flex-direction: column; gap: 8px; margin-top: 12px; cursor: default; }
+.chat .chat-pred.open .pred-act:not(:empty) { display: flex; }
+.chat :is(.chat-pred, .chat-tpoll).open .pred-body { gap: 10px; margin-top: 10px; }
+.chat .tpoll-row { display: flex; align-items: center; gap: 10px; }
+.chat .tpoll-main { flex: 1; min-width: 0; }
+.chat .cx-amount { display: flex; flex-wrap: wrap; gap: 6px; }
+.chat .text-input {
+  min-width: 0; border: 0; border-radius: 999px; background: var(--color-panel); color: var(--text);
+  font: inherit; font-size: 13px; box-shadow: var(--shadow-field); transition: box-shadow 150ms ease;
+}
+.chat textarea.text-input { border-radius: 12px; }
+.chat .text-input:focus { outline: none; box-shadow: var(--shadow-field-focus); }
+.chat .text-input::placeholder { color: var(--color-subtle); }
+.chat .cx-amount .text-input { flex: 1 1 96px; height: 32px; padding: 0 14px; font-variant-numeric: tabular-nums; }
+.chat .cx-chip {
+  flex: none; height: 32px; padding: 0 12px; border-radius: 999px; background: var(--surface); color: var(--text);
+  font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; box-shadow: var(--shadow-field);
+  transition: background-color 150ms ease, transform 160ms var(--ease-out-strong);
+}
+.chat .cx-chip:hover:enabled { background: var(--color-line-strong); }
+.chat .cx-picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.chat .cx-pick {
+  flex: 1 1 110px; min-width: 0; height: 36px; padding: 0 14px; border-radius: 999px; background: var(--pick); color: #fff;
+  font-size: 13px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; box-shadow: var(--shadow-depth);
+  transition: filter 150ms ease, transform 160ms var(--ease-out-strong);
+}
+/* Twitch's two sides */
+.chat .cx-pick.blue { --pick: #2f6ae6; }
+.chat .cx-pick.pink { --pick: #d1087f; }
+.chat .cx-pick:hover:enabled { filter: brightness(1.12); }
+.chat :is(.cx-pick, .cx-chip):active { transform: scale(0.96); }
+.chat :is(.cx-pick, .cx-chip, .cx-reward):disabled { opacity: 0.5; }
+.chat .cx-line { font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+.chat .cx-line.ok { color: var(--text); font-weight: 500; }
+.chat .cx-line.lost { color: var(--muted); }
+.chat .cx-err { padding: 6px 10px; border-radius: 8px; background: color-mix(in srgb, var(--color-live) 15%, transparent); font-size: 12px; line-height: 1.4; }
+.chat .cx-confirm { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.chat .cx-confirm span { grid-column: 1 / -1; font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }
+
+.chat .cx-rewards { left: 12px; right: 12px; top: auto; bottom: calc(var(--composer-h, 58px) + 2px); max-height: min(400px, 100% - var(--composer-h, 58px) - 10px); }
+.chat .cx-rw-bal { display: inline-flex; align-items: center; gap: 4px; margin-right: 4px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.chat .cx-rw-list { gap: 2px; }
+.chat .cx-rw-list > .cx-line { padding: 0 8px 8px; }
+.chat .cx-reward {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px; border-radius: 10px; color: var(--text); text-align: left;
+  transition: background-color 150ms ease;
+}
+.chat button.cx-reward:hover:enabled { background: var(--surface); }
+.chat .cx-reward-ic { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 8px; overflow: hidden; background: var(--rc, var(--surface)); color: #fff; }
+.chat .cx-reward-ic img { width: 28px; height: 28px; object-fit: contain; }
+.chat .cx-reward-text { display: flex; flex: 1; flex-direction: column; gap: 1px; min-width: 0; }
+.chat .cx-reward-text b { font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }
+.chat .cx-reward-text small { overflow: hidden; font-size: 12px; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.chat .cx-reward-cost { display: inline-flex; flex: none; align-items: center; gap: 4px; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.chat .cx-rw-foot { padding: 4px 12px 12px; }
+.chat .cx-rw-confirm { display: grid; gap: 12px; padding: 0 8px; }
+.chat .cx-reward.static { padding: 0; }
+.chat .cx-rw-input { padding: 10px 12px; line-height: 1.4; resize: none; }
+.chat .cx-rw-count { margin-top: -6px; justify-self: end; font-size: 11px; font-variant-numeric: tabular-nums; }
+.chat .cx-rw-confirm .cx-confirm span { display: none; }
+
+.chat .drops-cx { display: grid; gap: 8px; margin-top: 8px; }
+.chat .drops-cx[hidden] { display: none; }
+.chat .drop-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 20px; font-size: 12px; }
+.chat .drop-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat .drop-min { flex: none; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.chat .drop-ok { display: inline-flex; flex: none; align-items: center; gap: 3px; font-size: 11px; color: var(--muted); }
+.chat .drop-ok svg { color: var(--color-accent-hi); }
+.chat .drop-link { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); }
+.chat :is(.drop-link a, .drop-all) { font-size: 12px; font-weight: 500; color: var(--color-accent-hi); }
+.chat :is(.drop-link a, .drop-all):hover { color: var(--text); }
+.chat .drop-all { display: inline-flex; align-items: center; gap: 2px; justify-self: start; padding: 4px 0; }
+.chat .raid-bonus { display: inline-flex; align-items: center; gap: 3px; font-weight: 500; color: var(--color-accent-hi); }
+
+@media (prefers-reduced-motion: reduce) {
+  .chat :is(.cx-bal, .cx-claim, .cx-pick, .cx-chip):active { transform: none; }
+  @starting-style { .chat .cx-points { transform: none; } }
+}

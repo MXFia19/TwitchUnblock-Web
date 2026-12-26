@@ -111,7 +111,8 @@ const Q = {
   // ChannelPointsService.fetchRewards.
   rewards: "query($l: String!) { channel(name: $l) { communityPointsSettings { isEnabled customRewards { " +
     "id title cost isEnabled isPaused isInStock isUserInputRequired prompt backgroundColor " +
-    "image { url2x } defaultImage { url2x } } } } }",
+    "image { url2x } defaultImage { url2x } } automaticRewards { " +
+    "id type cost defaultCost isEnabled backgroundColor defaultBackgroundColor image { url2x } defaultImage { url2x } } } } }",
   rewardCooldowns: "query($l: String!) { channel(name: $l) { communityPointsSettings { customRewards { id cooldownExpiresAt } } } }",
   // FollowButton_User de l'app (TwitchGQL.swift), en clair : `self.follower`
   // non nul si le compte suit la chaîne.
@@ -2891,7 +2892,27 @@ function normalizeReward(r) {
   };
 }
 
-// Récompenses personnalisées (fetchRewards de l'app), lecture publique.
+// « Mettre mon message en évidence » : récompense de Twitch, hors de
+// customRewards. Sans titre chez Twitch : le site traduit le sien, reconnu à
+// l'identifiant (« <chaîne>:SEND_HIGHLIGHTED_MESSAGE »).
+const HIGHLIGHT_TYPE = "SEND_HIGHLIGHTED_MESSAGE";
+function highlightReward(list) {
+  const r = arr(list).find((x) => x && x.type === HIGHLIGHT_TYPE);
+  return r ? normalizeReward({
+    id: r.id,
+    title: "Highlight My Message",
+    // Coût null : celui de Twitch, la chaîne ne l'a pas changé.
+    cost: r.cost === null ? r.defaultCost : r.cost,
+    isEnabled: r.isEnabled,
+    isUserInputRequired: true,
+    backgroundColor: r.backgroundColor || r.defaultBackgroundColor,
+    image: r.image,
+    defaultImage: r.defaultImage
+  }) : null;
+}
+
+// Récompenses personnalisées (fetchRewards de l'app) et message mis en
+// évidence, lecture publique.
 function readRewards(session, channel, fresh) {
   return cachedRead("rewards:" + channel, LIMIT.readMs, async () => {
     const json = await gql({ query: Q.rewards, variables: { l: channel } }, session, { auth: false });
@@ -2903,7 +2924,9 @@ function readRewards(session, channel, fresh) {
     }
     const s = data.channel.communityPointsSettings;
     if (!s || s.isEnabled !== true) return { enabled: false, rewards: [] };
-    return { enabled: true, rewards: arr(s.customRewards).slice(0, 100).map(normalizeReward).filter(Boolean) };
+    // 100 au plus : le site n'en lit pas davantage.
+    const custom = arr(s.customRewards).slice(0, 99).map(normalizeReward);
+    return { enabled: true, rewards: [highlightReward(s.automaticRewards), ...custom].filter(Boolean) };
   }, fresh);
 }
 
@@ -2972,12 +2995,16 @@ async function opRewardsRedeem(args, session) {
 
   const promptText = r.requiresInput ? args.input : (r.prompt || "");
   const promptField = promptText ? "prompt: " + gqlString(promptText) : "prompt: null";
-  const text = "mutation { redeemCommunityPointsCustomReward(input: { " +
-    "channelID: " + gqlString(pts.channelId) + ", cost: " + r.cost + ", " + promptField + ", " +
-    "rewardID: " + gqlString(r.id) + ", title: " + gqlString(r.title) + ", transactionID: " + gqlString(crypto.randomUUID()) +
-    " }) { redemption { id } error { code } } }";
+  const start = "channelID: " + gqlString(pts.channelId) + ", cost: " + r.cost + ", ";
+  const end = "transactionID: " + gqlString(crypto.randomUUID()) + " }) { ";
+  const isHighlight = r.id.endsWith(":" + HIGHLIGHT_TYPE);
+  // Le message mis en évidence a sa propre mutation : c'est elle qui l'envoie dans le chat.
+  const text = isHighlight
+    ? "mutation { sendHighlightedChatMessage(input: { " + start + "message: " + gqlString(args.input) + ", " + end + "balance error { code } } }"
+    : "mutation { redeemCommunityPointsCustomReward(input: { " + start + promptField + ", " +
+      "rewardID: " + gqlString(r.id) + ", title: " + gqlString(r.title) + ", " + end + "redemption { id } error { code } } }";
   const res = await mutation({ query: text }, session, { sendBy });
-  const result = res.data && res.data.redeemCommunityPointsCustomReward;
+  const result = res.data && (isHighlight ? res.data.sendHighlightedChatMessage : res.data.redeemCommunityPointsCustomReward);
   if (!result || typeof result !== "object") {
     throwGqlErrors(res);
     throw new TuError("twitch", "bad_response");

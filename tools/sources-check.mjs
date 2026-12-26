@@ -183,10 +183,9 @@ test('base illisible : 503, pas la liste d’origine ; get-live marche encore', 
   assert.equal((await call('/api/sources', { e, w })).status, 503)
   assert.equal((await call('/api/get-live?name=essai', { e, w })).status, 404)
 })
-test('site, app TV et tableau de bord branchés dessus', () => {
+test('app TV et tableau de bord branchés dessus', () => {
   const read = (p) => readFileSync(new URL(p, ROOT), 'utf8')
-  assert.match(read('public/assets/js/main.js'), /loadNotices\(\)\s+api\.refreshSources\(\)/)
   assert.match(read('webos/src/main.js'), /^refreshSources\(\)$/m)
   assert.match(read('public/assets/js/dashboard/page.js'), /sourcesSection\(api\)/)
-  for (const f of ['public/assets/js/main.js', 'webos/src/watch.js', 'webos/src/screens/settings.js']) assert.match(read(f), /liveSourceOrder = api\.sourceOrderToSave\(order\)/, f)
+  for (const f of ['webos/src/watch.js', 'webos/src/screens/settings.js']) assert.match(read(f), /liveSourceOrder = api\.sourceOrderToSave\(order\)/, f)
 })

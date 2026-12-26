@@ -18,9 +18,9 @@
 
 import { RELAY_BASE, fixProxiedUrl, tokenInit, vpsRelayOf, withProxyToken, withoutRelay, withoutSofia } from './api.js'
 import { lang, t } from './i18n.js'
-import { qualityLabel, qualityText, sortQualities } from './player.js'
+import { qualityLabel, sortQualities } from './player.js'
 import { removeVodAds } from './vodads.js'
-import { $, esc, formatClock, icon, isMobile, toast } from './util.js'
+import { formatClock, isMobile, toast } from './util.js'
 
 const CONCURRENCY = 4
 /** Sans écriture sur le disque, tout tient en mémoire : pas au-delà. Un
@@ -32,247 +32,63 @@ const MEMORY_LIMIT = !isMobile ? 1.5e9 : (navigator.deviceMemory ?? 4) <= 2 ? 4e
  *  plus fort la dépasse. Passé cette marge, le téléchargement s'arrête avec
  *  un message au lieu de faire planter l'onglet. */
 const MEMORY_HARD_LIMIT = MEMORY_LIMIT * 1.3
-const canStream = typeof window.showSaveFilePicker === 'function'
+export const canStream = typeof window.showSaveFilePicker === 'function'
 
-let hooks = {}
-let ctx = null          // VOD proposée : { id, title, streamer, links, position, chapters }
-let setup = null        // choix en cours : { quality, start, end, restore, plans: Map, chaps }
 let job = null          // téléchargement en cours (un seul à la fois)
-let asked = null        // dernière VOD pour laquelle la feuille a été demandée
+let view = null         // what the window shows of it (client/src/components/DownloadDialog.tsx)
+const listeners = new Set()
 
 /** Téléchargement pas encore réglé : en cours, ou interrompu avec une partie
  *  à reprendre, à garder ou à abandonner (son fichier est toujours ouvert). */
-const pending = () => ['running', 'stopped', 'saving'].includes(job?.state)
+export const pending = () => ['running', 'stopped', 'saving'].includes(job?.state)
 
-/** @param {{ openSheet: (html: string) => void, closeSheet: () => void }} o */
-export function init(o) {
-  hooks = o
-  // Quitter la page couperait le téléchargement : on prévient.
-  window.addEventListener('beforeunload', (e) => {
-    if (pending()) { e.preventDefault(); e.returnValue = '' }
-  })
+// Quitter la page couperait le téléchargement : on prévient.
+window.addEventListener('beforeunload', (e) => {
+  if (pending()) { e.preventDefault(); e.returnValue = '' }
+})
+
+/** a new object on each change, null without a download */
+export const getDownload = () => view
+export function subscribe(fn) {
+  listeners.add(fn)
+  return () => { listeners.delete(fn) }
 }
 
-// ── Feuille ──────────────────────────────────────────────────────────────
-/** Ouvre la feuille : le choix du passage, ou le téléchargement en cours. */
-export function open(vod) {
-  asked = vod
-  if (pending()) return renderProgress(true)
-  ctx = vod
-  const qualities = qualitiesOf(vod.links)
-  const quality = qualities.find((q) => /^720p/i.test(q)) ?? qualities.find((q) => !/audio/i.test(q)) ?? qualities[0]
-  setup = { quality, start: 0, end: 0, duration: 0, restore: true, plans: new Map(), first: true, chaps: [], byChapter: false }
-  renderSetup()
-  loadPlan()
-}
-
-function renderSetup() {
-  const qualities = qualitiesOf(ctx.links)
-  hooks.openSheet(`
-    <div class="sheet-head"><h2>${esc(t('dl_title'))}</h2><button class="icon-btn" type="button" data-sheet-close>${icon('x', 20)}</button></div>
-    <p class="muted sheet-sub dl-vod">${esc(ctx.title)}</p>
-    <div class="dl-block">
-      <span class="dl-label">${esc(t('quality'))}</span>
-      <div class="segmented dl-q">${qualities.map((q) => `<button type="button" data-q="${esc(q)}" class="${q === setup.quality ? 'active' : ''}">${esc(qualityText(q))}</button>`).join('')}</div>
-    </div>
-    <div id="dl-range"><div class="dl-wait"><span class="spinner"></span></div></div>
-    <label class="setting">
-      <span class="setting-text"><span>${esc(t('dl_restore'))}</span><small>${esc(t('dl_restore_sub'))}</small></span>
-      <input type="checkbox" class="switch" id="dl-restore" ${setup.restore ? 'checked' : ''}>
-    </label>
-    <p class="dl-warn" id="dl-warn" hidden></p>
-    <button class="btn primary full" type="button" id="dl-go" disabled>${icon('download', 17)}<span>${esc(t('dl_download'))}</span></button>
-    <p class="muted small dl-note">${esc(t(canStream ? 'dl_note_stream' : 'dl_note_memory'))}</p>`)
-  const sheet = $('#sheet')
-  sheet.onclick = (e) => {
-    if (e.target.closest('[data-sheet-close]')) return hooks.closeSheet()
-    const q = e.target.closest('[data-q]')?.dataset.q
-    if (q && q !== setup.quality) {
-      setup.quality = q
-      for (const b of sheet.querySelectorAll('[data-q]')) b.classList.toggle('active', b.dataset.q === q)
-      return loadPlan()
-    }
-    const step = e.target.closest('[data-step]')
-    if (step) {
-      const [which, delta] = step.dataset.step.split(':')
-      return setRange(which, setup[which] + Number(delta))
-    }
-    const chap = e.target.closest('[data-chap]')?.dataset.chap
-    if (chap != null) return pickChapter(Number(chap))
-    const preset = e.target.closest('[data-preset]')?.dataset.preset
-    if (preset) return applyPreset(preset)
-    if (e.target.closest('#dl-go')) return start()
+function changed() {
+  view = job && {
+    name: job.name, state: job.state, error: job.error, partial: job.partial, bytes: job.bytes,
+    ratio: job.total ? job.done / job.total : 0, received: received(job), length: job.to - job.from,
+    restored: job.restored, muted: job.muted, skipped: job.skipped,
   }
-  sheet.oninput = (e) => {
-    if (e.target.id === 'dl-start') setRange('start', Number(e.target.value))
-    if (e.target.id === 'dl-end') setRange('end', Number(e.target.value))
-    if (e.target.id === 'dl-restore') setup.restore = e.target.checked
-  }
+  for (const fn of listeners) fn()
 }
 
 /** Playlist de la qualité choisie : la durée, et ce qu'il faudra télécharger. */
-async function loadPlan() {
-  const quality = setup.quality
-  const wanted = setup
-  let box = $('#dl-range')
-  if (box) box.innerHTML = '<div class="dl-wait"><span class="spinner"></span></div>'
-  if ($('#dl-go')) $('#dl-go').disabled = true
-  let plan = setup.plans.get(quality)
-  if (!plan) {
-    plan = await fetchPlan(ctx.links[quality]).catch(() => null)
-    // Relais vidéo en panne : la même playlist par le Worker.
-    const alt = plan ? null : offRelay(ctx.links[quality])
-    if (alt) plan = await fetchPlan(alt).catch(() => null)
-    if (plan) setup.plans.set(quality, plan)
-  }
-  // Feuille fermée, autre qualité ou autre VOD entre-temps : rien à afficher.
-  box = $('#dl-range')
-  if (!box || setup !== wanted || setup.quality !== quality) return
-  if (!plan || plan.duration < 20) {
-    box.innerHTML = `<p class="dl-warn">${esc(t('dl_error'))}</p>`
-    return
-  }
-  setup.duration = plan.duration
-  if (setup.first) {
-    // Par défaut : de là où l'on en est jusqu'à la fin.
-    setup.first = false
-    setup.start = ctx.position >= 10 ? Math.min(Math.floor(ctx.position), plan.duration - 10) : 0
-    setup.end = plan.duration
-  } else {
-    setup.end = Math.min(Math.max(setup.end, setup.start + 10), plan.duration)
-  }
-  const max = Math.ceil(plan.duration)
-  setup.chaps = chapterSpans(plan.duration)
-  $('#dl-range').innerHTML = `
-    ${setup.chaps.length > 1 ? chaptersRow() : ''}
-    ${timeRow('start', t('dl_start'), max)}
-    ${timeRow('end', t('dl_end'), max)}
-    <div class="dl-presets">
-      <button class="btn ghost sm" type="button" data-preset="all">${esc(t('dl_all'))}</button>
-      <button class="btn ghost sm" type="button" data-preset="here">${esc(t('dl_from_here'))}</button>
-      <button class="btn ghost sm" type="button" data-preset="ten">${esc(t('dl_ten_min'))}</button>
-    </div>
-    <p class="dl-summary" id="dl-summary"></p>`
-  refreshRange()
+export async function loadPlan(url) {
+  const plan = await fetchPlan(url).catch(() => null)
+  // Relais vidéo en panne : la même playlist par le Worker.
+  const alt = plan ? null : offRelay(url)
+  return alt ? fetchPlan(alt).catch(() => null) : plan
 }
 
-function timeRow(which, label, max) {
-  return `
-    <div class="dl-time">
-      <div class="dl-time-head">
-        <span class="dl-label">${esc(label)}</span>
-        <button type="button" data-step="${which}:-60">−1 min</button>
-        <b id="dl-${which}-text"></b>
-        <button type="button" data-step="${which}:60">+1 min</button>
-      </div>
-      <input type="range" id="dl-${which}" min="0" max="${max}" step="1">
-    </div>`
-}
-
-/** Au moins 10 s entre le début et la fin : déplacer l'un pousse l'autre. */
-function setRange(which, value) {
-  const d = setup.duration
-  if (!d) return
-  setup.byChapter = false
-  if (which === 'start') {
-    setup.start = Math.max(0, Math.min(value, d - 10))
-    if (setup.end < setup.start + 10) setup.end = Math.min(d, setup.start + 10)
-  } else {
-    setup.end = Math.max(10, Math.min(value, d))
-    if (setup.start > setup.end - 10) setup.start = Math.max(0, setup.end - 10)
-  }
-  refreshRange()
-}
-
-// ── Chapitres (retour fb_mvzd7r2q) ───────────────────────────────────────
-/** Passage de chaque chapitre (changement de jeu) : jusqu'au suivant, le
- *  dernier jusqu'à la fin. */
-function chapterSpans(d) {
-  const list = (ctx.chapters ?? []).filter((c) => c.start < d - 10)
-  return list.map((c, i) => ({
-    title: c.title,
-    start: Math.floor(c.start),
-    end: i + 1 < list.length ? Math.floor(list[i + 1].start) : d,
-  }))
-}
-
-function chaptersRow() {
-  return `
-    <div class="dl-block">
-      <span class="dl-label">${esc(t('chapters'))}</span>
-      <div class="dl-chaps">${setup.chaps.map((c, i) => `<button type="button" class="dl-chap" data-chap="${i}"><b>${esc(formatClock(c.start))}</b><span>${esc(c.title)}</span></button>`).join('')}</div>
-      <small class="muted">${esc(t('dl_chapters_sub'))}</small>
-    </div>`
-}
-
-const chapInside = (c) => c.start >= setup.start - 1 && c.end <= setup.end + 1
-
-/** Un chapitre touché : seul gardé au premier choix (le passage venait des
- *  curseurs ou des raccourcis) ; ensuite, ajouté avec ceux d'entre les
- *  deux, retiré s'il est au bord du passage, seul gardé s'il est au milieu.
- *  Le passage reste d'un seul tenant. */
-function pickChapter(i) {
-  const list = setup.chaps
-  const c = list[i]
-  if (!c || !setup.duration) return
-  const inside = list.map(chapInside)
-  const first = inside.indexOf(true)
-  const last = inside.lastIndexOf(true)
-  if (!setup.byChapter || first < 0) { setup.start = c.start; setup.end = c.end; setup.byChapter = true }
-  else if (!inside[i]) { setup.start = Math.min(setup.start, c.start); setup.end = Math.max(setup.end, c.end) }
-  else if (first === last) return
-  else if (i === first) setup.start = list[i + 1].start
-  else if (i === last) setup.end = list[i - 1].end
-  else { setup.start = c.start; setup.end = c.end }
-  if (setup.end - setup.start < 10) setup.end = Math.min(setup.duration, setup.start + 10)
-  refreshRange()
-}
-
-function applyPreset(p) {
-  const d = setup.duration
-  const here = Math.min(Math.floor(ctx.position), d - 10)
-  setup.byChapter = false
-  if (p === 'all') { setup.start = 0; setup.end = d }
-  if (p === 'here') { setup.start = Math.max(0, here); setup.end = d }
-  if (p === 'ten') { setup.start = Math.max(0, here); setup.end = Math.min(d, setup.start + 600) }
-  refreshRange()
-}
-
-function refreshRange() {
-  for (const which of ['start', 'end']) {
-    const input = $(`#dl-${which}`)
-    if (!input) return
-    if (Number(input.value) !== Math.round(setup[which])) input.value = String(Math.round(setup[which]))
-    $(`#dl-${which}-text`).textContent = formatClock(setup[which])
-  }
-  for (const b of document.querySelectorAll('#dl-range [data-chap]')) {
-    b.classList.toggle('active', chapInside(setup.chaps[Number(b.dataset.chap)]))
-  }
-  const length = Math.max(0, setup.end - setup.start)
-  const size = estimateBytes(setup.quality) * length
-  $('#dl-summary').textContent = t('dl_summary', { d: formatClock(length), s: formatBytes(size) })
-  const tooBig = !canStream && size > MEMORY_LIMIT
-  const warn = $('#dl-warn')
-  warn.hidden = !tooBig
-  warn.textContent = tooBig ? t('dl_too_big') : ''
-  $('#dl-go').disabled = tooBig || length < 10
-}
+/** without streaming to disk, it has to fit in memory */
+export const isTooBig = (bytes) => !canStream && bytes > MEMORY_LIMIT
 
 // ── Téléchargement ───────────────────────────────────────────────────────
 /** Choix du fichier en cours : un second clic (double-clic) n'en ouvre pas
  *  un autre — il finissait en « échec » alors que le premier continuait. */
 let picking = false
 
-async function start() {
-  const plan = setup.plans.get(setup.quality)
-  if (!plan || pending() || picking) return
-  const from = Math.floor(setup.start)
-  const to = Math.ceil(setup.end)
+/** @param {{ plan: object, quality: string, start: number, end: number, restore: boolean, title: string, streamer: string }} o */
+export async function start({ plan, quality, start, end, restore, title, streamer }) {
+  if (pending() || picking) return
+  const from = Math.floor(start)
+  const to = Math.ceil(end)
   const segs = plan.segments.filter((s) => s.end > from && s.start < to)
   if (!segs.length) return
   const ext = plan.map ? 'mp4' : 'ts'
   const mime = plan.map ? 'video/mp4' : 'video/mp2t'
-  const nameTo = fileNamer(ext, from)
+  const nameTo = fileNamer({ title, streamer, quality }, ext, from)
   const name = nameTo(to)
 
   // Le choix du fichier d'abord : il doit suivre le clic.
@@ -290,7 +106,7 @@ async function start() {
   job = {
     name, nameTo, from, to, plan, segs, writer,
     total: segs.length + (plan.map ? 1 : 0), done: 0, next: 0, mapDone: false,
-    tries: { ok: 0, fails: 0, off: !setup.restore }, fetchedOk: 0,
+    tries: { ok: 0, fails: 0, off: !restore }, fetchedOk: 0,
     bytes: 0, restored: 0, muted: 0, skipped: 0, skippedCount: 0, partial: false,
     state: 'running',
   }
@@ -304,7 +120,7 @@ async function run() {
   // Relais vidéo de nouveau essayé à chaque reprise : c'était peut-être la
   // connexion, pas lui.
   Object.assign(j, { state: 'running', controller, keep: false, error: null, offRelay: false })
-  renderProgress(true)
+  changed()
   let failure = null
   try {
     if (j.plan.map && !j.mapDone) {
@@ -330,7 +146,7 @@ async function run() {
       j.state = 'stopped'
       j.error = failure.tooBig ? 'too-big' : null
       toast(t('dl_stopped_toast', progressTimes(j)), 'error')
-      return renderProgress()
+      return changed()
     }
   }
   return drop(j, byUser ? 'cancelled' : 'failed')
@@ -340,7 +156,7 @@ async function run() {
 async function save(j) {
   j.partial = j.next < j.segs.length
   j.state = 'saving'
-  renderProgress()
+  changed()
   try {
     await j.writer.close(j.partial ? j.nameTo(j.from + received(j)) : j.name)
   } catch {
@@ -349,7 +165,7 @@ async function save(j) {
   j.state = 'done'
   toast(j.partial ? t('dl_done_part', progressTimes(j))
     : t(j.skipped > 0 ? 'dl_done_gaps' : 'dl_done_notif', { d: formatClock(j.skipped) }), 'success')
-  renderProgress()
+  changed()
 }
 
 /** Abandonne le fichier : rien n'est gardé. */
@@ -357,7 +173,7 @@ async function drop(j, state) {
   j.state = state
   try { await j.writer.abort() } catch {}
   if (state === 'failed') toast(t('dl_failed_msg'), 'error')
-  renderProgress()
+  changed()
 }
 
 /** Durée déjà écrite, depuis le début du passage (en secondes). */
@@ -428,7 +244,7 @@ async function fetchAll(j, signal) {
         if (kind === 'skipped') j.skippedCount++
         j.next++
         j.done++
-        renderProgress()
+        changed()
         // Assemblé en mémoire : arrêté, avec un message, passé la marge.
         if (!canStream && j.bytes > MEMORY_HARD_LIMIT) throw Object.assign(new Error('trop gros'), { tooBig: true })
       }
@@ -531,75 +347,10 @@ async function makeWriter(name, mime, ext) {
   }
 }
 
-/** Progression : la feuille est ouverte si `force` (bouton, départ du
- *  téléchargement), sinon seulement mise à jour si elle est là. */
-function renderProgress(force = false) {
+/** 'resume' | 'keep' | 'drop' once stopped, 'keep' | 'cancel' while it runs, 'dismiss' once over */
+export function control(what) {
   if (!job) return
-  const sheet = $('#sheet')
-  if (force && (sheet.hidden || !$('#dl-progress'))) {
-    hooks.openSheet(`
-      <div class="sheet-head"><h2>${esc(t('dl_title'))}</h2><button class="icon-btn" type="button" data-sheet-close>${icon('x', 20)}</button></div>
-      <p class="muted sheet-sub dl-vod">${esc(job.name)}</p>
-      <div id="dl-progress"></div>`)
-    sheet.onclick = (e) => {
-      if (e.target.closest('[data-sheet-close]')) return hooks.closeSheet()
-      const did = e.target.closest('[data-dl]')?.dataset.dl
-      if (did) act(did)
-    }
-  }
-  const box = $('#dl-progress')
-  if (!box) return
-  const ratio = job.total ? job.done / job.total : 0
-  const state = job.state === 'running' ? `${Math.round(ratio * 100)} % · ${formatBytes(job.bytes)}`
-    : job.state === 'stopped' ? [job.error === 'too-big' ? t('dl_too_big') : '', t('dl_stopped', progressTimes(job))].filter(Boolean).join(' ')
-    : job.state === 'saving' ? t('dl_saving')
-    : job.state === 'done' ? t(job.partial ? 'dl_done_part' : 'dl_done_notif', progressTimes(job))
-    : t(job.state === 'cancelled' ? 'dl_cancelled' : 'dl_failed_msg')
-  const sound = [
-    job.restored > 0 ? t('dl_restored', { d: formatClock(job.restored) }) : '',
-    job.muted > 0 ? t('dl_muted', { d: formatClock(job.muted) }) : '',
-    job.skipped > 0 ? t('dl_skipped', { d: formatClock(job.skipped) }) : '',
-  ].filter(Boolean).join(' · ')
-  // Structure refaite seulement au changement d'état : pendant le
-  // téléchargement, la barre et les textes changent, pas les boutons
-  // (recréés à chaque segment, un clic se perdait entre l'appui et le relâchement).
-  const mode = ['running', 'stopped', 'saving'].includes(job.state) ? job.state : 'end'
-  if (box.dataset.mode !== mode) {
-    box.dataset.mode = mode
-    box.innerHTML = `
-      <div class="dl-bar"><span></span></div>
-      <p class="dl-state"></p>
-      <p class="muted small dl-sound" hidden></p>
-      ${buttonsFor(mode).map(([id, look, ic, label]) =>
-        `<button class="btn ${look} full" type="button" data-dl="${id}">${icon(ic, 16)}<span>${esc(label)}</span></button>`).join('')}`
-  }
-  $('.dl-bar span', box).style.width = `${(ratio * 100).toFixed(1)}%`
-  $('.dl-state', box).textContent = state
-  const soundLine = $('.dl-sound', box)
-  soundLine.textContent = sound
-  soundLine.hidden = !sound
-  // Rien d'écrit encore : rien à garder.
-  const keep = $('[data-dl="keep"]', box)
-  if (keep) keep.hidden = !job.bytes
-}
-
-/** Boutons de chaque état : [action, style, icône, texte]. */
-function buttonsFor(mode) {
-  if (mode === 'running') return [['keep', 'ghost', 'check', t('dl_stop_keep')], ['cancel', 'ghost', 'x', t('cancel')]]
-  if (mode === 'stopped') {
-    return [
-      // Trop gros pour la mémoire : continuer l'est aussi.
-      ...(job.error === 'too-big' ? [] : [['resume', 'primary', 'download', t('dl_resume')]]),
-      ['keep', 'ghost', 'check', t('dl_keep', progressTimes(job))],
-      ['drop', 'ghost', 'x', t('dl_discard')],
-    ]
-  }
-  return mode === 'saving' ? [] : [['again', 'ghost', 'download', t('dl_another')]]
-}
-
-function act(what) {
-  if (what === 'again') return asked && open(asked)
-  if (!job) return
+  if (what === 'dismiss' && !pending()) { job = null; return changed() }
   if (job.state === 'running' && (what === 'keep' || what === 'cancel')) {
     job.keep = what === 'keep'
     return job.controller.abort()
@@ -612,7 +363,7 @@ function act(what) {
 
 // ── Outils ───────────────────────────────────────────────────────────────
 /** Qualités téléchargeables : « Auto » est une playlist maître, pas une vidéo. */
-const qualitiesOf = (links) => sortQualities(Object.keys(links)).filter((q) => q.toLowerCase() !== 'auto')
+export const qualitiesOf = (links) => sortQualities(Object.keys(links)).filter((q) => q.toLowerCase() !== 'auto')
 
 async function fetchPlan(playlistUrl) {
   const link = withProxyToken(playlistUrl)
@@ -661,7 +412,7 @@ function parsePlan(text, playlistUrl) {
 }
 
 /** Débit approximatif d'une qualité, en octets par seconde. */
-function estimateBytes(q) {
+export function estimateBytes(q) {
   const s = String(q).toLowerCase()
   if (s.includes('audio')) return 160e3 / 8
   if (s.includes('source') || s === 'chunked') return 7e6 / 8
@@ -672,7 +423,7 @@ function estimateBytes(q) {
   return (Number(m[2] || 30) >= 50 ? base * 1.35 : base) / 8
 }
 
-function formatBytes(n) {
+export function formatBytes(n) {
   const [v, unit] = n >= 1e9 ? [n / 1e9, 'gigabyte'] : [n / 1e6, 'megabyte']
   try {
     return new Intl.NumberFormat(lang(), { style: 'unit', unit, maximumFractionDigits: v < 10 ? 1 : 0 }).format(v)
@@ -683,11 +434,11 @@ function formatBytes(n) {
 
 /** Nom du fichier selon l'instant où il s'arrête : une partie gardée porte le
  *  sien (sauf écrite au fil de l'eau : son nom a été choisi au départ). */
-function fileNamer(ext, from) {
+function fileNamer(o, ext, from) {
   const clean = (s) => String(s || '').normalize('NFKD').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_').slice(0, 60)
   const hms = (x) => formatClock(x).replace(/:/g, '-')
-  const streamer = clean(ctx.streamer)
-  const title = clean(ctx.title)
-  const quality = clean(qualityLabel(setup.quality))
+  const streamer = clean(o.streamer)
+  const title = clean(o.title)
+  const quality = clean(qualityLabel(o.quality))
   return (to) => [streamer, title, `${hms(from)}_${hms(to)}`, quality].filter(Boolean).join('_') + `.${ext}`
 }

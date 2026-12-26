@@ -1,0 +1,54 @@
+/* theme.ts sets these attributes on the page, the picker on its samples */
+
+:root { --tint: 255 255 255; --shade-near: 0.4; --shade-far: 0.35; --shade-lift: 0.3; --field-edge: var(--color-surface); }
+
+/* --accent-light reads on dark, --accent-deep on light */
+:root, [data-accent='twitch'] { --hue: 299; --color-accent: #7c4ddf; --accent-light: #8d62ec; --accent-deep: #6a3bcf; --color-accent-fg: #ffffff; }
+[data-accent='blue'] { --hue: 263; --color-accent: #1f6bff; --accent-light: #5c93ff; --accent-deep: #1550d6; --color-accent-fg: #ffffff; }
+[data-accent='green'] { --hue: 157; --color-accent: #10d084; --accent-light: #2fe39a; --accent-deep: #007a49; --color-accent-fg: #04170e; }
+[data-accent='pink'] { --hue: 356; --color-accent: #cf2f7f; --accent-light: #e85b9f; --accent-deep: #b0216a; --color-accent-fg: #ffffff; }
+[data-accent='orange'] { --hue: 48; --color-accent: #ff7a1a; --accent-light: #ff8f3d; --accent-deep: #b34700; --color-accent-fg: #1f0d02; }
+[data-accent='red'] { --hue: 25; --color-accent: #e81e2e; --accent-light: #ff5c67; --accent-deep: #c8101f; --color-accent-fg: #ffffff; }
+[data-accent='teal'] { --hue: 222; --color-accent: #0cc0ea; --accent-light: #3dd2f5; --accent-deep: #006f8f; --color-accent-fg: #03161c; }
+/* not in the picker: worn by Kick's pages and cards */
+[data-accent='kick'] { --hue: 142; --color-accent: #53fc18; --accent-light: #6dff38; --accent-deep: #1c7a00; --color-accent-fg: #0a1a04; }
+/* white does not show on that green, nor the green on white */
+:root[data-accent='kick']:not([data-bg='light']) .t-toggle[data-on='true'] .t-toggle-thumb { background: var(--color-accent-fg); }
+:root[data-accent='kick'][data-bg='light'] .t-toggle[data-on='true'] { background: var(--accent-deep); }
+
+[data-bg='oled'] {
+  --color-bg: oklch(0 0 var(--hue)); --color-panel: oklch(0.151 0.015 var(--hue));
+  --color-surface: oklch(0.195 0.02 var(--hue)); --color-raised: oklch(0.244 0.029 var(--hue));
+}
+[data-bg='slate'] {
+  --color-bg: oklch(0.19 0.018 var(--hue)); --color-panel: oklch(0.233 0.024 var(--hue));
+  --color-surface: oklch(0.275 0.029 var(--hue)); --color-raised: oklch(0.327 0.034 var(--hue));
+  --color-fg: oklch(0.96 0.009 var(--hue)); --color-muted: oklch(0.758 0.027 var(--hue)); --color-subtle: oklch(0.621 0.035 var(--hue));
+}
+[data-bg='light'] {
+  color-scheme: light;
+  /* the same with every accent */
+  --hue: 299;
+  --tint: 0 0 0;
+  --color-bg: #f6f4fa; --color-panel: #ffffff; --color-surface: #efecf5; --color-raised: #e2ddec;
+  --color-line: rgb(0 0 0 / 0.08); --color-line-strong: rgb(0 0 0 / 0.16);
+  --color-fg: #1a1523; --color-muted: #5f586d; --color-subtle: #776f86;
+  --color-accent-hi: var(--accent-deep); --color-live-hi: #971311;
+  --shade-near: 0.06; --shade-far: 0.12; --shade-lift: 0.1; --field-edge: var(--color-line-strong);
+}
+
+/* video is dark whatever the background: so is what sits on it */
+[data-bg='dark'], :root[data-bg='light'] :is(.player, .mtile, .watch-frame, .hero-link) {
+  color-scheme: dark; color: var(--color-fg);
+  --tint: 255 255 255;
+  --color-bg: oklch(0.163 0.021 var(--hue)); --color-panel: oklch(0.198 0.024 var(--hue));
+  --color-surface: oklch(0.231 0.029 var(--hue)); --color-raised: oklch(0.275 0.034 var(--hue));
+  --color-line: rgb(255 255 255 / 0.08); --color-line-strong: rgb(255 255 255 / 0.16);
+  --color-fg: oklch(0.96 0.011 var(--hue)); --color-muted: oklch(0.722 0.031 var(--hue)); --color-subtle: oklch(0.579 0.031 var(--hue));
+  --color-accent-hi: var(--accent-light);
+  --shade-near: 0.4; --shade-far: 0.35; --shade-lift: 0.3; --field-edge: var(--color-surface);
+}
+
+/* the colors people pick on Twitch are light, and so is the notices' yellow */
+:root[data-bg='light'] :is(.msg-name, .pin-sender, .cu-row b, .user-card-id strong) { filter: brightness(0.5) saturate(1.4); }
+:root[data-bg='light'] .chat-banned { color: #8a6d00; background: rgb(230 180 0 / 0.14); }

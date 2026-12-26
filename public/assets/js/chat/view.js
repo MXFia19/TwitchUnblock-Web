@@ -168,6 +168,11 @@ const MAX_GIFS = isIOS ? 6 : 20
 // gelait, ou Safari la fermait faute de mémoire. Au-delà, les plus anciens
 // partent : ils auraient quitté la liste aussitôt affichés.
 const QUEUE_MAX = MAX_NODES * 5
+// Messages sortis de la mémoire du chat, gardés pour la fiche de leur auteur
+// (texte seul, sans image) ; moins sur iPad et iPhone.
+const PAST_MAX = isIOS ? 3000 : 10_000
+// Tout ce que garde le service d'historique (live.js, readRecent).
+const RECENT_MAX = 800
 const DELAYED_MAX = MAX_NODES * 10
 /** Personnes retenues pour la liste des présents (celles qui ont écrit) :
  *  au-delà, les plus anciennes sortent. */
@@ -203,7 +208,7 @@ function syncTarget(playerDelay) {
 }
 
 /** Bots courants : masquables d'un réglage. */
-const KNOWN_BOTS = new Set(['nightbot', 'streamelements', 'moobot', 'fossabot', 'streamlabs', 'wizebot', 'soundalerts',
+export const KNOWN_BOTS = new Set(['nightbot', 'streamelements', 'moobot', 'fossabot', 'streamlabs', 'wizebot', 'soundalerts',
   'sery_bot', 'botisimo', 'own3d', 'kofistreambot', 'pokemoncommunitygame', 'deepbot', 'coebot', 'phantombot', 'creatisbot', 'blerp'])
 
 function formatPoints(n) {
@@ -320,6 +325,8 @@ function watchText(tokens) {
     : tk.kind === 'mention' ? `@${tk.value}` : tk.kind === 'link' ? '' : tk.value)).join(' ').toLowerCase()
 }
 
+const copyButton = (m) => `<button class="icon-btn t-copy uc-copy" type="button" data-copy="${esc(plainText(m))}" aria-label="${esc(t('copy_message'))}" title="${esc(t('copy_message'))}">${icon('copy', 15)}${icon('check', 15)}</button>`
+
 export class ChatView {
   /**
    * @param {HTMLElement} root
@@ -338,6 +345,8 @@ export class ChatView {
     this.client = null
     this.mode = null
     this.messages = []         // gardés pour la fiche utilisateur et les mentions
+    this.past = []             // ceux d'avant, pour la fiche seulement (PAST_MAX)
+    this.pastOf = null         // connexion dont l'historique complet a été lu
     this.conv = null           // conversation ouverte dans la fiche (showConversation)
     this.queue = []
     this.frame = 0
@@ -397,7 +406,7 @@ export class ChatView {
         <button class="chat-sync" type="button" hidden></button>
         <button class="pin-chip" type="button" hidden>${icon('pin', 13)}<span data-i18n="pinned_short">${esc(t('pinned_short'))}</span></button>
         <button class="icon-btn sm chat-users-btn" type="button" hidden data-i18n-title="chat_users" title="${esc(t('chat_users'))}">${icon('users', 17)}</button>
-        <button class="icon-btn sm chat-cmds-btn" type="button" data-i18n-title="bot_commands" title="${esc(t('bot_commands'))}">${icon('terminal', 17)}</button>
+        <button class="icon-btn sm chat-cmds-btn" type="button" data-i18n-title="bot_commands" title="${esc(t('bot_commands'))}">${icon('botCommands', 17)}</button>
         <button class="icon-btn sm chat-hide" type="button" data-i18n-title="close">${icon('x', 18)}</button>
       </header>
       <div class="bot-cmds" hidden role="dialog"></div>
@@ -488,7 +497,7 @@ export class ChatView {
     for (const box of [this.el.list, this.el.pinned, this.el.card]) this.pressForInfo(box)
     // Fiche d'une emote ou d'un badge : copier, ajouter au message, favori,
     // masquer, fermer.
-    this.el.info.addEventListener('click', async (e) => {
+    this.el.info.addEventListener('click', (e) => {
       if (e.target.closest('[data-ci-close]')) { this.el.info.hidden = true; return }
       const hide = e.target.closest('[data-ci-hide]')
       if (hide) { this.el.info.hidden = true; this.hideEmote(hide.dataset.ciHide); return }
@@ -502,13 +511,7 @@ export class ChatView {
         return
       }
       const copy = e.target.closest('[data-ci-copy]')
-      if (copy) {
-        try {
-          await navigator.clipboard.writeText(copy.dataset.ciCopy)
-          $('span', copy).textContent = t('chat_info_copied')
-        } catch { /* presse-papiers refusé : le nom reste sélectionnable */ }
-        return
-      }
+      if (copy) return copyBotCommand(copy.dataset.ciCopy, copy)
       const ins = e.target.closest('[data-ci-insert]')
       if (ins) { this.insertText(ins.dataset.ciInsert); this.el.info.hidden = true; this.el.input.focus() }
     })
@@ -622,6 +625,8 @@ export class ChatView {
       if (!this.el.rewards.hidden) { this.cx?.closeRewards(); e.preventDefault(); return }
       // Liste des présents : la fiche ouverte depuis elle se ferme d'abord.
       if (this.el.card.hidden && !this.el.users.hidden) { this.el.users.hidden = true; e.preventDefault(); return }
+      const cmds = $('.bot-cmds', this.root)
+      if (this.el.card.hidden && !cmds.hidden) { cmds.hidden = true; e.preventDefault(); return }
       if (!this.el.card.hidden) e.preventDefault()
       this.hideCard()
       this.hidePicker()
@@ -990,15 +995,12 @@ export class ChatView {
       if (source === 'twitch' && id) twitchId = id
       const fav = (this.o.prefs.favoriteEmotes ?? []).includes(name)
       html = `<img class="ci-img" src="${esc(e?.large ?? largeEmote(small, source))}" alt="${esc(name)}">
-        <strong class="ci-name">${esc(name)}</strong>
+        <div class="ci-head"><strong class="ci-name">${esc(name)}</strong><button class="icon-btn t-copy" type="button" data-ci-copy="${esc(name)}" aria-label="${esc(t('chat_info_copy'))}" title="${esc(t('chat_info_copy'))}">${icon('copy', 16)}${icon('check', 16)}</button></div>
         ${label ? `<p class="ci-src ci-type">${esc(label)}</p>` : ''}
         ${lines.map((l) => `<p class="ci-src">${esc(l)}</p>`).join('')}
         ${twitchId ? '<div class="ci-twitch"></div>' : ''}
         ${page && id ? `<a class="ci-link" href="${esc(page[1](encodeURIComponent(id)))}" target="_blank" rel="noopener noreferrer">${esc(t('emote_view_on', { p: page[0] }))}${icon('external', 12)}</a>` : ''}
-        <div class="ci-btns">
-          <button class="btn sm primary" type="button" data-ci-copy="${esc(name)}">${icon('copy', 15)}<span>${esc(t('chat_info_copy'))}</span></button>
-          ${canInsert ? `<button class="btn sm" type="button" data-ci-insert="${esc(name)}"><span>${esc(t('chat_info_insert'))}</span></button>` : ''}
-        </div>
+        ${canInsert ? `<div class="ci-btns"><button class="btn sm primary" type="button" data-ci-insert="${esc(name)}"><span>${esc(t('chat_info_insert'))}</span></button></div>` : ''}
         ${validEmoteCode(name) ? `<button class="btn sm ghost ci-fav${fav ? ' on' : ''}" type="button" data-ci-fav="${esc(name)}">${icon('star', 15)}<span>${esc(t(fav ? 'emote_fav_remove' : 'emote_fav_add'))}</span></button>
           <button class="btn sm ghost ci-hide" type="button" data-ci-hide="${esc(name)}">${icon('eyeOff', 15)}<span>${esc(t('emote_hide'))}</span></button>` : ''}`
     }
@@ -1503,6 +1505,7 @@ export class ChatView {
     this.frame = 0
     this.queue = []
     this.messages = []
+    this.past = []
     this.el.list.replaceChildren()
     this.el.empty.hidden = true
     this.pending = 0
@@ -1586,9 +1589,10 @@ export class ChatView {
         // disparaît : tout est barré, messages retenus pour la synchro compris
         // — ils sortent tout de suite, la ligne (qui n'attend pas) après eux.
         if (this.o.prefs.keepDeleted) {
-          for (const m of [...this.messages, ...this.queue, ...this.delayed.map((d) => d.msg)]) m.isDeleted = true
+          for (const m of [...this.past, ...this.messages, ...this.queue, ...this.delayed.map((d) => d.msg)]) m.isDeleted = true
           for (const n of this.el.list.querySelectorAll('.msg:not(.sys)')) n.classList.add('deleted')
           for (const d of this.delayed.splice(0)) this.enqueue(d.msg)
+          this.redrawCard()
           this.enqueue(systemMessage(t('chat_cleared')))
         } else {
           this.clearList()
@@ -1656,8 +1660,11 @@ export class ChatView {
   clearList() {
     this.delayed = []
     this.messages = []
+    this.past = []
     this.queue = []
     this.el.list.replaceChildren()
+    if (this.conv) this.hideCard()
+    else this.redrawCard()
     this.stick = true
     this.pending = 0
     this.el.resume.hidden = true
@@ -1671,13 +1678,13 @@ export class ChatView {
     // Pas encore affiché : retiré de la file aussi.
     this.queue = (this.queue ?? []).filter((m) => m.id !== id)
     this.delayed = this.delayed.filter((d) => d.msg.id !== id)
+    this.redrawCard()
   }
 
   setStatus(state) {
     const s = this.el.status
     s.dataset.state = state
-    s.textContent = state === 'connecting' ? t('chat_connecting')
-      : state === 'disconnected' ? t('chat_disconnected')
+    s.textContent = state === 'disconnected' ? t('chat_disconnected')
       : state === 'offline' ? t('offline') : ''
   }
 
@@ -1755,7 +1762,11 @@ export class ChatView {
    *  on les regroupe par image pour ne recalculer la mise en page qu'une fois. */
   enqueue(msg) {
     this.queue.push(msg)
-    if (this.queue.length > QUEUE_MAX) this.queue.splice(0, this.queue.length - QUEUE_MAX)
+    if (this.queue.length > QUEUE_MAX) {
+      const out = this.queue.splice(0, this.queue.length - QUEUE_MAX)
+      this.shelve(out)
+      this.addToCard(out)
+    }
     if (!this.frame) this.frame = requestAnimationFrame(() => this.flush())
   }
 
@@ -1766,6 +1777,7 @@ export class ChatView {
     // Collé en bas, seuls les MAX_NODES derniers restent : les autres ne sont
     // pas dessinés (retour sur une page restée masquée).
     const batch = this.stick && all.length > MAX_NODES ? all.slice(-MAX_NODES) : all
+    this.shelve(all.slice(0, all.length - batch.length))
     const frag = document.createDocumentFragment()
     // Une ligne sur deux marquée « alt » (fond alterné), à la suite des
     // précédentes : retirer les plus anciennes ne décale rien.
@@ -1779,7 +1791,8 @@ export class ChatView {
     // Conversation ouverte : une réponse de son fil arrive, elle s'y ajoute.
     const conv = this.conv
     if (conv && !this.el.card.hidden && batch.some((m) => m.replyThreadId === conv.rootId || m.replyParentId === conv.rootId)) this.renderConversation()
-    if (this.messages.length > MAX_NODES * 2) this.messages.splice(0, this.messages.length - MAX_NODES * 2)
+    if (this.messages.length > MAX_NODES * 2) this.shelve(this.messages.splice(0, this.messages.length - MAX_NODES * 2))
+    this.addToCard(all)
     this.el.list.appendChild(frag)
 
     const extra = this.el.list.childElementCount - MAX_NODES
@@ -1798,6 +1811,11 @@ export class ChatView {
       this.pending += batch.filter((m) => !m.systemMsg).length
       this.showResume()
     }
+  }
+
+  shelve(out) {
+    this.past.push(...out)
+    if (this.past.length > PAST_MAX) this.past.splice(0, this.past.length - PAST_MAX)
   }
 
   /** Au-delà des MAX_GIFS derniers GIF de la liste, les plus anciens
@@ -1826,7 +1844,20 @@ export class ChatView {
     frag.appendChild(sep)
     this.el.list.prepend(frag)
     this.messages.unshift(...fresh)
+    this.redrawCard()
     if (this.stick) this.scrollToBottom()
+  }
+
+  /** Mentionné (avec ou sans @) ou mot-clé surveillé : surligné. */
+  mentionsMe(m) {
+    if (m.isSelf || m.systemMsg) return false
+    const me = this.client?.isKick ? null : this.o.session().login
+    const words = this.o.prefs.highlightWords ?? []
+    const watched = words.length ? watchedWords(words) : null
+    return m.tokens.some((tk) => {
+      const v = String(tk.value ?? '').toLowerCase().replace(/^@/, '').replace(/[.,!?:;]+$/, '')
+      return me && (tk.kind === 'mention' || tk.kind === 'text') && v === me
+    }) || Boolean(watched?.test(watchText(m.tokens)))
   }
 
   renderMessage(m) {
@@ -1844,14 +1875,7 @@ export class ChatView {
       return div
     }
 
-    const me = this.o.session().login
-    const words = this.o.prefs.highlightWords ?? []
-    const watched = !m.isSelf && words.length ? watchedWords(words) : null
-    // Mentionné (avec ou sans @) ou mot-clé surveillé : surligné.
-    const mentionsMe = !m.isSelf && (m.tokens.some((tk) => {
-      const v = String(tk.value ?? '').toLowerCase().replace(/^@/, '').replace(/[.,!?:;]+$/, '')
-      return me && (tk.kind === 'mention' || tk.kind === 'text') && v === me
-    }) || Boolean(watched?.test(watchText(m.tokens))))
+    const me = this.client?.isKick ? null : this.o.session().login
     // « msg-announce », pas « announce » : cette classe-là est celle de la
     // bannière d'annonce du site (mise en page en colonnes, bordure) — le
     // message en héritait et le pseudo s'écrasait sur plusieurs lignes.
@@ -1863,7 +1887,7 @@ export class ChatView {
       + (m.isHighlightedMsg ? ' hl-msg' : '')
       + (m.streak ? ' streak' : '')
       + (m.isFirstMessage ? ' first' : '')
-      + (mentionsMe ? ' me' : '')
+      + (this.mentionsMe(m) ? ' me' : '')
       + (m.isHistorical && this.mode === 'live' ? ' old' : '')
       + (m.isDeleted ? ' deleted' : '')
     div.dataset.id = m.id
@@ -1933,7 +1957,9 @@ export class ChatView {
       if (this.o.prefs.keepDeleted) n.classList.add('deleted')
       else n.remove()
     }
-    for (const m of this.messages) if (id ? m.id === id : m.userName === user) m.isDeleted = true
+    const hit = [...this.past, ...this.messages].filter((m) => (id ? m.id === id : m.userName === user))
+    for (const m of hit) m.isDeleted = true
+    if (hit.length && (this.conv || hit.some((m) => m.userName === this.cardList()?.login))) this.redrawCard()
   }
 
   // ── Défilement ─────────────────────────────────────────────────────────
@@ -1993,7 +2019,7 @@ export class ChatView {
     this.el.login.hidden = writable || Boolean(this.o.prefs.hideAccount && !s.login && !s.token)
     if (writable) {
       const ready = Boolean(this.client?.canSend)
-      this.el.input.placeholder = ready ? t('chat_send_ph') : t('chat_connecting')
+      this.el.input.placeholder = t('chat_send_ph')
       this.el.input.disabled = !ready
       this.el.send.disabled = !ready
     } else {
@@ -2151,7 +2177,7 @@ export class ChatView {
     this.cx?.closeRewards()
     this.el.users.hidden = true
     box.hidden = false
-    box.innerHTML = `<div class="bot-cmds-head">${icon('terminal', 16)}<b>${esc(t('bot_commands'))}</b>
+    box.innerHTML = `<div class="bot-cmds-head">${icon('botCommands', 16)}<b>${esc(t('bot_commands'))}</b>
         <button class="icon-btn xs" type="button" data-close>${icon('x', 16)}</button></div>`
     box.querySelector('[data-close]').onclick = () => { box.hidden = true }
     showBotCommands(box, channel, {
@@ -2508,7 +2534,7 @@ export class ChatView {
     if (reply) return this.showConversation(reply)
     const row = e.target.closest('.msg:not(.sys)')
     if (!row || e.target.closest('a')) return
-    const msg = this.messages.find((m) => m.id === row.dataset.id)
+    const msg = this.findMessage(row.dataset.id)
     this.showCard(row.dataset.user, msg)
   }
 
@@ -2568,16 +2594,79 @@ export class ChatView {
       </div>
       <div class="user-card-msgs conv-msgs">${origin
         ? `<div class="uc-msg conv-gone"><span class="muted">${esc(t('conversation_origin_gone'))}</span><b>${esc(origin.name)}</b>${origin.body ? ` : ${esc(origin.body)}` : ''}</div>`
-        : ''}${thread.map((m) => `<div class="uc-msg conv-msg${m.id === refId ? ' on' : ''}${m.isDeleted ? ' deleted' : ''}" data-conv="${esc(m.id)}"><span class="msg-time">${esc(timeLabel(m.timestamp, this.o.prefs.timeFormat))}</span> <b style="color:${esc(m.color)}">${esc(m.displayName || m.userName)}</b> : ${this.renderTokens(m.tokens, null)}</div>`).join('')}</div>`
+        : ''}${thread.map((m) => `<div class="uc-msg conv-msg${m.id === refId ? ' on' : ''}${m.isDeleted ? ' deleted' : ''}" data-conv="${esc(m.id)}"><span class="msg-time">${esc(timeLabel(m.timestamp, this.o.prefs.timeFormat))}</span> <b style="color:${esc(m.color)}">${esc(m.displayName || m.userName)}</b> : ${this.renderTokens(m.tokens, null)}${copyButton(m)}</div>`).join('')}</div>`
     card.hidden = false
     const list = $('.conv-msgs', card)
-    const on = $('.conv-msg.on', list)
-    if (first && on) {
-      // Au milieu de la liste, d'un coup (la page ne bouge pas).
-      const lb = list.getBoundingClientRect()
-      const pb = on.getBoundingClientRect()
-      list.scrollTop += pb.top - lb.top - (list.clientHeight - pb.height) / 2
-    } else list.scrollTop = atBottom ? list.scrollHeight : keep
+    if (!first || !this.centerOn(list)) list.scrollTop = atBottom ? list.scrollHeight : keep
+  }
+
+  /** Le message touché au milieu de la liste de la fiche, d'un coup (la page
+   *  ne bouge pas). false : il n'y est pas. */
+  centerOn(list) {
+    const on = $('.uc-msg.on', list)
+    if (!on) return false
+    const lb = list.getBoundingClientRect()
+    const pb = on.getBoundingClientRect()
+    list.scrollTop += pb.top - lb.top - (list.clientHeight - pb.height) / 2
+    return true
+  }
+
+  /** Tous les messages gardés d'une personne, du plus ancien au plus récent. */
+  messagesOf(login) {
+    const all = [...this.past, ...this.messages].filter((m) => m.userName === login && m.tokens.length)
+    return [...new Map(all.map((m) => [m.id, m])).values()].sort((a, b) => a.timestamp - b.timestamp)
+  }
+
+  cardRows(messages, onId) {
+    return messages.map((m) => `<div class="uc-msg${m.id === onId ? ' on' : ''}${m.isDeleted ? ' deleted' : ''}"><span class="msg-time">${esc(this.mode === 'vod' && m.offset !== null ? formatClock(m.offset) : timeLabel(m.timestamp, this.o.prefs.timeFormat))}</span> ${this.renderTokens(m.tokens, null)}${copyButton(m)}</div>`).join('')
+  }
+
+  /** La liste de la fiche ouverte et sa personne ; null pour une conversation. */
+  cardList() {
+    const { card } = this.el
+    return card.hidden || !card.dataset.login ? null : { login: card.dataset.login, list: $('.user-card-msgs', card) }
+  }
+
+  /** Fiche ouverte : les nouveaux messages de la personne s'y ajoutent. */
+  addToCard(batch) {
+    const open = this.cardList()
+    const theirs = open ? batch.filter((m) => m.userName === open.login && m.tokens.length) : []
+    if (!theirs.length) return
+    const { list } = open
+    const atBottom = list.scrollHeight - list.scrollTop - list.clientHeight < 24
+    list.insertAdjacentHTML('beforeend', this.cardRows(theirs))
+    if (atBottom) list.scrollTop = list.scrollHeight
+  }
+
+  /** Un message encore à l'écran peut déjà être parmi les anciens. */
+  findMessage(id) {
+    return this.messages.find((m) => m.id === id) ?? this.past.find((m) => m.id === id)
+  }
+
+  /** Fiche ouverte : sa liste refaite, sans bouger par rapport au bas. */
+  redrawCard() {
+    if (this.conv && !this.el.card.hidden) return this.renderConversation()
+    const open = this.cardList()
+    if (!open) return
+    const { login, list } = open
+    const fromBottom = list.scrollHeight - list.scrollTop
+    list.innerHTML = this.cardRows(this.messagesOf(login), this.el.card.dataset.msg)
+    list.scrollTop = list.scrollHeight - fromBottom
+  }
+
+  /** Première fiche ouverte depuis la connexion : tout ce que garde le
+   *  service d'historique, au lieu des dernières lignes lues à l'ouverture. */
+  async loadPast() {
+    const { client } = this
+    if (this.mode !== 'live' || !client || this.pastOf === client || !this.o.prefs.loadHistory) return
+    this.pastOf = client
+    const recent = await client.readRecent(RECENT_MAX)
+    if (this.client !== client) return
+    if (!recent.length) { this.pastOf = null; return }
+    const known = new Set([...this.past, ...this.messages, ...this.queue, ...this.delayed.map((d) => d.msg)].map((m) => m.id))
+    const older = recent.filter((m) => !known.has(m.id) && (this.o.prefs.keepDeleted || !m.isDeleted) && !this.isFiltered(m))
+    this.past.unshift(...older)
+    this.redrawCard()
   }
 
   /** Filtres du chat (réglages) : utilisateurs masqués, bots, commandes,
@@ -2590,7 +2679,7 @@ export class ChatView {
     if (m.isSelf || (m.userId === 'system' && !m.userName)) return false
     const p = this.o.prefs
     const login = String(m.userName || '').toLowerCase()
-    if (login && p.blockedUsers?.includes(login)) return true
+    if (login && !this.client?.isKick && p.blockedUsers?.includes(login)) return true
     if (p.hideBots && KNOWN_BOTS.has(login)) return true
     const text = m.tokens.map((tk) => tk.value ?? tk.emote?.name ?? '').join(' ')
     if (p.hideCommands && text.trimStart().startsWith('!')) return true
@@ -2617,6 +2706,7 @@ export class ChatView {
       this.delayed = this.delayed.filter((d) => !theirs(d.msg))
       this.queue = this.queue.filter((m) => !theirs(m))
       this.messages = this.messages.filter((m) => !theirs(m))
+      this.past = this.past.filter((m) => !theirs(m))
     }
     return hide
   }
@@ -2625,7 +2715,7 @@ export class ChatView {
   async showCard(login, msg, extra = {}) {
     if (!login) return
     this.conv = null
-    const theirs = this.messages.filter((m) => m.userName === login).slice(-25)
+    const theirs = this.messagesOf(login)
     const ref = msg ?? theirs[theirs.length - 1]
     const seen = this.chatters.get(login)
     const name = ref?.displayName ?? seen?.name ?? login
@@ -2652,13 +2742,14 @@ export class ChatView {
       </div>
       ${this.modActions(login, msg)}
       <div class="user-card-label">${esc(t('user_messages'))}</div>
-      <div class="user-card-msgs">${theirs.length
-        ? theirs.map((m) => `<div class="uc-msg${m.isDeleted ? ' deleted' : ''}"><span class="msg-time">${esc(this.mode === 'vod' && m.offset !== null ? formatClock(m.offset) : timeLabel(m.timestamp, this.o.prefs.timeFormat))}</span> ${this.renderTokens(m.tokens, null)}</div>`).join('')
-        : '<div class="muted">—</div>'}</div>`
+      <div class="user-card-msgs">${this.cardRows(theirs, msg?.id)}</div>`
     card.hidden = false
     const list = $('.user-card-msgs', card)
-    list.scrollTop = list.scrollHeight
+    if (!this.centerOn(list)) list.scrollTop = list.scrollHeight
+    this.loadPast()
 
+    // Sur Kick, ce pseudo est celui de quelqu'un d'autre sur Twitch.
+    if (this.client?.isKick) return
     // L'avatar n'est qu'un plus : chargé à part, sans retarder la fiche.
     // L'identifiant vient avec (modération d'une personne citée).
     try {
@@ -2675,6 +2766,8 @@ export class ChatView {
     // d'un appui long, qui vient de l'ouvrir).
     const img = e.target.closest('img.emote, img.badge')
     if (img) return this.takePress(img) ? undefined : this.showInfo(img)
+    const copy = e.target.closest('[data-copy]')
+    if (copy) return copyBotCommand(copy.dataset.copy, copy)
     // Conversation : une mention ouvre la fiche de la personne citée, un
     // message celle de son auteur (les liens restent des liens).
     const conv = e.target.closest('[data-conv]')
@@ -2701,7 +2794,7 @@ export class ChatView {
       this.hideCard()
     }
     if (act === 'reply') {
-      const m = this.messages.find((x) => x.id === card.dataset.msg)
+      const m = this.findMessage(card.dataset.msg)
       if (m) this.setReply(m)
       this.hideCard()
     }
