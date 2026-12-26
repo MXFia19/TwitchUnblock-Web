@@ -64,6 +64,7 @@ const UI = {
   removeWatched: ['Remove', 'Retirer', 'Quitar', 'Rimuovi', 'Убрать', '移除', 'إزالة'],
   previous: ['Previous', 'Précédent', 'Anterior', 'Precedente', 'Назад', '上一個', 'السابق'],
   // the engine calls it teal, for the apps
+  accentKick: ['Kick green', 'Vert Kick', 'Verde Kick', 'Verde Kick', 'Зелёный Kick', 'Kick 綠', 'أخضر Kick'],
   accentCyan: ['Cyan', 'Cyan', 'Cian', 'Ciano', 'Голубой', '青色', 'سماوي'],
   retry: ['Try again', 'Réessayer', 'Reintentar', 'Riprova', 'Повторить', '重試', 'إعادة المحاولة'],
   trending: ['Trending', 'Tendances', 'Tendencias', 'Tendenze', 'В тренде', '熱門', 'الرائج'],
